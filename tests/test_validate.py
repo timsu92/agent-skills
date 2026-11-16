@@ -1,3 +1,5 @@
+import contextlib
+import io
 import json
 import subprocess
 import sys
@@ -25,6 +27,11 @@ def read_json(path: Path) -> dict:
 
 def skill_md(name: str, body: str = "Body.\n") -> str:
     return f"---\nname: {name}\ndescription: Does {name} things.\n---\n\n{body}"
+
+
+def quiet_main(argv: list[str]) -> int:
+    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+        return validate.main(argv)
 
 
 def make_repo(root: Path) -> Path:
@@ -87,7 +94,7 @@ class RepoTestCase(unittest.TestCase):
 
 class MarketplaceTests(RepoTestCase):
     def test_valid_repo_passes(self):
-        self.assertEqual(validate.main(["--root", str(self.root)]), 0)
+        self.assertEqual(quiet_main(["--root", str(self.root)]), 0)
 
     def test_codex_entry_missing_policy(self):
         self.edit_json(self.codex_mkt, lambda d: d["plugins"][0]["policy"].pop("authentication"))
@@ -124,7 +131,7 @@ class MarketplaceTests(RepoTestCase):
 
     def test_main_returns_1_on_error(self):
         self.edit_json(self.codex_mkt, lambda d: d["plugins"][0].pop("category"))
-        self.assertEqual(validate.main(["--root", str(self.root)]), 1)
+        self.assertEqual(quiet_main(["--root", str(self.root)]), 1)
 
 
 class ManifestTests(RepoTestCase):
@@ -271,7 +278,7 @@ class VersionBumpTests(RepoTestCase):
 
     def test_main_accepts_base(self):
         write(self.plugin / "skills/b/SKILL.md", skill_md("b", "Changed.\n"))
-        self.assertEqual(validate.main(["--root", str(self.root), "--base", "HEAD"]), 1)
+        self.assertEqual(quiet_main(["--root", str(self.root), "--base", "HEAD"]), 1)
 
 
 if __name__ == "__main__":
