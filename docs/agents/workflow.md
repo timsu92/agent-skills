@@ -7,7 +7,6 @@
 - **完整測試套件**：`python3 -m unittest discover -s tests && python3 scripts/validate.py`
 - **條件式**：無
 - **不算數的子專案**：無
-- **備註**：`tests/` 與 `scripts/validate.py` 之後才會建立,在它們出現之前這個指令會失敗,所以那段期間不把它當作通過的證據
 
 ## 分支
 
