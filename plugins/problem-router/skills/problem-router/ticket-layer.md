@@ -1,0 +1,108 @@
+# ticket 層：一張 ticket 一份 plan
+
+spec 層的 ticket 迴圈每取出一張 ticket，就照這裡走一遍。五步固定順序：worktree、`superpowers:writing-plans`、`superpowers:subagent-driven-development`、`problem-router:closing-a-plan`、`superpowers:finishing-a-development-branch`。
+
+**完成判準**：ticket 已關閉並讀回確認，這張的 commit 已在 integration branch 上，integration branch 的完整測試套件是綠的，worktree 已清掉。
+
+只有一張 ticket 時，前三步照做，之後接 [spec-layer.md](spec-layer.md)〈收尾〉，順序見 SKILL.md〈一張 ticket 時兩層疊成一層〉。
+
+## Worktree
+
+每張 ticket 一條 branch、一個 worktree。base 是這份 spec 的 integration branch，只有一張 ticket 時是長期主線。指令與命名見 `docs/agents/workflow.md`。
+
+`EnterWorktree` 裸呼叫會從 `origin/<default-branch>` 開分支。先指定 base 建好，再讓 harness 接手：
+
+```bash
+git worktree add <path> -b <ticket 分支> <base>
+```
+
+含 submodule 的 worktree 刪除要 `--force`。
+
+## `superpowers:writing-plans`
+
+照 skill 原文執行，包括它對程式碼步驟的規則：步驟寫簽章與 spec 釘死的值，本體只給簽章與測試決定不了的演算法。下面五處是這條 pipeline 的覆寫。
+
+### 1. header
+
+原文的 `**Spec:**` 照填，路徑後面加錨點，指到這張 ticket 實作的那幾段。一份 spec 涵蓋好幾張 ticket，SDD 的 controller 卻把 `**Spec:**` 指到的全文當成 binding，錨點把範圍縮到這一張。另外多兩個欄位：
+
+```markdown
+**Ticket:** #<issue 編號>
+**Base:** <integration branch>
+```
+
+`problem-router:closing-a-plan` 靠 `**Ticket:**` 回寫 tracker，`superpowers:finishing-a-development-branch` 的 Step 3 靠 `**Base:**` 判定 merge 回哪裡。
+
+plan 也逐字帶一份 ticket 的 acceptance criteria。實作 subagent 只讀從 plan 切出來的 task brief，不會去撈 issue，把驗收標準壓在網路與 auth 上太脆。ticket 與 plan 因此重複一段，那是刻意的：ticket 是追蹤面，plan 是執行面，兩邊漂移由 `problem-router:closing-a-plan` 抓。
+
+### 2. 測試步驟寫測試規格
+
+原文要求測試步驟附上測試名稱與斷言的程式碼。這裡改成寫規格，理由是寫 plan 的 agent 還沒看過實作，而實作者看得到真實程式碼，由它寫出的測試才抓得到 plan 沒想到的破綻。
+
+測試步驟改成四行，四行都要填滿：
+
+```markdown
+- [ ] **Step 1: Write the failing test**
+
+**行為**：<一句話，這條測試證明什麼能力存在>
+**測試位置**：<從 spec 的 Testing Decisions 抄過來>
+**期望值來源**：<獨立於受測程式碼的來源：手算的 literal、規範條號、已知良好的樣本>
+**必須抓到的破綻**：<三到五個具體的產品碼變異，每一個都該讓這條測試變紅>
+```
+
+四行分別擋掉一種廢測試：「行為」擋掉測 import，「測試位置」擋掉往內部細節鑽，「期望值來源」擋掉用同一支程式算出期望值的 tautological test，「必須抓到的破綻」是收尾的 mutation check 前移。
+
+測試位置不在 spec 的 Testing Decisions 上時，實作者回報 `NEEDS_CONTEXT`，由 controller 轉給人決定，決定後回填進 spec 的 Testing Decisions 再繼續。
+
+### 3. manual 的 task 只列主題與對照來源
+
+寫 plan 時要寫的行為還不存在，預寫的 manual 內文會描述一個想像中的版本。manual 的 task 改成列出：
+
+- **要寫的主題**：哪一頁、哪一節，新開還是改寫
+- **對照來源**：每個主題要對照哪段程式碼、哪條規範、哪份 spike 數據
+
+實作者看著 HEAD 寫，照 `docs/agents/manual.md` 與 [可讀性規則](../linting-a-manual/readability.md)。這個 task 排在它描述的程式碼 task 之後。
+
+### 4. 對外界的斷言附證據
+
+plan 裡關於外界的每一句話（規範怎麼規定、kernel 或函式庫怎麼表現、某個 offset 或常數是多少），包括 Global Constraints 裡用來撐決定的理由，都附上證據：規範條號、spike 路徑、實測輸出、程式碼位置。
+
+拿不出證據的標成**假設**，並在用到它的 task 裡加一個先驗證的步驟。驗證推翻假設時，照 `docs/agents/workflow.md` 處理被推翻的決定。
+
+### 5. 用 context pointer，不重述
+
+task 內文需要 spec、manual、ADR 或前一個 task 的內容時，寫出錨點或 commit，不把內容抄進來。SDD 的 task brief 是從 plan 原文切出來的，所以 plan 裡抄一份，就多一份會漂移的副本。
+
+例外是第 1 項的 acceptance criteria。所有 pointer 都指向 repo 裡的檔案或 commit，實作者離線也讀得到。
+
+## `superpowers:subagent-driven-development`
+
+照單全收，一處覆寫，三處值得留意。
+
+**implementer 一律用 sonnet。** 原文〈Model Selection〉依任務複雜度在三個等級之間挑，「需要設計判斷」的任務會用到最強的模型。這條 pipeline 的設計判斷在 spec 與 plan 就做完了，所以 implementer 一律派 sonnet，dispatch 時明寫。唯一的例外是原文的 fix round 4、5：那時 implementer 已經卡住，照原文升一級。reviewer 的模型照原文挑，最終的全 branch review 仍用最強的模型。
+
+**ledger 是跨 compaction 存活的東西。** 每個 task 完成、每一輪 fix、每一條裁決都寫進去，收尾要靠它回填。
+
+**task reviewer 對 plan 沒有豁免權。** 它的 calibration 明寫：就算是 plan 明文要求的東西，只要構成缺陷（空斷言的測試、整段重複的邏輯），照樣開單並標記 `plan-mandated`，交人裁決。plan 不替自己的產出打分數。
+
+**workspace 留到 `problem-router:closing-a-plan` 做完才刪。** SDD 原文在最終 review 乾淨後就刪掉 plan 的 workspace，連同 ledger。ticket 迴圈不一定有人讀它最後那則訊息裡的〈Rulings I made〉，`problem-router:closing-a-plan` 要從 ledger 把裁決收進 plan 與 ticket，才算有人看得到。
+
+## 測試的紀律
+
+實作者主要照 `superpowers:test-driven-development` 與它的 `writing-good-tests.md`：Iron Law（先有紅燈測試才寫產品碼）、Gate Function（寫測試前先講出哪個產品碼改動會讓它變紅，而且那是 bug 不是決策）、Mutation Check（收尾前心算變異，每個變異至少要有一條測試接住）。
+
+`mattpocock-skills:tdd` 提供三個反模式的名字，寫進 plan 的測試規格當檢查項：
+
+- **implementation-coupled**：mock 內部協作者、測私有方法、繞過介面從側面驗證。徵兆是重構就壞、但行為沒變
+- **tautological**：期望值用受測程式碼的邏輯算出來，所以恆真
+- **horizontal slicing**：先寫完所有測試再寫實作，測到的是想像中的形狀
+
+## `problem-router:closing-a-plan`
+
+SDD 的最終 review 乾淨之後呼叫它。它檢查這次執行有沒有讓上游失效，並回寫 tracker、關掉這張 ticket。
+
+## `superpowers:finishing-a-development-branch`
+
+base 是 `**Base:**` 寫的 integration branch。開始之前先把它最新的 tip merge 進這張的分支，並行時別張可能已經先 merge 了，有衝突就在這裡解。然後跑完整測試套件，spec 層才跑的測試這裡不跑。選項依 spec 層的授權直接選「Merge back to <base-branch> locally」，merge 後清掉這張的 worktree，回到 spec 層查下一個 frontier。
+
+merge tip 帶進來的別張改動讓 `problem-router:closing-a-plan` 的結論不成立時（例如兩張改了同一段 manual），回頭補做 `problem-router:closing-a-plan` 受影響的那幾項再 merge。
