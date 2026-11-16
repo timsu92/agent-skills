@@ -19,7 +19,11 @@ URL = "https://github.com/o/ext.git"
 class FakeGh:
     """Records every write; reads come from the dicts set up by each test."""
 
-    def __init__(self, heads=None, prs=None, compare_error=None, official=None, versions=None, skills=None):
+    def __init__(self, heads=None, prs=None, compare_error=None, official=None, versions=None, skills=None,
+                 status="ahead", foreign=False):
+        self.status = status
+        self.foreign = foreign
+        self.comments: list[tuple[int, str]] = []
         self.heads = heads or {}
         self.prs = prs or {}  # branch -> (number, target)
         self.compare_error = compare_error
@@ -36,7 +40,10 @@ class FakeGh:
     def compare(self, owner_repo, old, new):
         if self.compare_error:
             raise self.compare_error
+        if self.status != "ahead":
+            return {"status": self.status, "commits": [], "files": []}
         return {
+            "status": "ahead",
             "commits": [{"sha": NEW, "commit": {"message": "Add printing\n\nLong body"}},
                         {"sha": NEWER, "commit": {"message": "Fix bug"}}],
             "files": [{"filename": "SKILL.md"}, {"filename": "kit/print.mjs"}],
@@ -56,6 +63,12 @@ class FakeGh:
 
     def push_branch(self, branch, files, message):
         self.pushed.append((branch, files))
+
+    def branch_has_foreign_commits(self, branch):
+        return self.foreign
+
+    def comment_pr(self, number, body):
+        self.comments.append((number, body))
 
     def create_pr(self, branch, title, body):
         self.created.append((branch, title, body))
@@ -189,6 +202,24 @@ class ThirdPartyRunTests(RunTestCase):
         gh = FakeGh(heads={"ext": NEW}, compare_error=RuntimeError("No common ancestor"))
         self.assertEqual(self.run_main(gh), 1)
         self.assertEqual((gh.pushed, gh.created, gh.edited), ([], [], []))
+
+    def test_upstream_behind_pin_fails_run(self):
+        gh = FakeGh(heads={"ext": NEW}, status="behind")
+        self.assertEqual(self.run_main(gh), 1)
+        self.assertEqual((gh.pushed, gh.created, gh.edited), ([], [], []))
+
+    def test_upstream_diverged_fails_run(self):
+        gh = FakeGh(heads={"ext": NEW}, status="diverged")
+        self.assertEqual(self.run_main(gh), 1)
+        self.assertEqual((gh.pushed, gh.created, gh.edited), ([], [], []))
+
+    def test_manual_commits_on_pr_branch_are_not_overwritten(self):
+        gh = FakeGh(heads={"ext": NEWER}, prs={"third-party/ext": (7, NEW)}, foreign=True)
+        self.assertEqual(self.run_main(gh), 0)
+        self.assertEqual((gh.pushed, gh.created, gh.edited), ([], [], []))
+        self.assertEqual(len(gh.comments), 1)
+        self.assertEqual(gh.comments[0][0], 7)
+        self.assertIn(NEWER, gh.comments[0][1])
 
     def test_dry_run_writes_nothing(self):
         gh = FakeGh(heads={"ext": NEW})

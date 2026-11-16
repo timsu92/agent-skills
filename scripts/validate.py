@@ -312,6 +312,10 @@ def check_version_bumped(root: Path, base: str) -> list[str]:
     plugins = root / "plugins"
     if not plugins.is_dir():
         return errors
+    if _git(root, "rev-parse", "--verify", "--quiet", f"{base}^{{commit}}").returncode != 0:
+        # Fail closed: an unknown base (a typo, or a shallow CI checkout without
+        # the base branch) must not turn the check off silently.
+        return [f"--base {base}: not a commit in this repo (shallow clone or typo?)"]
     for plugin_dir in sorted(p for p in plugins.iterdir() if p.is_dir()):
         manifest = f"plugins/{plugin_dir.name}/.claude-plugin/plugin.json"
         old = _git(root, "show", f"{base}:{manifest}")

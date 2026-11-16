@@ -260,7 +260,16 @@ class VersionBumpTests(RepoTestCase):
     def test_version_not_bumped(self):
         write(self.plugin / "skills/b/SKILL.md", skill_md("b", "Changed.\n"))
         errs = validate.check_version_bumped(self.root, "HEAD")
-        self.assertTrue(any("p" in e for e in errs), errs)
+        self.assertTrue(any(e.startswith("plugins/p:") and "version is still 0.1.0" in e for e in errs), errs)
+
+    def test_untracked_new_file_needs_bump(self):
+        write(self.plugin / "skills/b/extra.md", "new\n")
+        self.assertTrue(validate.check_version_bumped(self.root, "HEAD"))
+
+    def test_unknown_base_ref_is_an_error(self):
+        write(self.plugin / "skills/b/SKILL.md", skill_md("b", "Changed.\n"))
+        errs = validate.check_version_bumped(self.root, "orgin/mian")
+        self.assertTrue(any("orgin/mian" in e for e in errs), errs)
 
     def test_version_bumped_passes(self):
         write(self.plugin / "skills/b/SKILL.md", skill_md("b", "Changed.\n"))

@@ -33,6 +33,7 @@ MARKETPLACES = (".claude-plugin/marketplace.json", ".agents/plugins/marketplace.
 TESTED = "tested-dependencies.json"
 OFFICIAL_REPO = "anthropics/claude-plugins-official"
 MARKER = re.compile(r"<!-- check-third-party target: (\S+) -->")
+BOT_EMAIL = "41898282+github-actions[bot]@users.noreply.github.com"
 GITHUB_URL = re.compile(r"^https://github\.com/([^/]+/[^/]+?)(?:\.git)?/?$")
 
 
@@ -189,6 +190,15 @@ class Gh:
             subprocess.run(["git", "worktree", "remove", "--force", str(worktree)], cwd=self.root,
                            capture_output=True)
 
+    def branch_has_foreign_commits(self, branch: str) -> bool:
+        """True when the PR branch has commits on top of HEAD not made by this workflow."""
+        _run("git", "fetch", "--quiet", "origin", branch, cwd=self.root)
+        authors = _run("git", "log", "--format=%ae", f"HEAD..origin/{branch}", cwd=self.root).split()
+        return any(author != BOT_EMAIL for author in authors)
+
+    def comment_pr(self, number: int, body: str) -> None:
+        _run("gh", "pr", "comment", str(number), "--body", body, cwd=self.root)
+
     def create_pr(self, branch: str, title: str, body: str) -> None:
         _run("gh", "pr", "create", "--head", branch, "--title", title, "--body", body, cwd=self.root)
 
@@ -221,6 +231,14 @@ def _propose(gh, args, branch: str, target: str, files: dict[str, str], title: s
     if existing and existing[1] == target:
         print(f"{branch}: PR #{existing[0]} already proposes {target}")
         return
+    if existing and gh.branch_has_foreign_commits(branch):
+        note = (f"Upstream moved on to `{target}`, but this branch has commits that were not made by "
+                "the weekly check, so it was left alone. Merge or close this PR, or move the commits "
+                "elsewhere, and the next run proposes the new target.")
+        print(f"{branch}: PR #{existing[0]} has manual commits; not updating it")
+        if not args.dry_run:
+            gh.comment_pr(existing[0], note)
+        return
     if args.verify:
         ok, log = verify(args.root, files)
         body += f"\n## Verification\n\n{'Passed' if ok else 'FAILED'}:\n\n```\n{log}\n```\n"
@@ -249,6 +267,11 @@ def check_third_party(gh, args) -> bool:
                 print(f"{tp.name}: up to date at {tp.sha[:7]}")
                 continue
             compare = gh.compare(tp.owner_repo, tp.sha, head)
+            if compare.get("status") != "ahead":
+                # behind: upstream went back; diverged: history was rewritten and
+                # the pinned commit may vanish. Either needs a human, not a PR.
+                raise RuntimeError(f"upstream {head[:7]} is {compare.get('status')} relative to the "
+                                   f"pinned {tp.sha[:7]}; check upstream history by hand")
             files = {path: replace_sha(text, tp.sha, head) for path, text in texts.items() if tp.sha in text}
         except Exception as exc:  # report every entry, fail the run at the end
             print(f"{tp.name}: ERROR {exc}", file=sys.stderr)
