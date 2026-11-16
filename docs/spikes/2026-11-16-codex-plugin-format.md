@@ -29,3 +29,12 @@ codex exec --skip-git-repo-check --dangerously-bypass-approvals-and-sandbox \
   "不要讀任何檔案或執行指令。照你 session 的 skill 清單原樣，列出全部名稱含 anatomy、alpha、beta、gamma 的 skill 完整名稱"
 # → beta:hello、gamma:g，沒有 anatomy
 ```
+
+## 真實 plugin 的結果
+
+`problem-router` 與 `doc-formats` 用上面的結論寫好 manifest 後，在同樣的環境裝進 Codex：
+
+- `codex plugin add` 兩個都成功，安裝在 `~/.codex/plugins/cache/timsu92-agent-skills/<plugin>/0.1.0/`
+- skill 清單有 7 個，全部帶 plugin 前綴：`doc-formats:checking-drawio-diagrams`、`doc-formats:generating-pdf-documents`、`doc-formats:writing-obsidian-markdown`、`problem-router:closing-a-plan`、`problem-router:linting-a-manual`、`problem-router:problem-router`、`problem-router:setup-problem-router`
+- 問 `$problem-router:linting-a-manual` 要執行哪個連結檢查腳本，Codex 回答 `/root/.codex/plugins/cache/timsu92-agent-skills/problem-router/0.1.0/skills/linting-a-manual/check-links.py`，用 `ls` 確認存在，並說明是把 `<skill-dir>` 換成 SKILL.md 所在的目錄。所以 SKILL.md 裡不寫絕對路徑的寫法在 Codex 上可行
+- `setup-problem-router` 在 Claude Code 設了 `disable-model-invocation`，Codex 的清單裡仍然看得到它

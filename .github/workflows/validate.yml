@@ -1,0 +1,42 @@
+name: validate
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # validate.py --base needs the base branch's history
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Unit tests
+        run: python3 -m unittest discover -s tests
+
+      - name: Structure
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
+        run: python3 scripts/validate.py ${BASE:+--base "$BASE"}
+
+      - name: Install Claude Code
+        run: |
+          curl -fsSL https://claude.ai/install.sh | bash -s 2.1.325
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: claude plugin validate
+        run: |
+          claude plugin validate .
+          for dir in plugins/*/; do claude plugin validate "$dir"; done
+
+      - name: Install test
+        run: bash scripts/install_test.sh "$GITHUB_WORKSPACE"
