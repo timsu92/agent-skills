@@ -1,0 +1,39 @@
+name: check-third-party
+
+on:
+  schedule:
+    - cron: "0 1 * * 1" # Mondays 09:00 Asia/Taipei
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Claude Code
+        run: |
+          curl -fsSL https://claude.ai/install.sh | bash -s 2.1.325
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Configure git
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      # PRs opened with GITHUB_TOKEN do not trigger validate.yml, so --verify
+      # runs validate.py and install_test.sh itself and reports in the PR body.
+      - name: Check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/check_third_party.py --verify
