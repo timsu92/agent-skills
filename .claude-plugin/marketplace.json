@@ -1,5 +1,5 @@
 {
-  "name": "agent-skills",
+  "name": "timsu92-agent-skills",
   "owner": {
     "name": "timsu92"
   },
@@ -19,6 +19,15 @@
       "name": "doc-formats",
       "source": "./plugins/doc-formats",
       "description": "Techniques for document formats: Obsidian-flavoured markdown, checking draw.io diagrams without seeing them, and generating PDFs programmatically."
+    },
+    {
+      "name": "anatomy",
+      "description": "Isometric illustrations of real-world machines and systems (third-party, wheresryan22/anatomy)",
+      "source": {
+        "source": "url",
+        "url": "https://github.com/wheresryan22/anatomy.git",
+        "sha": "1482e8469b0a9e0d8cc18ea2740a01423d29ae80"
+      }
     }
   ]
 }
