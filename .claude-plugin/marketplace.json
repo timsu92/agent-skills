@@ -14,6 +14,11 @@
       "name": "problem-router",
       "source": "./plugins/problem-router",
       "description": "Routes a task through spec, ticket and plan layers on top of superpowers and mattpocock-skills, with skills to set a repo up for it, close a plan and lint the manual."
+    },
+    {
+      "name": "doc-formats",
+      "source": "./plugins/doc-formats",
+      "description": "Techniques for document formats: Obsidian-flavoured markdown, checking draw.io diagrams without seeing them, and generating PDFs programmatically."
     }
   ]
 }

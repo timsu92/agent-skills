@@ -1,0 +1,21 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "doc-formats",
+  "version": "0.1.0",
+  "description": "Techniques for document formats: Obsidian-flavoured markdown, checking draw.io diagrams without seeing them, and generating PDFs programmatically.",
+  "author": {
+    "name": "timsu92"
+  },
+  "license": "MIT",
+  "skills": "./skills/",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Doc Formats",
+        "shortDescription": "Obsidian markdown, draw.io checks and PDF generation",
+        "developerName": "timsu92",
+        "category": "Productivity"
+      }
+    }
+  }
+}
