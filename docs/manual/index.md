@@ -9,7 +9,7 @@
 | Plugin | 用途 | 來源 |
 |---|---|---|
 | [`problem-router`](problem-router/index.md) | 把工作依規模分派到 spec、ticket、plan 各層的流程，建立在 superpowers 和 mattpocock-skills 之上 | 本 repo |
-| `doc-formats` | 文件格式的技巧，包含 Obsidian markdown、看不到圖時檢查 draw.io、程式產生 PDF | 本 repo <!-- TODO(#6): 補 plugin 頁 --> |
+| [`doc-formats`](doc-formats/index.md) | 文件格式的技巧，包含 Obsidian markdown、看不到圖時檢查 draw.io、程式產生 PDF | 本 repo |
 | [`anatomy`](anatomy/index.md) | 立體 SVG 示意圖 | 第三方，Codex 需要另外建 symlink |
 
 ## 安裝

@@ -31,4 +31,5 @@ findings 分三桶，不靜默改寫 manual。純機械的直接修，動到內�
 - [`problem-router`](problem-router.md) 在「manual 長大了一截」時把工作分給它
 - [`setup-problem-router`](setup-problem-router.md) 第 5 步問出的答案，就是它要用的未完成標記字串與連結檢查的旗標值
 - 和 [`closing-a-plan`](closing-a-plan.md) 不重疊，因為 `closing-a-plan` 只看一份 plan 動到的範圍
-- `check-links.py` 認的錨點是 Obsidian 的寫法 (標題原文)，跟 `doc-formats` 的 `writing-obsidian-markdown` 一致
+- `check-links.py` 認的錨點是 Obsidian 的寫法 (標題原文)，跟 `doc-formats` 的 [`writing-obsidian-markdown`](../doc-formats/writing-obsidian-markdown.md) 一致
+- `check-links.py` 缺 PyMuPDF 時的 `uv` 退路，跟 `writing-obsidian-markdown` 的 `pdf-rect.py` 是複製的兩份，見[它的升級注意](../doc-formats/writing-obsidian-markdown.md#升級注意)
