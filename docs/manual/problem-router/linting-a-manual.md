@@ -6,7 +6,7 @@
 
 ## 做什麼
 
-它先讀 repo 自己的 manual 規則 (通常是 `docs/agents/manual.md`)，判準以那份為準。接著逐頁做四組檢查：
+它先讀 repo 自己的 manual 規則 (通常是 `docs/README.md` 與 `docs/agents/manual.md`)，判準以那兩份為準，兩份都找不到時才用 skill 裡寫的通用預設。接著逐頁做四組檢查：
 
 - **擺放**：頁面過長、孤兒頁、缺代表資料夾的頁、同一個定義寫在兩頁、內容放錯層級
 - **內容**：frontmatter、宣稱有沒有來源、骨架合不合、殘留的未完成標記、該有頁卻沒有
@@ -15,7 +15,7 @@
 
 連結的部分交給 `check-links.py` 算，不用眼睛掃。它檢查斷連結、孤兒頁和反向連結，旗標的值來自 repo 的 manual 規則。
 
-findings 分三桶，不靜默改寫 manual：純機械的直接修，動到內容或結構的列出兩邊理由給人選，要補內容的開成 ticket。報告最後寫出掃了幾頁、三桶各幾筆。
+findings 分三桶，不靜默改寫 manual。純機械的直接修，動到內容或結構的列出兩邊理由給人選，要補內容的開成 ticket。報告最後寫出掃了幾頁、三桶各幾筆。
 
 ## 依賴
 
@@ -29,6 +29,6 @@ findings 分三桶，不靜默改寫 manual：純機械的直接修，動到內�
 ## 與其他 skill、plugin 的關係
 
 - [`problem-router`](problem-router.md) 在「manual 長大了一截」時把工作分給它
-- [`setup-problem-router`](setup-problem-router.md) 第 5 步問出的答案，就是它連結檢查的旗標值
-- 和 [`closing-a-plan`](closing-a-plan.md) 不重疊：`closing-a-plan` 只看一份 plan 動到的範圍
+- [`setup-problem-router`](setup-problem-router.md) 第 5 步問出的答案，就是它要用的未完成標記字串與連結檢查的旗標值
+- 和 [`closing-a-plan`](closing-a-plan.md) 不重疊，因為 `closing-a-plan` 只看一份 plan 動到的範圍
 - `check-links.py` 認的錨點是 Obsidian 的寫法 (標題原文)，跟 `doc-formats` 的 `writing-obsidian-markdown` 一致

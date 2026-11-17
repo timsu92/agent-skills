@@ -14,7 +14,7 @@
 
 `mattpocock-skills` 的 wayfinder、grill-with-docs、to-spec、to-tickets、implement 只有人能觸發，所以分流落在它們時，這支 skill 會說出要打哪一支的全名，然後等人執行。
 
-它也定了 manual 的寫法原則：由上往下的說明書、每一層只寫這一層決定的事、從第一段起就照 `linting-a-manual` 的可讀性規則寫。
+它也定了 manual 的寫法原則，也就是由上往下的說明書、每一層只寫這一層決定的事、從第一段起就照 `linting-a-manual` 的可讀性規則寫。元件頁預設用 Introduction、Problem、Related work、Method 四段，而 repo 的 `docs/agents/manual.md` 可以換掉這個骨架，例如這個 repo 就改用 plugin 頁與 skill 頁各自的骨架。
 
 ## 依賴
 
@@ -38,5 +38,5 @@
 
 ## 與其他 skill、plugin 的關係
 
-- [`closing-a-plan`](closing-a-plan.md) 和 [`linting-a-manual`](linting-a-manual.md) 是它在特定階段叫的：前者排在 ticket 層 plan 做完之後，後者是分岔的其中一條路
+- [`closing-a-plan`](closing-a-plan.md) 和 [`linting-a-manual`](linting-a-manual.md) 是它在特定階段叫的，前者排在 ticket 層 plan 做完之後，後者是分岔的其中一條路
 - [`setup-problem-router`](setup-problem-router.md) 準備它需要的設定檔與標籤，它發現缺東西時會叫人去跑
