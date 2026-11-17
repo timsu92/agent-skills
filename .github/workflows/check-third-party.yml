@@ -13,17 +13,17 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: "3.15"
 
       - name: Install Claude Code
         run: |
-          curl -fsSL https://claude.ai/install.sh | bash -s 2.1.325
+          curl -fsSL https://claude.ai/install.sh | bash -s 2.1.326
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - name: Configure git
