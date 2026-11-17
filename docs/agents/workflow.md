@@ -47,6 +47,11 @@ spec、plan、spike 合併進主線後就凍結，不再改寫，有變動就開
 
 先讀 README 的「開發」一節，那裡記著這些規則：每項資訊只記在一個檔案、Codex 共用 Claude Code 格式的檔案、第三方項目寫 `ref` 或 `sha` 其中一個、新增第三方項目用 `--track`、改了 plugin 要調版本。`validate.py` 會擋下違反的情況，但先讀可以少繞一圈
 
+## 排查 CI
+
+- **跟改動無關的紅燈**：CI 裝最新版的 Claude Code 和 Codex，不釘版本，所以先比對 log 印出的版本跟上次綠燈時差在哪
+- **每週檢查**：`check-third-party` 只在 `main` 上執行，本機用 `python3 scripts/check_third_party.py --dry-run` 試跑，不會開 PR
+
 ## 唯讀目錄
 
 目前沒有。之後如果放入從其他來源複製的 skill (vendored) 或規範原文,再補在這裡
