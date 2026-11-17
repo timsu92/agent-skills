@@ -2,6 +2,10 @@
 
 已經設定過的 repo 在 problem-router 更新之後要配合做的事，不論原本照哪一版設定，都見 [upgrade-problem-router 的遷移項目](plugins/problem-router/skills/upgrade-problem-router/migrations.md)。
 
+## 2026-11-17 (第十次)
+
+- **doc-formats 0.1.3**：`checking-drawio-diagrams` 的 `check-drawio-overlap.py` 缺字型或 Pillow 時不再不出聲地改用每個字固定寬度的估計，因為那種估計會少算英文字串的寬度而漏報重疊。找不到 DejaVu Sans 或 Droid Sans Fallback 時停下來 (結束碼 3)，依發行版印出 `apt` 或 `apk` 的安裝指令，字型的位置也認得 Alpine 的。缺 Pillow 時跟 `pdf-rect.py` 一樣自己用 `uv run --no-project --with 'pillow>=8.0'` 重新執行 (#6)
+
 ## 2026-11-17 (第九次)
 
 - **problem-router 0.3.3**：`check-links.py` 用 uv 重新執行時要求 `pymupdf>=1.24.3`。原本只寫 `pymupdf`，執行它的 Python 已經裝了只有 `fitz` 這個名字的舊版時，uv 把舊版當成符合需求而不下載新版，結果還是 import 不到。已經設定過的 repo 不用改什麼。這個 repo 的版本記錄更新到 0.3.3 (#18)

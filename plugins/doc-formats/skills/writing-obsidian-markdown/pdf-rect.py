@@ -68,9 +68,10 @@ def find(doc, anchor, n_lines, only_page, xmin, xmax, pad=1):
     return None, None, None
 
 
-# The uv fallback below has a twin in problem-router's linting-a-manual/check-links.py:
-# the two plugins are installed separately, so a fix to one belongs in the
-# other too.
+# The uv fallback below has twins in this plugin's checking-drawio-diagrams/
+# check-drawio-overlap.py (for Pillow) and in problem-router's
+# linting-a-manual/check-links.py: the plugins are installed separately, so a
+# fix to one belongs in the others too.
 def uv_run_with_pymupdf(uv):
     """The uv command that runs Python with PyMuPDF available.
 

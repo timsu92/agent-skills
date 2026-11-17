@@ -5,7 +5,9 @@ drawio MCP 沒有輸出圖片的工具，本機也沒有 drawio CLI，所以「�
 做不到。這支腳本改成算的：把每個標籤的外框估出來，兩兩比對。
 
 量的方式：
-- 寬度用真實字型度量（PIL ＋ DejaVu Sans／Droid Sans Fallback），不是 em 估計
+- 寬度用真實字型度量（Pillow ＋ DejaVu Sans／Droid Sans Fallback），不是 em 估計。
+  缺字型時直接停下並給安裝指令，因為 em 估計會少算英文寬度而漏報重疊；
+  缺 Pillow 時改用 uv 帶上 Pillow 重跑
 - 行高用 mxGraph 的 1.2 加一點餘裕
 - 邊的標籤預設置中於邊的中點；verticalAlign=bottom 代表標籤底緣貼著線
 
@@ -15,50 +17,62 @@ drawio MCP 沒有輸出圖片的工具，本機也沒有 drawio CLI，所以「�
 用法：
     python3 check-drawio-overlap.py <file.drawio> [...]
 
-回傳碼 1 代表有重疊或字級太小。
+回傳碼 1 代表有重疊或字級太小，3 代表缺字型或 Pillow，什麼都沒檢查。
 """
 from __future__ import annotations
 
+import os
 import re
+import shutil
+import subprocess
 import sys
 import unicodedata
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+# 由 main() 綁定；import 不到時 main() 會改用 uv 重跑這支腳本。
+ImageFont: Any = None
 
 # mxGraph 的 mxConstants.LINE_HEIGHT 是 1.2，留一點餘裕
 LINE_HEIGHT = 1.25
 # 縮放到 wiki 頁寬時，小於這個字級就讀不清楚
 MIN_FONT_SIZE = 15
-# 沒有字型可用時的退路：全形 1.0 em、其餘 0.55 em
-FULLWIDTH = 1.0
-HALFWIDTH = 0.55
-
 # 用真實字型度量，而不是 em 估計。drawio 預設字型是 Helvetica，瀏覽器解析成
 # 系統 sans；DejaVu Sans 的字身略寬，估出來偏保守（寧可多報）。CJK 走 Droid
-# Sans Fallback，那是真正的全形度量。
-_LATIN = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
-_CJK = "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf"
+# Sans Fallback，那是真正的全形度量。依序是 Debian/Ubuntu 與 Alpine 的位置。
+LATIN_FONTS = ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+               "/usr/share/fonts/dejavu/DejaVuSans.ttf")
+CJK_FONTS = ("/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf",
+             "/usr/share/fonts/droid-nonlatin/DroidSansFallbackFull.ttf")
+OS_RELEASE = "/etc/os-release"
+INSTALL_FONTS = {
+    "debian": "sudo apt install fonts-dejavu-core fonts-droid-fallback",
+    "alpine": "sudo apk add font-dejavu font-droid-nonlatin",
+}
+
+# 在 uv 底下重跑時設定，重跑後還是缺 Pillow 就停下，不會無限重跑。
+RERUN_ENV = "CHECK_DRAWIO_RERUN_WITH_PILLOW"
+
+# 缺字型或 Pillow 時的回傳碼。1 是有重疊或字級太小，兩者不會混淆。
+EXIT_MISSING_DEPS = 3
+# main() 找到字型之後才填上。
+_LATIN = _CJK = ""
 _font_cache: dict[tuple[str, int], object] = {}
 
 
 def _font(path: str, size: int):
     key = (path, size)
     if key not in _font_cache:
-        from PIL import ImageFont
         _font_cache[key] = ImageFont.truetype(path, size)
     return _font_cache[key]
 
 
-def _measured_width(line: str, font_size: float) -> float | None:
-    """用字型度量算一行的寬度；缺 PIL 或缺字型時回 None。"""
-    import os
-    if not (os.path.exists(_LATIN) and os.path.exists(_CJK)):
-        return None
-    try:
-        size = max(1, int(round(font_size)))
-        latin, cjk = _font(_LATIN, size), _font(_CJK, size)
-    except Exception:
-        return None
+def _measured_width(line: str, font_size: float) -> float:
+    """用字型度量算一行的寬度。"""
+    size = max(1, int(round(font_size)))
+    latin, cjk = _font(_LATIN, size), _font(_CJK, size)
     total = 0.0
     run, run_cjk = "", None
     for ch in line:
@@ -101,12 +115,7 @@ def text_extent(value: str, font_size: float) -> tuple[float, float]:
         return 0.0, 0.0
     widest = 0.0
     for line in lines:
-        measured = _measured_width(line, font_size)
-        if measured is None:
-            measured = font_size * sum(
-                FULLWIDTH if unicodedata.east_asian_width(ch) in ("W", "F") else HALFWIDTH
-                for ch in line)
-        widest = max(widest, measured)
+        widest = max(widest, _measured_width(line, font_size))
     return widest, len(lines) * font_size * LINE_HEIGHT
 
 
@@ -221,6 +230,102 @@ def check(path: str) -> int:
     return problems
 
 
+def find_font(paths: tuple[str, ...]) -> str | None:
+    return next((p for p in paths if os.path.exists(p)), None)
+
+
+def distro_family() -> str | None:
+    """`debian` 或 `alpine`（INSTALL_FONTS 的 key），認不出來時回 None。"""
+    try:
+        with open(OS_RELEASE, encoding="utf-8") as f:
+            fields = dict(line.rstrip("\n").split("=", 1) for line in f if "=" in line)
+    except OSError:
+        return None
+    ids = " ".join(fields.get(k, "") for k in ("ID", "ID_LIKE")).replace('"', "").split()
+    return next((family for family in INSTALL_FONTS if family in ids
+                 or (family == "debian" and "ubuntu" in ids)), None)
+
+
+def missing_fonts_message() -> str:
+    command = INSTALL_FONTS.get(distro_family() or "")
+    how = (f"Ask the user to install them:\n  {command}" if command else
+           "Ask the user to install DejaVu Sans and Droid Sans Fallback, and to say\n"
+           f"where they are: this script looks in {', '.join(LATIN_FONTS + CJK_FONTS)}.")
+    return f"""\
+error: the overlap check measures labels with DejaVu Sans and Droid Sans
+Fallback, and at least one of them is not installed. Without them the widths
+would be guesses that miss overlaps, so nothing was checked.
+{how}
+Then run this again."""
+
+
+# The uv fallback below has twins in this plugin's writing-obsidian-markdown/pdf-rect.py
+# and in problem-router's linting-a-manual/check-links.py: the plugins are
+# installed separately, so a fix to one belongs in the others too.
+def uv_run_with_pillow(uv: str) -> list[str]:
+    """The uv command that runs Python with Pillow available.
+
+    Pillow lands in uv's cache, not in the calling repo: --no-project keeps uv
+    from creating a .venv or uv.lock there, and --python keeps the interpreter
+    this script was started with, whatever a .python-version file says.
+
+    The floor matters because uv counts a Pillow already installed for that
+    interpreter as meeting a bare `pillow`, and releases before 8.0 have no
+    FreeTypeFont.getlength.
+    """
+    return [uv, "run", "-q", "--no-project", "--python", sys.executable,
+            "--with", "pillow>=8.0"]
+
+
+PILLOW_PROBE = "from PIL import ImageFont; ImageFont.FreeTypeFont.getlength"
+
+
+def rerun_with_pillow(argv: list[str]) -> str:
+    """Replace this process with the same command under uv, with Pillow.
+
+    Returns only when that is impossible, with the reason. uv is tried first
+    on a bare import, because when uv cannot fetch Pillow (offline, say) it
+    fails before running the script, with its own exit code.
+    """
+    if os.environ.get(RERUN_ENV):
+        return "it is still missing after rerunning under uv"
+    uv = shutil.which("uv")
+    if uv is None:
+        return "uv, which would fetch it, is not on PATH"
+    run = uv_run_with_pillow(uv)
+    probe = subprocess.run(run + ["python", "-c", PILLOW_PROBE],
+                           capture_output=True, text=True)
+    if probe.returncode != 0:
+        lines = probe.stderr.strip().rstrip(".").splitlines()
+        return "uv could not provide it:\n" + "\n".join("  " + l if l.strip() else "" for l in lines)
+    os.environ[RERUN_ENV] = "1"
+    os.execv(uv, run + ["python", str(Path(__file__).resolve()), *argv])
+
+
+def missing_pillow_message(why: str) -> str:
+    return f"""\
+error: Pillow 8.0 or later is needed to measure the labels, and {why}.
+Ask the user how to get Pillow: install uv, let uv reach the network, or
+install Pillow for {sys.executable}. Then run this again."""
+
+
+def main(argv: list[str] | None = None) -> int:
+    global _LATIN, _CJK, ImageFont
+    argv = sys.argv[1:] if argv is None else argv
+    latin, cjk = find_font(LATIN_FONTS), find_font(CJK_FONTS)
+    if latin is None or cjk is None:
+        print(missing_fonts_message(), file=sys.stderr)
+        return EXIT_MISSING_DEPS
+    _LATIN, _CJK = latin, cjk
+    try:
+        from PIL import ImageFont
+        ImageFont.FreeTypeFont.getlength
+    except (ImportError, AttributeError):
+        print(missing_pillow_message(rerun_with_pillow(argv)), file=sys.stderr)
+        return EXIT_MISSING_DEPS
+    total = sum(check(p) for p in argv)
+    return 1 if total else 0
+
+
 if __name__ == "__main__":
-    total = sum(check(p) for p in sys.argv[1:])
-    sys.exit(1 if total else 0)
+    sys.exit(main())

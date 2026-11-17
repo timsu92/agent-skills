@@ -23,6 +23,8 @@ python3 <skill-dir>/check-drawio-overlap.py <file.drawio> [...]
 
 同一支腳本也檢查字級，輸出裡的 `SMALL FONT` 就是字級問題。
 
+**腳本缺東西時不會拿估計將就。** 找不到 DejaVu Sans 或 Droid Sans Fallback 時，它以回傳碼 3 停下，什麼都沒檢查，並印出這台機器要跑的安裝指令（Debian／Ubuntu 用 `apt`，Alpine 用 `apk`）。裝字型要 root，所以把指令轉給人類，等他裝好再重跑。缺 Pillow 時，腳本會自己用 `uv run --no-project --with 'pillow>=8.0'` 在同一個 Python 上重跑，Pillow 只進 uv 的快取。只有找不到 uv 或 uv 拿不到 Pillow 時才同樣以 3 停下，這時照訊息問人類怎麼取得 Pillow。
+
 ## 字級預設 18，至少 15
 
 **每個有文字的元素都明寫 `fontSize=18`**，包括邊上的標籤、圖例、註腳。框塞不下時先放大框，真的放不下才往下調，最低 15。圖嵌進筆記時會縮到頁寬，15 以下縮完就讀不清楚。沒寫 `fontSize` 的元素會套用 drawio 預設的 12，所以一定要明寫。值裡的 inline `font-size:…px` 也一樣。
