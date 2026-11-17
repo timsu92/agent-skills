@@ -2,7 +2,7 @@
 
 ## 用途
 
-三種文件格式的寫法技巧，也就是 Obsidian 的 markdown、draw.io 的示意圖與用程式產生的 PDF。這三種格式有同一個難處，也就是 agent 寫的是原始碼 (markdown 文字、XML、HTML 與 CSS)，看不到渲染後的樣子，而很多錯誤在原始碼裡完全合法，只有渲染出來才看得到。所以每支 skill 都列出哪些地方不能憑原始碼判斷，能用算的就附腳本去算。
+三種文件格式的寫法技巧：Obsidian 的 markdown、draw.io 的示意圖、用程式產生的 PDF。這三種格式有同一個難處，也就是 agent 寫的是原始碼 (markdown 文字、XML、HTML 與 CSS)，看不到渲染後的樣子，而很多錯誤在原始碼裡完全合法，只有渲染出來才看得到。所以每支 skill 都列出哪些地方不能憑原始碼判斷，能用算的就附腳本去算。
 
 ## 包含的 skill
 
@@ -20,7 +20,7 @@
 
 - 改了任何一支 skill 或腳本都要調高 `plugins/doc-formats/.claude-plugin/plugin.json` 的 `version`，規則見 [README 的開發](../../../README.md#開發)
 - 這個 plugin 沒有依賴其他 plugin，所以[每週檢查](../index.md#發佈與驗證)不會為它開升級 PR。它要注意的是 Obsidian 與它的外掛、draw.io、各種產 PDF 工具改了行為，這些沒有自動檢查，細節見各 skill 頁的升級注意
-- 缺套件時改用 `uv` 重跑的那段程式有三份，`writing-obsidian-markdown` 的 `pdf-rect.py` 用它帶上 PyMuPDF，`checking-drawio-diagrams` 的 `check-drawio-overlap.py` 用它帶上 Pillow，`problem-router` 的 `check-links.py` 也用它帶上 PyMuPDF。每支 skill 安裝後是各自獨立的目錄，兩個 plugin 也各自安裝，所以沒辦法共用一個檔案。改其中一份就要改另外兩份。`pdf-rect.py` 與 `check-drawio-overlap.py` 程式碼上方的註解列出另外兩份，`check-links.py` 的註解只指向 `pdf-rect.py`
+- 缺套件時改用 `uv` 重跑的那段程式有三份，`writing-obsidian-markdown` 的 `pdf-rect.py` 用它帶上 PyMuPDF，`checking-drawio-diagrams` 的 `check-drawio-overlap.py` 用它帶上 Pillow，`problem-router` 的 `check-links.py` 也用它帶上 PyMuPDF。每支 skill 安裝後是各自獨立的目錄，兩個 plugin 也各自安裝，所以沒辦法共用一個檔案。改其中一份就要改另外兩份，每一份程式碼上方的註解都列出另外兩份
 
 ## 與其他 plugin 的關係
 
