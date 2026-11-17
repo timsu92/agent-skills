@@ -27,14 +27,16 @@ drawio MCP 沒有輸出圖片的工具，多數環境也沒有 drawio CLI，而�
 ## 依賴
 
 - **Python 3**：跑兩支腳本。`render-drawio.py` 只用標準函式庫
-- **Pillow 與兩個字型**：重疊檢查用 Pillow 讀 `/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf` 與 `/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf` 量字寬。缺任何一項時，腳本會改用每個字固定寬度的估計，而且不會提示。這種估計對純英文字串會少算寬度，也就是會漏報重疊，所以在其他系統上跑之前要先確認這三樣都在
+- **兩個字型**：重疊檢查用 DejaVu Sans 與 Droid Sans Fallback 量字寬，依序在 Debian/Ubuntu 與 Alpine 的安裝位置找。找不到時腳本以 exit code 3 停下，什麼都沒檢查，並依 `/etc/os-release` 印出安裝指令 (Debian/Ubuntu 是 `sudo apt install fonts-dejavu-core fonts-droid-fallback`，Alpine 是 `sudo apk add font-dejavu font-droid-nonlatin`)。它不改用每個字固定寬度的估計，因為那種估計會少算英文字串的寬度而漏報重疊。裝字型要 root，所以由 agent 轉給使用者去裝
+- **Pillow**：用來讀字型檔。這個 Python 沒裝 Pillow，或裝的版本舊到沒有量字寬的 `getlength` 時，腳本會自己用 `uv` 帶上新版重跑，Pillow 只進 uv 的快取。所以沒有可用的 Pillow 時才需要 `uv`，第一次下載時還需要網路。沒有 `uv`、`uv` 抓不到，或重跑之後仍然 import 不到時，同樣以 exit code 3 停下
 - **drawio-editor 外掛與 Playwright MCP**：只有渲染預覽需要。vault 沒裝外掛時，可以用 `--viewer` 指到別處的同一支 `viewer-static.min.js`。Playwright MCP 連不上瀏覽器時，腳本產生的 `index.html` 也可以直接用瀏覽器開
 
 ## 升級注意
 
 - `render-drawio.py` 寫死了 viewer 在外掛裡的位置 (`.obsidian/plugins/drawio-editor/webapp/js/viewer-static.min.js`)。drawio-editor 改了檔案配置時，腳本會誤報成沒裝外掛
 - 最低字級同時寫在 `check-drawio-overlap.py` 的 `MIN_FONT_SIZE` 與 SKILL.md 裡，改一邊要改另一邊
-- 兩支腳本都沒有單元測試，改了之後要拿實際的 `.drawio` 檔跑一次
+- `check-drawio-overlap.py` 缺 Pillow 時的 `uv` 退路有別的副本，改它時見 [doc-formats 的升級注意](index.md#升級注意)。缺字型、缺 Pillow 與判斷重疊的行為由 `tests/test_check_drawio_overlap.py` 檢查，但測試用的是假字型，量出來的寬度跟 draw.io 實際渲染差多少沒有測試
+- `render-drawio.py` 沒有單元測試，改了之後要拿實際的 `.drawio` 檔跑一次
 
 ## 與其他 skill、plugin 的關係
 

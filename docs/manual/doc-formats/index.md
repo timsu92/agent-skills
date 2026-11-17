@@ -20,12 +20,13 @@
 
 - 改了任何一支 skill 或腳本都要調高 `plugins/doc-formats/.claude-plugin/plugin.json` 的 `version`，規則見 [README 的開發](../../../README.md#開發)
 - 這個 plugin 沒有依賴其他 plugin，所以[每週檢查](../index.md#發佈與驗證)不會為它開升級 PR。它要注意的是 Obsidian 與它的外掛、draw.io、各種產 PDF 工具改了行為，這些沒有自動檢查，細節見各 skill 頁的升級注意
+- 缺套件時改用 `uv` 重跑的那段程式有三份，`writing-obsidian-markdown` 的 `pdf-rect.py` 用它帶上 PyMuPDF，`checking-drawio-diagrams` 的 `check-drawio-overlap.py` 用它帶上 Pillow，`problem-router` 的 `check-links.py` 也用它帶上 PyMuPDF。每支 skill 安裝後是各自獨立的目錄，兩個 plugin 也各自安裝，所以沒辦法共用一個檔案。改其中一份就要改另外兩份，從任何一份程式碼上方的註解都找得到其他副本
 
 ## 與其他 plugin 的關係
 
-和 `problem-router` 互不引用，但有兩處要保持一致，細節見 [`writing-obsidian-markdown` 的關係一節](writing-obsidian-markdown.md#與其他%20skill、plugin%20的關係)：
+和 `problem-router` 互不引用，但有兩處要保持一致：
 
-- **錨點的寫法**：`problem-router` 的 `check-links.py` 認的標題錨點，跟 `writing-obsidian-markdown` 教的一樣是標題原文
-- **PyMuPDF 的退路**：`writing-obsidian-markdown` 的 `pdf-rect.py` 和 `check-links.py` 缺 PyMuPDF 時都用同一段程式改用 `uv` 重跑，兩份是複製的
+- **錨點的寫法**：`problem-router` 的 `check-links.py` 認的標題錨點，跟 `writing-obsidian-markdown` 教的一樣是標題原文，見 [`writing-obsidian-markdown` 的關係一節](writing-obsidian-markdown.md#與其他%20skill、plugin%20的關係)
+- **uv 退路**：`check-links.py` 缺 PyMuPDF 時改用 `uv` 重跑的程式，跟這個 plugin 的兩支腳本是複製的，見[升級注意](#升級注意)
 
 和 `anatomy` 互不引用，兩者都畫示意圖但觸發條件不重疊，見 [anatomy 的關係一節](../anatomy/index.md#與其他%20skill、plugin%20的關係)。

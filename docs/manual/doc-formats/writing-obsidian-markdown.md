@@ -23,11 +23,11 @@
 
 ## 升級注意
 
-- `pdf-rect.py` 缺 PyMuPDF 時的 `uv` 退路，跟 `problem-router` 的 `check-links.py` 是同一段程式的兩份副本，因為兩個 plugin 各自安裝，不能共用檔案。改其中一份就要改另一份，兩邊的程式碼上方都有註解指向對方。退路的行為由 `tests/test_pdf_rect.py` 檢查，而 rect 的計算與 `fmt-tables.py` 沒有單元測試，改了之後要拿實際的 PDF 與表格跑一次
+- `pdf-rect.py` 缺 PyMuPDF 時的 `uv` 退路有別的副本，改它時見 [doc-formats 的升級注意](index.md#升級注意)。退路的行為由 `tests/test_pdf_rect.py` 檢查，而 rect 的計算與 `fmt-tables.py` 沒有單元測試，改了之後要拿實際的 PDF 與表格跑一次
 - 表格的固定格式是對照 Obsidian 實際寫出的表格驗證的，不是照文件推的。Obsidian 改了表格編輯器的排法時，要拿它新寫出的表格重新對照 `fmt-tables.py`
 - `pdf-rect.py` 算的是 PDF++ 目前的 `rect` 格式，也就是原點在左下的 PDF 座標。PDF++ 改了連結格式時，要拿新版實際框一次來驗證
 
 ## 與其他 skill、plugin 的關係
 
 - 在裝了 drawio-editor 的 vault 裡畫示意圖時，驗證交給 [`checking-drawio-diagrams`](checking-drawio-diagrams.md)
-- `problem-router` 的 [`linting-a-manual`](../problem-router/linting-a-manual.md) 附的 `check-links.py` 認的標題錨點跟這支教的一樣是標題原文，也會用 PyMuPDF 檢查 `#page=` 有沒有超出 PDF 的頁數。兩支腳本缺 PyMuPDF 時的退路是複製的，見上面的升級注意
+- `problem-router` 的 [`linting-a-manual`](../problem-router/linting-a-manual.md) 附的 `check-links.py` 認的標題錨點跟這支教的一樣是標題原文，也會用 PyMuPDF 檢查 `#page=` 有沒有超出 PDF 的頁數。兩支腳本缺 PyMuPDF 時的退路是複製的，見 [doc-formats 的升級注意](index.md#升級注意)
