@@ -20,7 +20,7 @@ findings 分三桶，不靜默改寫 manual。純機械的直接修，動到內�
 ## 依賴
 
 - **Python 3**：跑 `check-links.py`，只用標準函式庫
-- **PyMuPDF**：manual 有 `#page=` 連結時才需要，用來檢查頁碼有沒有超出 PDF 的頁數。沒裝，或裝的版本舊到只能用 `fitz` 這個名字 import 時，腳本會自己用 `uv` 帶上新版，PyMuPDF 只進 uv 的快取，不會變成 repo 的依賴。所以實際需要的是 `uv`，以及第一次下載 PyMuPDF 時的網路
+- **PyMuPDF**：manual 有 `#page=` 連結時才需要，用來檢查頁碼有沒有超出 PDF 的頁數。沒裝，或裝的版本舊到只能用 `fitz` 這個名字 import 時，腳本會自己用 `uv` 帶上新版，PyMuPDF 只進 uv 的快取，不會變成 repo 的依賴。所以沒有可用的 PyMuPDF 時才需要 `uv`，第一次下載時還需要網路
 
 ## 升級注意
 
@@ -31,4 +31,5 @@ findings 分三桶，不靜默改寫 manual。純機械的直接修，動到內�
 - [`problem-router`](problem-router.md) 在「manual 長大了一截」時把工作分給它
 - [`setup-problem-router`](setup-problem-router.md) 第 5 步問出的答案，就是它要用的未完成標記字串與連結檢查的旗標值
 - 和 [`closing-a-plan`](closing-a-plan.md) 不重疊，因為 `closing-a-plan` 只看一份 plan 動到的範圍
-- `check-links.py` 認的錨點是 Obsidian 的寫法 (標題原文)，跟 `doc-formats` 的 `writing-obsidian-markdown` 一致
+- `check-links.py` 認的錨點是 Obsidian 的寫法 (標題原文)，跟 `doc-formats` 的 [`writing-obsidian-markdown`](../doc-formats/writing-obsidian-markdown.md) 一致
+- `check-links.py` 缺 PyMuPDF 時的 `uv` 退路，跟 `doc-formats` 的兩支腳本是複製的，見 [doc-formats 的升級注意](../doc-formats/index.md#升級注意)

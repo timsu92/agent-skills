@@ -22,4 +22,4 @@ Claude Code 會自己跟上 marketplace 換的新版本，Codex 不會，所以�
 
 ## 與其他 skill、plugin 的關係
 
-和其他 plugin 互不引用。`doc-formats` 的 `checking-drawio-diagrams` 也處理示意圖，但對象是 draw.io 檔，兩者的觸發條件不重疊。
+和其他 plugin 互不引用。`doc-formats` 的 [`checking-drawio-diagrams`](../doc-formats/checking-drawio-diagrams.md) 也處理示意圖，但對象是 draw.io 檔，兩者的觸發條件不重疊。

@@ -178,9 +178,9 @@ EXIT_MISSING_PYMUPDF = 3
 RERUN_ENV = "CHECK_LINKS_RERUN_WITH_PYMUPDF"
 
 
-# The uv fallback below has a twin in doc-formats' writing-obsidian-markdown/pdf-rect.py:
-# the two plugins are installed separately, so a fix to one belongs in the
-# other too.
+# The uv fallback below has twins in doc-formats' writing-obsidian-markdown/pdf-rect.py
+# and checking-drawio-diagrams/check-drawio-overlap.py (for Pillow): the plugins
+# are installed separately, so a fix to one belongs in the others too.
 def uv_run_with_pymupdf(uv):
     """`uv run` with PyMuPDF on the interpreter running this script.
 

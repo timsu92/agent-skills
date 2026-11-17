@@ -17,11 +17,13 @@ drawio MCP 沒有輸出圖片的工具，多數環境也沒裝 drawio CLI。標�
 python3 <skill-dir>/check-drawio-overlap.py <file.drawio> [...]
 ```
 
-把每個標籤的外框算出來兩兩比對，回傳碼 1 代表有重疊或字級太小（見下一節）。寬度用真實字型度量（PIL ＋ DejaVu Sans／Droid Sans Fallback），不是 em 估計——em 估計對 CJK 只差 2%，但純英文字串會少算 16%，而少算正是會漏報的方向。
+把每個標籤的外框算出來兩兩比對，回傳碼 1 代表有重疊或字級太小（見下一節）。寬度用真實字型度量（Pillow ＋ DejaVu Sans／Droid Sans Fallback），不是 em 估計——em 估計對 CJK 只差 2%，但純英文字串會少算 16%，而少算正是會漏報的方向。
 
 **這仍是估計，不是像素級精確**，而且是刻意往「寧可多報」的方向偏：量測用的 DejaVu Sans 字身比 drawio 實際渲染的字型略寬，重疊面積小於兩者較小外框的 4% 也不算數（擦邊，當作估算誤差內）。所以「0 overlap」可以當真，「有 overlap」偶爾會是灰色地帶的擦邊——真的要百分之百確定時，才需要走下面的 render 預覽。
 
 同一支腳本也檢查字級，輸出裡的 `SMALL FONT` 就是字級問題。
+
+**腳本缺東西時不會拿估計將就。** 找不到 DejaVu Sans 或 Droid Sans Fallback，或字型檔讀不出來時，它以回傳碼 3 停下，什麼都沒檢查，並印出這台機器要以 root 跑的安裝指令（Debian／Ubuntu 用 `apt`，Alpine 用 `apk`）。裝字型要 root，所以把指令轉給人類，等他裝好再重跑。缺 Pillow（或 Pillow 沒有 FreeType）時，腳本會自己用 `uv run --no-project --with 'pillow>=8.0'` 在同一個 Python 上重跑，Pillow 只進 uv 的快取。找不到 uv、uv 拿不到 Pillow，或重跑之後仍然不能用時，同樣以 3 停下，這時照訊息問人類怎麼取得 Pillow。
 
 ## 字級預設 18，至少 15
 

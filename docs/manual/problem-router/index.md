@@ -39,4 +39,4 @@
 
 ## 與其他 plugin 的關係
 
-和 `doc-formats`、`anatomy` 互不引用。唯一的交集是錨點的寫法，見 [`linting-a-manual` 的關係一節](linting-a-manual.md#與其他%20skill、plugin%20的關係)。
+和 `doc-formats`、`anatomy` 互不引用。和 `doc-formats` 有兩處要保持一致，也就是錨點的寫法與缺 PyMuPDF 時的退路，見 [`linting-a-manual` 的關係一節](linting-a-manual.md#與其他%20skill、plugin%20的關係)。
