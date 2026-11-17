@@ -170,23 +170,23 @@ def pdf_page_count(path, cache):
     return cache[path]
 
 
+# Not 1 (findings) and not 2 (argparse's own exit code for bad arguments).
+EXIT_MISSING_PYMUPDF = 3
+
+
 def missing_pymupdf_message(rel, target):
+    script = pathlib.Path(__file__).resolve()
     return f"""\
 error: PyMuPDF is needed to check #page= links, and it is not installed
   (first one: {rel} -> {target}).
 Ask the user whether to install it. One way that needs no install is
-  uv run --with pymupdf python <this script> <same arguments>
+  uv run --with pymupdf python {script} <same arguments>
 If the user decides not to, rerun with --no-pdf-pages. Then the #page=
 ranges are not checked, so say so in the report."""
 
 
 def main(argv=None):
-    args = parse_args(argv)
-    try:
-        return check(args)
-    except MissingPyMuPDF as e:
-        print(e.args[0], file=sys.stderr)
-        return 2
+    return check(parse_args(argv))
 
 
 def check(args):
@@ -265,7 +265,8 @@ def check(args):
                 try:
                     n = pdf_page_count(tgt, pdf_cache)
                 except MissingPyMuPDF:
-                    raise MissingPyMuPDF(missing_pymupdf_message(rel, target)) from None
+                    print(missing_pymupdf_message(rel, target), file=sys.stderr)
+                    return EXIT_MISSING_PYMUPDF
                 if n is UNREADABLE:
                     findings["pdf-unreadable"].append((rel, target))
                 elif not 1 <= int(page.group(1)) <= n:
