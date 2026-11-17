@@ -84,6 +84,8 @@ repo 有 manual 才做，沒有就跳過並在盤點表標「不適用」。
 5. **「還沒寫完」怎麼標？** 一個內文標記（`<!-- TODO -->` 之類），不是 frontmatter 的狀態欄位——狀態欄位在寫內文時看不見，清它變成要特地回頭做的動作，所以只會進不會出。定出確切的字串，`problem-router:linting-a-manual` 會把殘留的標記撈出來。
 6. **manual 不該指向什麼？哪幾頁允許沒有 inbound link？** 前者通常是凍結的文件（spec、plan、spike），後者通常是入口頁與暫存區。`problem-router:linting-a-manual` 的連結檢查要這兩個值，才跑得動孤兒頁與反向連結那兩項。
 
+寫進專案文件的是這些旗標的值。需要寫出整條 lint 指令時，用「`problem-router:linting-a-manual` 的 `check-links.py`」稱呼腳本，不寫它的安裝路徑，因為 plugin 的安裝路徑帶版本號，升版之後就失效，換成 Codex 也不在同一個位置。
+
 **Step 5 完成的判準**：六題都有具體的值，第 5、6 題的答案能直接當成 `problem-router:linting-a-manual` 的旗標值貼上去。
 
 ## Step 6：接上指向

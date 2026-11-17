@@ -1,5 +1,9 @@
 # 變更紀錄
 
+## 2026-11-17 (第三次)
+
+- **problem-router 0.1.2**：`setup-problem-router` 寫 `docs/agents/manual.md` 時，提醒寫進專案文件的 lint 指令不要包含 skill 的安裝路徑
+
 ## 2026-11-17 (第二次)
 
 - **problem-router、doc-formats 0.1.1**：拿掉 plugin 根目錄的 `plugin.json`，Claude Code 和 Codex 都讀 `.claude-plugin/plugin.json`。skill 內容沒有變
