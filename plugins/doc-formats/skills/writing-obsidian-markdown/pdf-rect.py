@@ -14,7 +14,7 @@ text back to confirm it is the passage you meant.
 import argparse
 import sys
 
-import pymupdf
+import fitz  # PyMuPDF
 
 
 def page_lines(page, xmin, xmax):
@@ -25,7 +25,7 @@ def page_lines(page, xmin, xmax):
             # Monospace listings put every token in its own span, so a plain
             # join yields runs of spaces that no anchor will match.
             text = " ".join(" ".join(s["text"] for s in line["spans"]).split())
-            rect = pymupdf.Rect(line["bbox"])
+            rect = fitz.Rect(line["bbox"])
             if text and rect.x0 >= xmin and rect.x1 <= xmax:
                 out.append((text, rect))
     return sorted(out, key=lambda tr: round(tr[1].y0))
@@ -44,12 +44,12 @@ def find(doc, anchor, n_lines, only_page, xmin, xmax, pad=1):
             x1 = max(r.x1 for _, r in chosen) + pad
             fy0 = min(r.y0 for _, r in chosen) - pad
             fy1 = max(r.y1 for _, r in chosen) + pad
-            # PDF coordinates put the origin bottom-left; PyMuPDF puts it top-left.
+            # PDF coordinates put the origin bottom-left; fitz puts it top-left.
             height = page.rect.height
             rect = "{:.0f},{:.0f},{:.0f},{:.0f}".format(
                 x0, height - fy1, x1, height - fy0
             )
-            captured = page.get_text("text", clip=pymupdf.Rect(x0, fy0, x1, fy1))
+            captured = page.get_text("text", clip=fitz.Rect(x0, fy0, x1, fy1))
             return pno + 1, rect, " ".join(captured.split())
     return None, None, None
 
@@ -72,7 +72,7 @@ def main():
         lo, hi = args.col.split(":")
         xmin, xmax = float(lo), float(hi)
 
-    doc = pymupdf.open(args.pdf)
+    doc = fitz.open(args.pdf)
     page, rect, captured = find(doc, args.anchor, args.lines, args.page, xmin, xmax)
     if page is None:
         sys.exit(f"anchor not found: {args.anchor!r}")
