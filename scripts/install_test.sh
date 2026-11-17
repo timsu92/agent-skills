@@ -49,7 +49,7 @@ expect_skills() {
   actual=$(claude plugin details "$plugin@$mkt" | sed -n 's/^ *Skills ([0-9]*) *//p')
   [[ "$actual" == "$expected" ]] || fail "$plugin skills: expected '$expected', got '$actual'"
 }
-expect_skills problem-router "closing-a-plan, linting-a-manual, problem-router, setup-problem-router"
+expect_skills problem-router "closing-a-plan, linting-a-manual, problem-router, setup-problem-router, upgrade-problem-router"
 expect_skills doc-formats "checking-drawio-diagrams, generating-pdf-documents, writing-obsidian-markdown"
 expect_skills anatomy "anatomy"
 
