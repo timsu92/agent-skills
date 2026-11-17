@@ -2,6 +2,11 @@
 
 已經設定過的 repo 在 problem-router 更新之後要配合做的事，不論原本照哪一版設定，都見 [upgrade-problem-router 的遷移項目](plugins/problem-router/skills/upgrade-problem-router/migrations.md)。
 
+## 2026-11-17 (第九次)
+
+- **problem-router 0.3.3**：`check-links.py` 用 uv 重新執行時要求 `pymupdf>=1.24.3`。原本只寫 `pymupdf`，執行它的 Python 已經裝了只有 `fitz` 這個名字的舊版時，uv 把舊版當成符合需求而不下載新版，結果還是 import 不到。已經設定過的 repo 不用改什麼。這個 repo 的版本記錄更新到 0.3.3 (#18)
+- **doc-formats 0.1.2**：`writing-obsidian-markdown` 的 `pdf-rect.py` 改用 `import pymupdf`，不再用已經 deprecated 的舊名 `fitz`。這個 Python import 不到 `pymupdf` (沒裝，或只有 `fitz` 的舊版) 時，跟 `check-links.py` 一樣自己用 `uv run --no-project --with 'pymupdf>=1.24.3'` 重新執行，找不到 uv 或 uv 拿不到 PyMuPDF 時才停下來 (結束碼 3) (#18)
+
 ## 2026-11-17 (第八次)
 
 - **problem-router 0.3.2**：`upgrade-problem-router` 拿掉 0.3.1 刪除 `#page=` 遷移部分之後留下的例子，偵測時可讀的範圍寫成 repo 裡的任何檔案，要使用者決定的例子改成「還開著的 issue 要不要補貼種類標籤」。已經設定過的 repo 不用改什麼。這個 repo 的版本記錄更新到 0.3.2
