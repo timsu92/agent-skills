@@ -14,7 +14,7 @@ skill 裡有一張表，列出每種工具適合什麼、需要裝什麼、什�
 
 ### 排版問題
 
-下面幾個問題都會在 PDF 裡出錯，卻不會在瀏覽器的一般畫面上出現，skill 各給一個解法：
+下面是產生 PDF 時常見的幾個問題，skill 各給一個解法：
 
 - **背景色消失**：Chromium 印成 PDF 時預設拿掉背景，要同時在 CSS 加 `print-color-adjust: exact`，並在 Playwright 加 `printBackground: true`，缺一個都不行
 - **內容被截掉**：頁面的容器用 `min-height` 而不是 `height`，內容超過一頁時才會延伸出去

@@ -13,7 +13,7 @@ drawio MCP 沒有輸出圖片的工具，多數環境也沒有 drawio CLI，而�
 重疊檢查每次改完都要跑，渲染預覽只在環境允許時才跑：
 
 - **重疊檢查**：`check-drawio-overlap.py` 用字型的實際寬度算出每個標籤的外框，兩兩比對，同時列出字級小於 15 的元素。算法刻意偏向多報，所以結果是 0 筆重疊時可以當真，有報出重疊時偶爾是擦邊的誤報
-- **渲染預覽**：Obsidian vault 裝了 drawio-editor 外掛時，外掛裡帶著 draw.io 的網頁版 viewer。`render-drawio.py --serve` 把圖塞進這個 viewer，在本機開一個網頁，agent 再用 playwright 開網頁截圖來看。腳本找不到 viewer 時，會分開報「不是 vault」與「是 vault 但沒裝外掛」兩種原因，這時重疊檢查就是唯一的驗證
+- **渲染預覽**：Obsidian vault 裝了 drawio-editor 外掛時，外掛裡帶著 draw.io 的網頁版 viewer。`render-drawio.py --serve` 把圖塞進這個 viewer，在本機開一個網頁，agent 再用 Playwright MCP 開網頁截圖來看。腳本找不到 viewer 時，會分開報「不是 vault」與「是 vault 但沒裝外掛」兩種原因，這時重疊檢查就是唯一的驗證
 
 ### 畫法
 
@@ -28,12 +28,12 @@ drawio MCP 沒有輸出圖片的工具，多數環境也沒有 drawio CLI，而�
 
 - **Python 3**：跑兩支腳本。`render-drawio.py` 只用標準函式庫
 - **Pillow 與兩個字型**：重疊檢查用 Pillow 讀 `/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf` 與 `/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf` 量字寬。缺任何一項時，腳本會改用每個字固定寬度的估計，而且不會提示。這種估計對純英文字串會少算寬度，也就是會漏報重疊，所以在其他系統上跑之前要先確認這三樣都在
-- **drawio-editor 外掛與 playwright**：只有渲染預覽需要。vault 沒裝外掛時，可以用 `--viewer` 指到別處的同一支 `viewer-static.min.js`。playwright 連不上瀏覽器時，腳本產生的 `index.html` 也可以直接用瀏覽器開
+- **drawio-editor 外掛與 Playwright MCP**：只有渲染預覽需要。vault 沒裝外掛時，可以用 `--viewer` 指到別處的同一支 `viewer-static.min.js`。Playwright MCP 連不上瀏覽器時，腳本產生的 `index.html` 也可以直接用瀏覽器開
 
 ## 升級注意
 
 - `render-drawio.py` 寫死了 viewer 在外掛裡的位置 (`.obsidian/plugins/drawio-editor/webapp/js/viewer-static.min.js`)。drawio-editor 改了檔案配置時，腳本會誤報成沒裝外掛
-- 最低字級 15 同時寫在 `check-drawio-overlap.py` 的 `MIN_FONT_SIZE` 與 SKILL.md 裡，改一邊要改另一邊
+- 最低字級同時寫在 `check-drawio-overlap.py` 的 `MIN_FONT_SIZE` 與 SKILL.md 裡，改一邊要改另一邊
 - 兩支腳本都沒有單元測試，改了之後要拿實際的 `.drawio` 檔跑一次
 
 ## 與其他 skill、plugin 的關係
