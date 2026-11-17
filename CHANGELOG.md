@@ -1,9 +1,10 @@
 # 變更紀錄
 
+已經設定過的 repo 在 problem-router 更新之後要配合做的事，不論原本照哪一版設定，都見 [upgrade-problem-router 的遷移項目](plugins/problem-router/skills/upgrade-problem-router/migrations.md)。
+
 ## 2026-11-17 (第六次)
 
 - **problem-router 0.3.0**：issue 貼種類標籤，`to-spec` 開的貼 `spec`，`to-tickets` 與小變更開的貼 `ticket`，spec 只有一張 ticket 時兩個都貼，wayfinder 的 issue 都不貼，在 tracker 上分辨得出 spec 與 ticket。`setup-problem-router` 會建這兩個標籤，已經設定過的 repo 由 `upgrade-problem-router` 補上。這個 repo 的 `plan` 標籤改名為 `ticket` (#11)
-- 0.1.2 到 0.3.0 的變更需要已經設定過的 repo 配合，要做的事見 [upgrade-problem-router 的遷移項目](plugins/problem-router/skills/upgrade-problem-router/migrations.md)
 
 ## 2026-11-17 (第五次)
 
