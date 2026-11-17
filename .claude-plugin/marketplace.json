@@ -1,0 +1,33 @@
+{
+  "name": "timsu92",
+  "owner": {
+    "name": "timsu92"
+  },
+  "metadata": {
+    "description": "Personal agent skills for Claude Code and Codex."
+  },
+  "allowCrossMarketplaceDependenciesOn": [
+    "claude-plugins-official"
+  ],
+  "plugins": [
+    {
+      "name": "problem-router",
+      "source": "./plugins/problem-router",
+      "description": "Routes a task through spec, ticket and plan layers on top of superpowers and mattpocock-skills, with skills to set a repo up for it, close a plan and lint the manual."
+    },
+    {
+      "name": "doc-formats",
+      "source": "./plugins/doc-formats",
+      "description": "Techniques for document formats: Obsidian-flavoured markdown, checking draw.io diagrams without seeing them, and generating PDFs programmatically."
+    },
+    {
+      "name": "anatomy",
+      "description": "Isometric illustrations of real-world machines and systems (third-party, wheresryan22/anatomy)",
+      "source": {
+        "source": "url",
+        "url": "https://github.com/wheresryan22/anatomy.git",
+        "sha": "1482e8469b0a9e0d8cc18ea2740a01423d29ae80"
+      }
+    }
+  ]
+}

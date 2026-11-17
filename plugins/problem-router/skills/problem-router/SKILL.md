@@ -1,0 +1,113 @@
+---
+name: problem-router
+description: Routes a task into the right skill and names the overrides that apply along the way. Use when starting a feature, investigation, or bug; when sizing work after grilling; when choosing among wayfinder, grill-with-docs, to-spec, to-tickets, implement, writing-plans, or subagent-driven-development; and before writing a spec, a plan's test steps, a branch's closing sequence, or a spec's PR.
+---
+
+# Problem Router
+
+把一件工作送進正確的 skill，並指出這條 pipeline 上原始的 skill 不適用而被覆寫的地方。
+
+## 先讀 repo 的事實
+
+這支 skill 只講流程。專案專屬的事實住在 `docs/agents/workflow.md`：測試指令、長期主線、要遮蔽的機敏欄位、檔名慣例、既有文件政策。**那份檔案的規則覆寫本 skill。** 它不存在時，本 skill 單獨成立。
+
+一併存在的 stock 組態：`docs/agents/issue-tracker.md`（issue 怎麼開、怎麼關）、`docs/agents/triage-labels.md`、`docs/agents/domain.md`（`GLOSSARY.md` 與 ADR 在哪）、`docs/agents/manual.md`（manual 怎麼寫）。
+
+這幾份缺了任何一份，或 tracker 上還沒有 triage 與 `wayfinder:*` 標籤時，請使用者跑 `/problem-router:setup-problem-router`，它會盤點缺什麼並補齊。
+
+## 名稱
+
+**skill 一律寫全名**：`mattpocock-skills:code-review`、`superpowers:writing-plans`。好幾支外掛都有同名的 skill，短名會叫錯。
+
+**integration branch** 照 `mattpocock-skills:implement-spec` 的用法，指**一份 spec 的整合分支**：從長期主線分出來，spec 底下的每張 ticket 做完 merge 回它。repo 自己的長期分支（例如整個重寫共用的那條）叫**長期主線**，不叫 integration branch。
+
+## Step 1：分岔
+
+| 這件事的形狀 | 去哪 |
+|---|---|
+| 壞了、報錯、變慢 | [debugging.md](debugging.md) |
+| manual 長大了一截，或某頁看起來過期了 | `problem-router:linting-a-manual` |
+| 霧很大：要好幾份 spec，或還看不到終點 | `/mattpocock-skills:wayfinder` |
+| 其他 | `/mattpocock-skills:grill-with-docs`，結束後照下面的尺寸表分流 |
+
+`wayfinder`、`grill-with-docs`、`to-spec`、`to-tickets`、`implement` 這幾支 mattpocock-skills 只有人打得動。判斷結果落在它們時，說出要打哪一支的全名，等人執行。
+
+## 尺寸
+
+釐清層結束時（grilling 的 frontier 清空、人確認了共識），挑一個尺寸，用白話講出來。人可以推翻。
+
+| 尺寸 | 描述住在哪 | 接下來 |
+|---|---|---|
+| 一兩處，當場講得清 | 請求本身 | 直接做 |
+| 小變更 | 對話 | 走下面的〈小變更〉 |
+| 一份 spec、一張 ticket | spec 檔 | `/mattpocock-skills:to-spec`，跳過 `to-tickets`，spec 層與 ticket 層疊成一層 |
+| 一份 spec、多張 ticket | spec 檔與 tickets | 完整的 spec 層加 ticket 層 |
+| 好幾份 spec | wayfinder 的 map | 每份 spec 各自走上面那一列 |
+
+做到一半發現變大了，停下來說出來，往上換一級。
+
+### 小變更
+
+1. 照 `docs/agents/issue-tracker.md` 開一張 issue，寫下對話裡核准的描述。`mattpocock-skills:code-review` 的 Spec 軸靠它回溯
+2. 從長期主線開一個 worktree，做法見 [ticket-layer.md](ticket-layer.md)〈Worktree〉
+3. 請人打 `/mattpocock-skills:implement` 並帶上 issue 編號
+4. 改到 manual 描述的行為時，在同一條 branch 更新那幾節 manual
+5. `superpowers:finishing-a-development-branch` 開 PR，body 帶 `Closes #N`。issue 照 [spec-layer.md](spec-layer.md)〈關 issue〉關掉
+
+## 三層
+
+```
+釐清層 ── 一件事一次
+  /mattpocock-skills:wayfinder、/mattpocock-skills:grill-with-docs
+          │ 尺寸表
+spec 層 ── 一份 spec 一條 integration branch，多份 spec 可同時進行
+  開工對帳 → /mattpocock-skills:to-spec → /mattpocock-skills:to-tickets → 授權 → 開 integration branch
+      ┌─ ticket 層：依 frontier，互不搶資源時並行 ─────────────────────────────────────┐
+      │ worktree → superpowers:writing-plans → superpowers:subagent-driven-development │
+      │ → problem-router:closing-a-plan（含回寫 tracker）                              │
+      │ → superpowers:finishing-a-development-branch：merge 回 integration branch      │
+      └────────────────────────────────────────────────────────────────────────────────┘
+  mattpocock-skills:code-review → spec 層的測試 → finishing 開 PR → 關 spec issue
+```
+
+走到哪一層，讀那一層的檔案：
+
+- **釐清層**：[clarify.md](clarify.md)。grilling 過程中的 spike、prototype、visual companion 也在那裡
+- **spec 層**：[spec-layer.md](spec-layer.md)。spec 的主體是檔案，測試位置在這裡定案並要人點頭，收尾的 PR 怎麼寫也在那裡
+- **ticket 層**：[ticket-layer.md](ticket-layer.md)。plan 只寫實作者自己做不了的決定，測試步驟寫測試規格
+
+**一張 ticket 時兩層疊成一層。** 不開 integration branch，ticket 分支直接從長期主線分出來。兩個檔案的步驟都照做，順序是 SDD、`mattpocock-skills:code-review`、`problem-router:closing-a-plan`、spec 層的測試、`superpowers:finishing-a-development-branch` 開 PR。`problem-router:closing-a-plan` 排在 code-review 之後，它看到的才是修完的程式碼，而 ticket 層與 spec 層的兩次 finishing 合成這一次。
+
+## 文件之間的連結是單向的
+
+```
+spec / plan  ──→ manual 章節 + ADR
+ticket       ──→ ADR（主）+ manual 章節（次）
+manual       ──→ ADR + 規範原文 + 其他 manual
+ADR          ──→ ticket、spike（證據來源）
+```
+
+spec、plan、ticket、ADR、spike 的內文都凍結，manual 持續修訂。凍結的指向活的，讀者跟過去看到的永遠是現況。manual 的連結只往 ADR 與規範走，這樣它不會累積一堆指向舊決策的線。
+
+ticket 的**狀態與依賴**是活的，因為 frontier 由「blocker 都已關閉」算出來。ticket 要補充時留 comment，內文不動。
+
+## manual 的原則
+
+manual 是給人讀的 top-down 說明書，用多個 md 檔、以資料夾分類。**元件頁**的骨架：
+
+1. **Introduction**：這個元件在整體裡的位置
+2. **Problem**：它要解決什麼
+3. **Related work**：其他做法、標準怎麼規定、我們偏離在哪
+4. **Method**：設計與實作細節
+
+Method 段落用小標題切細，讓 spec 與 plan 能連到精確的錨點。取捨的完整理由寫進 ADR，manual 在該處引用它一句，敘事就不會被長篇理由打斷。
+
+元件由幾個大到各自值得一節的子模組組成時，Method 以子模組分節。每節先用一兩句話點出它負責頁首 Problem 的哪幾項，再說它怎麼做，最後總結它解決了什麼。子模組小到幾句話就講完時，直接寫做法，否則頭尾那兩句只是在重複。
+
+**從寫第一段起就照 [可讀性規則](../linting-a-manual/readability.md) 寫**：術語、公式、列舉、標題層級、標題與內文、指令、叫法、數據來源。這是 `problem-router:linting-a-manual` 第四組檢查用的同一份判準，等 lint 才改，讀者已經卡過一次了。
+
+介面、流程、跨元件主題各有自己的骨架，套這四段會逼出空章節。
+
+**每一層只寫這一層決定了什麼。** 判準：把下一層的實作換掉，這句話還成立嗎？成立就往上搬。這條決定了同一件事該切成幾頁、各放哪一層。
+
+頁型、骨架、資料夾怎麼切，見 `docs/agents/manual.md`。

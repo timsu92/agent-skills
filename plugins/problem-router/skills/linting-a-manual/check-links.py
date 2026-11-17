@@ -1,0 +1,276 @@
+#!/usr/bin/env python3
+"""Link health-check for an Obsidian vault of markdown pages.
+
+Covers three of the skill's checks that are mechanical enough to automate:
+broken links, orphan pages, and reverse-link direction.
+
+    check-links.py ROOT [options]
+
+Everything repo-specific (which folders are frozen, which pages may be
+orphans) arrives as a flag — the script itself knows nothing about any
+particular repo.
+"""
+import argparse
+import fnmatch
+import pathlib
+import re
+import sys
+import urllib.parse
+from collections import defaultdict
+
+# [text](target) — text may contain one level of nested brackets, as a
+# citation like [[R-13]] often does. Bare autolinks and images both match.
+MD_LINK = re.compile(r"!?\[(?:[^\]\[]|\[[^\]]*\])*\]\(\s*<?([^()<>\s]*)>?\s*\)")
+# [[target]] or [[target|alias]], with or without a leading ! for an embed.
+WIKILINK = re.compile(r"!?\[\[([^\]\[|]+)(?:\|[^\]\[]*)?\]\]")
+HEADING = re.compile(r"^#{1,6}\s+(.*?)\s*$")
+BLOCK_ID = re.compile(r"\s\^([A-Za-z0-9-]+)\s*$")
+EXTERNAL = ("http://", "https://", "mailto:", "tel:", "data:")
+FENCE = re.compile(r"^(\s*)(```+|~~~+).*$")
+INLINE_CODE = re.compile(r"(`+)(?:(?!\1).)*?\1", re.S)
+
+
+def parse_args(argv):
+    p = argparse.ArgumentParser(description=__doc__,
+                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("root", type=pathlib.Path,
+                   help="vault root (the folder holding .obsidian/)")
+    p.add_argument("--ignore", action="append", default=[], metavar="GLOB",
+                   help="skip files whose vault-relative path matches; repeatable")
+    p.add_argument("--scope", action="append", default=[], metavar="DIR",
+                   help="restrict orphan and reverse-link checks to this subtree; "
+                        "repeatable. Without it those two checks are skipped")
+    p.add_argument("--orphan-exempt", action="append", default=[], metavar="GLOB",
+                   help="pages allowed to have no inbound link; repeatable")
+    p.add_argument("--no-link-to", action="append", default=[], metavar="REGEX",
+                   help="a target in scope must not point at; repeatable. "
+                        "Matched against the raw target text")
+    p.add_argument("--no-pdf-pages", action="store_true",
+                   help="skip #page= range checking (avoids needing PyMuPDF)")
+    return p.parse_args(argv)
+
+
+def matches_any(rel, globs):
+    return any(fnmatch.fnmatch(rel, g) for g in globs)
+
+
+def in_scope(rel, scopes):
+    return not scopes or any(rel == s or rel.startswith(s.rstrip("/") + "/")
+                             for s in scopes)
+
+
+def collect_targets(path):
+    """Heading texts and block ids a link can anchor to."""
+    anchors = set()
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        h = HEADING.match(line)
+        if h:
+            anchors.add(h.group(1))
+            # A link to `## Node Kind：`prim::`` is written against the rendered
+            # text, so the code and bold markers are not part of the anchor.
+            anchors.add(re.sub(r"`|\*\*|__", "", h.group(1)))
+        b = BLOCK_ID.search(line)
+        if b:
+            anchors.add("^" + b.group(1))
+    return anchors
+
+
+def strip_code(text):
+    """Blank out fenced blocks and inline code, keeping the line count.
+
+    Without this, bash `[ -z "$(ls)" ]` and C++ `[[nodiscard]]` read as links,
+    and a page that documents the link syntax reports its own examples.
+    """
+    out, fence = [], None
+    for line in text.split("\n"):
+        m = FENCE.match(line)
+        if fence is None and m:
+            fence = m.group(2)[0] * 3
+            out.append("")
+            continue
+        if fence is not None:
+            out.append("")
+            if m and m.group(2).startswith(fence):
+                fence = None
+            continue
+        out.append(line)
+    return INLINE_CODE.sub(lambda m: " " * len(m.group(0)), "\n".join(out))
+
+
+def resolve_wikilink(src, path_part, root, by_suffix):
+    """Find a wikilink's target the way Obsidian does.
+
+    Obsidian tries the path as written (relative to the page, then to the
+    vault root), adds `.md` when the link names a note without its extension,
+    and finally accepts any file whose path ends with the link text. So
+    `![[graphs/x.drawio]]` resolves to `wiki/a/graphs/x.drawio` from anywhere.
+    When several files share that suffix, the one closest to the page wins.
+    """
+    for base in (src.parent, root):
+        for cand in (path_part, path_part + ".md"):
+            p = (base / cand).resolve()
+            if p.exists():
+                return p
+    for cand in (path_part, path_part + ".md"):
+        hits = by_suffix.get(cand.lstrip("./").lower(), [])
+        if hits:
+            src_parts = src.parts
+            def shared(p):
+                n = 0
+                for a, b in zip(p.parts, src_parts):
+                    if a != b:
+                        break
+                    n += 1
+                return n
+            return max(hits, key=lambda p: (shared(p), -len(p.parts)))
+    return None
+
+
+def build_suffix_index(root, ignore):
+    """Every vault file, keyed by each trailing run of its path components."""
+    index = defaultdict(list)
+    for f in root.rglob("*"):
+        rel = f.relative_to(root)
+        if (not f.is_file() or rel.parts[0] in (".git", ".obsidian", ".trash")
+                or matches_any(rel.as_posix(), ignore)):
+            continue
+        parts = rel.as_posix().lower().split("/")
+        for i in range(len(parts)):
+            index["/".join(parts[i:])].append(f.resolve())
+    return index
+
+
+def pdf_page_count(path, cache):
+    if path not in cache:
+        try:
+            import fitz
+            with fitz.open(path) as doc:
+                cache[path] = len(doc)
+        except Exception:
+            cache[path] = None
+    return cache[path]
+
+
+def main(argv=None):
+    args = parse_args(argv)
+    root = args.root.resolve()
+    if not (root / ".obsidian").is_dir():
+        print(f"warning: {root} has no .obsidian/ — is this a vault root?",
+              file=sys.stderr)
+
+    pages = []
+    for f in sorted(root.rglob("*.md")):
+        rel = f.relative_to(root).as_posix()
+        if not matches_any(rel, args.ignore):
+            pages.append(f)
+    anchors = {f.resolve(): collect_targets(f) for f in pages}
+    by_suffix = build_suffix_index(root, args.ignore)
+
+    findings = defaultdict(list)          # kind -> [(rel, detail)]
+    inbound = defaultdict(int)            # resolved path -> count
+    pdf_cache = {}
+    checked = 0
+
+    for f in pages:
+        rel = f.relative_to(root).as_posix()
+        text = strip_code(f.read_text(encoding="utf-8", errors="replace"))
+        scoped = in_scope(rel, args.scope)
+
+        raw = [(m, False) for m in MD_LINK.findall(text)]
+        raw += [(m, True) for m in WIKILINK.findall(text)]
+
+        for target, is_wiki in raw:
+            target = target.strip()
+            if not target:
+                findings["empty"].append((rel, "[…]() with no target"))
+                continue
+            if target.startswith(EXTERNAL):
+                if scoped:
+                    for pat in args.no_link_to:
+                        if re.search(pat, target):
+                            findings["reverse"].append((rel, target))
+                continue
+            checked += 1
+
+            path_part, _, anchor = target.partition("#")
+            # A wikilink is never percent-encoded; a markdown link always is.
+            decode = (lambda s: s) if is_wiki else urllib.parse.unquote
+            path_part = decode(path_part)
+
+            if scoped:
+                for pat in args.no_link_to:
+                    if re.search(pat, target):
+                        findings["reverse"].append((rel, target))
+
+            if not path_part:
+                tgt = f
+            elif is_wiki:
+                tgt = resolve_wikilink(f, path_part, root, by_suffix) or (f.parent / path_part)
+            else:
+                tgt = (f.parent / path_part).resolve()
+            if not tgt.exists():
+                findings["missing-file"].append((rel, target))
+                continue
+            if tgt.is_dir():
+                findings["directory"].append((rel, target))
+                continue
+            if path_part:
+                inbound[tgt] += 1
+
+            if not anchor:
+                continue
+            if tgt.suffix.lower() == ".pdf":
+                if args.no_pdf_pages:
+                    continue
+                page = re.search(r"page=(\d+)", anchor)
+                if not page:
+                    continue
+                n = pdf_page_count(tgt, pdf_cache)
+                if n is not None and not 1 <= int(page.group(1)) <= n:
+                    findings["pdf-page"].append(
+                        (rel, f"{target} (the PDF has {n} pages)"))
+                continue
+            if tgt.suffix.lower() != ".md":
+                continue
+            want = urllib.parse.unquote(anchor) if not is_wiki else anchor
+            if want not in anchors.get(tgt, set()):
+                kind = "missing-block" if want.startswith("^") else "missing-anchor"
+                findings[kind].append((rel, target))
+
+    if args.scope:
+        for f in pages:
+            rel = f.relative_to(root).as_posix()
+            if not in_scope(rel, args.scope):
+                continue
+            if matches_any(rel, args.orphan_exempt):
+                continue
+            if inbound[f.resolve()] == 0:
+                findings["orphan"].append((rel, "no inbound link"))
+
+    labels = {
+        "missing-file": "target file does not exist",
+        "directory": "link points at a folder, not its folder note",
+        "missing-anchor": "heading anchor not found (Obsidian uses the heading's own text)",
+        "missing-block": "block id ^… not found",
+        "pdf-page": "#page= is outside the PDF",
+        "empty": "empty link target",
+        "orphan": "orphan page",
+        "reverse": "reverse link — this page must not point here",
+    }
+    total = 0
+    for kind in ("missing-file", "directory", "missing-anchor", "missing-block",
+                 "pdf-page", "empty", "reverse", "orphan"):
+        rows = findings.get(kind)
+        if not rows:
+            continue
+        print(f"\n## {labels[kind]}  ({len(rows)})")
+        for rel, detail in rows:
+            print(f"  {rel}  ->  {detail}")
+        total += len(rows)
+
+    print(f"\npages {len(pages)}, links checked {checked}, findings {total}")
+    return 1 if total else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

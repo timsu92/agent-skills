@@ -1,0 +1,105 @@
+---
+name: setup-problem-router
+disable-model-invocation: true
+description: 在一個新 repo 上把 problem-router 需要的檔案、標籤與 skill 準備好。
+---
+
+# Setup Problem Router
+
+`problem-router:problem-router` 假設 repo 裡已經有一批檔案，並假設 tracker 上已經有一批標籤。缺了哪一項，pipeline 就會在對應的階段卡住或走錯。這支把它們一次補齊。
+
+跑一次就好。之後要換 issue tracker、換測試指令、換 manual 結構，直接編輯對應的檔案。
+
+## Step 1：盤點
+
+逐項確認，把結果列成一張表給使用者看：**有 / 缺 / 不適用**。
+
+### repo 檔案
+
+| 檔案 | 誰產 | 缺了會怎樣 |
+|---|---|---|
+| `docs/agents/issue-tracker.md` | `/mattpocock-skills:setup-matt-pocock-skills` | `mattpocock-skills:to-spec`、`mattpocock-skills:to-tickets`、`mattpocock-skills:wayfinder` 不知道 issue 開在哪、怎麼開 |
+| `docs/agents/triage-labels.md` | `/mattpocock-skills:setup-matt-pocock-skills` | 標籤字串未知，貼標籤會貼錯 |
+| `docs/agents/domain.md` | `/mattpocock-skills:setup-matt-pocock-skills` | `GLOSSARY.md` 與 ADR 的位置未知 |
+| `docs/agents/workflow.md` | **這支** | `problem-router:problem-router` 拿不到 repo 的事實：測試指令、長期主線、遮蔽清單、檔名慣例 |
+| `docs/agents/manual.md` | **這支**（可選） | manual 的骨架未定。沒有 manual 的 repo 標「不適用」 |
+
+### 指向
+
+`CLAUDE.md` 或 `AGENTS.md`（用已經存在的那一個）要有一行指向 `docs/agents/workflow.md`。沒有這一行，那份檔案沒人讀得到。
+
+### tracker 標籤
+
+五個 triage 標籤（實際字串以 `docs/agents/triage-labels.md` 為準），加上 `wayfinder:map`、`wayfinder:research`、`wayfinder:prototype`、`wayfinder:grilling`、`wayfinder:task`。
+
+標籤不存在時，開 issue 帶 `--label` 會直接失敗，所以第一次跑 `/mattpocock-skills:wayfinder` 就會炸。
+
+### skill
+
+`problem-router:problem-router` 會點名這些。確認它們裝得到：
+
+- **mattpocock-skills**：`mattpocock-skills:wayfinder`、`mattpocock-skills:grill-with-docs`、`mattpocock-skills:grilling`、`mattpocock-skills:domain-modeling`、`mattpocock-skills:to-spec`、`mattpocock-skills:to-tickets`、`mattpocock-skills:implement`、`mattpocock-skills:tdd`、`mattpocock-skills:code-review`、`mattpocock-skills:pr`、`mattpocock-skills:prototype`、`mattpocock-skills:research`、`mattpocock-skills:diagnosing-bugs`
+- **superpowers**：`superpowers:writing-plans`、`superpowers:subagent-driven-development`、`superpowers:test-driven-development`、`superpowers:finishing-a-development-branch`、`superpowers:systematic-debugging`，以及 `superpowers:brainstorming` 目錄裡的 `visual-companion.md`（只借這一份檔案，brainstorming 本身不進 pipeline）
+- `problem-router:closing-a-plan`
+- `problem-router:linting-a-manual`
+
+裝不到的那幾支，`problem-router:problem-router` 走到對應階段時要改用什麼，寫進 `docs/agents/workflow.md`。
+
+**Step 1 完成的判準**：上面每一項都有「有 / 缺 / 不適用」的結論。
+
+## Step 2：補齊 stock 三份
+
+`docs/agents/issue-tracker.md`、`triage-labels.md`、`domain.md` 缺任何一份，請使用者跑 `/mattpocock-skills:setup-matt-pocock-skills`，等它跑完再回來。那支 skill 會問 issue tracker 在哪、標籤怎麼命名、domain 文件是單一還是多 context。
+
+## Step 3：建標籤
+
+依 `docs/agents/triage-labels.md` 的字串建立缺少的標籤。已經存在而語意相同的沿用，不重建。
+
+## Step 4：寫 `docs/agents/workflow.md`
+
+這份檔案只放 repo 專屬的事實，流程留在 `problem-router:problem-router`。用訪談問出下面九件事，一次一題，每題都要問到能寫成具體的值為止：
+
+1. **「跑完整測試套件」是哪幾個指令？** 哪些是條件式的（要 root、很慢、只在動到某個套件時跑）？哪些子專案的測試不算數？
+2. **長期主線怎麼判定，spec 的 integration branch 與 ticket 分支怎麼命名？** 長期主線是 repo 自己的長期分支，`mattpocock-skills:implement-spec` 說的 integration branch 是一份 spec 的整合分支，從長期主線分出來，兩者要分開寫。分支名別寫死，因為階段結束後會忘了改，寫判定方式。
+3. **展示指令輸出前要遮蔽什麼？** 專門找那些「預設不會被想成機敏資料、但足以偽造身分或存取」的欄位。
+4. **spec、plan、spike、ADR、manual 的檔名慣例？** 哪些帶日期、哪些帶序號、哪些都不帶。
+5. **commit 與 PR 要帶什麼？** commit 訊息慣例、issue 編號帶在哪一邊。`mattpocock-skills:code-review` 的 Spec 軸靠這個回溯。
+6. **既有文件的政策？** 哪些舊 spec、舊 plan 沿用舊規則不改寫。
+7. **哪些目錄唯讀？** prior art、規範原文這類只被引用、不被修改的東西。
+8. **哪些測試整份 spec 只跑一次？** 慢的端到端或 smoke 測試，放在 spec 層的 `superpowers:finishing-a-development-branch`，ticket 層不跑。
+9. **哪些測試會搶固定名稱的外部資源？** network namespace、介面、socket、port、資料庫這類。兩份 spec 同時進行時，這些測試要排隊跑。
+
+**Step 4 完成的判準**：九題都有具體的值，沒有一題停在「看情況」。
+
+## Step 5：寫 `docs/agents/manual.md`
+
+repo 有 manual 才做，沒有就跳過並在盤點表標「不適用」。
+
+`problem-router:problem-router` 已經定了通用原則：top-down、Introduction / Problem / Related work / Method 四段、Method 用小標題切細、取捨的理由外包給 ADR。這份檔案補 repo 專屬的部分：
+
+1. **manual 放哪、資料夾怎麼切？** 通常對齊程式碼的模組邊界。
+2. **Method 段落切多細？** 細到 spec 與 plan 能連到精確的錨點。
+3. **連結怎麼寫？** 相對路徑加錨點的格式。
+4. **哪些章節是這個 repo 特有的？**
+5. **「還沒寫完」怎麼標？** 一個內文標記（`<!-- TODO -->` 之類），不是 frontmatter 的狀態欄位——狀態欄位在寫內文時看不見，清它變成要特地回頭做的動作，所以只會進不會出。定出確切的字串，`problem-router:linting-a-manual` 會把殘留的標記撈出來。
+6. **manual 不該指向什麼？哪幾頁允許沒有 inbound link？** 前者通常是凍結的文件（spec、plan、spike），後者通常是入口頁與暫存區。`problem-router:linting-a-manual` 的連結檢查要這兩個值，才跑得動孤兒頁與反向連結那兩項。
+
+**Step 5 完成的判準**：六題都有具體的值，第 5、6 題的答案能直接當成 `problem-router:linting-a-manual` 的旗標值貼上去。
+
+## Step 6：接上指向
+
+在 `CLAUDE.md` 或 `AGENTS.md`（哪個已經存在就編輯哪個，兩個都沒有就問使用者要建哪一個）加一節：
+
+```markdown
+### Workflow
+
+Repo-specific facts that override the `problem-router:problem-router` skill: test commands,
+mainline branch, redaction list, file-naming, existing-document policy.
+See `docs/agents/workflow.md`.
+```
+
+已經有這一節就更新內容，不重複追加。
+
+## Step 7：回報
+
+把盤點表的最終狀態列出來，說明哪幾項是這次補的、哪幾項標了不適用以及為什麼。然後告訴使用者：可以開始用 `problem-router:problem-router` 了，之後直接編輯 `docs/agents/*.md` 就能調整，重跑這支只在換 issue tracker 或想從頭來過時需要。

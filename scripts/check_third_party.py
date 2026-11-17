@@ -1,0 +1,454 @@
+#!/usr/bin/env python3
+"""Weekly check for third-party entries and dependency major versions.
+
+Usage: python3 scripts/check_third_party.py [--root DIR] [--dry-run] [--verify]
+
+1. Each third-party entry in .claude-plugin/marketplace.json pins a commit
+   SHA. When upstream's default branch has moved, open a PR on
+   `third-party/<name>` that bumps the SHA (in the marketplaces and on the
+   entry's manual page), or update the PR already open.
+2. tested-dependencies.json records the version and commit of each dependency
+   problem-router was tested against. When claude-plugins-official serves a
+   different commit, open (or update) a PR on `dependency/<name>` that lists
+   which of our skills use it, the release notes and the commits in between.
+   A new major version gets a warning, since it may carry breaking changes.
+   The update reaches users either way (there is no version range), so the PR
+   is a review reminder, not a gate.
+
+--verify runs validate.py and install_test.sh on the changed tree (CI only)
+and writes the result into the PR. Exit status is 1 when any entry could not
+be checked, so a vanished upstream shows up as a failed run.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from dataclasses import dataclass
+from pathlib import Path, PurePosixPath
+
+MARKETPLACES = (".claude-plugin/marketplace.json", ".agents/plugins/marketplace.json")
+TESTED = "tested-dependencies.json"
+MANUAL_PAGE = "docs/manual/{name}/index.md"
+OFFICIAL_REPO = "anthropics/claude-plugins-official"
+MARKER = re.compile(r"<!-- check-third-party target: (\S+) -->")
+BOT_EMAIL = "41898282+github-actions[bot]@users.noreply.github.com"
+MENTION = re.compile(r"@(?=[A-Za-z0-9])")
+RELEASE_NOTE_LIMIT = 3000
+RELEASE_NOTES_TOTAL = 30000
+COMMIT_LIMIT = 50
+GITHUB_URL = re.compile(r"^https://github\.com/([^/]+/[^/]+?)(?:\.git)?/?$")
+
+
+@dataclass
+class ThirdParty:
+    name: str
+    owner_repo: str
+    clone_url: str
+    sha: str
+
+
+@dataclass
+class Dependency:
+    id: str
+    tested: str
+    tested_sha: str
+    current: str
+    current_sha: str
+    owner_repo: str
+
+    @property
+    def name(self) -> str:
+        return self.id.split("@", 1)[0]
+
+    @property
+    def target(self) -> str:
+        """The new version, or the new commit when the version did not change."""
+        return self.current if self.current != self.tested else self.current_sha[:7]
+
+
+# --- pure helpers ---------------------------------------------------------------
+
+def find_third_party(marketplace: dict) -> list[ThirdParty]:
+    found = []
+    for entry in marketplace.get("plugins", []):
+        source = entry.get("source")
+        if not isinstance(source, dict) or not source.get("sha"):
+            continue
+        try:
+            owner_repo = _owner_repo(source)
+        except ValueError:
+            continue
+        found.append(ThirdParty(entry["name"], owner_repo, f"https://github.com/{owner_repo}.git", source["sha"]))
+    return found
+
+
+def replace_sha(text: str, old: str, new: str) -> str:
+    count = text.count(old)
+    if count != 1:
+        raise ValueError(f"expected {old} exactly once, found it {count} times")
+    return text.replace(old, new)
+
+
+def _owner_repo(source: dict) -> str:
+    if source.get("source") == "github" and source.get("repo"):
+        return source["repo"]
+    m = GITHUB_URL.match(source.get("url", ""))
+    if not m:
+        raise ValueError(f"not a GitHub source: {source}")
+    return m.group(1)
+
+
+def branch_name(name: str) -> str:
+    return f"third-party/{name}"
+
+
+def marker(target: str) -> str:
+    return f"<!-- check-third-party target: {target} -->"
+
+
+def read_target(body: str) -> str | None:
+    m = MARKER.search(body or "")
+    return m.group(1) if m else None
+
+
+def quiet_mentions(text: str) -> str:
+    """Break @handles so GitHub does not notify people named in upstream text."""
+    return MENTION.sub("@\u200b", text)
+
+
+def render_commits(compare: dict) -> list[str]:
+    commits = compare.get("commits", [])
+    lines = [f"- {c['sha'][:7]} {quiet_mentions(c['commit']['message'].splitlines()[0])}"
+             for c in commits[:COMMIT_LIMIT]]
+    if len(commits) > COMMIT_LIMIT:
+        lines.append(f"- ……另外 {len(commits) - COMMIT_LIMIT} 個 commit 見上面的差異連結")
+    return lines
+
+
+def releases_in(compare: dict, releases: list[dict]) -> list[dict]:
+    """Releases whose tag points at a commit in this update's range."""
+    shas = {c["sha"] for c in compare.get("commits", [])}
+    return [r for r in releases if r["sha"] in shas]
+
+
+def render_release_notes(releases: list[dict]) -> list[str]:
+    lines: list[str] = []
+    total = 0
+    for i, r in enumerate(releases):
+        body = r.get("body") or ""
+        if len(body) > RELEASE_NOTE_LIMIT:
+            body = body[:RELEASE_NOTE_LIMIT] + "\n\n……(已截斷，完整內容見上面的連結)"
+        if total + len(body) > RELEASE_NOTES_TOTAL:
+            lines.append(f"另外 {len(releases) - i} 個 release 沒有列出，見上游的 release 頁面。")
+            break
+        total += len(body)
+        quoted = [f"> {line}" if line else ">" for line in quiet_mentions(body).splitlines()]
+        lines += ["<details>", f"<summary>{r['tag']}</summary>", "", f"[GitHub 上的 release]({r['url']})", "",
+                  *quoted, "", "</details>", ""]
+    return lines
+
+
+def render_pr_body(tp: ThirdParty, new: str, compare: dict, releases: list[dict]) -> str:
+    lines = [
+        f"上游 `{tp.owner_repo}` 在釘選的 commit 之後有新的 commit。",
+        "",
+        f"- 目前釘選：`{tp.sha}`",
+        f"- 最新：`{new}`",
+        f"- 差異：https://github.com/{tp.owner_repo}/compare/{tp.sha}...{new}",
+        "",
+    ]
+    notes = render_release_notes(releases_in(compare, releases))
+    if notes:
+        lines += ["## Release notes", "", *notes]
+    lines += ["## Commits", "", *render_commits(compare), "", "## 變更的檔案", ""]
+    lines += [f"- `{f['filename']}`" for f in compare.get("files", [])]
+    return "\n".join(lines) + "\n"
+
+
+def major(version: str) -> int:
+    return int(version.lstrip("v").split(".")[0])
+
+
+def skill_usage(plugins_dir: Path, dep_name: str) -> dict[str, set[str]]:
+    """Which dependency skills each of our skills names, as `<dep_name>:<skill>`."""
+    pattern = re.compile(rf"\b{re.escape(dep_name)}:([A-Za-z0-9_-]+)")
+    usage: dict[str, set[str]] = {}
+    for md in sorted(plugins_dir.rglob("*.md")):
+        found = set(pattern.findall(md.read_text()))
+        if not found:
+            continue
+        parts = md.relative_to(plugins_dir).parts
+        ours = f"{parts[0]}:{parts[2]}" if len(parts) > 3 and parts[1] == "skills" else parts[0]
+        usage.setdefault(ours, set()).update(found)
+    return usage
+
+
+def skill_change(skill: str, paths: dict[str, str], compare: dict) -> str:
+    if skill not in paths:
+        return "新版沒有這個 skill"
+    prefix = paths[skill].rstrip("/") + "/"
+    changed = any(f["filename"].startswith(prefix) for f in compare.get("files", []))
+    return "有修改" if changed else "沒有修改"
+
+
+def render_dependency_body(dep: Dependency, compare: dict, paths: dict[str, str], usage: dict[str, set[str]],
+                           releases: list[dict]) -> str:
+    to = dep.current if dep.current != dep.tested else f"{dep.current} 之後的 commit `{dep.current_sha[:7]}`"
+    lines = [f"claude-plugins-official 上的 `{dep.id}` 從測試過的 {dep.tested} 更新到 {to}。", ""]
+    if major(dep.current) > major(dep.tested):
+        lines += ["> [!WARNING]",
+                  "> 這是 major 版本更新，可能有 breaking change，請逐一檢查下面用到它的 skill。", ""]
+    lines += [
+        "依賴沒有寫版本範圍，所以這個版本已經透過官方 marketplace 的自動更新送到各台機器上。"
+        "合併這個 PR 代表確認我們的 plugin 在新版本上能正常運作。",
+        "",
+        f"- 差異：https://github.com/{dep.owner_repo}/compare/{dep.tested_sha}...{dep.current_sha}",
+        "",
+        "## 用到它的 skill",
+        "",
+    ]
+    if usage:
+        users: dict[str, list[str]] = {}
+        for ours in sorted(usage):
+            for skill in usage[ours]:
+                users.setdefault(skill, []).append(f"`{ours}`")
+        order = ["新版沒有這個 skill", "有修改", "沒有修改"]
+        rows = sorted(users, key=lambda s: (order.index(skill_change(s, paths, compare)), s))
+        lines += ["| 用到的 skill | 這次的變化 | 我們哪些 skill 用到 |", "|---|---|---|"]
+        lines += [f"| `{dep.name}:{s}` | {skill_change(s, paths, compare)} | {'、'.join(users[s])} |" for s in rows]
+    else:
+        lines.append("我們的 skill 都沒有直接引用它。")
+    lines.append("")
+    notes = render_release_notes(releases_in(compare, releases))
+    if notes:
+        lines += ["## Release notes", "", *notes]
+    lines += ["## Commits", "", *render_commits(compare)]
+    return "\n".join(lines) + "\n"
+
+
+# --- GitHub and git ---------------------------------------------------------------
+
+def _run(*cmd: str, cwd: Path | None = None) -> str:
+    result = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True)
+    if result.returncode != 0:
+        raise RuntimeError(f"{' '.join(cmd[:3])} failed: {result.stderr.strip()}")
+    return result.stdout
+
+
+class Gh:
+    """Every call that leaves this process. Tests replace it with a fake."""
+
+    def __init__(self, root: Path):
+        self.root = root
+
+    def _raw(self, owner_repo: str, path: str, ref: str) -> str:
+        return _run("gh", "api", f"repos/{owner_repo}/contents/{path}?ref={ref}",
+                    "-H", "Accept: application/vnd.github.raw")
+
+    def upstream_head(self, tp: ThirdParty) -> str:
+        return _run("git", "ls-remote", tp.clone_url, "HEAD").split()[0]
+
+    def compare(self, owner_repo: str, old: str, new: str) -> dict:
+        return json.loads(_run("gh", "api", f"repos/{owner_repo}/compare/{old}...{new}"))
+
+    def open_pr(self, branch: str) -> tuple[int, str | None] | None:
+        prs = json.loads(_run("gh", "pr", "list", "--head", branch, "--state", "open",
+                              "--json", "number,body", cwd=self.root))
+        return (prs[0]["number"], read_target(prs[0]["body"])) if prs else None
+
+    def official_entry(self, name: str) -> dict:
+        marketplace = json.loads(self._raw(OFFICIAL_REPO, ".claude-plugin/marketplace.json", "HEAD"))
+        return next(p for p in marketplace["plugins"] if p["name"] == name)
+
+    def plugin_version(self, owner_repo: str, sha: str) -> str:
+        return json.loads(self._raw(owner_repo, ".claude-plugin/plugin.json", sha))["version"]
+
+    def skill_paths(self, owner_repo: str, sha: str) -> dict[str, str]:
+        """Skill name -> its directory in the repo at `sha`."""
+        manifest = json.loads(self._raw(owner_repo, ".claude-plugin/plugin.json", sha))
+        if isinstance(manifest.get("skills"), list):
+            # Claude Code loads exactly this list; mattpocock-skills nests skills by category.
+            return {PurePosixPath(p).name: PurePosixPath(p).as_posix() for p in manifest["skills"]}
+        tree = json.loads(_run("gh", "api", f"repos/{owner_repo}/git/trees/{sha}?recursive=1"))
+        return {m.group(1): f"skills/{m.group(1)}" for t in tree["tree"]
+                if (m := re.fullmatch(r"skills/([^/]+)/SKILL\.md", t["path"]))}
+
+    def releases(self, owner_repo: str) -> list[dict]:
+        """The latest 100 releases, newest first, with the commit each tag points at."""
+        tags = dict(line.split("\t") for line in _run(
+            "gh", "api", "--paginate", f"repos/{owner_repo}/tags?per_page=100",
+            "--jq", ".[] | [.name, .commit.sha] | @tsv").splitlines() if line)
+        releases = json.loads(_run("gh", "api", f"repos/{owner_repo}/releases?per_page=100"))
+        return [{"tag": r["tag_name"], "sha": tags[r["tag_name"]], "body": r.get("body") or "", "url": r["html_url"]}
+                for r in releases if r["tag_name"] in tags]
+
+    def push_branch(self, branch: str, files: dict[str, str], message: str) -> None:
+        worktree = Path(tempfile.mkdtemp())
+        try:
+            _run("git", "worktree", "add", "--force", "-B", branch, str(worktree), "HEAD", cwd=self.root)
+            for path, text in files.items():
+                (worktree / path).write_text(text)
+            _run("git", "add", *files, cwd=worktree)
+            _run("git", "commit", "-m", message, cwd=worktree)
+            _run("git", "push", "--force", "origin", branch, cwd=worktree)
+        finally:
+            subprocess.run(["git", "worktree", "remove", "--force", str(worktree)], cwd=self.root,
+                           capture_output=True)
+
+    def branch_has_foreign_commits(self, branch: str) -> bool:
+        """True when the PR branch has commits on top of HEAD not made by this workflow."""
+        _run("git", "fetch", "--quiet", "origin", branch, cwd=self.root)
+        authors = _run("git", "log", "--format=%ae", f"HEAD..origin/{branch}", cwd=self.root).split()
+        return any(author != BOT_EMAIL for author in authors)
+
+    def comment_pr(self, number: int, body: str) -> None:
+        _run("gh", "pr", "comment", str(number), "--body", body, cwd=self.root)
+
+    def create_pr(self, branch: str, title: str, body: str) -> None:
+        _run("gh", "pr", "create", "--head", branch, "--title", title, "--body", body, cwd=self.root)
+
+    def edit_pr(self, number: int, title: str, body: str) -> None:
+        _run("gh", "pr", "edit", str(number), "--title", title, "--body", body, cwd=self.root)
+
+
+def verify(root: Path, files: dict[str, str]) -> tuple[bool, str]:
+    """Run validate.py and install_test.sh on a copy of the repo with `files` applied."""
+    with tempfile.TemporaryDirectory() as tmp:
+        tree = Path(tmp) / "repo"
+        shutil.copytree(root, tree, ignore=shutil.ignore_patterns(".git"))
+        for path, text in files.items():
+            (tree / path).write_text(text)
+        env = {**os.environ, "CLAUDE_CONFIG_DIR": str(Path(tmp) / "claude")}
+        outputs = []
+        for cmd in (["python3", "scripts/validate.py"], ["bash", "scripts/install_test.sh", str(tree)]):
+            result = subprocess.run(cmd, cwd=tree, env=env, capture_output=True, text=True)
+            outputs.append(f"$ {' '.join(cmd[:2])}\n{(result.stdout + result.stderr)[-3000:]}")
+            if result.returncode != 0:
+                return False, "\n".join(outputs)
+        return True, "\n".join(outputs)
+
+
+# --- the run ----------------------------------------------------------------------
+
+def _propose(gh, args, branch: str, target: str, files: dict[str, str], title: str, body: str,
+             commit_message: str) -> None:
+    existing = gh.open_pr(branch)
+    if existing and existing[1] == target:
+        print(f"{branch}: PR #{existing[0]} already proposes {target}")
+        return
+    if existing and gh.branch_has_foreign_commits(branch):
+        note = (f"Upstream moved on to `{target}`, but this branch has commits that were not made by "
+                "the weekly check, so it was left alone. Merge or close this PR, or move the commits "
+                "elsewhere, and the next run proposes the new target.")
+        print(f"{branch}: PR #{existing[0]} has manual commits; not updating it")
+        if not args.dry_run:
+            gh.comment_pr(existing[0], note)
+        return
+    if args.verify:
+        ok, log = verify(args.root, files)
+        body += f"\n## Verification\n\n{'Passed' if ok else 'FAILED'}:\n\n```\n{log}\n```\n"
+        if not ok:
+            title = f"[failing] {title}"
+    body += f"\n{marker(target)}\n"
+    if args.dry_run:
+        print(f"--- {branch} (dry run, {'update #%d' % existing[0] if existing else 'new PR'})\n{title}\n\n{body}")
+        return
+    gh.push_branch(branch, files, commit_message)
+    if existing:
+        gh.edit_pr(existing[0], title, body)
+        print(f"{branch}: updated PR #{existing[0]}")
+    else:
+        gh.create_pr(branch, title, body)
+        print(f"{branch}: opened PR")
+
+
+def _compare_ahead(gh, owner_repo: str, old: str, new: str) -> dict:
+    compare = gh.compare(owner_repo, old, new)
+    if compare.get("status") != "ahead":
+        # behind: upstream went back; diverged: history was rewritten and the
+        # recorded commit may vanish. Either needs a human, not a PR.
+        raise RuntimeError(f"upstream {new[:7]} is {compare.get('status')} relative to the "
+                           f"recorded {old[:7]}; check upstream history by hand")
+    return compare
+
+
+def check_third_party(gh, args) -> bool:
+    ok = True
+    texts = {path: (args.root / path).read_text() for path in MARKETPLACES if (args.root / path).exists()}
+    for tp in find_third_party(json.loads(texts[MARKETPLACES[0]])):
+        try:
+            head = gh.upstream_head(tp)
+            if head == tp.sha:
+                print(f"{tp.name}: up to date at {tp.sha[:7]}")
+                continue
+            compare = _compare_ahead(gh, tp.owner_repo, tp.sha, head)
+            releases = gh.releases(tp.owner_repo)
+            pinned = dict(texts)
+            page = args.root / MANUAL_PAGE.format(name=tp.name)
+            if page.is_file():
+                pinned[MANUAL_PAGE.format(name=tp.name)] = page.read_text()
+            files = {path: replace_sha(text, tp.sha, head) for path, text in pinned.items() if tp.sha in text}
+        except Exception as exc:  # report every entry, fail the run at the end
+            print(f"{tp.name}: ERROR {exc}", file=sys.stderr)
+            ok = False
+            continue
+        title = f"chore(third-party): bump {tp.name} to {head[:7]}"
+        _propose(gh, args, branch_name(tp.name), head, files, title, render_pr_body(tp, head, compare, releases),
+                 title)
+    return ok
+
+
+def check_dependencies(gh, args) -> bool:
+    path = args.root / TESTED
+    if not path.exists():
+        return True
+    tested = json.loads(path.read_text())
+    ok = True
+    for dep_id, record in tested.items():
+        name = dep_id.split("@", 1)[0]
+        try:
+            source = gh.official_entry(name)["source"]
+            if source["sha"] == record["sha"]:
+                print(f"{dep_id}: still at the tested {record['version']} ({record['sha'][:7]})")
+                continue
+            owner_repo = _owner_repo(source)
+            dep = Dependency(dep_id, record["version"], record["sha"], gh.plugin_version(owner_repo, source["sha"]),
+                             source["sha"], owner_repo)
+            compare = _compare_ahead(gh, owner_repo, dep.tested_sha, dep.current_sha)
+            body = render_dependency_body(dep, compare, gh.skill_paths(owner_repo, dep.current_sha),
+                                          skill_usage(args.root / "plugins", name), gh.releases(owner_repo))
+        except Exception as exc:
+            print(f"{dep_id}: ERROR {exc}", file=sys.stderr)
+            ok = False
+            continue
+        files = {TESTED: json.dumps({**tested, dep_id: {"version": dep.current, "sha": dep.current_sha}},
+                                    indent=2) + "\n"}
+        title = f"chore(deps): {name} {dep.tested} → {dep.target}"
+        if major(dep.current) > major(dep.tested):
+            title += " (major)"
+        _propose(gh, args, f"dependency/{name}", dep.current_sha, files, title, body,
+                 f"chore(deps): record {name} {dep.current} as tested")
+    return ok
+
+
+def main(argv: list[str], gh=None) -> int:
+    parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parent.parent)
+    parser.add_argument("--dry-run", action="store_true", help="print what would happen, write nothing")
+    parser.add_argument("--verify", action="store_true", help="validate and install-test each change (CI only)")
+    args = parser.parse_args(argv)
+    args.root = args.root.resolve()
+    gh = gh or Gh(args.root)
+    ok = check_third_party(gh, args)
+    ok = check_dependencies(gh, args) and ok
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
