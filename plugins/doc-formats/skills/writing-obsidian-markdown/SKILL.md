@@ -232,7 +232,7 @@ python3 <skill-dir>/pdf-rect.py FILE.pdf "ANCHOR" [--lines N] [--col X0:X1]
 
 The script needs PyMuPDF. When this Python cannot import `pymupdf` (not
 installed, or an old PyMuPDF that only has the `fitz` name), the script reruns
-itself with `uv run --no-project --with pymupdf` on the same Python, so PyMuPDF
+itself with `uv run --no-project --with 'pymupdf>=1.24.3'` on the same Python, so PyMuPDF
 lands in uv's cache rather than in the repo. It stops with exit code 3 only
 when `uv` is not on PATH or cannot fetch PyMuPDF (offline, say); then ask the
 user how to get PyMuPDF, as its message says.

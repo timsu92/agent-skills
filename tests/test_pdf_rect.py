@@ -33,7 +33,7 @@ class Result:
 
 RERAN = "reran"
 UV = "/fake/bin/uv"
-UV_RUN = [UV, "run", "-q", "--no-project", "--python", sys.executable, "--with", "pymupdf"]
+UV_RUN = [UV, "run", "-q", "--no-project", "--python", sys.executable, "--with", "pymupdf>=1.24.3"]  # older releases only have the fitz name
 ARGS = ["doc.pdf", "brown fox", "--lines", "2"]
 
 

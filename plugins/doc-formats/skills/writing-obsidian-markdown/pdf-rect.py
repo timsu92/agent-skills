@@ -68,15 +68,22 @@ def find(doc, anchor, n_lines, only_page, xmin, xmax, pad=1):
     return None, None, None
 
 
+# The uv fallback below has a twin in problem-router's linting-a-manual/check-links.py:
+# the two plugins are installed separately, so a fix to one belongs in the
+# other too.
 def uv_run_with_pymupdf(uv):
     """The uv command that runs Python with PyMuPDF available.
 
     PyMuPDF lands in uv's cache, not in the calling repo: --no-project keeps uv
     from creating a .venv or uv.lock there, and --python keeps the interpreter
     this script was started with, whatever a .python-version file says.
+
+    The floor matters because uv counts a PyMuPDF already installed for that
+    interpreter as meeting a bare `pymupdf`, and releases before 1.24.3 only
+    have the `fitz` name.
     """
     return [uv, "run", "-q", "--no-project", "--python", sys.executable,
-            "--with", "pymupdf"]
+            "--with", "pymupdf>=1.24.3"]
 
 
 def rerun_with_pymupdf(argv):
