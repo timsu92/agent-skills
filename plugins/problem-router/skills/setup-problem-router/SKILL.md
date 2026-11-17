@@ -89,11 +89,9 @@ repo 有 manual 才做，沒有就跳過並在盤點表標「不適用」。
 
 寫進專案文件的是這些旗標的值。需要寫出整條 lint 指令時，用「`problem-router:linting-a-manual` 的 `check-links.py`」稱呼腳本，不寫它的安裝路徑，因為 plugin 的安裝路徑帶版本號，升版之後就失效，換成 Codex 也不在同一個位置。
 
-manual 有 `#page=` 連結 (例如 PDF++ 引文) 時，再問一題：要不要檢查頁碼有沒有超出 PDF？要的話，連結檢查的指令寫成用 PyMuPDF 執行，例如 `uv run --with pymupdf python <check-links.py> ...`，不要的話加 `--no-pdf-pages` 並寫明不檢查。
-
 `docs/agents/manual.md` 只寫這個 repo 專屬的值與規則。通用的寫法在 `problem-router:linting-a-manual` 的 `page-rules.md` 與 `readability.md`，在檔案裡寫這一句引用它們：「通用的寫法見 `problem-router:linting-a-manual` 的單頁規則與可讀性規則」。
 
-**Step 5 完成的判準**：六題都有具體的值，第 5、6 題的答案能直接當成 `problem-router:linting-a-manual` 的旗標值貼上去。manual 有 `#page=` 連結時頁碼那一題也有答案，檔案裡有那一句引用，沒有抄進通用規則。
+**Step 5 完成的判準**：六題都有具體的值，第 5、6 題的答案能直接當成 `problem-router:linting-a-manual` 的旗標值貼上去。檔案裡有那一句引用，沒有抄進通用規則。
 
 ## Step 6：接上指向
 

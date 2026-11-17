@@ -42,7 +42,7 @@ description: problem-router 更新之後，把 repo 裡照舊版設定的 docs/a
 
 ## 遷移項目
 
-依版本由舊到新排。改法要寫成的樣子定義在 `problem-router:setup-problem-router` 的 Step 5，改的時候照那裡寫，這裡只寫怎麼找出舊寫法，以及遷移時才有的動作。
+依版本由舊到新排。改法要寫成的樣子，`problem-router:setup-problem-router` 有定義的照那裡寫，這裡只寫怎麼找出舊寫法，以及遷移時才有的動作。
 
 ### 0.2.0：到這一版為止的所有變更
 
@@ -56,7 +56,7 @@ description: problem-router 更新之後，把 repo 裡照舊版設定的 docs/a
 #### `#page=` 連結的頁碼檢查
 
 - **偵測**：manual 裡有 `#page=` 連結，而 `docs/agents/manual.md` 寫的連結檢查指令既沒有用 PyMuPDF 執行 (例如 `uv run --with pymupdf`)，也沒有 `--no-pdf-pages`。這種指令遇到 `#page=` 連結時，`check-links.py` 會因為缺 PyMuPDF 停下來
-- **改法**：問使用者要不要檢查頁碼，再照 setup Step 5 的那一題改寫指令
+- **改法**：問使用者要不要檢查頁碼。要的話，指令改成用 PyMuPDF 執行，例如 `uv run --with pymupdf python <check-links.py> ...`。不要的話，指令加上 `--no-pdf-pages`，並在旁邊寫明這個 repo 不檢查 `#page=` 的範圍
 
 #### `manual.md` 只寫 repo 專屬的值
 
