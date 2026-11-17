@@ -1,6 +1,6 @@
 # agent-skills
 
-給 Claude Code 和 Codex 用的個人 skill marketplace。skill 依「會一起用」分組成 plugin，所以只要裝需要的那幾組。第三方 skill 只指向對方 repo 的某個 commit，不複製進來。
+給 Claude Code 和 Codex 用的個人 skill marketplace。skill 依「會一起用」分組成 plugin，所以只要裝需要的那幾組。第三方 skill 只指向對方 repo 的某個 release 或 commit，不複製進來。
 
 各 plugin 的用途、依賴和升級注意寫在 [manual](docs/manual/index.md)。
 

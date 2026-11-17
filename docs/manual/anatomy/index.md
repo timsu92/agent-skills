@@ -2,7 +2,7 @@
 
 ## 用途
 
-畫立體(等角)的 SVG 示意圖，把技術概念畫成一台看得懂的實體機器，可以互動，也能輸出成 A4 PDF。這是第三方 skill，來源是 [wheresryan22/anatomy](https://github.com/wheresryan22/anatomy)，授權 MIT。這個 repo 不複製它的內容，只在 marketplace 裡指向它的某個 commit。
+畫立體(等角)的 SVG 示意圖，把技術概念畫成一台看得懂的實體機器，可以互動，也能輸出成 A4 PDF。這是第三方 skill，來源是 [wheresryan22/anatomy](https://github.com/wheresryan22/anatomy)，授權 MIT。這個 repo 不複製它的內容，只在 marketplace 裡指向它的某個 release。
 
 ## 包含的 skill
 
