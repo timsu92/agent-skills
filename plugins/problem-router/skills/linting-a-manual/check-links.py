@@ -46,7 +46,8 @@ def parse_args(argv):
                    help="a target in scope must not point at; repeatable. "
                         "Matched against the raw target text")
     p.add_argument("--no-pdf-pages", action="store_true",
-                   help="skip #page= range checking (avoids needing PyMuPDF)")
+                   help="skip #page= range checking, so PyMuPDF is not needed. "
+                        "Only when the user chose not to install it")
     return p.parse_args(argv)
 
 
@@ -140,19 +141,55 @@ def build_suffix_index(root, ignore):
     return index
 
 
+class MissingPyMuPDF(Exception):
+    """A #page= link needs checking but PyMuPDF cannot be imported."""
+
+
+UNREADABLE = object()
+
+
 def pdf_page_count(path, cache):
+    """The PDF's page count, or UNREADABLE if PyMuPDF cannot open it.
+
+    Raises MissingPyMuPDF when PyMuPDF is not installed: that is not a
+    property of the link, so it must stop the run rather than pass silently.
+    """
     if path not in cache:
         try:
-            import fitz
-            with fitz.open(path) as doc:
+            import pymupdf
+        except ImportError:
+            try:  # older PyMuPDF only has its old name
+                import fitz as pymupdf
+            except ImportError as e:
+                raise MissingPyMuPDF from e
+        try:
+            with pymupdf.open(path) as doc:
                 cache[path] = len(doc)
         except Exception:
-            cache[path] = None
+            cache[path] = UNREADABLE
     return cache[path]
 
 
+# Not 1 (findings) and not 2 (argparse's own exit code for bad arguments).
+EXIT_MISSING_PYMUPDF = 3
+
+
+def missing_pymupdf_message(rel, target):
+    script = pathlib.Path(__file__).resolve()
+    return f"""\
+error: PyMuPDF is needed to check #page= links, and it is not installed
+  (first one: {rel} -> {target}).
+Ask the user whether to install it. One way that needs no install is
+  uv run --with pymupdf python {script} <same arguments>
+If the user decides not to, rerun with --no-pdf-pages. Then the #page=
+ranges are not checked, so say so in the report."""
+
+
 def main(argv=None):
-    args = parse_args(argv)
+    return check(parse_args(argv))
+
+
+def check(args):
     root = args.root.resolve()
     if not (root / ".obsidian").is_dir():
         print(f"warning: {root} has no .obsidian/ — is this a vault root?",
@@ -225,8 +262,14 @@ def main(argv=None):
                 page = re.search(r"page=(\d+)", anchor)
                 if not page:
                     continue
-                n = pdf_page_count(tgt, pdf_cache)
-                if n is not None and not 1 <= int(page.group(1)) <= n:
+                try:
+                    n = pdf_page_count(tgt, pdf_cache)
+                except MissingPyMuPDF:
+                    print(missing_pymupdf_message(rel, target), file=sys.stderr)
+                    return EXIT_MISSING_PYMUPDF
+                if n is UNREADABLE:
+                    findings["pdf-unreadable"].append((rel, target))
+                elif not 1 <= int(page.group(1)) <= n:
                     findings["pdf-page"].append(
                         (rel, f"{target} (the PDF has {n} pages)"))
                 continue
@@ -253,13 +296,14 @@ def main(argv=None):
         "missing-anchor": "heading anchor not found (Obsidian uses the heading's own text)",
         "missing-block": "block id ^… not found",
         "pdf-page": "#page= is outside the PDF",
+        "pdf-unreadable": "the PDF cannot be opened, so #page= was not checked",
         "empty": "empty link target",
         "orphan": "orphan page",
         "reverse": "reverse link — this page must not point here",
     }
     total = 0
     for kind in ("missing-file", "directory", "missing-anchor", "missing-block",
-                 "pdf-page", "empty", "reverse", "orphan"):
+                 "pdf-page", "pdf-unreadable", "empty", "reverse", "orphan"):
         rows = findings.get(kind)
         if not rows:
             continue
