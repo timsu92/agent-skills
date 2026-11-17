@@ -1,7 +1,7 @@
 ---
 name: upgrade-problem-router
 disable-model-invocation: true
-description: problem-router 更新之後，把 repo 裡照舊版設定的 docs/agents/ 更新到目前安裝的版本。
+description: problem-router 更新之後，把 repo 裡照舊版設定的 docs/agents/ 與 tracker 標籤更新到目前安裝的版本。
 ---
 
 # Upgrade Problem Router
@@ -22,7 +22,7 @@ description: problem-router 更新之後，把 repo 裡照舊版設定的 docs/a
 
 ## Step 2：偵測
 
-要偵測的是 [migrations.md](migrations.md) 裡版本號比 repo 的版本新的每個遷移項目，項目裡的每個部分都照它的「偵測」檢查。偵測時可以讀 manual 本身，例如找 `#page=` 連結，而要改的只有 `docs/agents/`、`CLAUDE.md`、`AGENTS.md` 這些會持續修訂的檔案 (spec、plan、spike、ADR 是凍結的文件，保留原樣)。偵測條件提到的指令或段落在 repo 裡根本不存在時，算沒命中，因為沒有東西要改。
+要偵測的是 [migrations.md](migrations.md) 裡版本號比 repo 的版本新的每個遷移項目，項目裡的每個部分都照它的「偵測」檢查。偵測時可以讀 manual 本身，例如找 `#page=` 連結，而要改的只有 `docs/agents/`、`CLAUDE.md`、`AGENTS.md` 這些會持續修訂的檔案，以及 tracker 上的標籤 (spec、plan、spike、ADR 是凍結的文件，保留原樣)。偵測條件提到的指令或段落在 repo 裡根本不存在時，算沒命中，因為沒有東西要改。
 
 把結果列成一張表給使用者看，每一部分寫：命中或沒命中、命中的檔案與行號、打算怎麼改。需要使用者決定的部分 (例如要不要檢查頁碼) 在這裡問。
 
@@ -36,6 +36,6 @@ description: problem-router 更新之後，把 repo 裡照舊版設定的 docs/a
 
 ## Step 4：回報
 
-列出改了哪些檔案、哪些部分沒命中而跳過，以及更新後的版本記錄。改動要不要 commit、怎麼 commit，照 `docs/agents/workflow.md` 的慣例，由使用者決定。
+列出改了哪些檔案與標籤、哪些部分沒命中而跳過，以及更新後的版本記錄。改動要不要 commit、怎麼 commit，照 `docs/agents/workflow.md` 的慣例，由使用者決定。
 
 **Step 4 完成的判準**：使用者看得到每個改動、每個跳過的部分與新的版本記錄。

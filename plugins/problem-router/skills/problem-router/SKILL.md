@@ -13,7 +13,7 @@ description: Routes a task into the right skill and names the overrides that app
 
 一併存在的 stock 組態：`docs/agents/issue-tracker.md`（issue 怎麼開、怎麼關）、`docs/agents/triage-labels.md`、`docs/agents/domain.md`（`GLOSSARY.md` 與 ADR 在哪）、`docs/agents/manual.md`（manual 怎麼寫）。
 
-這幾份缺了任何一份，或 tracker 上還沒有 triage 與 `wayfinder:*` 標籤時，請使用者跑 `/problem-router:setup-problem-router`，它會盤點缺什麼並補齊。`docs/agents/workflow.md` 的[版本記錄](../upgrade-problem-router/version-record.md)比 plugin 現在的版本舊，或根本沒有版本記錄時，提醒使用者跑 `/problem-router:upgrade-problem-router`，然後照常繼續。
+這幾份缺了任何一份，或 tracker 上還沒有 triage、`wayfinder:*` 與種類標籤時，請使用者跑 `/problem-router:setup-problem-router`，它會盤點缺什麼並補齊。`docs/agents/workflow.md` 的[版本記錄](../upgrade-problem-router/version-record.md)比 plugin 現在的版本舊，或根本沒有版本記錄時，提醒使用者跑 `/problem-router:upgrade-problem-router`，然後照常繼續。
 
 ## 名稱
 
@@ -48,11 +48,20 @@ description: Routes a task into the right skill and names the overrides that app
 
 ### 小變更
 
-1. 照 `docs/agents/issue-tracker.md` 開一張 issue，寫下對話裡核准的描述。`mattpocock-skills:code-review` 的 Spec 軸靠它回溯
+1. 照 `docs/agents/issue-tracker.md` 開一張 issue，寫下對話裡核准的描述，照〈種類標籤〉貼 `ticket`。`mattpocock-skills:code-review` 的 Spec 軸靠它回溯
 2. 從長期主線開一個 worktree，做法見 [ticket-layer.md](ticket-layer.md)〈Worktree〉
 3. 請人打 `/mattpocock-skills:implement` 並帶上 issue 編號
 4. 改到 manual 描述的行為時，在同一條 branch 更新那幾節 manual
 5. `superpowers:finishing-a-development-branch` 開 PR，body 帶 `Closes #N`。issue 照 [spec-layer.md](spec-layer.md)〈關 issue〉關掉
+
+## 種類標籤
+
+triage 標籤說的是接下來輪到誰，種類標籤說的是這張 issue 是什麼，在 tracker 上篩選 spec 或 ticket 時靠後者。開 issue 的那一步就貼上：
+
+- **`spec`**：`/mattpocock-skills:to-spec` 開的 issue
+- **`ticket`**：`/mattpocock-skills:to-tickets` 開的 issue，以及〈小變更〉的 issue，因為它是一個要實作的單位，只是沒有 spec
+- **兩個都貼**：一份 spec 只有一張 ticket、兩層疊成一層時，spec issue 本身就是那張 ticket，所以在跳過 `/mattpocock-skills:to-tickets` 的那一步替它補貼 `ticket`
+- **只貼 `wayfinder:*`**：`/mattpocock-skills:wayfinder` 的 map 與子票，因為那是探索，不是 spec 或要實作的單位
 
 ## 三層
 

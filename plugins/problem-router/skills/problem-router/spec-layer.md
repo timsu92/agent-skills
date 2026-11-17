@@ -13,7 +13,7 @@
 **spec 的主體是檔案，issue 是追蹤面。** skill 原文的 step 3 說發到 issue tracker，這裡兩邊都留，內容分開：
 
 - **檔案**：完整七段（Problem Statement、Solution、User Stories、Implementation Decisions、Testing Decisions、Out of Scope、Further Notes），這是唯一的事實來源。位置照 `docs/agents/workflow.md` 的檔名慣例
-- **issue**：只放 Problem Statement 與 Solution 兩段，加一條指向檔案的連結，貼 `ready-for-agent`
+- **issue**：只放 Problem Statement 與 Solution 兩段，加一條指向檔案的連結，貼 `ready-for-agent`，再照 [SKILL.md](SKILL.md)〈種類標籤〉貼 `spec`
 
 同一段內容只寫一次，issue 與檔案就不會漂移。
 
@@ -37,7 +37,9 @@ Testing Decisions 就是 `mattpocock-skills:tdd` 要求「先跟人確認」的 
 
 ## `/mattpocock-skills:to-tickets`
 
-一份 spec 只有一張 ticket 時跳過這一步，spec issue 本身就是那張 ticket。
+一份 spec 只有一張 ticket 時跳過這一步，spec issue 本身就是那張 ticket，照 [SKILL.md](SKILL.md)〈種類標籤〉補貼標籤。
+
+**每張 ticket issue 貼 `ticket`**，見 [SKILL.md](SKILL.md)〈種類標籤〉。
 
 **ticket 裝 what，plan 裝 how。** ticket 寫端到端行為與 acceptance criteria，加上連回 spec、manual、ADR 的連結。檔案路徑與程式碼片段留給 plan。
 
