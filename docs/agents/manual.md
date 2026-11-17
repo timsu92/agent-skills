@@ -42,7 +42,9 @@ docs/manual/
 
 「依賴」指缺了就不能運作的需求,「關係」則放其餘的互動,包含合作、牴觸、觸發條件重疊。
 
-變更紀錄不放在 manual,獨立寫成根目錄的 `CHANGELOG.md`,manual 需要時連過去。
+只有一個 skill 的第三方 plugin 不另寫 skill 頁，plugin 頁兼當 skill 頁，最後一節改成「與其他 skill、plugin 的關係」，因為那個 skill 的內容在上游，另寫一頁只是在抄上游。
+
+變更紀錄不放在 manual,獨立寫成根目錄的 `CHANGELOG.md`,manual 需要時連過去。manual 寫的是現在的狀態，讀的人要的是直接看懂現況，不需要知道經過，所以「從 X 改成 Y」「某天退回某版」這類歷史只寫進 CHANGELOG。
 
 ## 不重複記錄
 
