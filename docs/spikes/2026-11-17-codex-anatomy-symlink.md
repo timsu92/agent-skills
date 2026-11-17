@@ -6,7 +6,7 @@
 
 | 問題 | 結論 | 對本 repo 的影響 |
 |---|---|---|
-| 只從 marketplace 安裝時，Codex 會不會自己找到 anatomy？ | 不會。兩次給它 anatomy 擅長的任務 (互動式等角 SVG 示意圖)，完全不提 anatomy，它都回答「沒有適用的 skill」。第二次它用 `rg` 搜了 `~/.codex/skills` 和工作目錄，沒有搜 `~/.codex/plugins/cache/` | 只列在 Codex 的 marketplace 沒有用，還要另外讓它出現在 skill 清單裡 |
+| 用 `codex plugin add anatomy@timsu92` 裝好 plugin、但沒有建 symlink 時，Codex 會不會自己找到 anatomy？ | 不會。安裝有成功(`Installed plugin root: .../timsu92/anatomy/local`)，之後兩次給它 anatomy 擅長的任務 (互動式等角 SVG 示意圖)，完全不提 anatomy，它都回答「沒有適用的 skill」。第二次它用 `rg` 搜了 `~/.codex/skills` 和工作目錄，沒有搜 `~/.codex/plugins/cache/` | 光是安裝 plugin 沒有用，還要另外讓它出現在 skill 清單裡 |
 | 在 `~/.agents/skills/` 放一個指向 plugin 快取的 symlink，Codex 會載入嗎？ | 會。`~/.agents/skills/anatomy -> ~/.codex/plugins/cache/timsu92/anatomy/local` 之後，skill 清單出現 `anatomy:anatomy` | Codex 的 marketplace 也列出 anatomy，README 加上建 symlink 的步驟 |
 | marketplace 換了釘選的 commit 之後，symlink 還有效嗎？ | 有效。先裝舊 commit (`e617a8f`)，把 marketplace 改成 `1482e84` 後重新 `codex plugin add`，快取目錄仍是 `.../anatomy/local/`，內容換成新 commit，symlink 指到的 `SKILL.md` 仍然存在 | symlink 只要建一次 |
 
