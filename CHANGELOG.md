@@ -2,6 +2,10 @@
 
 已經設定過的 repo 在 problem-router 更新之後要配合做的事，不論原本照哪一版設定，都見 [upgrade-problem-router 的遷移項目](plugins/problem-router/skills/upgrade-problem-router/migrations.md)。
 
+## 2026-11-17 (第八次)
+
+- **problem-router 0.3.2**：`upgrade-problem-router` 拿掉 0.3.1 刪除 `#page=` 遷移部分之後留下的例子，偵測時可讀的範圍寫成 repo 裡的任何檔案，要使用者決定的例子改成「還開著的 issue 要不要補貼種類標籤」。已經設定過的 repo 不用改什麼。這個 repo 的版本記錄更新到 0.3.2
+
 ## 2026-11-17 (第七次)
 
 - **problem-router 0.3.1**：`linting-a-manual` 的 `check-links.py` 沒裝 PyMuPDF，或裝的版本舊到只能用 `fitz` 這個名字 import 時，自己改用 `uv run --no-project --with pymupdf` 重新執行，不再停下來問使用者，PyMuPDF 只進 uv 的快取。拿掉 `--no-pdf-pages`，不再有不檢查頁碼的情況。已經設定過的 repo 不用改什麼，原本的指令會自動帶上 PyMuPDF (#15)
