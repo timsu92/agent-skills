@@ -34,7 +34,7 @@
 升級分成兩個方向，自己改這個 plugin 時看第一點，依賴出新版時看後兩點：
 
 - 改了任何一支 skill 都要調高 `plugins/problem-router/.claude-plugin/plugin.json` 的 `version`，規則見 [README 的開發](../../../README.md#開發)
-- 依賴出新版時每週檢查會開 PR，見[依賴圖與升級矩陣](../index.md#依賴圖與升級矩陣)
+- 依賴出新版時每週檢查會開 PR，見[依賴出新版時](../dependencies.md#依賴出新版時)。PR 裡的表格列出我們哪些 skill 用到這次改了的 skill，平常的對照見[升級矩陣](../dependencies.md#升級矩陣)
 - 這個 plugin 有好幾處在覆寫上游 skill 的預設行為，上游改了那些行為時，覆寫可能失效或變成多餘，所以 review 依賴的升級 PR 時，要連同各 skill 頁的「升級注意」一起看，覆寫的細節集中在 [`problem-router` 的升級注意](problem-router.md#升級注意)
 
 ## 與其他 plugin 的關係

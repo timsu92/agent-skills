@@ -58,7 +58,7 @@ Codex 直接讀這個 repo 給 Claude Code 用的 marketplace 和 plugin manifes
 
 ## 每週檢查
 
-`check-third-party` workflow 每週一檢查第三方項目和依賴有沒有新版本，有就開 PR。它怎麼判斷、PR 裡寫了什麼，見 manual 的[發佈與驗證](docs/manual/index.md#發佈與驗證)和[依賴圖與升級矩陣](docs/manual/index.md#依賴圖與升級矩陣)。
+`check-third-party` workflow 每週一檢查第三方項目和依賴有沒有新版本，有就開 PR。它怎麼判斷、PR 裡寫了什麼，見 manual 的[發佈與驗證](docs/manual/index.md#發佈與驗證)和[依賴出新版時](docs/manual/dependencies.md#依賴出新版時)。
 
 ## 開發
 
