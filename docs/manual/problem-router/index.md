@@ -12,10 +12,11 @@
 
 ## 包含的 skill
 
-四支 skill 分工如下，`problem-router` 是入口，其他三支是它在特定階段會叫到的：
+五支 skill 分工如下，`problem-router` 是入口，其他四支是它在特定階段會叫到的，或是在它之前、之後要跑的：
 
 - [`problem-router`](problem-router.md)：分流與三層流程本身
 - [`setup-problem-router`](setup-problem-router.md)：在新 repo 上準備好流程需要的檔案、標籤與 skill，只跑一次
+- [`upgrade-problem-router`](upgrade-problem-router.md)：problem-router 更新之後，把已經設定過的 repo 帶到新版
 - [`closing-a-plan`](closing-a-plan.md)：一份 plan 做完之後，檢查它有沒有讓 spec、manual 或之後的 ticket 失真
 - [`linting-a-manual`](linting-a-manual.md)：定期健檢整份 manual
 

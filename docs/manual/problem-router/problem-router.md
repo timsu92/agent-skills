@@ -6,7 +6,7 @@
 
 ## 做什麼
 
-它先讀 repo 的 `docs/agents/workflow.md`，那份檔案記著這個 repo 的測試指令、主線分支這類事實，而且規則覆寫這支 skill。接著依序做三件事：
+它先讀 repo 的 `docs/agents/workflow.md`，那份檔案記著這個 repo 的測試指令、主線分支這類事實，而且規則覆寫這支 skill。那份檔案記的 problem-router 版本比現在舊或沒有記錄時，它會提醒使用者跑 [`upgrade-problem-router`](upgrade-problem-router.md)。接著依序做三件事：
 
 - **分岔**：壞了、報錯、變慢的送去除錯流程 (`debugging.md`)，manual 長大了送去 [`linting-a-manual`](linting-a-manual.md)，霧很大、看不到終點的送去 `mattpocock-skills:wayfinder`，其他的送去 `mattpocock-skills:grill-with-docs`
 - **定尺寸**：釐清結束時從五種尺寸挑一種，從「一兩處，當場講得清」到「好幾份 spec」。尺寸決定要不要寫 spec、要不要拆 ticket，「小變更」則是一張 issue、一個 worktree、一個 PR
@@ -14,7 +14,7 @@
 
 `mattpocock-skills` 的 wayfinder、grill-with-docs、to-spec、to-tickets、implement 只有人能觸發，所以分流落在它們時，這支 skill 會說出要打哪一支的全名，然後等人執行。
 
-它也定了 manual 的寫法原則，也就是由上往下的說明書、每一層只寫這一層決定的事、從第一段起就照 `linting-a-manual` 的可讀性規則寫。元件頁預設用 Introduction、Problem、Related work、Method 四段，而 repo 的 `docs/agents/manual.md` 可以換掉這個骨架，例如這個 repo 就改用 plugin 頁與 skill 頁各自的骨架。
+它也定了 manual 的寫法原則，也就是由上往下的說明書，而且從第一段起就照 `linting-a-manual` 的單頁規則 (`page-rules.md`) 與可讀性規則 (`readability.md`) 寫。ticket 層寫 manual 的 task 與釐清層每張票收尾時寫 manual，都照這兩份寫，寫完跑一次 `check-links.py`，plan 裡只寫「照這兩份寫」，不把規則抄進去。元件頁預設用 Introduction、Problem、Related work、Method 四段，而 repo 的 `docs/agents/manual.md` 可以換掉這個骨架，例如這個 repo 就改用 plugin 頁與 skill 頁各自的骨架。
 
 ## 依賴
 
@@ -34,7 +34,7 @@
 - `mattpocock-skills` 的 skill 改成模型也能觸發，或反過來，因為分流時要不要等人打指令取決於這點
 - `superpowers:brainstorming` 搬動或改名了 `visual-companion.md`
 
-它直接連到 `linting-a-manual` 目錄裡的 `readability.md`，所以這兩支必須放在同一個 plugin，搬家時要一起搬。
+它直接連到 `linting-a-manual` 目錄裡的 `page-rules.md` 與 `readability.md`，所以這兩支必須放在同一個 plugin，搬家時要一起搬。
 
 ## 與其他 skill、plugin 的關係
 

@@ -8,7 +8,7 @@ description: 在一個新 repo 上把 problem-router 需要的檔案、標籤與
 
 `problem-router:problem-router` 假設 repo 裡已經有一批檔案，並假設 tracker 上已經有一批標籤。缺了哪一項，pipeline 就會在對應的階段卡住或走錯。這支把它們一次補齊。
 
-跑一次就好。之後要換 issue tracker、換測試指令、換 manual 結構，直接編輯對應的檔案。
+跑一次就好。之後要換 issue tracker、換測試指令、換 manual 結構，直接編輯對應的檔案。repo 已經設定過、只是要跟上新版的 problem-router 時，改跑 `/problem-router:upgrade-problem-router`。
 
 ## Step 1：盤點
 
@@ -42,6 +42,7 @@ description: 在一個新 repo 上把 problem-router 需要的檔案、標籤與
 - **superpowers**：`superpowers:writing-plans`、`superpowers:subagent-driven-development`、`superpowers:test-driven-development`、`superpowers:finishing-a-development-branch`、`superpowers:systematic-debugging`，以及 `superpowers:brainstorming` 目錄裡的 `visual-companion.md`（只借這一份檔案，brainstorming 本身不進 pipeline）
 - `problem-router:closing-a-plan`
 - `problem-router:linting-a-manual`
+- `problem-router:upgrade-problem-router`
 
 裝不到的那幾支，`problem-router:problem-router` 走到對應階段時要改用什麼，寫進 `docs/agents/workflow.md`。
 
@@ -69,7 +70,15 @@ description: 在一個新 repo 上把 problem-router 需要的檔案、標籤與
 8. **哪些測試整份 spec 只跑一次？** 慢的端到端或 smoke 測試，放在 spec 層的 `superpowers:finishing-a-development-branch`，ticket 層不跑。
 9. **哪些測試會搶固定名稱的外部資源？** network namespace、介面、socket、port、資料庫這類。兩份 spec 同時進行時，這些測試要排隊跑。
 
-**Step 4 完成的判準**：九題都有具體的值，沒有一題停在「看情況」。
+九題問完，在檔案的標題下方寫一行版本記錄：
+
+```markdown
+**problem-router 版本**：<version>
+```
+
+`<version>` 是 `<skill-dir>/../../.claude-plugin/plugin.json` 的 `version`，也就是設定時的 problem-router 版本。`problem-router:upgrade-problem-router` 靠這一行判斷這個 repo 要套用哪些遷移項目，升級完也會更新它。
+
+**Step 4 完成的判準**：九題都有具體的值，沒有一題停在「看情況」，版本記錄也寫了。
 
 ## Step 5：寫 `docs/agents/manual.md`
 
