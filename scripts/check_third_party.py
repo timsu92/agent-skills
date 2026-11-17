@@ -7,11 +7,13 @@ Usage: python3 scripts/check_third_party.py [--root DIR] [--dry-run] [--verify]
    SHA. When upstream's default branch has moved, open a PR on
    `third-party/<name>` that bumps the SHA (in the marketplaces and on the
    entry's manual page), or update the PR already open.
-2. tested-dependencies.json records the dependency versions problem-router was
-   tested against. When claude-plugins-official now serves a higher major
-   version, open (or update) a PR on `dependency/<name>` asking for a review.
-   Minor and patch updates need no PR: without a version range they arrive on
-   their own.
+2. tested-dependencies.json records the version and commit of each dependency
+   problem-router was tested against. When claude-plugins-official serves a
+   different commit, open (or update) a PR on `dependency/<name>` that lists
+   which of our skills use it, the release notes and the commits in between.
+   A new major version gets a warning, since it may carry breaking changes.
+   The update reaches users either way (there is no version range), so the PR
+   is a review reminder, not a gate.
 
 --verify runs validate.py and install_test.sh on the changed tree (CI only)
 and writes the result into the PR. Exit status is 1 when any entry could not
@@ -28,7 +30,7 @@ import subprocess
 import sys
 import tempfile
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 MARKETPLACES = (".claude-plugin/marketplace.json", ".agents/plugins/marketplace.json")
 TESTED = "tested-dependencies.json"
@@ -36,6 +38,10 @@ MANUAL_PAGE = "docs/manual/{name}/index.md"
 OFFICIAL_REPO = "anthropics/claude-plugins-official"
 MARKER = re.compile(r"<!-- check-third-party target: (\S+) -->")
 BOT_EMAIL = "41898282+github-actions[bot]@users.noreply.github.com"
+MENTION = re.compile(r"@(?=[A-Za-z0-9])")
+RELEASE_NOTE_LIMIT = 3000
+RELEASE_NOTES_TOTAL = 30000
+COMMIT_LIMIT = 50
 GITHUB_URL = re.compile(r"^https://github\.com/([^/]+/[^/]+?)(?:\.git)?/?$")
 
 
@@ -51,9 +57,19 @@ class ThirdParty:
 class Dependency:
     id: str
     tested: str
+    tested_sha: str
     current: str
-    owner_repo: str
     current_sha: str
+    owner_repo: str
+
+    @property
+    def name(self) -> str:
+        return self.id.split("@", 1)[0]
+
+    @property
+    def target(self) -> str:
+        """The new version, or the new commit when the version did not change."""
+        return self.current if self.current != self.tested else self.current_sha[:7]
 
 
 # --- pure helpers ---------------------------------------------------------------
@@ -101,20 +117,56 @@ def read_target(body: str) -> str | None:
     return m.group(1) if m else None
 
 
-def render_pr_body(tp: ThirdParty, new: str, compare: dict) -> str:
+def quiet_mentions(text: str) -> str:
+    """Break @handles so GitHub does not notify people named in upstream text."""
+    return MENTION.sub("@\u200b", text)
+
+
+def render_commits(compare: dict) -> list[str]:
+    commits = compare.get("commits", [])
+    lines = [f"- {c['sha'][:7]} {quiet_mentions(c['commit']['message'].splitlines()[0])}"
+             for c in commits[:COMMIT_LIMIT]]
+    if len(commits) > COMMIT_LIMIT:
+        lines.append(f"- ……另外 {len(commits) - COMMIT_LIMIT} 個 commit 見上面的差異連結")
+    return lines
+
+
+def releases_in(compare: dict, releases: list[dict]) -> list[dict]:
+    """Releases whose tag points at a commit in this update's range."""
+    shas = {c["sha"] for c in compare.get("commits", [])}
+    return [r for r in releases if r["sha"] in shas]
+
+
+def render_release_notes(releases: list[dict]) -> list[str]:
+    lines: list[str] = []
+    total = 0
+    for i, r in enumerate(releases):
+        body = r.get("body") or ""
+        if len(body) > RELEASE_NOTE_LIMIT:
+            body = body[:RELEASE_NOTE_LIMIT] + "\n\n……(已截斷，完整內容見上面的連結)"
+        if total + len(body) > RELEASE_NOTES_TOTAL:
+            lines.append(f"另外 {len(releases) - i} 個 release 沒有列出，見上游的 release 頁面。")
+            break
+        total += len(body)
+        quoted = [f"> {line}" if line else ">" for line in quiet_mentions(body).splitlines()]
+        lines += ["<details>", f"<summary>{r['tag']}</summary>", "", f"[GitHub 上的 release]({r['url']})", "",
+                  *quoted, "", "</details>", ""]
+    return lines
+
+
+def render_pr_body(tp: ThirdParty, new: str, compare: dict, releases: list[dict]) -> str:
     lines = [
-        f"Upstream `{tp.owner_repo}` moved past the pinned commit.",
+        f"上游 `{tp.owner_repo}` 在釘選的 commit 之後有新的 commit。",
         "",
-        f"- Pinned: `{tp.sha}`",
-        f"- Latest: `{new}`",
-        f"- Diff: https://github.com/{tp.owner_repo}/compare/{tp.sha}...{new}",
-        "",
-        "## Commits",
+        f"- 目前釘選：`{tp.sha}`",
+        f"- 最新：`{new}`",
+        f"- 差異：https://github.com/{tp.owner_repo}/compare/{tp.sha}...{new}",
         "",
     ]
-    for c in compare.get("commits", []):
-        lines.append(f"- {c['sha'][:7]} {c['commit']['message'].splitlines()[0]}")
-    lines += ["", "## Changed files", ""]
+    notes = render_release_notes(releases_in(compare, releases))
+    if notes:
+        lines += ["## Release notes", "", *notes]
+    lines += ["## Commits", "", *render_commits(compare), "", "## 變更的檔案", ""]
     lines += [f"- `{f['filename']}`" for f in compare.get("files", [])]
     return "\n".join(lines) + "\n"
 
@@ -123,16 +175,61 @@ def major(version: str) -> int:
     return int(version.lstrip("v").split(".")[0])
 
 
-def dependency_needs_review(dep: Dependency) -> bool:
-    return major(dep.current) > major(dep.tested)
-
-
-def missing_skill_refs(plugin_dir: Path, dep_name: str, available: set[str]) -> list[str]:
+def skill_usage(plugins_dir: Path, dep_name: str) -> dict[str, set[str]]:
+    """Which dependency skills each of our skills names, as `<dep_name>:<skill>`."""
     pattern = re.compile(rf"\b{re.escape(dep_name)}:([A-Za-z0-9_-]+)")
-    refs = set()
-    for md in plugin_dir.rglob("*.md"):
-        refs.update(pattern.findall(md.read_text()))
-    return [f"{dep_name}:{name}" for name in sorted(refs - available)]
+    usage: dict[str, set[str]] = {}
+    for md in sorted(plugins_dir.rglob("*.md")):
+        found = set(pattern.findall(md.read_text()))
+        if not found:
+            continue
+        parts = md.relative_to(plugins_dir).parts
+        ours = f"{parts[0]}:{parts[2]}" if len(parts) > 3 and parts[1] == "skills" else parts[0]
+        usage.setdefault(ours, set()).update(found)
+    return usage
+
+
+def skill_change(skill: str, paths: dict[str, str], compare: dict) -> str:
+    if skill not in paths:
+        return "新版沒有這個 skill"
+    prefix = paths[skill].rstrip("/") + "/"
+    changed = any(f["filename"].startswith(prefix) for f in compare.get("files", []))
+    return "有修改" if changed else "沒有修改"
+
+
+def render_dependency_body(dep: Dependency, compare: dict, paths: dict[str, str], usage: dict[str, set[str]],
+                           releases: list[dict]) -> str:
+    to = dep.current if dep.current != dep.tested else f"{dep.current} 之後的 commit `{dep.current_sha[:7]}`"
+    lines = [f"claude-plugins-official 上的 `{dep.id}` 從測試過的 {dep.tested} 更新到 {to}。", ""]
+    if major(dep.current) > major(dep.tested):
+        lines += ["> [!WARNING]",
+                  "> 這是 major 版本更新，可能有 breaking change，請逐一檢查下面用到它的 skill。", ""]
+    lines += [
+        "依賴沒有寫版本範圍，所以這個版本已經透過官方 marketplace 的自動更新送到各台機器上。"
+        "合併這個 PR 代表確認我們的 plugin 在新版本上能正常運作。",
+        "",
+        f"- 差異：https://github.com/{dep.owner_repo}/compare/{dep.tested_sha}...{dep.current_sha}",
+        "",
+        "## 用到它的 skill",
+        "",
+    ]
+    if usage:
+        users: dict[str, list[str]] = {}
+        for ours in sorted(usage):
+            for skill in usage[ours]:
+                users.setdefault(skill, []).append(f"`{ours}`")
+        order = ["新版沒有這個 skill", "有修改", "沒有修改"]
+        rows = sorted(users, key=lambda s: (order.index(skill_change(s, paths, compare)), s))
+        lines += ["| 用到的 skill | 這次的變化 | 我們哪些 skill 用到 |", "|---|---|---|"]
+        lines += [f"| `{dep.name}:{s}` | {skill_change(s, paths, compare)} | {'、'.join(users[s])} |" for s in rows]
+    else:
+        lines.append("我們的 skill 都沒有直接引用它。")
+    lines.append("")
+    notes = render_release_notes(releases_in(compare, releases))
+    if notes:
+        lines += ["## Release notes", "", *notes]
+    lines += ["## Commits", "", *render_commits(compare)]
+    return "\n".join(lines) + "\n"
 
 
 # --- GitHub and git ---------------------------------------------------------------
@@ -172,12 +269,24 @@ class Gh:
     def plugin_version(self, owner_repo: str, sha: str) -> str:
         return json.loads(self._raw(owner_repo, ".claude-plugin/plugin.json", sha))["version"]
 
-    def skill_names(self, owner_repo: str, sha: str) -> set[str]:
+    def skill_paths(self, owner_repo: str, sha: str) -> dict[str, str]:
+        """Skill name -> its directory in the repo at `sha`."""
         manifest = json.loads(self._raw(owner_repo, ".claude-plugin/plugin.json", sha))
         if isinstance(manifest.get("skills"), list):
-            return {Path(p).name for p in manifest["skills"]}
+            # Claude Code loads exactly this list; mattpocock-skills nests skills by category.
+            return {PurePosixPath(p).name: PurePosixPath(p).as_posix() for p in manifest["skills"]}
         tree = json.loads(_run("gh", "api", f"repos/{owner_repo}/git/trees/{sha}?recursive=1"))
-        return {m.group(1) for t in tree["tree"] if (m := re.fullmatch(r"skills/([^/]+)/SKILL\.md", t["path"]))}
+        return {m.group(1): f"skills/{m.group(1)}" for t in tree["tree"]
+                if (m := re.fullmatch(r"skills/([^/]+)/SKILL\.md", t["path"]))}
+
+    def releases(self, owner_repo: str) -> list[dict]:
+        """The latest 100 releases, newest first, with the commit each tag points at."""
+        tags = dict(line.split("\t") for line in _run(
+            "gh", "api", "--paginate", f"repos/{owner_repo}/tags?per_page=100",
+            "--jq", ".[] | [.name, .commit.sha] | @tsv").splitlines() if line)
+        releases = json.loads(_run("gh", "api", f"repos/{owner_repo}/releases?per_page=100"))
+        return [{"tag": r["tag_name"], "sha": tags[r["tag_name"]], "body": r.get("body") or "", "url": r["html_url"]}
+                for r in releases if r["tag_name"] in tags]
 
     def push_branch(self, branch: str, files: dict[str, str], message: str) -> None:
         worktree = Path(tempfile.mkdtemp())
@@ -259,6 +368,16 @@ def _propose(gh, args, branch: str, target: str, files: dict[str, str], title: s
         print(f"{branch}: opened PR")
 
 
+def _compare_ahead(gh, owner_repo: str, old: str, new: str) -> dict:
+    compare = gh.compare(owner_repo, old, new)
+    if compare.get("status") != "ahead":
+        # behind: upstream went back; diverged: history was rewritten and the
+        # recorded commit may vanish. Either needs a human, not a PR.
+        raise RuntimeError(f"upstream {new[:7]} is {compare.get('status')} relative to the "
+                           f"recorded {old[:7]}; check upstream history by hand")
+    return compare
+
+
 def check_third_party(gh, args) -> bool:
     ok = True
     texts = {path: (args.root / path).read_text() for path in MARKETPLACES if (args.root / path).exists()}
@@ -268,12 +387,8 @@ def check_third_party(gh, args) -> bool:
             if head == tp.sha:
                 print(f"{tp.name}: up to date at {tp.sha[:7]}")
                 continue
-            compare = gh.compare(tp.owner_repo, tp.sha, head)
-            if compare.get("status") != "ahead":
-                # behind: upstream went back; diverged: history was rewritten and
-                # the pinned commit may vanish. Either needs a human, not a PR.
-                raise RuntimeError(f"upstream {head[:7]} is {compare.get('status')} relative to the "
-                                   f"pinned {tp.sha[:7]}; check upstream history by hand")
+            compare = _compare_ahead(gh, tp.owner_repo, tp.sha, head)
+            releases = gh.releases(tp.owner_repo)
             pinned = dict(texts)
             page = args.root / MANUAL_PAGE.format(name=tp.name)
             if page.is_file():
@@ -284,7 +399,8 @@ def check_third_party(gh, args) -> bool:
             ok = False
             continue
         title = f"chore(third-party): bump {tp.name} to {head[:7]}"
-        _propose(gh, args, branch_name(tp.name), head, files, title, render_pr_body(tp, head, compare), title)
+        _propose(gh, args, branch_name(tp.name), head, files, title, render_pr_body(tp, head, compare, releases),
+                 title)
     return ok
 
 
@@ -294,37 +410,30 @@ def check_dependencies(gh, args) -> bool:
         return True
     tested = json.loads(path.read_text())
     ok = True
-    for dep_id, tested_version in tested.items():
+    for dep_id, record in tested.items():
         name = dep_id.split("@", 1)[0]
         try:
             source = gh.official_entry(name)["source"]
-            owner_repo = _owner_repo(source)
-            current = gh.plugin_version(owner_repo, source["sha"])
-            dep = Dependency(dep_id, tested_version, current, owner_repo, source["sha"])
-            if not dependency_needs_review(dep):
-                print(f"{dep_id}: {current} is within tested major {major(tested_version)}")
+            if source["sha"] == record["sha"]:
+                print(f"{dep_id}: still at the tested {record['version']} ({record['sha'][:7]})")
                 continue
-            missing = missing_skill_refs(args.root / "plugins", name, gh.skill_names(owner_repo, source["sha"]))
+            owner_repo = _owner_repo(source)
+            dep = Dependency(dep_id, record["version"], record["sha"], gh.plugin_version(owner_repo, source["sha"]),
+                             source["sha"], owner_repo)
+            compare = _compare_ahead(gh, owner_repo, dep.tested_sha, dep.current_sha)
+            body = render_dependency_body(dep, compare, gh.skill_paths(owner_repo, dep.current_sha),
+                                          skill_usage(args.root / "plugins", name), gh.releases(owner_repo))
         except Exception as exc:
             print(f"{dep_id}: ERROR {exc}", file=sys.stderr)
             ok = False
             continue
-        files = {TESTED: json.dumps({**tested, dep_id: current}, indent=2) + "\n"}
-        title = f"chore(deps): {name} {tested_version} → {current} (major)"
-        body = "\n".join([
-            f"claude-plugins-official now serves `{dep_id}` {current}; it was tested against {tested_version}.",
-            "",
-            "This version already reaches machines through the official marketplace's auto-update, "
-            "because the dependency has no version range. Merging records that our plugins work on the new major.",
-            "",
-            f"- Changes: https://github.com/{owner_repo}/compare/v{tested_version}...v{current}",
-            "",
-            "## Skills our plugins reference that the new version lacks",
-            "",
-            *([f"- `{m}`" for m in missing] or ["None."]),
-        ]) + "\n"
-        _propose(gh, args, f"dependency/{name}", current, files, title, body,
-                 f"chore(deps): record {name} {current} as tested")
+        files = {TESTED: json.dumps({**tested, dep_id: {"version": dep.current, "sha": dep.current_sha}},
+                                    indent=2) + "\n"}
+        title = f"chore(deps): {name} {dep.tested} → {dep.target}"
+        if major(dep.current) > major(dep.tested):
+            title += " (major)"
+        _propose(gh, args, f"dependency/{name}", dep.current_sha, files, title, body,
+                 f"chore(deps): record {name} {dep.current} as tested")
     return ok
 
 

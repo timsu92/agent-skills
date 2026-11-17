@@ -148,6 +148,20 @@ class ManualPinTests(RepoTestCase):
         write(self.root / "docs/manual/ext/index.md", f"`{'a' * 40}` and again `{'a' * 40}`.\n")
         self.assertError("docs/manual/ext/index.md: states the pinned commit 2 times")
 
+    def test_codex_third_party_pin_must_match_claude(self):
+        self.edit_json(self.codex_mkt, lambda d: d["plugins"].append({
+            "name": "ext", "category": "Productivity",
+            "source": {"source": "url", "url": "https://github.com/o/ext.git", "sha": "b" * 40},
+            "policy": {"installation": "AVAILABLE", "authentication": "ON_USE"}}))
+        self.assertError(f".agents/plugins/marketplace.json: plugin 'ext' is pinned to {'b' * 40}")
+
+    def test_codex_third_party_pin_matching_claude_passes(self):
+        self.edit_json(self.codex_mkt, lambda d: d["plugins"].append({
+            "name": "ext", "category": "Productivity",
+            "source": {"source": "url", "url": "https://github.com/o/ext.git", "sha": "a" * 40},
+            "policy": {"installation": "AVAILABLE", "authentication": "ON_USE"}}))
+        self.assertNoErrors()
+
 
 class ManifestTests(RepoTestCase):
     def test_manifest_version_mismatch(self):

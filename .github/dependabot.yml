@@ -1,0 +1,10 @@
+# Keeps the actions used by .github/workflows/ up to date. Dependabot cannot
+# read plugin marketplaces, so plugin dependencies and third-party entries are
+# handled by .github/workflows/check-third-party.yml instead.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday

@@ -198,6 +198,14 @@ def check_manual_pins(root: Path) -> list[str]:
     """
     errors: list[str] = []
     claude = _load_json(root, root / CLAUDE_MARKETPLACE, [])
+    codex = _load_json(root, root / CODEX_MARKETPLACE, [])
+    claude_pins = {e.get("name"): e["source"]["sha"] for e in (claude or {}).get("plugins", [])
+                   if isinstance(e.get("source"), dict) and e["source"].get("sha")}
+    for entry in (codex or {}).get("plugins", []):
+        sha = (entry.get("source") or {}).get("sha")
+        if sha and sha != claude_pins.get(entry.get("name")):
+            errors.append(f"{CODEX_MARKETPLACE}: plugin {entry.get('name')!r} is pinned to {sha}, but "
+                          f"{CLAUDE_MARKETPLACE} pins {claude_pins.get(entry.get('name'))}")
     for entry in (claude or {}).get("plugins", []):
         source = entry.get("source")
         if not isinstance(source, dict) or not source.get("sha"):

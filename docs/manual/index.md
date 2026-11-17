@@ -10,7 +10,7 @@
 |---|---|---|
 | `problem-router` | 把工作依規模分派到 spec、ticket、plan 各層的流程，建立在 superpowers 和 mattpocock-skills 之上 | 本 repo <!-- TODO: 補 plugin 頁 --> |
 | `doc-formats` | 文件格式的技巧，包含 Obsidian markdown、看不到圖時檢查 draw.io、程式產生 PDF | 本 repo <!-- TODO: 補 plugin 頁 --> |
-| [`anatomy`](anatomy/index.md) | 立體 SVG 示意圖 | 第三方，只有 Claude Code |
+| [`anatomy`](anatomy/index.md) | 立體 SVG 示意圖 | 第三方，Codex 需要另外建 symlink |
 
 ## 安裝
 
@@ -20,7 +20,7 @@
 
 <!-- TODO: 寫成 dependencies.md -->
 
-`problem-router` 依賴 `claude-plugins-official` 的 `superpowers` 和 `mattpocock-skills`，沒有寫版本範圍。測試過的版本記在根目錄的 `tested-dependencies.json`，每週檢查發現新的 major 版本時會開 PR 提醒，但擋不住新版本自動更新到使用者的機器上。
+`problem-router` 依賴 `claude-plugins-official` 的 `superpowers` 和 `mattpocock-skills`，沒有寫版本範圍。測試過的版本和 commit 記在根目錄的 `tested-dependencies.json`。每週檢查發現官方 marketplace 換了 commit 就開 PR，列出用到它的 skill、release notes 和 commit 清單，major 版本會特別警告。這個 PR 擋不住新版本自動更新到使用者的機器上，合併它代表確認新版本能用，`tested-dependencies.json` 也會跟著更新。
 
 ## 發佈與驗證
 
