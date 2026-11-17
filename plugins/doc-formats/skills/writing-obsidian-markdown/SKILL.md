@@ -230,6 +230,13 @@ python3 <skill-dir>/pdf-rect.py FILE.pdf "ANCHOR" [--lines N] [--col X0:X1]
 `ANCHOR` is a distinctive substring of the **first** line you want highlighted;
 `--lines N` extends the rect down to cover a quote that wraps.
 
+The script needs PyMuPDF. When this Python cannot import `pymupdf` (not
+installed, or an old PyMuPDF that only has the `fitz` name), the script reruns
+itself with `uv run --no-project --with pymupdf` on the same Python, so PyMuPDF
+lands in uv's cache rather than in the repo. It stops with exit code 3 only
+when `uv` is not on PATH or cannot fetch PyMuPDF (offline, say); then ask the
+user how to get PyMuPDF, as its message says.
+
 **The script prints `captured:`. Read it back before pasting the rect** — that
 line is what the rect actually encloses, and it is the only check that the
 highlight lands on the passage you meant.
