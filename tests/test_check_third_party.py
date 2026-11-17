@@ -79,7 +79,7 @@ class FakeGh:
 
 def make_repo(root: Path, tested: dict | None = None) -> Path:
     claude = {
-        "name": "timsu92-agent-skills",
+        "name": "timsu92",
         "plugins": [
             {"name": "local", "source": "./plugins/local", "description": "x"},
             {"name": "ext", "description": "third party", "source": {"source": "url", "url": URL, "sha": OLD}},
@@ -182,6 +182,14 @@ class ThirdPartyRunTests(RunTestCase):
         gh = FakeGh(heads={"ext": NEW})
         self.run_main(gh)
         self.assertEqual(sorted(gh.pushed[0][1]), [".agents/plugins/marketplace.json", ".claude-plugin/marketplace.json"])
+
+    def test_manual_page_pin_bumped_with_marketplace(self):
+        page = self.root / "docs/manual/ext/index.md"
+        page.parent.mkdir(parents=True)
+        page.write_text(f"釘在 `{OLD}`。\n")
+        gh = FakeGh(heads={"ext": NEW})
+        self.run_main(gh)
+        self.assertEqual(gh.pushed[0][1]["docs/manual/ext/index.md"], f"釘在 `{NEW}`。\n")
 
     def test_existing_pr_updated_not_duplicated(self):
         gh = FakeGh(heads={"ext": NEWER}, prs={"third-party/ext": (7, NEW)})

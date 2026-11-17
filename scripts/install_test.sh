@@ -12,7 +12,7 @@
 set -euo pipefail
 
 src=${1:?usage: install_test.sh <marketplace source>}
-mkt=timsu92-agent-skills
+mkt=timsu92
 
 if [[ "${CI:-}" != true && ! -e /.dockerenv ]]; then
   echo "install_test: refusing to run outside CI or a container (it would edit your real ~/.claude)" >&2

@@ -1,103 +1,79 @@
 # agent-skills
 
-A plugin marketplace of personal agent skills for Claude Code and Codex. Each
-plugin groups skills that are used together, so you install only the groups you
-need. Third-party skills are listed by pointing at their own repository at a
-fixed commit, never copied.
+給 Claude Code 和 Codex 用的個人 skill marketplace。skill 依「會一起用」分組成 plugin，所以只要裝需要的那幾組。第三方 skill 只指向對方 repo 的某個 commit，不複製進來。
 
-## Install
+各 plugin 的用途、依賴和升級注意寫在 [manual](docs/manual/index.md)。
 
-The repository is private for now. Both agents fetch it over HTTPS, so git on
-your machine needs GitHub credentials first, for example with
-`gh auth login` followed by `gh auth setup-git`.
+## 安裝
+
+這個 repo 目前是私有的。兩個 agent 都透過 HTTPS 取得它，所以本機的 git 要先有 GitHub 的憑證，例如先跑 `gh auth login` 再跑 `gh auth setup-git`。
 
 ### Claude Code
 
 ```bash
-# problem-router depends on plugins from the official marketplace, so add it first.
+# problem-router 依賴官方 marketplace 的 plugin，所以先加官方的
 claude plugin marketplace add https://github.com/anthropics/claude-plugins-official.git
 claude plugin marketplace add https://github.com/timsu92/agent-skills.git
-claude plugin install problem-router@timsu92-agent-skills
-claude plugin install doc-formats@timsu92-agent-skills
-claude plugin install anatomy@timsu92-agent-skills
+claude plugin install problem-router@timsu92
+claude plugin install doc-formats@timsu92
+claude plugin install anatomy@timsu92
 ```
 
-Installing `problem-router` installs `superpowers` and `mattpocock-skills` from
-`claude-plugins-official` with it. Without that marketplace added, the install
-succeeds but `problem-router` fails to load because its dependencies are
-missing.
+安裝 `problem-router` 時會一起從 `claude-plugins-official` 裝好 `superpowers` 和 `mattpocock-skills`。沒先加官方 marketplace 的話，安裝本身會成功，但 `problem-router` 會因為缺少依賴而載入失敗。
 
 ### Codex
 
 ```bash
 codex plugin marketplace add https://github.com/timsu92/agent-skills.git
-codex plugin add problem-router@timsu92-agent-skills
-codex plugin add doc-formats@timsu92-agent-skills
+codex plugin add problem-router@timsu92
+codex plugin add doc-formats@timsu92
 ```
 
-Codex ignores plugin dependencies, so install the two that `problem-router`
-needs yourself, from Codex's curated marketplace:
+Codex 會忽略 plugin 的依賴，所以 `problem-router` 需要的兩個 plugin 要自己從 Codex 的官方 marketplace 裝：
 
 ```bash
 codex plugin add superpowers@openai-curated-remote
 codex plugin add mattpocock-skills@openai-curated-remote
 ```
 
-`anatomy` is not listed for Codex: Codex installs it from a marketplace but
-does not load a `SKILL.md` that sits at a repository's root. Clone it into a
-skill directory instead:
+`anatomy` 沒有列給 Codex，因為 Codex 能從 marketplace 安裝它，卻不會載入放在 repo 根目錄的 `SKILL.md`。請直接 clone 到 skill 目錄：
 
 ```bash
 git clone https://github.com/wheresryan22/anatomy.git ~/.agents/skills/anatomy
 ```
 
-The tests behind these notes are in
-[docs/spikes/2026-11-16-codex-plugin-format.md](docs/spikes/2026-11-16-codex-plugin-format.md).
+這些行為的實測紀錄在 [docs/spikes/2026-11-16-codex-plugin-format.md](docs/spikes/2026-11-16-codex-plugin-format.md)。
 
-## Plugins
+## Plugin
 
-| Plugin | Skills | Depends on |
+| Plugin | Skill | 依賴 |
 |---|---|---|
-| `problem-router` | `problem-router`, `setup-problem-router`, `closing-a-plan`, `linting-a-manual` | `superpowers`, `mattpocock-skills` |
-| `doc-formats` | `writing-obsidian-markdown`, `checking-drawio-diagrams`, `generating-pdf-documents` | none |
+| `problem-router` | `problem-router`、`setup-problem-router`、`closing-a-plan`、`linting-a-manual` | `superpowers`、`mattpocock-skills` |
+| `doc-formats` | `writing-obsidian-markdown`、`checking-drawio-diagrams`、`generating-pdf-documents` | 無 |
+| `anatomy` | `anatomy` (第三方，來自 [wheresryan22/anatomy](https://github.com/wheresryan22/anatomy)，MIT) | 無 |
 
-Skills are named `<plugin>:<skill>` once installed, for example
-`problem-router:closing-a-plan`, in both Claude Code and Codex.
+安裝後 skill 的名稱是 `<plugin>:<skill>`，例如 `problem-router:closing-a-plan`，Claude Code 和 Codex 都一樣。
 
-## Third-party entries
+## 每週檢查
 
-| Name | Source | Pinned commit | License |
-|---|---|---|---|
-| `anatomy` | [wheresryan22/anatomy](https://github.com/wheresryan22/anatomy) | `1482e8469b0a9e0d8cc18ea2740a01423d29ae80` | MIT |
+`check-third-party` workflow 每週一執行，做兩件事：
 
-Every Monday, the `check-third-party` workflow compares each pinned commit with
-the upstream default branch. When upstream has moved, it opens a pull request
-that bumps the commit, with the commit list and a compare link, or updates the
-pull request that is already open. The same workflow watches the major version
-of `superpowers` and `mattpocock-skills` against `tested-dependencies.json` and
-opens a pull request when a new major appears. Dependencies carry no version
-range, because a range only resolves against `<plugin>--v<version>` git tags,
-which those projects do not publish.
+- **第三方項目**：比對釘選的 commit 和上游預設分支。上游有新 commit 時開 PR 更新釘選，附上 commit 清單和比較連結，PR 已經開著的話就更新那個 PR。釘選的 commit 記在各項目的 manual 頁，例如 [anatomy](docs/manual/anatomy/index.md#升級注意)
+- **依賴的 major 版本**：比對 `superpowers`、`mattpocock-skills` 目前的版本和 `tested-dependencies.json`，出現新的 major 版本時開 PR 提醒。依賴沒有寫版本範圍，因為版本範圍只認 `<plugin>--v<version>` 格式的 git tag，而這兩個專案沒有發佈這種 tag
 
-## Development
+## 開發
 
 ```bash
-python3 -m unittest discover -s tests   # unit tests for the scripts
-python3 scripts/validate.py             # manifests, skills, links
-bash scripts/docker_test.sh             # install every plugin in a fresh container
-bash scripts/docker_test.sh --remote    # same, from GitHub at the current branch
+python3 -m unittest discover -s tests   # 腳本的單元測試
+python3 scripts/validate.py             # manifest、skill、連結、第三方釘選
+bash scripts/docker_test.sh             # 在全新的容器裡安裝全部 plugin
+bash scripts/docker_test.sh --remote    # 同上，但從 GitHub 上目前的分支安裝
 ```
 
-- Change anything under `plugins/<name>/` and you must raise `version` in both
-  `plugins/<name>/plugin.json` and `plugins/<name>/.claude-plugin/plugin.json`.
-  Claude Code only delivers an update when the version changes, and CI fails a
-  pull request that forgets it
-- Inside a skill, refer to a sibling skill as `<plugin>:<skill>`, and to its own
-  files as `<skill-dir>/<file>` (the directory that holds the `SKILL.md`), never
-  by an absolute path
-- `scripts/install_test.sh` installs plugins into the current user's Claude
-  Code config, so it only runs in CI or inside a container
+- 改了 `plugins/<name>/` 底下的任何東西，就要把 `plugins/<name>/plugin.json` 和 `plugins/<name>/.claude-plugin/plugin.json` 的 `version` 一起調高，因為 Claude Code 只有在版本變了才會送出更新，CI 也會擋下忘記調版本的 PR
+- skill 裡提到同組的其他 skill 時寫成 `<plugin>:<skill>`，提到自己的檔案時寫成 `<skill-dir>/<file>` (`SKILL.md` 所在的目錄)，不要寫絕對路徑
+- `scripts/install_test.sh` 會把 plugin 裝進目前使用者的 Claude Code 設定，所以只在 CI 或容器裡執行
 
-## License
+## 授權
 
-MIT, see [LICENSE](LICENSE). Third-party entries keep their own licenses.
+MIT，見 [LICENSE](LICENSE)。第三方項目維持各自的授權。

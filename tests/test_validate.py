@@ -62,6 +62,7 @@ def make_repo(root: Path) -> Path:
     write(root / "plugins/p/skills/a/SKILL.md", skill_md("a", "See [rules](../b/readability.md#sec).\n"))
     write(root / "plugins/p/skills/b/SKILL.md", skill_md("b"))
     write(root / "plugins/p/skills/b/readability.md", "# Rules\n")
+    write(root / "docs/manual/ext/index.md", f"Pinned at `{'a' * 40}`.\n")
     return root
 
 
@@ -132,6 +133,20 @@ class MarketplaceTests(RepoTestCase):
     def test_main_returns_1_on_error(self):
         self.edit_json(self.codex_mkt, lambda d: d["plugins"][0].pop("category"))
         self.assertEqual(quiet_main(["--root", str(self.root)]), 1)
+
+
+class ManualPinTests(RepoTestCase):
+    def test_third_party_without_manual_page(self):
+        (self.root / "docs/manual/ext/index.md").unlink()
+        self.assertError("docs/manual/ext/index.md: missing")
+
+    def test_manual_page_states_other_commit(self):
+        write(self.root / "docs/manual/ext/index.md", f"Pinned at `{'b' * 40}`.\n")
+        self.assertError(f"docs/manual/ext/index.md: does not state the pinned commit {'a' * 40}")
+
+    def test_manual_page_states_commit_twice(self):
+        write(self.root / "docs/manual/ext/index.md", f"`{'a' * 40}` and again `{'a' * 40}`.\n")
+        self.assertError("docs/manual/ext/index.md: states the pinned commit 2 times")
 
 
 class ManifestTests(RepoTestCase):

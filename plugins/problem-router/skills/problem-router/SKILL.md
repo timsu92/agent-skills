@@ -62,11 +62,11 @@ description: Routes a task into the right skill and names the overrides that app
           │ 尺寸表
 spec 層 ── 一份 spec 一條 integration branch，多份 spec 可同時進行
   開工對帳 → /mattpocock-skills:to-spec → /mattpocock-skills:to-tickets → 授權 → 開 integration branch
-      ┌─ ticket 層：依 frontier，互不搶資源時並行 ─────────────────────────────────┐
+      ┌─ ticket 層：依 frontier，互不搶資源時並行 ─────────────────────────────────────┐
       │ worktree → superpowers:writing-plans → superpowers:subagent-driven-development │
-      │ → problem-router:closing-a-plan（含回寫 tracker）                             │
+      │ → problem-router:closing-a-plan（含回寫 tracker）                              │
       │ → superpowers:finishing-a-development-branch：merge 回 integration branch      │
-      └───────────────────────────────────────────────────────────────────────┘
+      └────────────────────────────────────────────────────────────────────────────────┘
   mattpocock-skills:code-review → spec 層的測試 → finishing 開 PR → 關 spec issue
 ```
 

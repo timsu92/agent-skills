@@ -5,7 +5,8 @@ Usage: python3 scripts/check_third_party.py [--root DIR] [--dry-run] [--verify]
 
 1. Each third-party entry in .claude-plugin/marketplace.json pins a commit
    SHA. When upstream's default branch has moved, open a PR on
-   `third-party/<name>` that bumps the SHA, or update the PR already open.
+   `third-party/<name>` that bumps the SHA (in the marketplaces and on the
+   entry's manual page), or update the PR already open.
 2. tested-dependencies.json records the dependency versions problem-router was
    tested against. When claude-plugins-official now serves a higher major
    version, open (or update) a PR on `dependency/<name>` asking for a review.
@@ -31,6 +32,7 @@ from pathlib import Path
 
 MARKETPLACES = (".claude-plugin/marketplace.json", ".agents/plugins/marketplace.json")
 TESTED = "tested-dependencies.json"
+MANUAL_PAGE = "docs/manual/{name}/index.md"
 OFFICIAL_REPO = "anthropics/claude-plugins-official"
 MARKER = re.compile(r"<!-- check-third-party target: (\S+) -->")
 BOT_EMAIL = "41898282+github-actions[bot]@users.noreply.github.com"
@@ -272,7 +274,11 @@ def check_third_party(gh, args) -> bool:
                 # the pinned commit may vanish. Either needs a human, not a PR.
                 raise RuntimeError(f"upstream {head[:7]} is {compare.get('status')} relative to the "
                                    f"pinned {tp.sha[:7]}; check upstream history by hand")
-            files = {path: replace_sha(text, tp.sha, head) for path, text in texts.items() if tp.sha in text}
+            pinned = dict(texts)
+            page = args.root / MANUAL_PAGE.format(name=tp.name)
+            if page.is_file():
+                pinned[MANUAL_PAGE.format(name=tp.name)] = page.read_text()
+            files = {path: replace_sha(text, tp.sha, head) for path, text in pinned.items() if tp.sha in text}
         except Exception as exc:  # report every entry, fail the run at the end
             print(f"{tp.name}: ERROR {exc}", file=sys.stderr)
             ok = False

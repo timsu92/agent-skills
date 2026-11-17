@@ -23,6 +23,7 @@ CODEX_MARKETPLACE = Path(".agents/plugins/marketplace.json")
 MANIFESTS = (Path("plugin.json"), Path(".claude-plugin/plugin.json"))
 OPTIONAL_MANIFESTS = (Path(".codex-plugin/plugin.json"),)
 SHARED_FIELDS = ("name", "version", "description")
+MANUAL_PAGE = "docs/manual/{name}/index.md"
 FORBIDDEN_PATHS = ("/home/", "~/.claude/skills", "$HOME/.claude/skills")
 
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
@@ -189,6 +190,31 @@ def check_marketplaces(root: Path) -> list[str]:
     return errors
 
 
+def check_manual_pins(root: Path) -> list[str]:
+    """Each third-party entry's manual page states the commit it is pinned to.
+
+    The weekly check bumps the SHA in the marketplace and on this page in the
+    same PR, so an agent reading the manual sees the pin without opening JSON.
+    """
+    errors: list[str] = []
+    claude = _load_json(root, root / CLAUDE_MARKETPLACE, [])
+    for entry in (claude or {}).get("plugins", []):
+        source = entry.get("source")
+        if not isinstance(source, dict) or not source.get("sha"):
+            continue
+        page = MANUAL_PAGE.format(name=entry.get("name"))
+        if not (root / page).is_file():
+            errors.append(f"{page}: missing; a third-party entry's manual page records its pinned commit")
+            continue
+        count = (root / page).read_text().count(source["sha"])
+        if count == 0:
+            errors.append(f"{page}: does not state the pinned commit {source['sha']}")
+        elif count > 1:
+            errors.append(f"{page}: states the pinned commit {count} times; the weekly check "
+                          "replaces it and needs it exactly once")
+    return errors
+
+
 def check_skill(skill_dir: Path) -> list[str]:
     root = _repo_root(skill_dir)
     skill_md = skill_dir / "SKILL.md"
@@ -339,6 +365,7 @@ def check_version_bumped(root: Path, base: str) -> list[str]:
 
 def validate(root: Path) -> list[str]:
     errors = check_marketplaces(root)
+    errors += check_manual_pins(root)
     plugins = root / "plugins"
     if plugins.is_dir():
         for plugin_dir in sorted(p for p in plugins.iterdir() if p.is_dir()):
