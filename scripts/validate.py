@@ -24,6 +24,7 @@ MANIFESTS = (Path("plugin.json"), Path(".claude-plugin/plugin.json"))
 OPTIONAL_MANIFESTS = (Path(".codex-plugin/plugin.json"),)
 SHARED_FIELDS = ("name", "version", "description")
 MANUAL_PAGE = "docs/manual/{name}/index.md"
+TRACKING = "third-party.json"
 FORBIDDEN_PATHS = ("/home/", "~/.claude/skills", "$HOME/.claude/skills")
 
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
@@ -223,6 +224,24 @@ def check_manual_pins(root: Path) -> list[str]:
     return errors
 
 
+def check_tracking(root: Path) -> list[str]:
+    """Every third-party entry says in third-party.json whether it follows releases or a branch."""
+    claude = _load_json(root, root / CLAUDE_MARKETPLACE, [])
+    names = {e.get("name") for e in (claude or {}).get("plugins", [])
+             if isinstance(e.get("source"), dict) and e["source"].get("sha")}
+    errors: list[str] = []
+    tracking = (_load_json(root, root / TRACKING, errors) if (root / TRACKING).exists() else {}) or {}
+    for name in sorted(names):
+        if name not in tracking:
+            errors.append(f"{TRACKING}: no tracking mode for {name!r}; "
+                          f"run python3 scripts/check_third_party.py --track {name}")
+        elif tracking[name] not in ("release", "branch"):
+            errors.append(f"{TRACKING}: {name!r} must track 'release' or 'branch'")
+    for name in sorted(set(tracking) - names):
+        errors.append(f"{TRACKING}: {name!r} is not a third-party entry in {CLAUDE_MARKETPLACE}")
+    return errors
+
+
 def check_skill(skill_dir: Path) -> list[str]:
     root = _repo_root(skill_dir)
     skill_md = skill_dir / "SKILL.md"
@@ -374,6 +393,7 @@ def check_version_bumped(root: Path, base: str) -> list[str]:
 def validate(root: Path) -> list[str]:
     errors = check_marketplaces(root)
     errors += check_manual_pins(root)
+    errors += check_tracking(root)
     plugins = root / "plugins"
     if plugins.is_dir():
         for plugin_dir in sorted(p for p in plugins.iterdir() if p.is_dir()):

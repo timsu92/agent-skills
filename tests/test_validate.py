@@ -63,6 +63,7 @@ def make_repo(root: Path) -> Path:
     write(root / "plugins/p/skills/b/SKILL.md", skill_md("b"))
     write(root / "plugins/p/skills/b/readability.md", "# Rules\n")
     write(root / "docs/manual/ext/index.md", f"Pinned at `{'a' * 40}`.\n")
+    write_json(root / "third-party.json", {"ext": "branch"})
     return root
 
 
@@ -161,6 +162,23 @@ class ManualPinTests(RepoTestCase):
             "source": {"source": "url", "url": "https://github.com/o/ext.git", "sha": "a" * 40},
             "policy": {"installation": "AVAILABLE", "authentication": "ON_USE"}}))
         self.assertNoErrors()
+
+class TrackingTests(RepoTestCase):
+    def test_third_party_without_tracking_mode(self):
+        write_json(self.root / "third-party.json", {})
+        self.assertError("third-party.json: no tracking mode for 'ext'; run python3 scripts/check_third_party.py --track ext")
+
+    def test_missing_tracking_file(self):
+        (self.root / "third-party.json").unlink()
+        self.assertError("third-party.json: no tracking mode for 'ext'")
+
+    def test_invalid_tracking_mode(self):
+        write_json(self.root / "third-party.json", {"ext": "tag"})
+        self.assertError("third-party.json: 'ext' must track 'release' or 'branch'")
+
+    def test_tracking_entry_without_third_party(self):
+        write_json(self.root / "third-party.json", {"ext": "branch", "gone": "release"})
+        self.assertError("third-party.json: 'gone' is not a third-party entry")
 
 
 class ManifestTests(RepoTestCase):
