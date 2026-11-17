@@ -1,0 +1,12 @@
+# 變更紀錄
+
+## 2026-11-17 (第二次)
+
+- **problem-router、doc-formats 0.1.1**：拿掉 plugin 根目錄的 `plugin.json`，Claude Code 和 Codex 都讀 `.claude-plugin/plugin.json`。skill 內容沒有變
+- **Codex 的 marketplace**：拿掉 `.agents/plugins/marketplace.json`，Codex 改讀 `.claude-plugin/marketplace.json`。Codex 的 plugin 清單裡不再有分類和顯示名稱
+- **anatomy**：從預設分支的 commit `1482e84` 退回 v1.1.0，之後只追正式 release
+
+## 2026-11-17
+
+- **problem-router 0.1.0、doc-formats 0.1.0**：第一次發佈，7 個 skill 從 `~/.claude/skills/` 搬進來
+- **anatomy**：第三方項目，釘在 commit `1482e84`

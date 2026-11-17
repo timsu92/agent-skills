@@ -44,6 +44,10 @@ docs/manual/
 
 變更紀錄不放在 manual,獨立寫成根目錄的 `CHANGELOG.md`,manual 需要時連過去。
 
+## 不重複記錄
+
+版本號、第三方項目釘選的 `ref` 或 `sha`、測過的依賴版本都有自己的來源檔案 (plugin 的 `.claude-plugin/plugin.json`、`.claude-plugin/marketplace.json`、`tested-dependencies.json`)。manual 只寫要去哪個檔案看，不抄數值，因為抄過來的數值會在下一次更新時過期
+
 ## 錨點與連結
 
 - 錨點是小標題的原文,例如 `docs/manual/foo/bar.md#升級注意`

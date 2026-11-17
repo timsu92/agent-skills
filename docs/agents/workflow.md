@@ -4,7 +4,7 @@
 
 ## 測試指令
 
-- **完整測試套件**：`python3 -m unittest discover -s tests && python3 scripts/validate.py`
+- **完整測試套件**：`python3 -m unittest discover -s tests && python3 scripts/validate.py --base origin/HEAD`。少了 `--base` 就不會檢查改了 plugin 有沒有調版本，CI 會擋下來
 - **條件式**：無
 - **不算數的子專案**：無
 
@@ -41,7 +41,11 @@ spec 由 `to-spec` 寫入,`problem-router` 會要它照這份檔案的路徑,所
 
 ## 既有文件政策
 
-目前沒有舊文件。之後凍結的 spec、plan、spike 不再改寫,有變動就開新文件
+spec、plan、spike 合併進主線後就凍結，不再改寫，有變動就開新文件，例如 `docs/spikes/` 裡 2026-11-17 的兩份都是接續 2026-11-16 那份的新實測。manual、README 不凍結，隨現況更新
+
+## 改 plugin、marketplace 或第三方項目之前
+
+先讀 README 的「開發」一節，那裡記著這些規則：每項資訊只記在一個檔案、Codex 共用 Claude Code 格式的檔案、第三方項目寫 `ref` 或 `sha` 其中一個、新增第三方項目用 `--track`、改了 plugin 要調版本。`validate.py` 會擋下違反的情況，但先讀可以少繞一圈
 
 ## 唯讀目錄
 
@@ -50,7 +54,7 @@ spec 由 `to-spec` 寫入,`problem-router` 會要它照這份檔案的路徑,所
 ## 整份 spec 只跑一次的測試
 
 - **指令**：`bash scripts/docker_test.sh`
-- **內容**：在乾淨環境裡從 apt 裝套件開始,到安裝 Claude Code、加入 marketplace、安裝 plugins,把整條路徑完整跑過一次
+- **內容**：在乾淨環境裡從 apt 裝套件開始,到安裝 Claude Code、加入 marketplace、安裝 plugins,把整條路徑完整跑過一次。這個腳本只測 Claude Code，改動會影響 Codex 時 (marketplace、manifest、skill 的位置) 要另外在 Docker 裡用 Codex 安裝並問它的 skill 清單，做法見 `docs/spikes/`
 - **跑的時機**：放在 spec 層的 `superpowers:finishing-a-development-branch`,ticket 層不跑,而改動 marketplace manifest 這類重要檔案時也建議跑一次
 
 ## 會搶固定名稱外部資源的測試
