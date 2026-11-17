@@ -351,11 +351,11 @@ class DependencyMatrixTests(RepoTestCase):
                                             "| [`p`](p/index.md#升級注意)、[`p:a`](p/a.md#升級注意) |\n"))
         self.assertNoErrors()
 
-    def test_malformed_dependencies_are_skipped_without_crashing(self):
+    def test_malformed_dependencies_are_reported(self):
         for deps in ("dep@market", [{"name": "dep"}]):
             with self.subTest(deps=deps):
                 self.set_dependencies(deps)
-                self.assertEqual(self.page_errors(), [])
+                self.assertError("plugins/p/.claude-plugin/plugin.json: dependencies must be a list of")
 
     def test_plugins_without_dependencies_need_no_page(self):
         self.edit_json(self.plugin / ".claude-plugin/plugin.json", lambda m: m.pop("dependencies"))

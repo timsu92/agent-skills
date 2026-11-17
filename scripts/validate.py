@@ -351,23 +351,32 @@ def usage_tables(root: Path, deps: list[str]) -> str:
     return "\n".join(blocks)
 
 
-def declared_dependencies(root: Path) -> list[str]:
+def declared_dependencies(root: Path) -> tuple[list[str], list[str]]:
+    """The dependency names the plugin manifests declare, and errors for the
+    declarations this check cannot read, which would otherwise leave their
+    tables unchecked."""
     deps: set[str] = set()
+    errors = []
     for manifest in sorted((root / "plugins").glob(f"*/{MANIFEST}")):
         try:
             data = json.loads(manifest.read_text())
         except json.JSONDecodeError:
             continue  # reported by check_plugin
-        declared = data.get("dependencies") if isinstance(data, dict) else None
-        if isinstance(declared, list):
-            deps.update(d.split("@")[0] for d in declared if isinstance(d, str))
-    return sorted(deps)
+        if not isinstance(data, dict) or "dependencies" not in data:
+            continue
+        declared = data["dependencies"]
+        if not isinstance(declared, list) or not all(isinstance(d, str) for d in declared):
+            errors.append(f"{_rel(root, manifest)}: dependencies must be a list of "
+                          f'"name" or "name@marketplace" strings for {DEPENDENCY_PAGE} to be checked')
+            continue
+        deps.update(d.split("@")[0] for d in declared)
+    return sorted(deps), errors
 
 
 def check_dependency_page(root: Path) -> list[str]:
-    deps = declared_dependencies(root)
-    if not deps:
-        return []
+    deps, errors = declared_dependencies(root)
+    if errors or not deps:
+        return errors
     page = root / DEPENDENCY_PAGE
     if not page.is_file():
         return [f"{DEPENDENCY_PAGE}: missing; it lists which of our skills use {', '.join(deps)}"]
