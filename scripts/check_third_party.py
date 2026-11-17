@@ -4,14 +4,13 @@
 Usage: python3 scripts/check_third_party.py [--root DIR] [--dry-run] [--verify]
        python3 scripts/check_third_party.py --track NAME
 
-1. Each third-party entry in .claude-plugin/marketplace.json pins a commit
-   SHA, and third-party.json says what it follows: `release` (the latest
-   non-prerelease release) or `branch` (the default branch). --track decides
-   that once, when an entry is added: release if upstream publishes any.
-   When the followed commit is newer than the pin, open a PR on
-   `third-party/<name>` that bumps the SHA (in the marketplaces and on the
-   entry's manual page), or update the PR already open. A release older than
-   the pin is never proposed.
+1. Each third-party entry in .claude-plugin/marketplace.json follows either
+   upstream releases (`ref`, a release tag) or the default branch (`sha`).
+   --track NAME sets that once, when an entry is added: the latest release if
+   upstream publishes any, else the branch head. When the followed upstream
+   moves past the pin, open a PR on `third-party/<name>` that bumps `ref` or
+   `sha`, or update the PR already open. A release older than the pinned one
+   is never proposed, nor is a prerelease.
 2. tested-dependencies.json records the version and commit of each dependency
    problem-router was tested against. When claude-plugins-official serves a
    different commit, open (or update) a PR on `dependency/<name>` that lists
@@ -37,10 +36,8 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
-MARKETPLACES = (".claude-plugin/marketplace.json", ".agents/plugins/marketplace.json")
+MARKETPLACE = ".claude-plugin/marketplace.json"
 TESTED = "tested-dependencies.json"
-TRACKING = "third-party.json"
-MANUAL_PAGE = "docs/manual/{name}/index.md"
 OFFICIAL_REPO = "anthropics/claude-plugins-official"
 MARKER = re.compile(r"<!-- check-third-party target: (\S+) -->")
 BOT_EMAIL = "41898282+github-actions[bot]@users.noreply.github.com"
@@ -56,7 +53,8 @@ class ThirdParty:
     name: str
     owner_repo: str
     clone_url: str
-    sha: str
+    sha: str | None  # follows the default branch
+    ref: str | None = None  # follows releases: the pinned release tag
 
 
 @dataclass
@@ -84,17 +82,18 @@ def find_third_party(marketplace: dict) -> list[ThirdParty]:
     found = []
     for entry in marketplace.get("plugins", []):
         source = entry.get("source")
-        if not isinstance(source, dict) or not source.get("sha"):
+        if not isinstance(source, dict) or not (source.get("sha") or source.get("ref")):
             continue
         try:
             owner_repo = _owner_repo(source)
         except ValueError:
             continue
-        found.append(ThirdParty(entry["name"], owner_repo, f"https://github.com/{owner_repo}.git", source["sha"]))
+        found.append(ThirdParty(entry["name"], owner_repo, f"https://github.com/{owner_repo}.git",
+                                source.get("sha"), source.get("ref")))
     return found
 
 
-def replace_sha(text: str, old: str, new: str) -> str:
+def replace_once(text: str, old: str, new: str) -> str:
     count = text.count(old)
     if count != 1:
         raise ValueError(f"expected {old} exactly once, found it {count} times")
@@ -171,17 +170,16 @@ def render_release_notes(releases: list[dict]) -> list[str]:
     return lines
 
 
-def render_pr_body(tp: ThirdParty, new: str, compare: dict, releases: list[dict], release: dict | None = None,
-                   major_bump: bool = False) -> str:
-    lines = [f"上游 `{tp.owner_repo}` 發佈了比釘選的 commit 更新的 release。" if release
-             else f"上游 `{tp.owner_repo}` 在釘選的 commit 之後有新的 commit。", ""]
+def render_pr_body(tp: ThirdParty, old_sha: str, new: str, compare: dict, releases: list[dict],
+                   release: dict | None = None, major_bump: bool = False) -> str:
+    lines = [f"上游 `{tp.owner_repo}` 發佈了新的 release `{release['tag']}`。" if release
+             else f"上游 `{tp.owner_repo}` 的預設分支在釘選的 commit 之後有新的 commit。", ""]
     if major_bump:
         lines += ["> [!WARNING]", "> 這是 major 版本更新，可能有 breaking change。", ""]
     lines += [
-        f"- 追蹤：最新的 release `{release['tag']}`" if release else "- 追蹤：上游的預設分支",
-        f"- 目前釘選：`{tp.sha}`",
-        f"- 最新：`{new}`",
-        f"- 差異：https://github.com/{tp.owner_repo}/compare/{tp.sha}...{new}",
+        f"- 目前釘選：`{tp.ref}` (`{old_sha}`)" if release else f"- 目前釘選：`{old_sha}`",
+        f"- 更新到：`{release['tag']}` (`{new}`)" if release else f"- 更新到：`{new}`",
+        f"- 差異：https://github.com/{tp.owner_repo}/compare/{old_sha}...{new}",
         "",
     ]
     notes = render_release_notes(releases_in(compare, releases))
@@ -403,71 +401,73 @@ def _require_ahead(compare: dict, old: str, new: str) -> dict:
     return compare
 
 
-def _tracking(root: Path) -> dict:
-    path = root / TRACKING
-    return json.loads(path.read_text()) if path.exists() else {}
+def _source_field(text: str, field: str, old: str, new: str) -> str:
+    return replace_once(text, f'"{field}": "{old}"', f'"{field}": "{new}"')
 
 
 def check_third_party(gh, args) -> bool:
     ok = True
-    tracking = _tracking(args.root)
-    texts = {path: (args.root / path).read_text() for path in MARKETPLACES if (args.root / path).exists()}
-    for tp in find_third_party(json.loads(texts[MARKETPLACES[0]])):
+    text = (args.root / MARKETPLACE).read_text()
+    for tp in find_third_party(json.loads(text)):
         try:
-            mode = tracking.get(tp.name)
-            if mode not in ("release", "branch"):
-                raise RuntimeError(f"no tracking mode in {TRACKING}; run scripts/check_third_party.py --track {tp.name}")
             releases = gh.releases(tp.owner_repo)
             release = None
-            if mode == "release":
+            if tp.ref:
                 release = latest_release(releases)
                 if release is None:
-                    raise RuntimeError("follows releases, but upstream has none; run --track again to follow the branch")
-                head = release["sha"]
+                    raise RuntimeError("follows releases (ref), but upstream has none")
+                pinned = next((r for r in releases if r["tag"] == tp.ref), None)
+                if pinned is None:
+                    raise RuntimeError(f"ref {tp.ref} is not a release upstream")
+                old, head, target = pinned["sha"], release["sha"], release["tag"]
+                if target == tp.ref:
+                    print(f"{tp.name}: up to date at {tp.ref}")
+                    continue
             else:
-                head = gh.upstream_head(tp)
-            if head == tp.sha:
-                print(f"{tp.name}: up to date at {tp.sha[:7]}")
-                continue
-            compare = gh.compare(tp.owner_repo, tp.sha, head)
+                old = tp.sha
+                head = target = gh.upstream_head(tp)
+                if head == old:
+                    print(f"{tp.name}: up to date at {old[:7]}")
+                    continue
+            compare = gh.compare(tp.owner_repo, old, head)
             if release and compare.get("status") == "behind":
-                print(f"{tp.name}: pinned {tp.sha[:7]} is newer than the latest release {release['tag']}; "
+                print(f"{tp.name}: the latest release {release['tag']} is older than the pinned {tp.ref}; "
                       "waiting for a newer release")
                 continue
-            _require_ahead(compare, tp.sha, head)
-            pinned = dict(texts)
-            page = args.root / MANUAL_PAGE.format(name=tp.name)
-            if page.is_file():
-                pinned[MANUAL_PAGE.format(name=tp.name)] = page.read_text()
-            files = {path: replace_sha(text, tp.sha, head) for path, text in pinned.items() if tp.sha in text}
+            _require_ahead(compare, old, head)
+            files = {MARKETPLACE: _source_field(text, "ref", tp.ref, target) if release
+                     else _source_field(text, "sha", old, head)}
         except Exception as exc:  # report every entry, fail the run at the end
             print(f"{tp.name}: ERROR {exc}", file=sys.stderr)
             ok = False
             continue
-        major_bump = False
-        if release:
-            in_range = {r["tag"] for r in releases_in(compare, releases)}
-            previous = latest_release([r for r in releases if r["tag"] not in in_range])
-            major_bump = previous is not None and is_major_bump(previous["tag"], release["tag"])
-        title = f"chore(third-party): bump {tp.name} to {release['tag'] if release else head[:7]}"
+        major_bump = bool(release) and is_major_bump(tp.ref, release["tag"])
+        title = f"chore(third-party): bump {tp.name} to {target if release else head[:7]}"
         if major_bump:
             title += " (major)"
-        body = render_pr_body(tp, head, compare, releases, release, major_bump)
-        _propose(gh, args, branch_name(tp.name), head, files, title, body, title)
+        body = render_pr_body(tp, old, head, compare, releases, release, major_bump)
+        _propose(gh, args, branch_name(tp.name), target, files, title, body, title)
     return ok
 
 
 def track(gh, args, name: str) -> int:
-    marketplace = json.loads((args.root / MARKETPLACES[0]).read_text())
+    """Point a new third-party entry at the latest release, or at the branch head without releases."""
+    path = args.root / MARKETPLACE
+    marketplace = json.loads(path.read_text())
+    entry = next((e for e in marketplace.get("plugins", []) if e.get("name") == name), None)
     tp = next((t for t in find_third_party(marketplace) if t.name == name), None)
-    if tp is None:
-        print(f"{name}: not a third-party entry in {MARKETPLACES[0]}", file=sys.stderr)
+    if entry is None or tp is None:
+        print(f"{name}: not a third-party entry in {MARKETPLACE}", file=sys.stderr)
         return 1
     release = latest_release(gh.releases(tp.owner_repo))
-    mode = "release" if release else "branch"
-    tracking = {**_tracking(args.root), name: mode}
-    (args.root / TRACKING).write_text(json.dumps(dict(sorted(tracking.items())), indent=2) + "\n")
-    print(f"{name}: follows {'the latest release ' + release['tag'] if release else 'the default branch'}")
+    source = {k: v for k, v in entry["source"].items() if k not in ("ref", "sha")}
+    if release:
+        source["ref"] = release["tag"]
+    else:
+        source["sha"] = gh.upstream_head(tp)
+    entry["source"] = source
+    path.write_text(json.dumps(marketplace, indent=2, ensure_ascii=False) + "\n")
+    print(f"{name}: follows {'releases, pinned to ' + release['tag'] if release else 'the default branch at ' + source['sha'][:7]}")
     return 0
 
 
@@ -509,7 +509,7 @@ def main(argv: list[str], gh=None) -> int:
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parent.parent)
     parser.add_argument("--dry-run", action="store_true", help="print what would happen, write nothing")
     parser.add_argument("--verify", action="store_true", help="validate and install-test each change (CI only)")
-    parser.add_argument("--track", metavar="NAME", help=f"record in {TRACKING} what a new third-party entry follows")
+    parser.add_argument("--track", metavar="NAME", help="point a new third-party entry at its latest release, or its branch head without releases")
     args = parser.parse_args(argv)
     args.root = args.root.resolve()
     gh = gh or Gh(args.root)

@@ -93,10 +93,7 @@ def make_repo(root: Path, tested: dict | None = None) -> Path:
     }
     (root / ".claude-plugin").mkdir(parents=True)
     (root / ".claude-plugin/marketplace.json").write_text(json.dumps(claude, indent=2) + "\n")
-    (root / ".agents/plugins").mkdir(parents=True)
-    (root / ".agents/plugins/marketplace.json").write_text(json.dumps({"name": "m", "plugins": []}) + "\n")
     (root / "tested-dependencies.json").write_text(json.dumps(tested or {}, indent=2) + "\n")
-    (root / "third-party.json").write_text(json.dumps({"ext": "branch", "ext0": "branch"}, indent=2) + "\n")
     skill = root / "plugins/local/skills/s/SKILL.md"
     skill.parent.mkdir(parents=True)
     skill.write_text("---\nname: s\ndescription: d\n---\nUse `superpowers:writing-plans` then `superpowers:gone`.\n")
@@ -111,25 +108,27 @@ class PureFunctionTests(unittest.TestCase):
             {"name": "u2", "source": {"source": "url", "url": "https://github.com/o/r2", "sha": OLD}},
             {"name": "g", "source": {"source": "github", "repo": "o/r3", "sha": OLD}},
             {"name": "nosha", "source": {"source": "url", "url": "https://github.com/o/r4.git"}},
+            {"name": "rel", "source": {"source": "url", "url": "https://github.com/o/r5.git", "ref": "v1"}},
         ]}
         found = ctp.find_third_party(marketplace)
-        self.assertEqual([(t.name, t.owner_repo, t.sha) for t in found],
-                         [("u1", "o/r1", OLD), ("u2", "o/r2", OLD), ("g", "o/r3", OLD)])
+        self.assertEqual([(t.name, t.owner_repo, t.sha, t.ref) for t in found],
+                         [("u1", "o/r1", OLD, None), ("u2", "o/r2", OLD, None), ("g", "o/r3", OLD, None),
+                          ("rel", "o/r5", None, "v1")])
         self.assertEqual(found[2].clone_url, "https://github.com/o/r3.git")
 
-    def test_replace_sha_exactly_once(self):
-        self.assertEqual(ctp.replace_sha(f'"sha": "{OLD}"', OLD, NEW), f'"sha": "{NEW}"')
+    def test_replace_once(self):
+        self.assertEqual(ctp.replace_once(f'"sha": "{OLD}"', OLD, NEW), f'"sha": "{NEW}"')
         with self.assertRaises(ValueError):
-            ctp.replace_sha("nothing here", OLD, NEW)
+            ctp.replace_once("nothing here", OLD, NEW)
         with self.assertRaises(ValueError):
-            ctp.replace_sha(f"{OLD} {OLD}", OLD, NEW)
+            ctp.replace_once(f"{OLD} {OLD}", OLD, NEW)
 
     def test_branch_name(self):
         self.assertEqual(ctp.branch_name("anatomy"), "third-party/anatomy")
 
     def test_pr_body_has_compare_link_and_commits(self):
         tp = ctp.ThirdParty("ext", "o/ext", URL, OLD)
-        body = ctp.render_pr_body(tp, NEW, FakeGh().compare("o/ext", OLD, NEW), [])
+        body = ctp.render_pr_body(tp, OLD, NEW, FakeGh().compare("o/ext", OLD, NEW), [])
         self.assertIn(f"https://github.com/o/ext/compare/{OLD}...{NEW}", body)
         self.assertIn("bbbbbbb Add printing", body)
         self.assertNotIn("Long body", body)
@@ -213,21 +212,6 @@ class ThirdPartyRunTests(RunTestCase):
         self.assertNotIn(OLD, files[".claude-plugin/marketplace.json"])
         self.assertIn("bump ext to bbbbbbb", gh.created[0][1])
 
-    def test_sha_replaced_in_every_marketplace_listing_it(self):
-        codex = self.root / ".agents/plugins/marketplace.json"
-        codex.write_text(json.dumps({"plugins": [{"name": "ext", "source": {"url": URL, "sha": OLD}}]}))
-        gh = FakeGh(heads={"ext": NEW})
-        self.run_main(gh)
-        self.assertEqual(sorted(gh.pushed[0][1]), [".agents/plugins/marketplace.json", ".claude-plugin/marketplace.json"])
-
-    def test_manual_page_pin_bumped_with_marketplace(self):
-        page = self.root / "docs/manual/ext/index.md"
-        page.parent.mkdir(parents=True)
-        page.write_text(f"釘在 `{OLD}`。\n")
-        gh = FakeGh(heads={"ext": NEW})
-        self.run_main(gh)
-        self.assertEqual(gh.pushed[0][1]["docs/manual/ext/index.md"], f"釘在 `{NEW}`。\n")
-
     def test_existing_pr_updated_not_duplicated(self):
         gh = FakeGh(heads={"ext": NEWER}, prs={"third-party/ext": (7, NEW)})
         self.assertEqual(self.run_main(gh), 0)
@@ -291,22 +275,28 @@ class ThirdPartyRunTests(RunTestCase):
 
 
 class ReleaseTrackingTests(RunTestCase):
+    """An entry with `ref` follows upstream releases."""
+
     def setUp(self):
         super().setUp()
-        (self.root / "third-party.json").write_text(json.dumps({"ext": "release"}) + "\n")
+        mkt = self.root / ".claude-plugin/marketplace.json"
+        data = json.loads(mkt.read_text())
+        data["plugins"][1]["source"] = {"source": "url", "url": URL, "ref": "v1.1.0"}
+        mkt.write_text(json.dumps(data, indent=2) + "\n")
 
     def releases(self, *items):
         return {"o/ext": [{"tag": tag, "sha": sha, "body": f"notes {tag}", "url": "u"} for tag, sha in items]}
 
-    def test_new_release_opens_pr_to_its_commit(self):
+    def test_new_release_opens_pr_bumping_ref(self):
         gh = FakeGh(heads={"ext": "f" * 40}, releases=self.releases(("v1.2.0", NEWER), ("v1.1.0", OLD)))
         self.assertEqual(self.run_main(gh), 0)
-        self.assertIn(NEWER, gh.pushed[0][1][".claude-plugin/marketplace.json"])
+        written = json.loads(gh.pushed[0][1][".claude-plugin/marketplace.json"])
+        self.assertEqual(written["plugins"][1]["source"], {"source": "url", "url": URL, "ref": "v1.2.0"})
         title, body = gh.created[0][1], gh.created[0][2]
         self.assertIn("bump ext to v1.2.0", title)
         self.assertNotIn("major", title)
-        self.assertIn("最新的 release `v1.2.0`", body)
-        self.assertEqual(ctp.read_target(body), NEWER)
+        self.assertIn(f"compare/{OLD}...{NEWER}", body)
+        self.assertEqual(ctp.read_target(body), "v1.2.0")
 
     def test_release_major_bump_warns(self):
         gh = FakeGh(releases=self.releases(("v2.0.0", NEWER), ("v1.1.0", OLD)))
@@ -314,42 +304,52 @@ class ReleaseTrackingTests(RunTestCase):
         self.assertIn("(major)", gh.created[0][1])
         self.assertIn("[!WARNING]", gh.created[0][2])
 
-    def test_pin_newer_than_latest_release_waits(self):
-        gh = FakeGh(releases=self.releases(("v1.1.0", NEW)), status="behind")
+    def test_prerelease_is_not_proposed(self):
+        releases = {"o/ext": [{"tag": "v2.0.0-rc1", "sha": NEWER, "prerelease": True},
+                              {"tag": "v1.1.0", "sha": OLD}]}
+        gh = FakeGh(releases=releases)
         self.assertEqual(self.run_main(gh), 0)
-        self.assertEqual((gh.pushed, gh.created, gh.edited), ([], [], []))
+        self.assertEqual(gh.created, [])
 
-    def test_pin_at_latest_release_does_nothing(self):
+    def test_at_latest_release_does_nothing(self):
         gh = FakeGh(releases=self.releases(("v1.1.0", OLD)))
         self.assertEqual(self.run_main(gh), 0)
         self.assertEqual(gh.created, [])
 
-    def test_release_diverged_from_pin_fails_run(self):
-        gh = FakeGh(releases=self.releases(("v1.2.0", NEW)), status="diverged")
+    def test_latest_release_behind_ref_waits(self):
+        gh = FakeGh(releases=self.releases(("v1.0.9", NEW), ("v1.1.0", OLD)), status="behind")
+        self.assertEqual(self.run_main(gh), 0)
+        self.assertEqual((gh.pushed, gh.created, gh.edited), ([], [], []))
+
+    def test_release_diverged_fails_run(self):
+        gh = FakeGh(releases=self.releases(("v1.2.0", NEW), ("v1.1.0", OLD)), status="diverged")
         self.assertEqual(self.run_main(gh), 1)
         self.assertEqual(gh.created, [])
 
-    def test_release_tracked_upstream_without_releases_fails_run(self):
-        gh = FakeGh(heads={"ext": NEW})  # a branch-tracked entry would open a PR here
-        self.assertEqual(self.run_main(gh), 1)
-
-    def test_entry_without_tracking_mode_fails_run(self):
-        (self.root / "third-party.json").write_text("{}\n")
-        gh = FakeGh(heads={"ext": NEW})
+    def test_ref_that_is_not_a_release_fails_run(self):
+        gh = FakeGh(releases=self.releases(("v1.2.0", NEWER)))
         self.assertEqual(self.run_main(gh), 1)
         self.assertEqual(gh.created, [])
+
+    def test_upstream_without_releases_fails_run(self):
+        gh = FakeGh(heads={"ext": NEW})  # a sha entry would open a PR here
+        self.assertEqual(self.run_main(gh), 1)
 
 
 class TrackCommandTests(RunTestCase):
-    def test_track_picks_release_when_upstream_has_one(self):
-        gh = FakeGh(releases={"o/ext": [{"tag": "v1", "sha": NEW}]})
-        self.assertEqual(self.run_main(gh, "--track", "ext"), 0)
-        self.assertEqual(json.loads((self.root / "third-party.json").read_text())["ext"], "release")
+    def source(self):
+        return json.loads((self.root / ".claude-plugin/marketplace.json").read_text())["plugins"][1]["source"]
 
-    def test_track_picks_branch_without_releases(self):
-        gh = FakeGh(releases={"o/ext": [{"tag": "v1-rc", "sha": NEW, "prerelease": True}]})
+    def test_track_follows_latest_release_when_upstream_has_one(self):
+        gh = FakeGh(releases={"o/ext": [{"tag": "v1-rc", "sha": NEWER, "prerelease": True},
+                                        {"tag": "v1", "sha": NEW}]})
         self.assertEqual(self.run_main(gh, "--track", "ext"), 0)
-        self.assertEqual(json.loads((self.root / "third-party.json").read_text())["ext"], "branch")
+        self.assertEqual(self.source(), {"source": "url", "url": URL, "ref": "v1"})
+
+    def test_track_pins_branch_head_without_releases(self):
+        gh = FakeGh(heads={"ext": NEWER})
+        self.assertEqual(self.run_main(gh, "--track", "ext"), 0)
+        self.assertEqual(self.source(), {"source": "url", "url": URL, "sha": NEWER})
 
     def test_track_unknown_name_fails(self):
         self.assertEqual(self.run_main(FakeGh(), "--track", "nope"), 1)

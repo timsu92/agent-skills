@@ -45,25 +45,10 @@ def make_repo(root: Path) -> Path:
              "source": {"source": "url", "url": "https://github.com/o/ext.git", "sha": "a" * 40}},
         ],
     })
-    write_json(root / ".agents/plugins/marketplace.json", {
-        "name": "agent-skills",
-        "interface": {"displayName": "Agent Skills"},
-        "plugins": [{
-            "name": "p",
-            "source": {"source": "local", "path": "./plugins/p"},
-            "policy": {"installation": "AVAILABLE", "authentication": "ON_USE"},
-            "category": "Productivity",
-        }],
-    })
-    manifest = {"name": "p", "version": "0.1.0", "description": "D"}
-    write_json(root / "plugins/p/plugin.json",
-               {"$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json", **manifest})
-    write_json(root / "plugins/p/.claude-plugin/plugin.json", manifest)
+    write_json(root / "plugins/p/.claude-plugin/plugin.json", {"name": "p", "version": "0.1.0", "description": "D"})
     write(root / "plugins/p/skills/a/SKILL.md", skill_md("a", "See [rules](../b/readability.md#sec).\n"))
     write(root / "plugins/p/skills/b/SKILL.md", skill_md("b"))
     write(root / "plugins/p/skills/b/readability.md", "# Rules\n")
-    write(root / "docs/manual/ext/index.md", f"Pinned at `{'a' * 40}`.\n")
-    write_json(root / "third-party.json", {"ext": "branch"})
     return root
 
 
@@ -72,7 +57,6 @@ class RepoTestCase(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.root = make_repo(Path(self._tmp.name))
         self.claude_mkt = self.root / ".claude-plugin/marketplace.json"
-        self.codex_mkt = self.root / ".agents/plugins/marketplace.json"
         self.plugin = self.root / "plugins/p"
 
     def tearDown(self):
@@ -98,30 +82,14 @@ class MarketplaceTests(RepoTestCase):
     def test_valid_repo_passes(self):
         self.assertEqual(quiet_main(["--root", str(self.root)]), 0)
 
-    def test_codex_entry_missing_policy(self):
-        self.edit_json(self.codex_mkt, lambda d: d["plugins"][0]["policy"].pop("authentication"))
-        self.assertError("policy.authentication")
-
-    def test_codex_entry_missing_category(self):
-        self.edit_json(self.codex_mkt, lambda d: d["plugins"][0].pop("category"))
-        self.assertError("category")
-
-    def test_codex_source_path_must_start_with_dot_slash(self):
-        self.edit_json(self.codex_mkt, lambda d: d["plugins"][0]["source"].update(path="plugins/p"))
-        self.assertError("./")
-
-    def test_codex_source_path_escapes_root(self):
-        self.edit_json(self.codex_mkt, lambda d: d["plugins"][0]["source"].update(path="./../p"))
-        self.assertTrue(self.errors())
-
     def test_marketplace_lists_missing_plugin(self):
         self.edit_json(self.claude_mkt, lambda d: d["plugins"].append(
             {"name": "ghost", "source": "./plugins/ghost", "description": "x"}))
         self.assertError("ghost")
 
-    def test_local_plugins_differ_between_marketplaces(self):
-        self.edit_json(self.codex_mkt, lambda d: d.update(plugins=[]))
-        self.assertError("p")
+    def test_local_source_must_start_with_dot_slash(self):
+        self.edit_json(self.claude_mkt, lambda d: d["plugins"][0].update(source="plugins/p"))
+        self.assertError("./")
 
     def test_marketplace_entry_has_version(self):
         self.edit_json(self.claude_mkt, lambda d: d["plugins"][0].update(version="0.1.0"))
@@ -132,82 +100,55 @@ class MarketplaceTests(RepoTestCase):
         self.assertError("description")
 
     def test_main_returns_1_on_error(self):
-        self.edit_json(self.codex_mkt, lambda d: d["plugins"][0].pop("category"))
+        self.edit_json(self.claude_mkt, lambda d: d["plugins"][0].update(source="plugins/p"))
         self.assertEqual(quiet_main(["--root", str(self.root)]), 1)
 
+    def test_codex_marketplace_must_not_come_back(self):
+        write_json(self.root / ".agents/plugins/marketplace.json", {"name": "x", "plugins": []})
+        self.assertError(".agents/plugins/marketplace.json: remove it")
 
-class ManualPinTests(RepoTestCase):
-    def test_third_party_without_manual_page(self):
-        (self.root / "docs/manual/ext/index.md").unlink()
-        self.assertError("docs/manual/ext/index.md: missing")
 
-    def test_manual_page_states_other_commit(self):
-        write(self.root / "docs/manual/ext/index.md", f"Pinned at `{'b' * 40}`.\n")
-        self.assertError(f"docs/manual/ext/index.md: does not state the pinned commit {'a' * 40}")
+class ThirdPartySourceTests(RepoTestCase):
+    def ext(self, **source):
+        def edit(d):
+            d["plugins"][1]["source"] = {"source": "url", "url": "https://github.com/o/ext.git", **source}
+        self.edit_json(self.claude_mkt, edit)
 
-    def test_manual_page_states_commit_twice(self):
-        write(self.root / "docs/manual/ext/index.md", f"`{'a' * 40}` and again `{'a' * 40}`.\n")
-        self.assertError("docs/manual/ext/index.md: states the pinned commit 2 times")
-
-    def test_codex_third_party_pin_must_match_claude(self):
-        self.edit_json(self.codex_mkt, lambda d: d["plugins"].append({
-            "name": "ext", "category": "Productivity",
-            "source": {"source": "url", "url": "https://github.com/o/ext.git", "sha": "b" * 40},
-            "policy": {"installation": "AVAILABLE", "authentication": "ON_USE"}}))
-        self.assertError(f".agents/plugins/marketplace.json: plugin 'ext' is pinned to {'b' * 40}")
-
-    def test_codex_third_party_pin_matching_claude_passes(self):
-        self.edit_json(self.codex_mkt, lambda d: d["plugins"].append({
-            "name": "ext", "category": "Productivity",
-            "source": {"source": "url", "url": "https://github.com/o/ext.git", "sha": "a" * 40},
-            "policy": {"installation": "AVAILABLE", "authentication": "ON_USE"}}))
+    def test_ref_only_passes(self):
+        self.ext(ref="v1.1.0")
         self.assertNoErrors()
 
-class TrackingTests(RepoTestCase):
-    def test_third_party_without_tracking_mode(self):
-        write_json(self.root / "third-party.json", {})
-        self.assertError("third-party.json: no tracking mode for 'ext'; run python3 scripts/check_third_party.py --track ext")
+    def test_ref_and_sha_together(self):
+        self.ext(ref="v1.1.0", sha="a" * 40)
+        self.assertError("plugin 'ext': set either ref (follow releases) or sha (follow the branch), not both")
 
-    def test_missing_tracking_file(self):
-        (self.root / "third-party.json").unlink()
-        self.assertError("third-party.json: no tracking mode for 'ext'")
+    def test_neither_ref_nor_sha(self):
+        self.ext()
+        self.assertError("plugin 'ext': set either ref (follow releases) or sha (follow the branch)")
 
-    def test_invalid_tracking_mode(self):
-        write_json(self.root / "third-party.json", {"ext": "tag"})
-        self.assertError("third-party.json: 'ext' must track 'release' or 'branch'")
-
-    def test_tracking_entry_without_third_party(self):
-        write_json(self.root / "third-party.json", {"ext": "branch", "gone": "release"})
-        self.assertError("third-party.json: 'gone' is not a third-party entry")
+    def test_short_sha(self):
+        self.ext(sha="abc1234")
+        self.assertError("plugin 'ext': sha must be a full 40-character commit")
 
 
 class ManifestTests(RepoTestCase):
-    def test_manifest_version_mismatch(self):
-        self.edit_json(self.plugin / "plugin.json", lambda d: d.update(version="0.2.0"))
-        self.assertError("version")
-
-    def test_manifest_description_mismatch(self):
-        self.edit_json(self.plugin / ".claude-plugin/plugin.json", lambda d: d.update(description="E"))
-        self.assertError("description")
-
-    def test_manifest_name_mismatch(self):
-        self.edit_json(self.plugin / "plugin.json", lambda d: d.update(name="q"))
-        self.assertError("name")
-
-    def test_codex_manifest_included_when_present(self):
-        write_json(self.plugin / ".codex-plugin/plugin.json",
-                   {"name": "p", "version": "9.9.9", "description": "D"})
-        self.assertError("version")
-
     def test_manifest_name_must_match_dir(self):
-        for rel in ("plugin.json", ".claude-plugin/plugin.json"):
-            self.edit_json(self.plugin / rel, lambda d: d.update(name="q"))
+        self.edit_json(self.plugin / ".claude-plugin/plugin.json", lambda d: d.update(name="q"))
         self.assertError("q")
 
     def test_manifest_requires_version(self):
-        for rel in ("plugin.json", ".claude-plugin/plugin.json"):
-            self.edit_json(self.plugin / rel, lambda d: d.pop("version"))
+        self.edit_json(self.plugin / ".claude-plugin/plugin.json", lambda d: d.pop("version"))
         self.assertError("version")
+
+    def test_manifest_requires_description(self):
+        self.edit_json(self.plugin / ".claude-plugin/plugin.json", lambda d: d.pop("description"))
+        self.assertError("description")
+
+    def test_second_manifest_must_not_come_back(self):
+        for rel in ("plugin.json", ".codex-plugin/plugin.json"):
+            write_json(self.plugin / rel, {"name": "p", "version": "0.1.0", "description": "D"})
+        self.assertError("plugins/p/plugin.json: remove it")
+        self.assertError("plugins/p/.codex-plugin/plugin.json: remove it")
 
 
 class SkillTests(RepoTestCase):
@@ -301,8 +242,7 @@ class VersionBumpTests(RepoTestCase):
         self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "init")
 
     def bump(self, version: str) -> None:
-        for rel in ("plugin.json", ".claude-plugin/plugin.json"):
-            self.edit_json(self.plugin / rel, lambda d: d.update(version=version))
+        self.edit_json(self.plugin / ".claude-plugin/plugin.json", lambda d: d.update(version=version))
 
     def test_version_not_bumped(self):
         write(self.plugin / "skills/b/SKILL.md", skill_md("b", "Changed.\n"))
