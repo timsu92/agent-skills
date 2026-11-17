@@ -1,6 +1,7 @@
 import contextlib
 import importlib.util
 import io
+import os
 import sys
 import tempfile
 import types
@@ -30,6 +31,10 @@ def fake_pymupdf(pages=0, error=None):
     return module
 
 
+class Rerun(Exception):
+    """Raised by the fake os.execv, which would otherwise replace the test process."""
+
+
 class PdfPageTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -42,22 +47,57 @@ class PdfPageTests(unittest.TestCase):
     def page(self, text):
         (self.root / "a.md").write_text(text)
 
-    def run_main(self, *flags, pymupdf):
+    def run_main(self, *flags, pymupdf, uv="/fake/bin/uv", rerun=False):
+        """Run main() with `pymupdf` as the importable module (None: not installed),
+        `uv` as what PATH finds (None: not installed), and `rerun` saying whether
+        this process is already the rerun under uv."""
         out, err = io.StringIO(), io.StringIO()
+        env = {check_links.RERUN_ENV: "1"} if rerun else {}
         with mock.patch.dict(sys.modules, {"pymupdf": pymupdf, "fitz": pymupdf}), \
+                mock.patch.dict(os.environ, env), \
+                mock.patch.object(check_links.shutil, "which", return_value=uv), \
+                mock.patch.object(check_links.os, "execv", side_effect=Rerun) as execv, \
                 contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            code = check_links.main([str(self.root), *flags])
+            if not rerun:
+                os.environ.pop(check_links.RERUN_ENV, None)
+            try:
+                code = check_links.main([str(self.root), *flags])
+            except Rerun:
+                code = "rerun"
+            self.execv_calls = execv.call_args_list
+            self.rerun_env = os.environ.get(check_links.RERUN_ENV)
         return code, out.getvalue(), err.getvalue()
 
-    def test_missing_pymupdf_stops_with_exit_3_and_says_what_to_do(self):
+    def test_missing_pymupdf_reruns_the_script_under_uv(self):
         self.page("[x](doc.pdf#page=3)\n")
-        code, _, err = self.run_main(pymupdf=None)  # None makes the import raise ImportError
+        code, _, _ = self.run_main(pymupdf=None)  # None makes the import raise ImportError
+        self.assertEqual(code, "rerun")
+        uv = "/fake/bin/uv"
+        self.assertEqual(self.execv_calls, [mock.call(uv, [
+            uv, "run", "-q", "--no-project", "--with", "pymupdf",
+            "python", str(SCRIPT), str(self.root)])])
+        self.assertEqual(self.rerun_env, "1")
+
+    def test_missing_pymupdf_without_uv_stops_with_exit_3(self):
+        self.page("[x](doc.pdf#page=3)\n")
+        code, _, err = self.run_main(pymupdf=None, uv=None)
         self.assertEqual(code, 3)
-        self.assertIn(str(SCRIPT), err)
+        self.assertEqual(self.execv_calls, [])
         self.assertIn("PyMuPDF", err)
+        self.assertIn("uv", err)
         self.assertIn("a.md", err)
-        self.assertIn("ask the user", err.lower())
-        self.assertIn("--no-pdf-pages", err)
+
+    def test_missing_pymupdf_after_the_rerun_stops_instead_of_looping(self):
+        self.page("[x](doc.pdf#page=3)\n")
+        code, _, err = self.run_main(pymupdf=None, rerun=True)
+        self.assertEqual(code, 3)
+        self.assertEqual(self.execv_calls, [])
+        self.assertIn("PyMuPDF", err)
+
+    def test_no_pdf_pages_flag_is_gone(self):
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as e:
+            check_links.main([str(self.root), "--no-pdf-pages"])
+        self.assertEqual(e.exception.code, 2)
 
     def test_bad_arguments_do_not_look_like_missing_pymupdf(self):
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as e:
@@ -68,11 +108,7 @@ class PdfPageTests(unittest.TestCase):
         self.page("[x](doc.pdf)\n")
         code, _, _ = self.run_main(pymupdf=None)
         self.assertEqual(code, 0)
-
-    def test_no_pdf_pages_skips_the_check_without_pymupdf(self):
-        self.page("[x](doc.pdf#page=3)\n")
-        code, _, _ = self.run_main("--no-pdf-pages", pymupdf=None)
-        self.assertEqual(code, 0)
+        self.assertEqual(self.execv_calls, [])
 
     def test_unreadable_pdf_is_a_finding(self):
         self.page("[x](doc.pdf#page=3)\n")

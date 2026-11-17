@@ -12,8 +12,10 @@ particular repo.
 """
 import argparse
 import fnmatch
+import os
 import pathlib
 import re
+import shutil
 import sys
 import urllib.parse
 from collections import defaultdict
@@ -45,9 +47,6 @@ def parse_args(argv):
     p.add_argument("--no-link-to", action="append", default=[], metavar="REGEX",
                    help="a target in scope must not point at; repeatable. "
                         "Matched against the raw target text")
-    p.add_argument("--no-pdf-pages", action="store_true",
-                   help="skip #page= range checking, so PyMuPDF is not needed. "
-                        "Only when the user chose not to install it")
     return p.parse_args(argv)
 
 
@@ -174,22 +173,44 @@ def pdf_page_count(path, cache):
 EXIT_MISSING_PYMUPDF = 3
 
 
+# Set on the rerun under uv, so a PyMuPDF that is still missing stops the run
+# instead of rerunning forever.
+RERUN_ENV = "CHECK_LINKS_RERUN_WITH_PYMUPDF"
+
+
+def rerun_with_pymupdf(argv):
+    """Replace this process with the same command under uv, with PyMuPDF.
+
+    PyMuPDF lands in uv's cache, not in the calling repo: --no-project keeps uv
+    from using or creating that repo's project environment. Returns only when
+    the rerun is impossible: uv is not on PATH, or this already is the rerun.
+    """
+    uv = shutil.which("uv")
+    if uv is None or os.environ.get(RERUN_ENV):
+        return
+    os.environ[RERUN_ENV] = "1"
+    os.execv(uv, [uv, "run", "-q", "--no-project", "--with", "pymupdf",
+                  "python", str(pathlib.Path(__file__).resolve()), *argv])
+
+
 def missing_pymupdf_message(rel, target):
-    script = pathlib.Path(__file__).resolve()
+    if os.environ.get(RERUN_ENV):
+        why = ("it was still missing after rerunning under\n"
+               "  uv run --no-project --with pymupdf (offline, or the download failed?)")
+    else:
+        why = "uv, which would fetch it, is not on PATH"
     return f"""\
-error: PyMuPDF is needed to check #page= links, and it is not installed
-  (first one: {rel} -> {target}).
-Ask the user whether to install it. One way that needs no install is
-  uv run --with pymupdf python {script} <same arguments>
-If the user decides not to, rerun with --no-pdf-pages. Then the #page=
-ranges are not checked, so say so in the report."""
+error: PyMuPDF is needed to check #page= links
+  (first one: {rel} -> {target}), and {why}.
+Install uv, or install PyMuPDF for this python, then run the script again."""
 
 
 def main(argv=None):
-    return check(parse_args(argv))
+    argv = sys.argv[1:] if argv is None else argv
+    return check(parse_args(argv), argv)
 
 
-def check(args):
+def check(args, argv):
     root = args.root.resolve()
     if not (root / ".obsidian").is_dir():
         print(f"warning: {root} has no .obsidian/ — is this a vault root?",
@@ -257,14 +278,13 @@ def check(args):
             if not anchor:
                 continue
             if tgt.suffix.lower() == ".pdf":
-                if args.no_pdf_pages:
-                    continue
                 page = re.search(r"page=(\d+)", anchor)
                 if not page:
                     continue
                 try:
                     n = pdf_page_count(tgt, pdf_cache)
                 except MissingPyMuPDF:
+                    rerun_with_pymupdf(argv)
                     print(missing_pymupdf_message(rel, target), file=sys.stderr)
                     return EXIT_MISSING_PYMUPDF
                 if n is UNREADABLE:

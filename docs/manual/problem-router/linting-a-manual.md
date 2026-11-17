@@ -20,7 +20,7 @@ findings 分三桶，不靜默改寫 manual。純機械的直接修，動到內�
 ## 依賴
 
 - **Python 3**：跑 `check-links.py`，只用標準函式庫
-- **PyMuPDF**：manual 有 `#page=` 連結時才需要，用來檢查頁碼有沒有超出 PDF 的頁數。沒裝時腳本會停下來並說明怎麼處理，使用者決定不裝才加 `--no-pdf-pages` 跳過這項檢查
+- **PyMuPDF**：manual 有 `#page=` 連結時才需要，用來檢查頁碼有沒有超出 PDF 的頁數。沒裝時腳本會自己用 `uv` 帶上它，PyMuPDF 只進 uv 的快取，不會變成 repo 的依賴。所以實際需要的是 `uv`，以及第一次下載 PyMuPDF 時的網路
 
 ## 升級注意
 

@@ -68,6 +68,6 @@
 
 manual 只連到 ADR、規範原文與其他 manual 頁，不連回 spec、plan、ticket 這類凍結的文件，因為凍結的文件指向活的文件，讀者跟過去看到的才永遠是現況。實際不該指向哪裡看 repo 規則。
 
-寫完之後照 repo 規則跑一次 `check-links.py`，用 `--scope` 限定在這次動到的 manual，斷連結和反向連結交給它算。腳本因為缺 PyMuPDF 停下來時，照 [SKILL.md 的〈連結〉](SKILL.md#連結)處理。
+寫完之後照 repo 規則跑一次 `check-links.py`，用 `--scope` 限定在這次動到的 manual，斷連結和反向連結交給它算。腳本因為缺 `uv` 或 PyMuPDF 停下來時，照 [SKILL.md 的〈連結〉](SKILL.md#連結)處理。
 
 **判準**：`check-links.py` 列出的斷連結與反向連結。
