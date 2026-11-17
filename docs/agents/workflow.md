@@ -54,7 +54,7 @@ spec、plan、spike 合併進主線後就凍結，不再改寫，有變動就開
 ## 整份 spec 只跑一次的測試
 
 - **指令**：`bash scripts/docker_test.sh`
-- **內容**：在乾淨環境裡從 apt 裝套件開始,到安裝 Claude Code、加入 marketplace、安裝 plugins,把整條路徑完整跑過一次。這個腳本只測 Claude Code，改動會影響 Codex 時 (marketplace、manifest、skill 的位置) 要另外在 Docker 裡用 Codex 安裝並問它的 skill 清單，做法見 `docs/spikes/`
+- **內容**：在乾淨環境裡從 apt 裝套件開始,到安裝 Claude Code、加入 marketplace、安裝 plugins,把整條路徑完整跑過一次。加上 `--codex` 則改成裝進 Codex，確認 Codex 讀得到 Claude Code 格式的 marketplace 和 manifest (CI 也會跑)。這兩者都不問模型，所以確認 skill 真的被載入、行為正確時，還是要在 Docker 裡掛上 Codex 憑證、問它的 skill 清單，做法見 `docs/spikes/`
 - **跑的時機**：放在 spec 層的 `superpowers:finishing-a-development-branch`,ticket 層不跑,而改動 marketplace manifest 這類重要檔案時也建議跑一次
 
 ## 會搶固定名稱外部資源的測試

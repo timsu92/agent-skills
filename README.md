@@ -72,6 +72,7 @@ python3 -m unittest discover -s tests   # 腳本的單元測試
 python3 scripts/validate.py             # marketplace、manifest、skill、連結
 bash scripts/docker_test.sh             # 在全新的容器裡安裝全部 plugin
 bash scripts/docker_test.sh --remote    # 同上，但從 GitHub 上目前的分支安裝
+bash scripts/docker_test.sh --codex     # 在全新的容器裡把全部 plugin 裝進 Codex
 ```
 
 - 每項資訊只記在一個地方：plugin 的名稱、版本、說明和依賴在 `plugins/<name>/.claude-plugin/plugin.json`，第三方項目釘在哪裡在 `.claude-plugin/marketplace.json`，測過的依賴版本在 `tested-dependencies.json`。marketplace 的 `description` 是例外，它要跟 manifest 一樣，`validate.py` 會檢查。Codex 專用的 marketplace 或 manifest 一出現，`validate.py` 就會失敗
