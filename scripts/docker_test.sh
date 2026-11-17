@@ -10,7 +10,7 @@
 # as an environment variable only, and git reads it through a credential helper.
 set -euo pipefail
 
-claude_version=2.1.325
+claude_version=2.1.326
 image=agent-skills-test:claude-$claude_version
 repo=$(cd "$(dirname "$0")/.." && pwd)
 
