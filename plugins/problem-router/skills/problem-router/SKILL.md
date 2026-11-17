@@ -13,7 +13,7 @@ description: Routes a task into the right skill and names the overrides that app
 
 一併存在的 stock 組態：`docs/agents/issue-tracker.md`（issue 怎麼開、怎麼關）、`docs/agents/triage-labels.md`、`docs/agents/domain.md`（`GLOSSARY.md` 與 ADR 在哪）、`docs/agents/manual.md`（manual 怎麼寫）。
 
-這幾份缺了任何一份，或 tracker 上還沒有 triage 與 `wayfinder:*` 標籤時，請使用者跑 `/problem-router:setup-problem-router`，它會盤點缺什麼並補齊。`docs/agents/workflow.md` 的 `**problem-router 版本**` 比這支 skill 所屬的 plugin 版本舊（怎麼讀見 `problem-router:setup-problem-router` 的 Step 4），或根本沒有這一行時，提醒使用者跑 `/problem-router:upgrade-problem-router`，然後照常繼續。
+這幾份缺了任何一份，或 tracker 上還沒有 triage 與 `wayfinder:*` 標籤時，請使用者跑 `/problem-router:setup-problem-router`，它會盤點缺什麼並補齊。`docs/agents/workflow.md` 的版本記錄比這支 skill 所屬的 plugin 版本舊，或根本沒有版本記錄時（格式與讀法見 `problem-router:setup-problem-router` 的 Step 4），提醒使用者跑 `/problem-router:upgrade-problem-router`，然後照常繼續。
 
 ## 名稱
 

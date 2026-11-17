@@ -70,10 +70,10 @@ description: 在一個新 repo 上把 problem-router 需要的檔案、標籤與
 8. **哪些測試整份 spec 只跑一次？** 慢的端到端或 smoke 測試，放在 spec 層的 `superpowers:finishing-a-development-branch`，ticket 層不跑。
 9. **哪些測試會搶固定名稱的外部資源？** network namespace、介面、socket、port、資料庫這類。兩份 spec 同時進行時，這些測試要排隊跑。
 
-九題問完，在檔案的標題下方寫一行版本記錄：
+九題問完，在檔案的標題下方寫一行**版本記錄**：
 
 ```markdown
-**problem-router 版本**：<version>
+**初始化或升級 docs/agents/ 時的 problem-router 版本**：<version>
 ```
 
 `<version>` 是設定時的 problem-router 版本，讀這支 skill 所屬 plugin 的 `<skill-dir>/../../.claude-plugin/plugin.json` 的 `version`。Claude Code 與 Codex 都把整個 plugin 複製進快取，所以兩邊都讀得到。`problem-router:problem-router` 與 `problem-router:upgrade-problem-router` 也照這個方式讀現在的版本。`problem-router:upgrade-problem-router` 靠這一行判斷這個 repo 要套用哪些遷移項目，升級完也會更新它。

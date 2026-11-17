@@ -1,7 +1,7 @@
 ---
 name: upgrade-problem-router
 disable-model-invocation: true
-description: 把用舊版 problem-router 設定過的 repo 帶到現在的版本，逐項偵測再修改 docs/agents/ 底下的檔案。
+description: problem-router 更新之後，把 repo 裡照舊版設定的 docs/agents/ 更新到目前安裝的版本。
 ---
 
 # Upgrade Problem Router
@@ -13,9 +13,11 @@ description: 把用舊版 problem-router 設定過的 repo 帶到現在的版本
 ## Step 1：查版本
 
 - **現在的版本**：這支 skill 所屬 plugin 的版本，讀法見 `problem-router:setup-problem-router` 的 Step 4
-- **repo 的版本**：`docs/agents/workflow.md` 裡 `**problem-router 版本**：` 那一行，格式見 `problem-router:setup-problem-router` 的 Step 4。沒有這一行代表它是在有版本記錄之前設定的，下面每一項都要偵測
+- **repo 的版本**：`docs/agents/workflow.md` 的版本記錄，格式見 `problem-router:setup-problem-router` 的 Step 4。沒有版本記錄代表它是在有版本記錄之前設定的，下面每一項都要偵測
 
 兩個版本相同就告訴使用者不用升級，到此結束。repo 記的版本比現在的版本新時，代表這台機器裝的 problem-router 比較舊，請使用者先更新 plugin，不要把版本記錄改低。`docs/agents/workflow.md` 根本不存在時，這個 repo 還沒設定過，請使用者改跑 `/problem-router:setup-problem-router`。
+
+**Step 1 完成的判準**：兩個版本都確定了，或已經告訴使用者為什麼到此結束。
 
 ## Step 2：偵測
 
@@ -27,7 +29,9 @@ description: 把用舊版 problem-router 設定過的 repo 帶到現在的版本
 
 ## Step 3：修改
 
-使用者同意後，照表修改命中的項目，再把 `docs/agents/workflow.md` 的版本記錄改成現在的版本，沒有那一行就照 `problem-router:setup-problem-router` Step 4 的格式補上。
+使用者同意後，照表修改命中的項目，再把 `docs/agents/workflow.md` 的版本記錄改成現在的版本，沒有版本記錄就照 `problem-router:setup-problem-router` Step 4 的格式補上。
+
+**Step 3 完成的判準**：表上每個命中的項目都改了，版本記錄是現在的版本。
 
 ## Step 4：回報
 
@@ -35,25 +39,29 @@ description: 把用舊版 problem-router 設定過的 repo 帶到現在的版本
 
 ## 遷移項目
 
-依版本由舊到新排。新增項目時加在最後，版本號寫的是需要 repo 配合的那一版。這裡只寫 repo 要做什麼，plugin 本身改了什麼記在發佈 problem-router 的 repo 的變更紀錄，同時也要改 `problem-router:setup-problem-router`，讓新設定的 repo 直接是新的樣子。
+依版本由舊到新排。repo 的版本早於某一項的版本 (或沒有版本記錄) 時，那一項的每個部分都要偵測。
 
-### 0.1.2：專案文件的指令不寫 skill 的安裝路徑
+### 0.2.0：有版本記錄以前設定的 repo
+
+這一項收齊了到 0.2.0 為止所有需要 repo 配合的變更，每個部分各自偵測、各自修改。
+
+#### 指令不寫 skill 的安裝路徑
 
 plugin 的安裝路徑帶版本號，升版之後就失效，換成 Codex 也不在同一個位置。
 
 - **偵測**：`docs/agents/*.md`、`CLAUDE.md`、`AGENTS.md` 裡有指向 skill 檔案的路徑，也就是家目錄底下的 `.claude/skills/<skill>/`、`.claude/plugins/cache/`、`.codex/plugins/cache/`，用 `~`、`$HOME` 開頭或展開成絕對路徑的都算
 - **改法**：改成用 skill 稱呼檔案，例如「`problem-router:linting-a-manual` 的 `check-links.py`」，旗標與參數照舊保留
 
-### 0.1.3：`check-links.py` 缺 PyMuPDF 時會停下來
+#### `check-links.py` 缺 PyMuPDF 時會停下來
 
-從這一版起，manual 有 `#page=` 連結而沒裝 PyMuPDF 時，`check-links.py` 會停下來 (結束碼 3)，不再不出聲地跳過頁碼檢查。
+manual 有 `#page=` 連結而沒裝 PyMuPDF 時，`check-links.py` 會停下來 (結束碼 3)，要先決定這個 repo 檢不檢查頁碼。
 
 - **偵測**：manual 裡有 `#page=` 連結，而 `docs/agents/manual.md` 寫的連結檢查指令既沒有用 PyMuPDF 執行 (例如 `uv run --with pymupdf`)，也沒有 `--no-pdf-pages`
 - **改法**：問使用者要不要檢查頁碼。要的話，指令改成用 PyMuPDF 執行，例如 `uv run --with pymupdf python <check-links.py> ...`。不要的話，指令加上 `--no-pdf-pages`，並在旁邊寫明這個 repo 不檢查 `#page=` 的範圍
 
-### 0.2.0：寫 manual 照單頁規則
+#### `manual.md` 只寫 repo 專屬的值
 
-problem-router 的 ticket 層與釐清層寫 manual 時，改成照 `problem-router:linting-a-manual` 的 `page-rules.md` 與 `readability.md` 寫，寫完跑一次 `check-links.py`。
+寫 manual 時照 `problem-router:linting-a-manual` 的 `page-rules.md` 與 `readability.md`，通用規則都在那兩份。
 
 - **偵測**：`docs/agents/manual.md` 裡有跟 `page-rules.md` 重複的通用規則，例如層級的判準 (「把下一層換掉還成立嗎」)、未完成標記為什麼不放 frontmatter、規範性的說法要附來源
-- **改法**：重複的通用規則刪掉，改成一句「通用的寫法見 `problem-router:linting-a-manual` 的單頁規則與可讀性規則」。repo 專屬的值留著，例如行數上限、frontmatter 欄位、未完成標記的字串、manual 不該指向的目錄，因為單頁規則就是靠這些值運作
+- **改法**：重複的通用規則改成一句「通用的寫法見 `problem-router:linting-a-manual` 的單頁規則與可讀性規則」。repo 專屬的值留著，例如行數上限、frontmatter 欄位、未完成標記的字串、manual 不該指向的目錄，因為單頁規則就是靠這些值運作
