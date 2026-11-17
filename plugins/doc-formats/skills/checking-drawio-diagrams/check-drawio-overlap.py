@@ -46,10 +46,18 @@ LATIN_FONTS = ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
                "/usr/share/fonts/dejavu/DejaVuSans.ttf")
 CJK_FONTS = ("/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf",
              "/usr/share/fonts/droid-nonlatin/DroidSansFallbackFull.ttf")
-OS_RELEASE = "/etc/os-release"
+OS_RELEASE = ("/etc/os-release", "/usr/lib/os-release")
+# os-release 的 ID 與 ID_LIKE → 用哪一行裝字型。Alpine 預設沒有 sudo，
+# 所以指令不帶 sudo，由訊息說要以 root 執行。
+DISTRO_FAMILY = {"debian": "debian", "ubuntu": "debian", "alpine": "alpine"}
 INSTALL_FONTS = {
-    "debian": "sudo apt install fonts-dejavu-core fonts-droid-fallback",
-    "alpine": "sudo apk add font-dejavu font-droid-nonlatin",
+    "debian": "apt install fonts-dejavu-core fonts-droid-fallback",
+    "alpine": "apk add font-dejavu font-droid-nonlatin",
+}
+# 套件已經裝了、字型檔卻讀不出來時，install 不會重裝，要用這些。
+REINSTALL_FONTS = {
+    "debian": "apt install --reinstall fonts-dejavu-core fonts-droid-fallback",
+    "alpine": "apk fix font-dejavu font-droid-nonlatin",
 }
 
 # 在 uv 底下重跑時設定，重跑後還是缺 Pillow 就停下，不會無限重跑。
@@ -236,26 +244,41 @@ def find_font(paths: tuple[str, ...]) -> str | None:
 
 def distro_family() -> str | None:
     """`debian` 或 `alpine`（INSTALL_FONTS 的 key），認不出來時回 None。"""
-    try:
-        with open(OS_RELEASE, encoding="utf-8") as f:
-            fields = dict(line.rstrip("\n").split("=", 1) for line in f if "=" in line)
-    except OSError:
+    for path in OS_RELEASE:
+        try:
+            with open(path, encoding="utf-8") as f:
+                lines = f.read().splitlines()
+            break
+        except OSError:
+            continue
+    else:
         return None
-    ids = " ".join(fields.get(k, "") for k in ("ID", "ID_LIKE")).replace('"', "").split()
-    return next((family for family in INSTALL_FONTS if family in ids
-                 or (family == "debian" and "ubuntu" in ids)), None)
+    fields = dict(line.split("=", 1) for line in lines if "=" in line)
+    ids = " ".join(fields.get(k, "").strip("\"'") for k in ("ID", "ID_LIKE")).split()
+    return next((DISTRO_FAMILY[i] for i in ids if i in DISTRO_FAMILY), None)
 
 
-def missing_fonts_message() -> str:
-    command = INSTALL_FONTS.get(distro_family() or "")
-    how = (f"Ask the user to install them:\n  {command}" if command else
-           "Ask the user to install DejaVu Sans and Droid Sans Fallback, and to say\n"
-           f"where they are: this script looks in {', '.join(LATIN_FONTS + CJK_FONTS)}.")
+def install_fonts_hint(commands: dict[str, str] = INSTALL_FONTS) -> str:
+    command = commands.get(distro_family() or "")
+    if command:
+        return f"Ask the user to run this as root:\n  {command}"
+    return ("Ask the user to install DejaVu Sans and Droid Sans Fallback, and to say\n"
+            f"where they are: this script looks in {', '.join(LATIN_FONTS + CJK_FONTS)}.")
+
+
+def missing_fonts_message(missing: list[str]) -> str:
     return f"""\
 error: the overlap check measures labels with DejaVu Sans and Droid Sans
-Fallback, and at least one of them is not installed. Without them the widths
-would be guesses that miss overlaps, so nothing was checked.
-{how}
+Fallback (missing: {", ".join(missing)}). Without them the widths would be
+guesses that miss overlaps, so nothing was checked.
+{install_fonts_hint()}
+Then run this again."""
+
+
+def unreadable_font_message(path: str, err: OSError) -> str:
+    return f"""\
+error: Pillow cannot read the font {path} ({err}), so nothing was checked.
+{install_fonts_hint(REINSTALL_FONTS)}
 Then run this again."""
 
 
@@ -277,7 +300,13 @@ def uv_run_with_pillow(uv: str) -> list[str]:
             "--with", "pillow>=8.0"]
 
 
-PILLOW_PROBE = "from PIL import ImageFont; ImageFont.FreeTypeFont.getlength"
+# main() 在自己的 Python 上 exec 這段，uv 也拿它試 import，兩邊判斷同一件事。
+PILLOW_PROBE = """\
+from PIL import ImageFont, features
+ImageFont.FreeTypeFont.getlength  # Pillow 8.0 才有
+if not features.check("freetype2"):
+    raise ImportError("Pillow was built without FreeType")
+"""
 
 
 def rerun_with_pillow(argv: list[str]) -> str:
@@ -304,25 +333,33 @@ def rerun_with_pillow(argv: list[str]) -> str:
 
 def missing_pillow_message(why: str) -> str:
     return f"""\
-error: Pillow 8.0 or later is needed to measure the labels, and {why}.
+error: Pillow 8.0 or later, built with FreeType, is needed to measure the
+labels, and {why}.
 Ask the user how to get Pillow: install uv, let uv reach the network, or
 install Pillow for {sys.executable}. Then run this again."""
 
 
 def main(argv: list[str] | None = None) -> int:
-    global _LATIN, _CJK, ImageFont
+    global _LATIN, _CJK
     argv = sys.argv[1:] if argv is None else argv
     latin, cjk = find_font(LATIN_FONTS), find_font(CJK_FONTS)
+    missing = [name for name, path in (("DejaVu Sans", latin), ("Droid Sans Fallback", cjk))
+               if path is None]
     if latin is None or cjk is None:
-        print(missing_fonts_message(), file=sys.stderr)
+        print(missing_fonts_message(missing), file=sys.stderr)
         return EXIT_MISSING_DEPS
     _LATIN, _CJK = latin, cjk
     try:
-        from PIL import ImageFont
-        ImageFont.FreeTypeFont.getlength
+        exec(PILLOW_PROBE, globals())  # 綁定 ImageFont
     except (ImportError, AttributeError):
         print(missing_pillow_message(rerun_with_pillow(argv)), file=sys.stderr)
         return EXIT_MISSING_DEPS
+    for path in (latin, cjk):
+        try:
+            ImageFont.truetype(path, MIN_FONT_SIZE)
+        except OSError as err:
+            print(unreadable_font_message(path, err), file=sys.stderr)
+            return EXIT_MISSING_DEPS
     total = sum(check(p) for p in argv)
     return 1 if total else 0
 

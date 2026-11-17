@@ -38,8 +38,9 @@ UV = "/fake/bin/uv"
 UV_RUN = [UV, "run", "-q", "--no-project", "--python", sys.executable, "--with", "pillow>=8.0"]
 
 
-def fake_pillow(has_getlength=True):
-    """A PIL package whose fonts measure every character as 0.6 em."""
+def fake_pillow(has_getlength=True, freetype=True):
+    """A PIL package whose fonts measure every character as 0.6 em, and which
+    cannot read a font file whose name contains `broken`."""
     class Font:
         def __init__(self, size):
             self.size = size
@@ -48,8 +49,14 @@ def fake_pillow(has_getlength=True):
             def getlength(self, text):
                 return len(text) * self.size * 0.6
 
-    image_font = types.SimpleNamespace(FreeTypeFont=Font, truetype=lambda _path, size: Font(size))
-    return types.SimpleNamespace(ImageFont=image_font)
+    def truetype(path, size):
+        if "broken" in path:
+            raise OSError("unknown file format")
+        return Font(size)
+
+    image_font = types.SimpleNamespace(FreeTypeFont=Font, truetype=truetype)
+    features = types.SimpleNamespace(check=lambda name: freetype and name == "freetype2")
+    return types.SimpleNamespace(ImageFont=image_font, features=features)
 
 
 def drawio(*cells):
@@ -87,11 +94,13 @@ class CheckDrawioOverlapTests(unittest.TestCase):
             self.os_release.write_text(os_release)
         out, err = io.StringIO(), io.StringIO()
         probe_result = subprocess.CompletedProcess([], probe, "", "error: no network\n")
-        with mock.patch.dict(sys.modules, {"PIL": pillow}), \
+        modules = {"PIL": pillow, "PIL.ImageFont": getattr(pillow, "ImageFont", None),
+                   "PIL.features": getattr(pillow, "features", None)}
+        with mock.patch.dict(sys.modules, modules), \
                 mock.patch.dict(os.environ), \
                 mock.patch.object(overlap, "LATIN_FONTS", latin or (str(self.latin),)), \
                 mock.patch.object(overlap, "CJK_FONTS", cjk or (str(self.cjk),)), \
-                mock.patch.object(overlap, "OS_RELEASE", str(self.os_release)), \
+                mock.patch.object(overlap, "OS_RELEASE", (str(self.os_release),)), \
                 mock.patch.object(overlap.shutil, "which", return_value=uv), \
                 mock.patch.object(overlap.subprocess, "run", return_value=probe_result) as run, \
                 mock.patch.object(overlap.os, "execv", side_effect=Rerun) as execv, \
@@ -113,7 +122,7 @@ class CheckDrawioOverlapTests(unittest.TestCase):
         r = self.run_main(pillow=fake_pillow(), latin=self.missing("none.ttf"),
                           os_release='ID=ubuntu\nID_LIKE=debian\n')
         self.assertEqual(r.code, 3)
-        self.assertIn("sudo apt install fonts-dejavu-core fonts-droid-fallback", r.err)
+        self.assertIn("apt install fonts-dejavu-core fonts-droid-fallback", r.err)
         self.assertIn("Ask the user", r.err)
         self.assertEqual(r.out, "")
 
@@ -121,13 +130,44 @@ class CheckDrawioOverlapTests(unittest.TestCase):
         r = self.run_main(pillow=fake_pillow(), cjk=self.missing("none.ttf"),
                           os_release='ID=alpine\n')
         self.assertEqual(r.code, 3)
-        self.assertIn("sudo apk add font-dejavu font-droid-nonlatin", r.err)
+        self.assertIn("apk add font-dejavu font-droid-nonlatin", r.err)
+        self.assertNotIn("sudo", r.err)  # Alpine has no sudo by default
 
     def test_missing_fonts_on_an_unknown_system_name_the_fonts_and_where_they_are_looked_for(self):
         r = self.run_main(pillow=fake_pillow(), cjk=self.missing("none.ttf"))
         self.assertEqual(r.code, 3)
         self.assertIn("DejaVu Sans and Droid Sans Fallback", r.err)
         self.assertIn(str(self.latin), r.err)
+
+    def test_a_distro_only_like_ubuntu_gets_the_apt_command(self):
+        r = self.run_main(pillow=fake_pillow(), latin=self.missing("none.ttf"),
+                          os_release='ID=elementary\nID_LIKE=ubuntu\n')
+        self.assertIn("apt install", r.err)
+
+    def test_single_quoted_os_release_values_are_understood(self):
+        r = self.run_main(pillow=fake_pillow(), latin=self.missing("none.ttf"),
+                          os_release="ID='debian'\n")
+        self.assertIn("apt install", r.err)
+
+    def test_missing_fonts_message_names_the_missing_one(self):
+        r = self.run_main(pillow=fake_pillow(), cjk=self.missing("none.ttf"))
+        self.assertIn("missing: Droid Sans Fallback", r.err)
+        self.assertNotIn("missing: DejaVu Sans", r.err)
+
+    def test_a_font_file_pillow_cannot_read_stops_with_exit_3(self):
+        broken = self.dir / "broken.ttf"
+        broken.write_bytes(b"")
+        r = self.run_main(pillow=fake_pillow(), cjk=(str(broken),),
+                          os_release='ID=ubuntu\nID_LIKE=debian\n')
+        self.assertEqual(r.code, 3)
+        self.assertIn(str(broken), r.err)
+        self.assertIn("unknown file format", r.err)
+        self.assertIn("apt install --reinstall fonts-dejavu-core fonts-droid-fallback", r.err)
+        self.assertEqual(r.out, "")
+
+    def test_pillow_built_without_freetype_counts_as_missing(self):
+        r = self.run_main(pillow=fake_pillow(freetype=False))
+        self.assertEqual(r.code, RERAN)
 
     def test_fonts_in_a_later_location_are_used(self):
         r = self.run_main(pillow=fake_pillow(), latin=self.missing("none.ttf") + (str(self.latin),))

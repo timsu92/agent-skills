@@ -27,8 +27,8 @@ drawio MCP 沒有輸出圖片的工具，多數環境也沒有 drawio CLI，而�
 ## 依賴
 
 - **Python 3**：跑兩支腳本。`render-drawio.py` 只用標準函式庫
-- **兩個字型**：重疊檢查用 DejaVu Sans 與 Droid Sans Fallback 量字寬，依序在 Debian/Ubuntu 與 Alpine 的安裝位置找。找不到時腳本以 exit code 3 停下，什麼都沒檢查，並依 `/etc/os-release` 印出安裝指令 (Debian/Ubuntu 是 `sudo apt install fonts-dejavu-core fonts-droid-fallback`，Alpine 是 `sudo apk add font-dejavu font-droid-nonlatin`)。它不改用每個字固定寬度的估計，因為那種估計會少算英文字串的寬度而漏報重疊。裝字型要 root，所以由 agent 轉給使用者去裝
-- **Pillow**：用來讀字型檔。這個 Python 沒裝 Pillow，或裝的版本舊到沒有量字寬的 `getlength` 時，腳本會自己用 `uv` 帶上新版重跑，Pillow 只進 uv 的快取。所以沒有可用的 Pillow 時才需要 `uv`，第一次下載時還需要網路。沒有 `uv`、`uv` 抓不到，或重跑之後仍然 import 不到時，同樣以 exit code 3 停下
+- **兩個字型**：重疊檢查用 DejaVu Sans 與 Droid Sans Fallback 量字寬，依序在 Debian/Ubuntu 與 Alpine 的安裝位置找。找不到或讀不出來時，腳本以 exit code 3 停下，什麼都沒檢查，並依 `/etc/os-release` 印出要以 root 執行的安裝指令 (Debian/Ubuntu 是 `apt install fonts-dejavu-core fonts-droid-fallback`，Alpine 是 `apk add font-dejavu font-droid-nonlatin`)，字型檔讀不出來時則印出重裝的指令 (`apt install --reinstall …`、`apk fix …`)。它不改用每個字固定寬度的估計，因為那種估計會少算英文字串的寬度而漏報重疊。裝字型要 root，所以由 agent 轉給使用者去裝
+- **Pillow**：用來讀字型檔。這個 Python 沒裝 Pillow，或裝的版本舊到沒有量字寬的 `getlength`，或編譯時沒帶讀字型用的 FreeType 時，腳本會自己用 `uv` 帶上新版重跑，Pillow 只進 uv 的快取。所以沒有可用的 Pillow 時才需要 `uv`，第一次下載時還需要網路。沒有 `uv`、`uv` 抓不到，或重跑之後仍然 import 不到時，同樣以 exit code 3 停下
 - **drawio-editor 外掛與 Playwright MCP**：只有渲染預覽需要。vault 沒裝外掛時，可以用 `--viewer` 指到別處的同一支 `viewer-static.min.js`。Playwright MCP 連不上瀏覽器時，腳本產生的 `index.html` 也可以直接用瀏覽器開
 
 ## 升級注意

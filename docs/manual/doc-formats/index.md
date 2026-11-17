@@ -20,7 +20,7 @@
 
 - 改了任何一支 skill 或腳本都要調高 `plugins/doc-formats/.claude-plugin/plugin.json` 的 `version`，規則見 [README 的開發](../../../README.md#開發)
 - 這個 plugin 沒有依賴其他 plugin，所以[每週檢查](../index.md#發佈與驗證)不會為它開升級 PR。它要注意的是 Obsidian 與它的外掛、draw.io、各種產 PDF 工具改了行為，這些沒有自動檢查，細節見各 skill 頁的升級注意
-- 缺套件時改用 `uv` 重跑的那段程式有三份，`writing-obsidian-markdown` 的 `pdf-rect.py` 用它帶上 PyMuPDF，`checking-drawio-diagrams` 的 `check-drawio-overlap.py` 用它帶上 Pillow，`problem-router` 的 `check-links.py` 也用它帶上 PyMuPDF。每支 skill 安裝後是各自獨立的目錄，兩個 plugin 也各自安裝，所以沒辦法共用一個檔案。改其中一份就要改另外兩份，從任何一份程式碼上方的註解都找得到其他副本
+- 缺套件時改用 `uv` 重跑的那段程式有三份，`writing-obsidian-markdown` 的 `pdf-rect.py` 用它帶上 PyMuPDF，`checking-drawio-diagrams` 的 `check-drawio-overlap.py` 用它帶上 Pillow，`problem-router` 的 `check-links.py` 也用它帶上 PyMuPDF。每支 skill 安裝後是各自獨立的目錄，兩個 plugin 也各自安裝，所以沒辦法共用一個檔案。改其中一份就要改另外兩份。`pdf-rect.py` 與 `check-drawio-overlap.py` 程式碼上方的註解列出另外兩份，`check-links.py` 的註解只指向 `pdf-rect.py`
 
 ## 與其他 plugin 的關係
 
