@@ -12,7 +12,7 @@
 - **定尺寸**：釐清結束時從五種尺寸挑一種，從「一兩處，當場講得清」到「好幾份 spec」。尺寸決定要不要寫 spec、要不要拆 ticket，「小變更」則是一張 issue、一個 worktree、一個 PR
 - **走三層**：走到哪一層就讀哪一層的檔案，`clarify.md`、`spec-layer.md`、`ticket-layer.md` 各自寫了那一層要用哪支上游 skill，以及哪些預設要覆寫
 
-開 issue 時貼種類標籤，跟說明接下來輪到誰的 triage 標籤分開。spec 貼 `spec`，ticket 與小變更貼 `ticket`，spec 只有一張 ticket、兩層疊成一層時兩個都貼，wayfinder 的 map 與子票都不貼。
+開 issue 時貼種類標籤，跟說明接下來輪到誰的 triage 標籤同時貼上。spec 貼 `spec`，ticket 與小變更貼 `ticket`，spec 只有一張 ticket、兩層疊成一層時兩個都貼，wayfinder 的 map 與子票都不額外貼。
 
 `mattpocock-skills` 的 wayfinder、grill-with-docs、to-spec、to-tickets、implement 只有人能觸發，所以分流落在它們時，這支 skill 會說出要打哪一支的全名，然後等人執行。
 
