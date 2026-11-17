@@ -2,6 +2,10 @@
 
 已經設定過的 repo 在 problem-router 更新之後要配合做的事，不論原本照哪一版設定，都見 [upgrade-problem-router 的遷移項目](plugins/problem-router/skills/upgrade-problem-router/migrations.md)。
 
+## 2026-11-17 (第七次)
+
+- **problem-router 0.3.1**：`linting-a-manual` 的 `check-links.py` 沒裝 PyMuPDF，或裝的版本舊到只能用 `fitz` 這個名字 import 時，自己改用 `uv run --no-project --with pymupdf` 重新執行，不再停下來問使用者，PyMuPDF 只進 uv 的快取。拿掉 `--no-pdf-pages`，不再有不檢查頁碼的情況。已經設定過的 repo 不用改什麼，原本的指令會自動帶上 PyMuPDF (#15)
+
 ## 2026-11-17 (第六次)
 
 - **problem-router 0.3.0**：issue 貼種類標籤，`to-spec` 開的貼 `spec`，`to-tickets` 與小變更開的貼 `ticket`，spec 只有一張 ticket 時兩個都貼，wayfinder 的 issue 都不貼，在 tracker 上分辨得出 spec 與 ticket。`setup-problem-router` 會建這兩個標籤，已經設定過的 repo 由 `upgrade-problem-router` 補上。這個 repo 的 `plan` 標籤改名為 `ticket` (#11)

@@ -72,7 +72,7 @@ python3 <skill-dir>/check-links.py <vault 根目錄> \
 
 腳本會跳過 fenced code block 與行內 code，所以示範用的連結、bash 的 `[ -z "$x" ]`、C++ 的 `[[nodiscard]]` 都不會被誤判。
 
-`#page=` 的範圍檢查需要 PyMuPDF。沒裝時，腳本遇到第一條 `#page=` 連結就停下來，結束碼是 3（有 finding 是 1，參數錯誤是 2），所以先問使用者要不要安裝，不必真的裝進系統的話可以用 `uv run --with pymupdf python <skill-dir>/check-links.py ...` 執行。`--no-pdf-pages` 是使用者的決定，因為加了它，`#page=` 這一整類連結就不會被檢查，所以要等使用者決定不裝，才在重跑時加上，並在報告寫明 `#page=` 的範圍沒有檢查。PDF 打不開時腳本不會停，而是列成一筆 finding。
+`#page=` 的範圍檢查需要 PyMuPDF。沒裝，或裝的版本舊到只能用 `fitz` 這個名字 import 時，腳本會用 `uv run --no-project --with pymupdf` 以同一個 Python 重新執行自己，PyMuPDF 只進 uv 的快取，不會變成 repo 的依賴。找不到 `uv`，或 uv 拿不到 PyMuPDF（例如沒有網路）時，腳本才停下來，結束碼是 3（有 finding 是 1，參數錯誤是 2），這時照訊息問使用者要怎麼取得 PyMuPDF。PDF 打不開時腳本不會停，而是列成一筆 finding。
 
 ### 什麼算斷連結
 
