@@ -14,7 +14,7 @@
 
 ## 升級注意
 
-**目前釘選的 commit**：`be2fa9b47a7e4b05dec468be9ffc42e830c2101c`
+**目前釘選的 commit**：`1482e8469b0a9e0d8cc18ea2740a01423d29ae80`
 
 - 釘選的 commit 寫在三個地方，也就是 `.claude-plugin/marketplace.json` 和 `.agents/plugins/marketplace.json` 裡 anatomy 的 `source.sha`，以及上面這一行。`validate.py` 會檢查三者一致，而且這一頁只能出現一次這個 SHA，因為每週檢查是用字串取代來更新它
 - 每週一的 `check-third-party` workflow 比對上游預設分支，有新 commit 時開 `third-party/anatomy` 分支的 PR，同時改這三個地方。PR 已經開著的話就更新那個 PR
