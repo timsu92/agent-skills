@@ -21,7 +21,7 @@ manual 的擺放規則、頁型與骨架、frontmatter 欄位定義，住在這�
 
 ## 四組檢查
 
-每組檢查分成兩部分。寫一頁時就守得住的規則寫在 [page-rules.md](page-rules.md)，寫 manual 的人也照它寫，lint 時逐頁對照。下面的表只列要掃過整份 manual 才看得出來的項目，兩邊不重複。
+每組檢查分成兩部分。寫一頁時就守得住的規則寫在 [page-rules.md](page-rules.md)，寫 manual 的人也照它寫，lint 時逐頁對照。下面的表只列要掃過整份 manual 才看得出來的項目。
 
 ### 一、擺放
 

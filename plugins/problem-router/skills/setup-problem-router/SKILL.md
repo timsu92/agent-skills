@@ -70,13 +70,7 @@ description: 在一個新 repo 上把 problem-router 需要的檔案、標籤與
 8. **哪些測試整份 spec 只跑一次？** 慢的端到端或 smoke 測試，放在 spec 層的 `superpowers:finishing-a-development-branch`，ticket 層不跑。
 9. **哪些測試會搶固定名稱的外部資源？** network namespace、介面、socket、port、資料庫這類。兩份 spec 同時進行時，這些測試要排隊跑。
 
-九題問完，在檔案的標題下方寫一行**版本記錄**：
-
-```markdown
-**初始化或升級 docs/agents/ 時的 problem-router 版本**：<version>
-```
-
-`<version>` 是設定時的 problem-router 版本，讀這支 skill 所屬 plugin 的 `<skill-dir>/../../.claude-plugin/plugin.json` 的 `version`。Claude Code 與 Codex 都把整個 plugin 複製進快取，所以兩邊都讀得到。`problem-router:problem-router` 與 `problem-router:upgrade-problem-router` 也照這個方式讀現在的版本。`problem-router:upgrade-problem-router` 靠這一行判斷這個 repo 要套用哪些遷移項目，升級完也會更新它。
+九題問完，照 [版本記錄](../upgrade-problem-router/version-record.md) 的格式，在檔案的標題下方寫入現在的 problem-router 版本。
 
 **Step 4 完成的判準**：九題都有具體的值，沒有一題停在「看情況」，版本記錄也寫了。
 
@@ -97,9 +91,9 @@ repo 有 manual 才做，沒有就跳過並在盤點表標「不適用」。
 
 manual 有 `#page=` 連結 (例如 PDF++ 引文) 時，再問一題：要不要檢查頁碼有沒有超出 PDF？要的話，連結檢查的指令寫成用 PyMuPDF 執行，例如 `uv run --with pymupdf python <check-links.py> ...`，不要的話加 `--no-pdf-pages` 並寫明不檢查。
 
-`docs/agents/manual.md` 只寫這個 repo 專屬的值與規則。通用的寫法在 `problem-router:linting-a-manual` 的 `page-rules.md` 與 `readability.md`，寫一句引用它們就好，不抄過來。
+`docs/agents/manual.md` 只寫這個 repo 專屬的值與規則。通用的寫法在 `problem-router:linting-a-manual` 的 `page-rules.md` 與 `readability.md`，在檔案裡寫這一句引用它們：「通用的寫法見 `problem-router:linting-a-manual` 的單頁規則與可讀性規則」。
 
-**Step 5 完成的判準**：六題都有具體的值，第 5、6 題的答案能直接當成 `problem-router:linting-a-manual` 的旗標值貼上去。
+**Step 5 完成的判準**：六題都有具體的值，第 5、6 題的答案能直接當成 `problem-router:linting-a-manual` 的旗標值貼上去。manual 有 `#page=` 連結時頁碼那一題也有答案，檔案裡有那一句引用，沒有抄進通用規則。
 
 ## Step 6：接上指向
 

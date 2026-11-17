@@ -6,7 +6,7 @@
 
 ## 做什麼
 
-它先讀 repo 自己的 manual 規則 (通常是 `docs/README.md` 與 `docs/agents/manual.md`)，判準以那兩份為準，兩份都找不到時才用 skill 裡寫的通用預設。接著做四組檢查，其中只看一頁就判斷得出來的規則寫在 `page-rules.md`，寫 manual 的人也照它寫：
+它先讀 repo 自己的 manual 規則 (通常是 `docs/README.md` 與 `docs/agents/manual.md`)，判準以那兩份為準，兩份都找不到時才用 skill 裡寫的通用預設。接著做四組檢查，其中寫一頁時就守得住的規則寫在 `page-rules.md`，寫 manual 的人也照它寫：
 
 - **擺放**：頁面過長、孤兒頁、缺代表資料夾的頁、同一個定義寫在兩頁、內容放錯層級
 - **內容**：frontmatter、宣稱有沒有來源、骨架合不合、殘留的未完成標記、該有頁卻沒有

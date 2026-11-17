@@ -40,4 +40,4 @@
 
 - [`closing-a-plan`](closing-a-plan.md) 和 [`linting-a-manual`](linting-a-manual.md) 是它在特定階段叫的，前者排在 ticket 層 plan 做完之後，後者是分岔的其中一條路
 - [`setup-problem-router`](setup-problem-router.md) 準備它需要的設定檔與標籤，它發現缺東西時會叫人去跑
-- [`upgrade-problem-router`](upgrade-problem-router.md) 把舊版設定的 repo 帶到新版，它發現 repo 記的版本比較舊時會提醒人去跑
+- [`upgrade-problem-router`](upgrade-problem-router.md) 在 problem-router 更新之後，把照舊版設定的 `docs/agents/` 更新到新版，它發現 repo 記的版本比較舊時會提醒人去跑

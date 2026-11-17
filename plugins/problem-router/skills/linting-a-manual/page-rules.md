@@ -1,11 +1,6 @@
 # 單頁規則
 
-這份規則收的是寫一頁 manual 時就守得住的事，有些要順便看一下上下層或相鄰的頁，但不必掃過整份 manual。只有掃過整份 manual 才看得出來的問題，例如孤兒頁、tag 失控、該有頁卻沒有，留在 `problem-router:linting-a-manual` 的 `SKILL.md`。文字讀不讀得懂另外寫在 [readability.md](readability.md)。
-
-這份規則有兩個用處：
-
-- 寫 manual 的時候照著寫，包含 `problem-router:problem-router` 的釐清層與 ticket 層寫 manual 的步驟
-- `problem-router:linting-a-manual` 的擺放、內容、漂移三組檢查逐頁對照
+寫一頁 manual 時就守得住的規則，有些要順便看一下上下層或相鄰的頁。寫 manual 時照它寫，lint 時用同一份逐頁對照。文字讀不讀得懂另見 [readability.md](readability.md)。
 
 每條規則先說要怎麼寫，再說 lint 時怎麼判。數值與字串 (行數上限、frontmatter 欄位、未完成標記、manual 不該指向哪裡) 以 repo 自己的規則為準，通常在 `docs/README.md` 與 `docs/agents/manual.md`，這裡寫的是找不到時的通用預設。
 
@@ -53,7 +48,7 @@
 
 ### 未完成的地方標在內文
 
-還沒寫完的段落，在缺口旁邊放 repo 規定的內文標記 (例如 `<!-- TODO -->`)，寫完就刪掉。不用 frontmatter 的狀態欄位，也不用 `draft`、`wip` 這類表達生命週期的 tag。
+還沒寫完的段落，在缺口旁邊放 repo 規定的內文標記 (例如 `<!-- TODO -->`)，寫完就刪掉。未完成的狀態只記在這種內文標記裡。
 
 原因是未完成狀態要標在「改變那個狀態的動作會經過的地方」。寫內文的人游標在內文，標記留在缺口旁邊時，刪掉它比留著它容易。同樣一句話搬進 frontmatter 就再也不會被清掉，因為清它變成一個要特地回頭做的動作。
 
@@ -73,6 +68,6 @@
 
 manual 只連到 ADR、規範原文與其他 manual 頁，不連回 spec、plan、ticket 這類凍結的文件，因為凍結的文件指向活的文件，讀者跟過去看到的才永遠是現況。實際不該指向哪裡看 repo 規則。
 
-寫完之後照 repo 規則跑一次 `check-links.py`，用 `--scope` 限定在這次動到的 manual，斷連結和反向連結交給它算，不用眼睛掃。腳本因為缺 PyMuPDF 停下來時，照 `problem-router:linting-a-manual` 的〈連結〉一節處理。
+寫完之後照 repo 規則跑一次 `check-links.py`，用 `--scope` 限定在這次動到的 manual，斷連結和反向連結交給它算。腳本因為缺 PyMuPDF 停下來時，照 [SKILL.md 的〈連結〉](SKILL.md#連結)處理。
 
 **判準**：`check-links.py` 列出的斷連結與反向連結。
