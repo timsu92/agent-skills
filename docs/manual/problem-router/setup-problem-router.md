@@ -1,0 +1,32 @@
+# setup-problem-router
+
+## 觸發條件
+
+在一個新 repo 上第一次要用 `problem-router` 時，跑一次就好。它設了 `disable-model-invocation`，模型不會自己叫它，在 Claude Code 裡要由人打 `/problem-router:setup-problem-router`。之後要改測試指令、manual 結構這類設定，直接編輯 `docs/agents/` 底下的檔案，只有換 issue tracker 或想從頭來過時才重跑。
+
+## 做什麼
+
+依序走七步，每一步都有「完成的判準」，做到才往下：
+
+1. **盤點**：逐項確認 repo 檔案、`CLAUDE.md` 或 `AGENTS.md` 的指向、tracker 上的標籤、要用到的 skill 是否都在，列成「有、缺、不適用」的表
+2. **補齊 stock 三份**：`issue-tracker.md`、`triage-labels.md`、`domain.md` 缺了就請人跑 `/mattpocock-skills:setup-matt-pocock-skills`
+3. **建標籤**：五個 triage 標籤加上 `wayfinder:*` 系列，已經有同義的就沿用
+4. **寫 `docs/agents/workflow.md`**：一次一題訪談九件事，包含測試指令、分支命名、要遮蔽的機敏欄位、檔名慣例、唯讀目錄
+5. **寫 `docs/agents/manual.md`**：repo 有 manual 才做，問出 manual 放哪、怎麼切、未完成標記的字串、manual 不該指向什麼、哪幾頁允許沒有 inbound link
+6. **接上指向**：在 `CLAUDE.md` 或 `AGENTS.md` 加一節指向 `workflow.md`，沒有這一行那份檔案沒人讀得到
+7. **回報**：列出盤點表的最終狀態，說明哪些是這次補的
+
+## 依賴
+
+- **`mattpocock-skills:setup-matt-pocock-skills`**：產生 stock 三份設定檔
+- **issue tracker 的寫入權限**：第 3 步要在 tracker 上建標籤
+
+## 升級注意
+
+- 第 1 步檢查的 skill 清單是照 [`problem-router`](problem-router.md) 點名的 skill 抄的。`problem-router` 多點名或少點名一支，這份清單要一起改
+- `setup-matt-pocock-skills` 產出的檔名或格式變了，第 2 步的判斷就會失準
+
+## 與其他 skill、plugin 的關係
+
+- 它替 [`problem-router`](problem-router.md) 準備環境，`problem-router` 發現缺設定檔時會叫人來跑它
+- 第 5 步問出的未完成標記字串，以及「不該指向什麼」「哪幾頁允許沒有 inbound link」兩題的答案，就是 [`linting-a-manual`](linting-a-manual.md) 要用的值

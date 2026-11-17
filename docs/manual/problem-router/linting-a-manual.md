@@ -1,0 +1,34 @@
+# linting-a-manual
+
+## 觸發條件
+
+被要求檢查、稽核或健檢 manual 或文件時，manual 比上次健檢長了一大截時，以及某一頁看起來過期或跟另一頁矛盾時。
+
+## 做什麼
+
+它先讀 repo 自己的 manual 規則 (通常是 `docs/README.md` 與 `docs/agents/manual.md`)，判準以那兩份為準，兩份都找不到時才用 skill 裡寫的通用預設。接著逐頁做四組檢查：
+
+- **擺放**：頁面過長、孤兒頁、缺代表資料夾的頁、同一個定義寫在兩頁、內容放錯層級
+- **內容**：frontmatter、宣稱有沒有來源、骨架合不合、殘留的未完成標記、該有頁卻沒有
+- **漂移**：反向連結、斷連結、跟 ADR、spike 或程式碼不一致
+- **可讀性**：以第一次讀的人的眼光逐條套用 `readability.md`，例如術語在第一次出現時有沒有交代、清單前有沒有說項目之間的關係
+
+連結的部分交給 `check-links.py` 算，不用眼睛掃。它檢查斷連結、孤兒頁和反向連結，旗標的值來自 repo 的 manual 規則。
+
+findings 分三桶，不靜默改寫 manual。純機械的直接修，動到內容或結構的列出兩邊理由給人選，要補內容的開成 ticket。報告最後寫出掃了幾頁、三桶各幾筆。
+
+## 依賴
+
+- **Python 3**：跑 `check-links.py`，只用標準函式庫
+- **PyMuPDF**：選用，檢查 PDF 連結的 `#page=` 有沒有超出頁數時才需要，沒裝就加 `--no-pdf-pages`
+
+## 升級注意
+
+`readability.md` 同時是寫 manual 的規則和 lint 的判準，[`problem-router`](problem-router.md) 寫 manual 時也照它寫。改它等於同時改了寫法與檢查標準，兩邊不用另外同步。
+
+## 與其他 skill、plugin 的關係
+
+- [`problem-router`](problem-router.md) 在「manual 長大了一截」時把工作分給它
+- [`setup-problem-router`](setup-problem-router.md) 第 5 步問出的答案，就是它要用的未完成標記字串與連結檢查的旗標值
+- 和 [`closing-a-plan`](closing-a-plan.md) 不重疊，因為 `closing-a-plan` 只看一份 plan 動到的範圍
+- `check-links.py` 認的錨點是 Obsidian 的寫法 (標題原文)，跟 `doc-formats` 的 `writing-obsidian-markdown` 一致
