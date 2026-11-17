@@ -18,7 +18,7 @@
 
 ## 依賴圖與升級矩陣
 
-`problem-router` 依賴 `claude-plugins-official` 的 `superpowers` 和 `mattpocock-skills`，其他 plugin 沒有依賴。依賴沒有寫版本範圍，所以新版本會自動送到使用者的機器上，每週檢查發現後開 PR。我們哪些 skill 用到依賴的哪些 skill、依賴升級時要回頭看哪幾支，見 [dependencies.md](dependencies.md)。
+`problem-router` 依賴 `claude-plugins-official` 的 `superpowers` 和 `mattpocock-skills`，其他 plugin 沒有依賴。依賴的新版本怎麼送到使用者手上、我們哪些 skill 用到依賴的哪些 skill、依賴升級時要回頭看哪幾支，見 [dependencies.md](dependencies.md)。
 
 ## 發佈與驗證
 

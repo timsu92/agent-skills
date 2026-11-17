@@ -22,7 +22,7 @@
 
 ## 依賴
 
-`plugins/problem-router/.claude-plugin/plugin.json` 宣告依賴 `claude-plugins-official` 的 `superpowers` 和 `mattpocock-skills`，因為 skill 裡直接點名它們的 skill，例如 `superpowers:writing-plans`、`mattpocock-skills:to-spec`。每支 skill 實際用到哪些，寫在各自的 skill 頁。這兩個依賴測過的版本記在根目錄的 `tested-dependencies.json`。
+`plugins/problem-router/.claude-plugin/plugin.json` 宣告依賴 `claude-plugins-official` 的 `superpowers` 和 `mattpocock-skills`，因為 skill 裡直接點名它們的 skill，例如 `superpowers:writing-plans`、`mattpocock-skills:to-spec`。每支 skill 點名了哪些，見[升級矩陣](../dependencies.md#升級矩陣)。這兩個依賴測過的版本記在根目錄的 `tested-dependencies.json`。
 
 - **Claude Code**：安裝這個 plugin 時會一起裝好兩個依賴，前提是先加了官方 marketplace，見 [README 的安裝](../../../README.md#Claude%20Code)
 - **Codex**：Codex 會忽略 plugin 的依賴，要自己從 `openai-curated-remote` 安裝，見 [README 的安裝](../../../README.md#Codex)
@@ -34,7 +34,7 @@
 升級分成兩個方向，自己改這個 plugin 時看第一點，依賴出新版時看後兩點：
 
 - 改了任何一支 skill 都要調高 `plugins/problem-router/.claude-plugin/plugin.json` 的 `version`，規則見 [README 的開發](../../../README.md#開發)
-- 依賴出新版時每週檢查會開 PR，見[依賴出新版時](../dependencies.md#依賴出新版時)。PR 裡的表格列出我們哪些 skill 用到這次改了的 skill，平常的對照見[升級矩陣](../dependencies.md#升級矩陣)
+- 依賴出新版時每週檢查會開 PR，見[依賴出新版時](../dependencies.md#依賴出新版時)
 - 這個 plugin 有好幾處在覆寫上游 skill 的預設行為，上游改了那些行為時，覆寫可能失效或變成多餘，所以 review 依賴的升級 PR 時，要連同各 skill 頁的「升級注意」一起看，覆寫的細節集中在 [`problem-router` 的升級注意](problem-router.md#升級注意)
 
 ## 與其他 plugin 的關係

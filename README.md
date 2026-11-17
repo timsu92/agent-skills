@@ -64,7 +64,7 @@ Codex 直接讀這個 repo 給 Claude Code 用的 marketplace 和 plugin manifes
 
 ```bash
 python3 -m unittest discover -s tests   # 腳本的單元測試
-python3 scripts/validate.py             # marketplace、manifest、skill、連結
+python3 scripts/validate.py             # marketplace、manifest、skill、連結、依賴表
 bash scripts/docker_test.sh             # 在全新的容器裡安裝全部 plugin
 bash scripts/docker_test.sh --remote    # 同上，但從 GitHub 上目前的分支安裝
 bash scripts/docker_test.sh --codex     # 在全新的容器裡把全部 plugin 裝進 Codex

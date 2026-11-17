@@ -208,6 +208,19 @@ def skill_usage(plugins_dir: Path, dep_name: str) -> dict[str, set[str]]:
     return usage
 
 
+def skill_users(usage: dict[str, set[str]]) -> dict[str, list[str]]:
+    """skill_usage turned around: each dependency skill, with which of ours name it, sorted."""
+    users: dict[str, list[str]] = {}
+    for ours in sorted(usage):
+        for skill in usage[ours]:
+            users.setdefault(skill, []).append(ours)
+    return users
+
+
+# What the PR and docs/manual/dependencies.md say for a dependency no skill of ours names.
+NO_USERS = "我們的 skill 都沒有直接引用它。"
+
+
 def skill_change(skill: str, paths: dict[str, str], compare: dict) -> str:
     if skill not in paths:
         return "新版沒有這個 skill"
@@ -233,16 +246,13 @@ def render_dependency_body(dep: Dependency, compare: dict, paths: dict[str, str]
         "",
     ]
     if usage:
-        users: dict[str, list[str]] = {}
-        for ours in sorted(usage):
-            for skill in usage[ours]:
-                users.setdefault(skill, []).append(f"`{ours}`")
+        users = skill_users(usage)
         order = ["新版沒有這個 skill", "有修改", "沒有修改"]
         rows = sorted(users, key=lambda s: (order.index(skill_change(s, paths, compare)), s))
         lines += ["| 用到的 skill | 這次的變化 | 我們哪些 skill 用到 |", "|---|---|---|"]
-        lines += [f"| `{dep.name}:{s}` | {skill_change(s, paths, compare)} | {'、'.join(users[s])} |" for s in rows]
+        lines += [f"| `{dep.name}:{s}` | {skill_change(s, paths, compare)} | {'、'.join(f"`{o}`" for o in users[s])} |" for s in rows]
     else:
-        lines.append("我們的 skill 都沒有直接引用它。")
+        lines.append(NO_USERS)
     lines.append("")
     notes = render_release_notes(releases_in(compare, releases))
     if notes:
