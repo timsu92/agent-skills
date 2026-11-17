@@ -8,18 +8,18 @@ description: 把用舊版 problem-router 設定過的 repo 帶到現在的版本
 
 `problem-router:setup-problem-router` 從零把 repo 設定到它當時的版本。problem-router 之後的變更有些需要 repo 這邊配合，例如 `docs/agents/manual.md` 裡的指令要換寫法。這支把一個已經設定過的 repo 帶到現在的版本。
 
-每個遷移項目寫成兩部分：怎麼偵測，以及偵測到之後要改什麼。版本記錄決定要看哪幾項，偵測決定那一項要不要改，因為 repo 可能已經被人手改過，版本記錄只代表上次設定或升級時的狀態。
+每個遷移項目寫成兩部分，也就是怎麼偵測，以及偵測到之後要改什麼。版本記錄決定要看哪幾項，偵測決定那一項要不要改，因為 repo 可能已經被人手改過，版本記錄只代表上次設定或升級時的狀態。
 
 ## Step 1：查版本
 
-- **現在的版本**：`<skill-dir>/../../.claude-plugin/plugin.json` 的 `version`。Claude Code 與 Codex 都把整個 plugin 複製進快取，所以兩邊都讀得到
+- **現在的版本**：這支 skill 所屬 plugin 的版本，讀法見 `problem-router:setup-problem-router` 的 Step 4
 - **repo 的版本**：`docs/agents/workflow.md` 裡 `**problem-router 版本**：` 那一行，格式見 `problem-router:setup-problem-router` 的 Step 4。沒有這一行代表它是在有版本記錄之前設定的，下面每一項都要偵測
 
-兩個版本相同就告訴使用者不用升級，到此結束。`docs/agents/workflow.md` 根本不存在時，這個 repo 還沒設定過，請使用者改跑 `/problem-router:setup-problem-router`。
+兩個版本相同就告訴使用者不用升級，到此結束。repo 記的版本比現在的版本新時，代表這台機器裝的 problem-router 比較舊，請使用者先更新 plugin，不要把版本記錄改低。`docs/agents/workflow.md` 根本不存在時，這個 repo 還沒設定過，請使用者改跑 `/problem-router:setup-problem-router`。
 
 ## Step 2：偵測
 
-對 repo 的版本之後、到現在版本為止的每個遷移項目，照它的「偵測」檢查。只看 `docs/agents/`、`CLAUDE.md`、`AGENTS.md` 這些會持續修訂的檔案，spec、plan、spike、ADR 是凍結的文件，裡面的舊寫法是歷史紀錄，不改。
+對 repo 的版本之後、到現在版本為止的每個遷移項目，照它的「偵測」檢查。偵測時可以讀 manual 本身，例如找 `#page=` 連結，但要改的只有 `docs/agents/`、`CLAUDE.md`、`AGENTS.md` 這些會持續修訂的檔案。spec、plan、spike、ADR 是凍結的文件，裡面的舊寫法是歷史紀錄，不改。偵測條件提到的指令或段落在 repo 裡根本不存在時，算沒命中，因為沒有東西要改。
 
 把結果列成一張表給使用者看，每一項寫：命中或沒命中、命中的檔案與行號、打算怎麼改。需要使用者決定的項目 (例如要不要裝某個套件) 在這裡問。
 
@@ -35,7 +35,7 @@ description: 把用舊版 problem-router 設定過的 repo 帶到現在的版本
 
 ## 遷移項目
 
-依版本由舊到新排。新增項目時加在最後，版本號寫的是需要 repo 配合的那一版，plugin 這邊改了什麼寫在 agent-skills 的 `CHANGELOG.md`，這裡只寫 repo 要做什麼。
+依版本由舊到新排。新增項目時加在最後，版本號寫的是需要 repo 配合的那一版。這裡只寫 repo 要做什麼，plugin 本身改了什麼記在發佈 problem-router 的 repo 的變更紀錄，同時也要改 `problem-router:setup-problem-router`，讓新設定的 repo 直接是新的樣子。
 
 ### 0.1.2：專案文件的指令不寫 skill 的安裝路徑
 

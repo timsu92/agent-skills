@@ -1,6 +1,6 @@
 # 單頁規則
 
-這份規則收的是寫一頁 manual 時就守得住的事。只有掃過整份 manual 才看得出來的問題，例如孤兒頁、tag 失控、該有頁卻沒有，留在 `problem-router:linting-a-manual` 的 `SKILL.md`。文字讀不讀得懂另外寫在 [readability.md](readability.md)。
+這份規則收的是寫一頁 manual 時就守得住的事，有些要順便看一下上下層或相鄰的頁，但不必掃過整份 manual。只有掃過整份 manual 才看得出來的問題，例如孤兒頁、tag 失控、該有頁卻沒有，留在 `problem-router:linting-a-manual` 的 `SKILL.md`。文字讀不讀得懂另外寫在 [readability.md](readability.md)。
 
 這份規則有兩個用處：
 

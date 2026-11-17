@@ -4,6 +4,7 @@
 
 - **problem-router 0.2.0**：寫 manual 時就照 `linting-a-manual` 的單頁規則寫。只看一頁就判斷得出來的檢查抽成 `linting-a-manual/page-rules.md`，ticket 層與釐清層寫 manual 時照它與 `readability.md` 寫，寫完跑 `check-links.py`，lint 時也用同一份當判準 (#10)
 - **problem-router 0.2.0**：新增 `upgrade-problem-router`，把舊版設定的 repo 帶到新版。`setup-problem-router` 在 `docs/agents/workflow.md` 記下設定時的版本，`problem-router` 發現版本比現在舊時提醒升級 (#10)
+- 0.1.2、0.1.3、0.2.0 這三版需要已經設定過的 repo 配合，要做的事見 [upgrade-problem-router 的遷移項目](plugins/problem-router/skills/upgrade-problem-router/SKILL.md#遷移項目)
 
 ## 2026-11-17 (第四次)
 

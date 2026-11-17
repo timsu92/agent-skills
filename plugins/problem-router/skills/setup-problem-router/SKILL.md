@@ -76,7 +76,7 @@ description: 在一個新 repo 上把 problem-router 需要的檔案、標籤與
 **problem-router 版本**：<version>
 ```
 
-`<version>` 是 `<skill-dir>/../../.claude-plugin/plugin.json` 的 `version`，也就是設定時的 problem-router 版本。`problem-router:upgrade-problem-router` 靠這一行判斷這個 repo 要套用哪些遷移項目，升級完也會更新它。
+`<version>` 是設定時的 problem-router 版本，讀這支 skill 所屬 plugin 的 `<skill-dir>/../../.claude-plugin/plugin.json` 的 `version`。Claude Code 與 Codex 都把整個 plugin 複製進快取，所以兩邊都讀得到。`problem-router:problem-router` 與 `problem-router:upgrade-problem-router` 也照這個方式讀現在的版本。`problem-router:upgrade-problem-router` 靠這一行判斷這個 repo 要套用哪些遷移項目，升級完也會更新它。
 
 **Step 4 完成的判準**：九題都有具體的值，沒有一題停在「看情況」，版本記錄也寫了。
 
@@ -90,10 +90,14 @@ repo 有 manual 才做，沒有就跳過並在盤點表標「不適用」。
 2. **Method 段落切多細？** 細到 spec 與 plan 能連到精確的錨點。
 3. **連結怎麼寫？** 相對路徑加錨點的格式。
 4. **哪些章節是這個 repo 特有的？**
-5. **「還沒寫完」怎麼標？** 一個內文標記（`<!-- TODO -->` 之類），不是 frontmatter 的狀態欄位——狀態欄位在寫內文時看不見，清它變成要特地回頭做的動作，所以只會進不會出。定出確切的字串，`problem-router:linting-a-manual` 會把殘留的標記撈出來。
+5. **「還沒寫完」怎麼標？** 一個內文標記（`<!-- TODO -->` 之類），理由見 `problem-router:linting-a-manual` 的 `page-rules.md`〈未完成的地方標在內文〉。定出確切的字串，`problem-router:linting-a-manual` 會把殘留的標記撈出來。
 6. **manual 不該指向什麼？哪幾頁允許沒有 inbound link？** 前者通常是凍結的文件（spec、plan、spike），後者通常是入口頁與暫存區。`problem-router:linting-a-manual` 的連結檢查要這兩個值，才跑得動孤兒頁與反向連結那兩項。
 
 寫進專案文件的是這些旗標的值。需要寫出整條 lint 指令時，用「`problem-router:linting-a-manual` 的 `check-links.py`」稱呼腳本，不寫它的安裝路徑，因為 plugin 的安裝路徑帶版本號，升版之後就失效，換成 Codex 也不在同一個位置。
+
+manual 有 `#page=` 連結 (例如 PDF++ 引文) 時，再問一題：要不要檢查頁碼有沒有超出 PDF？要的話，連結檢查的指令寫成用 PyMuPDF 執行，例如 `uv run --with pymupdf python <check-links.py> ...`，不要的話加 `--no-pdf-pages` 並寫明不檢查。
+
+`docs/agents/manual.md` 只寫這個 repo 專屬的值與規則。通用的寫法在 `problem-router:linting-a-manual` 的 `page-rules.md` 與 `readability.md`，寫一句引用它們就好，不抄過來。
 
 **Step 5 完成的判準**：六題都有具體的值，第 5、6 題的答案能直接當成 `problem-router:linting-a-manual` 的旗標值貼上去。
 

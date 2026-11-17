@@ -1,7 +1,7 @@
 {
   "name": "problem-router",
   "version": "0.2.0",
-  "description": "Routes a task through spec, ticket and plan layers on top of superpowers and mattpocock-skills, with skills to set a repo up for it, close a plan and lint the manual.",
+  "description": "Routes a task through spec, ticket and plan layers on top of superpowers and mattpocock-skills, with skills to set a repo up for it, upgrade a repo set up by an older version, close a plan and lint the manual.",
   "author": {
     "name": "timsu92"
   },

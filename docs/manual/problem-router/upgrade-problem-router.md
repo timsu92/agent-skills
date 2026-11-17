@@ -6,10 +6,10 @@
 
 ## 做什麼
 
-它比對兩個版本，再逐項偵測要改什麼：
+它比對兩個版本，再逐項偵測要改什麼，repo 記的版本比 plugin 新時會請使用者先更新 plugin，不會把版本記錄改低：
 
 1. **查版本**：現在的版本讀 plugin 自己的 `.claude-plugin/plugin.json`，repo 的版本讀 `docs/agents/workflow.md` 裡 `**problem-router 版本**` 那一行。沒有這一行代表是有版本記錄之前設定的，所有遷移項目都要偵測
-2. **偵測**：對兩個版本之間的每個遷移項目，照它寫的方式檢查 `docs/agents/`、`CLAUDE.md`、`AGENTS.md`，結果列成表，需要使用者決定的在這裡問。spec、plan、spike、ADR 是凍結的文件，不檢查也不改
+2. **偵測**：對兩個版本之間的每個遷移項目，照它寫的方式檢查，結果列成表，需要使用者決定的在這裡問。偵測時可以讀 manual 本身，但要改的只有 `docs/agents/`、`CLAUDE.md`、`AGENTS.md`，spec、plan、spike、ADR 是凍結的文件，不改
 3. **修改**：使用者同意後改掉命中的項目，再把版本記錄更新成現在的版本
 4. **回報**：列出改了哪些檔案、哪些項目沒命中而跳過
 
@@ -17,7 +17,7 @@
 
 ## 依賴
 
-- **plugin 的 `.claude-plugin/plugin.json`**：用來知道現在的版本。Claude Code 與 Codex 都把整個 plugin 複製進快取，所以兩邊都讀得到
+- **plugin 的 `.claude-plugin/plugin.json`**：用來知道現在的版本
 - **`docs/agents/workflow.md` 的版本記錄**：格式由 [`setup-problem-router`](setup-problem-router.md) 的第 4 步定義
 
 ## 升級注意

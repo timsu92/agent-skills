@@ -1,5 +1,7 @@
 # Workflow
 
+**problem-router 版本**：0.2.0
+
 這份檔案只記錄 repo 專屬的事實,流程本身留在 `problem-router`。
 
 ## 測試指令
