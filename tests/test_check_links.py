@@ -64,13 +64,14 @@ class PdfPageTests(unittest.TestCase):
     def page(self, text):
         (self.root / "a.md").write_text(text)
 
-    def run_main(self, *flags, pymupdf, uv=UV, probe=0, rerun=False):
+    def run_main(self, *flags, pymupdf, fitz=None, uv=UV, probe=0, rerun=False):
         """Run main() with `pymupdf` as the importable module (None: not installed),
+        `fitz` as the old name an old PyMuPDF installs (None: not installed),
         `uv` as what PATH finds (None: not installed), `probe` as the exit code of
         uv's trial import, and `rerun` saying whether this already is the rerun."""
         out, err = io.StringIO(), io.StringIO()
         probe_result = subprocess.CompletedProcess([], probe, "", "error: no network\n")
-        with mock.patch.dict(sys.modules, {"pymupdf": pymupdf, "fitz": pymupdf}), \
+        with mock.patch.dict(sys.modules, {"pymupdf": pymupdf, "fitz": fitz}), \
                 mock.patch.dict(os.environ), \
                 mock.patch.object(check_links.shutil, "which", return_value=uv), \
                 mock.patch.object(check_links.subprocess, "run", return_value=probe_result) as run, \
@@ -93,6 +94,11 @@ class PdfPageTests(unittest.TestCase):
         self.assertEqual(r.probes[0].args[0], UV_RUN + ["python", "-c", "import pymupdf"])
         self.assertEqual(r.execv_calls, [mock.call(UV, UV_RUN + ["python", str(SCRIPT), str(self.root)])])
         self.assertEqual(r.rerun_env, "1")
+
+    def test_old_pymupdf_with_only_the_fitz_name_counts_as_missing(self):
+        self.page("[x](doc.pdf#page=3)\n")
+        r = self.run_main(pymupdf=None, fitz=fake_pymupdf(pages=5))
+        self.assertEqual(r.code, RERAN)
 
     def test_missing_pymupdf_without_uv_stops_with_exit_3(self):
         self.page("[x](doc.pdf#page=3)\n")

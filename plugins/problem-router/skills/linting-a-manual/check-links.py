@@ -155,14 +155,12 @@ UNREADABLE = object()
 def pdf_page_count(path, cache):
     """The PDF's page count, or UNREADABLE if PyMuPDF cannot open it.
 
-    Raises ImportError when PyMuPDF is not installed: that is not a property
-    of the link, so it must stop the run rather than pass silently.
+    Raises ImportError when `pymupdf` cannot be imported, which includes an
+    old PyMuPDF that only has the `fitz` name: that is not a property of the
+    link, so it must stop the run rather than pass silently.
     """
     if path not in cache:
-        try:
-            import pymupdf
-        except ImportError:
-            import fitz as pymupdf  # older PyMuPDF only has its old name
+        import pymupdf
         try:
             with pymupdf.open(path) as doc:
                 cache[path] = len(doc)

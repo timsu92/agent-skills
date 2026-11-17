@@ -4,7 +4,7 @@
 
 ## 2026-11-17 (第七次)
 
-- **problem-router 0.3.1**：`linting-a-manual` 的 `check-links.py` 沒裝 PyMuPDF 時，自己改用 `uv run --no-project --with pymupdf` 重新執行，不再停下來問使用者，PyMuPDF 只進 uv 的快取。拿掉 `--no-pdf-pages`，不再有不檢查頁碼的情況。已經設定過的 repo 不用改什麼，原本的指令會自動帶上 PyMuPDF (#15)
+- **problem-router 0.3.1**：`linting-a-manual` 的 `check-links.py` 沒裝 PyMuPDF，或裝的版本舊到只能用 `fitz` 這個名字 import 時，自己改用 `uv run --no-project --with pymupdf` 重新執行，不再停下來問使用者，PyMuPDF 只進 uv 的快取。拿掉 `--no-pdf-pages`，不再有不檢查頁碼的情況。已經設定過的 repo 不用改什麼，原本的指令會自動帶上 PyMuPDF (#15)
 
 ## 2026-11-17 (第六次)
 
