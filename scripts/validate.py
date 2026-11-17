@@ -19,11 +19,13 @@ import urllib.parse
 from pathlib import Path
 
 CLAUDE_MARKETPLACE = Path(".claude-plugin/marketplace.json")
-CODEX_MARKETPLACE = Path(".agents/plugins/marketplace.json")
-MANIFESTS = (Path("plugin.json"), Path(".claude-plugin/plugin.json"))
-OPTIONAL_MANIFESTS = (Path(".codex-plugin/plugin.json"),)
-SHARED_FIELDS = ("name", "version", "description")
-MANUAL_PAGE = "docs/manual/{name}/index.md"
+MANIFEST = Path(".claude-plugin/plugin.json")
+REQUIRED_FIELDS = ("name", "version", "description")
+# Codex reads the Claude Code marketplace and manifest, so a second copy would
+# only be a place for the same facts to drift apart.
+NOT_ALLOWED = (Path(".agents/plugins/marketplace.json"),)
+NOT_ALLOWED_IN_PLUGIN = (Path("plugin.json"), Path(".codex-plugin/plugin.json"))
+FULL_SHA = re.compile(r"[0-9a-f]{40}")
 FORBIDDEN_PATHS = ("/home/", "~/.claude/skills", "$HOME/.claude/skills")
 
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
@@ -136,20 +138,18 @@ def strip_code(lines: list[str]) -> list[str]:
 # --- checks --------------------------------------------------------------------
 
 def check_marketplaces(root: Path) -> list[str]:
-    errors: list[str] = []
+    errors: list[str] = [f"{rel}: remove it; Codex reads {CLAUDE_MARKETPLACE}"
+                         for rel in NOT_ALLOWED if (root / rel).exists()]
     claude = _load_json(root, root / CLAUDE_MARKETPLACE, errors)
-    codex = _load_json(root, root / CODEX_MARKETPLACE, errors)
-    if claude is None or codex is None:
+    if claude is None:
         return errors
-
-    claude_local: set[str] = set()
     for entry in claude.get("plugins", []):
         where = f"{CLAUDE_MARKETPLACE}: plugin {entry.get('name')!r}"
         source = entry.get("source")
-        if not isinstance(source, str):
-            continue  # third-party entry; its source is checked by Claude Code itself
-        claude_local.add(entry.get("name"))
-        if not source.startswith("./"):
+        if isinstance(source, dict):
+            errors += _check_third_party_source(where, source)
+            continue
+        if not isinstance(source, str) or not source.startswith("./"):
             errors.append(f"{where}: source must start with ./")
             continue
         target = _inside(root, source)
@@ -158,69 +158,25 @@ def check_marketplaces(root: Path) -> list[str]:
             continue
         if "version" in entry:
             errors.append(f"{where}: remove version, it lives only in the plugin manifest")
-        manifest = _load_json(root, target / ".claude-plugin/plugin.json", [])
+        manifest = _load_json(root, target / MANIFEST, [])
         if manifest and entry.get("description") != manifest.get("description"):
-            errors.append(f"{where}: description differs from {_rel(root, target)}/.claude-plugin/plugin.json")
-
-    codex_local: set[str] = set()
-    for entry in codex.get("plugins", []):
-        where = f"{CODEX_MARKETPLACE}: plugin {entry.get('name')!r}"
-        policy = entry.get("policy") or {}
-        for field in ("installation", "authentication"):
-            if not policy.get(field):
-                errors.append(f"{where}: missing policy.{field}")
-        if not entry.get("category"):
-            errors.append(f"{where}: missing category")
-        source = entry.get("source") or {}
-        if source.get("source") != "local":
-            continue
-        codex_local.add(entry.get("name"))
-        path = source.get("path", "")
-        if not path.startswith("./"):
-            errors.append(f"{where}: source.path must start with ./")
-            continue
-        target = _inside(root, path)
-        if target is None or not target.is_dir():
-            errors.append(f"{where}: source.path {path} is not a directory in the repo")
-
-    for name in sorted(claude_local - codex_local):
-        errors.append(f"{CODEX_MARKETPLACE}: local plugin {name!r} is missing (listed in {CLAUDE_MARKETPLACE})")
-    for name in sorted(codex_local - claude_local):
-        errors.append(f"{CLAUDE_MARKETPLACE}: local plugin {name!r} is missing (listed in {CODEX_MARKETPLACE})")
+            errors.append(f"{where}: description differs from {_rel(root, target)}/{MANIFEST}")
     return errors
 
 
-def check_manual_pins(root: Path) -> list[str]:
-    """Each third-party entry's manual page states the commit it is pinned to.
+def _check_third_party_source(where: str, source: dict) -> list[str]:
+    """A third-party entry follows releases (`ref`, a tag) or a branch (`sha`), never both.
 
-    The weekly check bumps the SHA in the marketplace and on this page in the
-    same PR, so an agent reading the manual sees the pin without opening JSON.
+    Both agents install `sha` and ignore `ref` when both are set, so a second
+    field could only disagree with the one that counts.
     """
-    errors: list[str] = []
-    claude = _load_json(root, root / CLAUDE_MARKETPLACE, [])
-    codex = _load_json(root, root / CODEX_MARKETPLACE, [])
-    claude_pins = {e.get("name"): e["source"]["sha"] for e in (claude or {}).get("plugins", [])
-                   if isinstance(e.get("source"), dict) and e["source"].get("sha")}
-    for entry in (codex or {}).get("plugins", []):
-        sha = (entry.get("source") or {}).get("sha")
-        if sha and sha != claude_pins.get(entry.get("name")):
-            errors.append(f"{CODEX_MARKETPLACE}: plugin {entry.get('name')!r} is pinned to {sha}, but "
-                          f"{CLAUDE_MARKETPLACE} pins {claude_pins.get(entry.get('name'))}")
-    for entry in (claude or {}).get("plugins", []):
-        source = entry.get("source")
-        if not isinstance(source, dict) or not source.get("sha"):
-            continue
-        page = MANUAL_PAGE.format(name=entry.get("name"))
-        if not (root / page).is_file():
-            errors.append(f"{page}: missing; a third-party entry's manual page records its pinned commit")
-            continue
-        count = (root / page).read_text().count(source["sha"])
-        if count == 0:
-            errors.append(f"{page}: does not state the pinned commit {source['sha']}")
-        elif count > 1:
-            errors.append(f"{page}: states the pinned commit {count} times; the weekly check "
-                          "replaces it and needs it exactly once")
-    return errors
+    has_ref, has_sha = bool(source.get("ref")), bool(source.get("sha"))
+    if has_ref == has_sha:
+        return [f"{where}: set either ref (follow releases) or sha (follow the branch)"
+                + (", not both" if has_ref else "")]
+    if has_sha and not FULL_SHA.fullmatch(source["sha"]):
+        return [f"{where}: sha must be a full 40-character commit"]
+    return []
 
 
 def check_skill(skill_dir: Path) -> list[str]:
@@ -302,29 +258,16 @@ def check_no_install_paths(md_file: Path) -> list[str]:
 
 def check_plugin(plugin_dir: Path) -> list[str]:
     root = _repo_root(plugin_dir)
-    errors: list[str] = []
-    manifests: dict[Path, dict] = {}
-    for rel in MANIFESTS:
-        data = _load_json(root, plugin_dir / rel, errors)
-        if data is not None:
-            manifests[rel] = data
-    for rel in OPTIONAL_MANIFESTS:
-        if (plugin_dir / rel).exists():
-            data = _load_json(root, plugin_dir / rel, errors)
-            if data is not None:
-                manifests[rel] = data
-
     where = _rel(root, plugin_dir)
-    for field in SHARED_FIELDS:
-        values = {str(rel): m.get(field) for rel, m in manifests.items()}
-        missing = [rel for rel, v in values.items() if not v]
-        if missing:
-            errors.append(f"{where}: {field} missing in {', '.join(missing)}")
-        elif len(set(values.values())) > 1:
-            errors.append(f"{where}: {field} differs between manifests: {values}")
-    for rel, m in manifests.items():
-        if m.get("name") and m["name"] != plugin_dir.name:
-            errors.append(f"{where}/{rel}: name {m['name']!r} must equal the directory name {plugin_dir.name!r}")
+    errors = [f"{where}/{rel}: remove it; Claude Code and Codex both read {MANIFEST}"
+              for rel in NOT_ALLOWED_IN_PLUGIN if (plugin_dir / rel).exists()]
+    manifest = _load_json(root, plugin_dir / MANIFEST, errors) or {}
+    for field in REQUIRED_FIELDS:
+        if not manifest.get(field) and (plugin_dir / MANIFEST).exists():
+            errors.append(f"{where}/{MANIFEST}: {field} missing")
+    if manifest.get("name") and manifest["name"] != plugin_dir.name:
+        errors.append(f"{where}/{MANIFEST}: name {manifest['name']!r} must equal the directory name "
+                      f"{plugin_dir.name!r}")
 
     skills_dir = plugin_dir / "skills"
     if skills_dir.is_dir():
@@ -351,7 +294,7 @@ def check_version_bumped(root: Path, base: str) -> list[str]:
         # the base branch) must not turn the check off silently.
         return [f"--base {base}: not a commit in this repo (shallow clone or typo?)"]
     for plugin_dir in sorted(p for p in plugins.iterdir() if p.is_dir()):
-        manifest = f"plugins/{plugin_dir.name}/.claude-plugin/plugin.json"
+        manifest = f"plugins/{plugin_dir.name}/{MANIFEST}"
         old = _git(root, "show", f"{base}:{manifest}")
         if old.returncode != 0:
             continue  # new plugin: nothing to bump from
@@ -373,7 +316,6 @@ def check_version_bumped(root: Path, base: str) -> list[str]:
 
 def validate(root: Path) -> list[str]:
     errors = check_marketplaces(root)
-    errors += check_manual_pins(root)
     plugins = root / "plugins"
     if plugins.is_dir():
         for plugin_dir in sorted(p for p in plugins.iterdir() if p.is_dir()):
