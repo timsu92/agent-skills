@@ -23,7 +23,7 @@ grilling 原文把**事實**交給 agent 查，**決策**交給人。有些事�
 
 ## `/mattpocock-skills:wayfinder`
 
-照 skill 原文執行，加上以下幾條。
+照 skill 原文執行，加上以下幾條。map 與子票的標籤照 [SKILL.md](SKILL.md)〈種類標籤〉貼。
 
 **Charting 時一併立 manual 骨架。** map 的 destination 就是這次要寫的 manual 範圍，所以在同一個 session 產出目錄結構與每章一段 introduction，內文留空。之後每張票收尾時往裡面填。骨架先立，manual 才會有敘事線，一票一票 bottom-up 填出來的東西會是散片。
 

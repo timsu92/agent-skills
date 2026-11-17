@@ -1,10 +1,14 @@
 # 變更紀錄
 
+## 2026-11-17 (第六次)
+
+- **problem-router 0.3.0**：issue 貼種類標籤，`to-spec` 開的貼 `spec`，`to-tickets` 與小變更開的貼 `ticket`，spec 只有一張 ticket 時兩個都貼，wayfinder 的 issue 都不貼，在 tracker 上分辨得出 spec 與 ticket。`setup-problem-router` 會建這兩個標籤，已經設定過的 repo 由 `upgrade-problem-router` 補上。這個 repo 的 `plan` 標籤改名為 `ticket` (#11)
+- 0.1.2 到 0.3.0 的變更需要已經設定過的 repo 配合，要做的事見 [upgrade-problem-router 的遷移項目](plugins/problem-router/skills/upgrade-problem-router/migrations.md)
+
 ## 2026-11-17 (第五次)
 
 - **problem-router 0.2.0**：寫 manual 時就照 `linting-a-manual` 的單頁規則寫。寫一頁時就守得住的檢查抽成 `linting-a-manual/page-rules.md`，ticket 層與釐清層寫 manual 時照它與 `readability.md` 寫，寫完跑 `check-links.py`，lint 時也用同一份當判準 (#10)
 - **problem-router 0.2.0**：新增 `upgrade-problem-router`，在 problem-router 更新之後，把照舊版設定的 `docs/agents/` 更新到新版。`setup-problem-router` 在 `docs/agents/workflow.md` 記下設定時的版本，`problem-router` 發現版本比現在舊時提醒升級 (#10)
-- 0.1.2 到 0.2.0 的變更需要已經設定過的 repo 配合，要做的事見 [upgrade-problem-router 的遷移項目](plugins/problem-router/skills/upgrade-problem-router/migrations.md)
 
 ## 2026-11-17 (第四次)
 

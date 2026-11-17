@@ -30,7 +30,7 @@ description: 在一個新 repo 上把 problem-router 需要的檔案、標籤與
 
 ### tracker 標籤
 
-五個 triage 標籤（實際字串以 `docs/agents/triage-labels.md` 為準），加上 `wayfinder:map`、`wayfinder:research`、`wayfinder:prototype`、`wayfinder:grilling`、`wayfinder:task`。
+五個 triage 標籤（實際字串以 `docs/agents/triage-labels.md` 為準），加上 `wayfinder:map`、`wayfinder:research`、`wayfinder:prototype`、`wayfinder:grilling`、`wayfinder:task`，以及種類標籤 `spec`、`ticket`。
 
 標籤不存在時，開 issue 帶 `--label` 會直接失敗，所以第一次跑 `/mattpocock-skills:wayfinder` 就會炸。
 
@@ -55,6 +55,25 @@ description: 在一個新 repo 上把 problem-router 需要的檔案、標籤與
 ## Step 3：建標籤
 
 依 `docs/agents/triage-labels.md` 的字串建立缺少的標籤。已經存在而語意相同的沿用，不重建。
+
+另外建兩個種類標籤 `spec` 與 `ticket`，什麼 issue 貼哪一個見 `problem-router:problem-router`〈種類標籤〉。tracker 上已經有意思相同、名字不同的標籤時 (例如用 `plan` 標記 ticket)，改名而不是另建一個，GitHub 用 `gh label edit <舊名> --name <新名>`，已經貼了舊標籤的 issue 會跟著換。
+
+`triage-labels.md` 也要列出它們。檔案裡還沒有 `## Additional labels` 一節時，在最後加上：
+
+```markdown
+## Additional labels
+
+除了上面五個 triage 角色,這個 repo 另外使用兩個 label 標記 issue 的種類,不屬於 triage 狀態
+
+| Label    | Meaning                                  |
+| -------- | ---------------------------------------- |
+| `spec`   | 描述要做什麼的規格 issue                 |
+| `ticket` | 一個要實作的單位,由 spec 拆出或是小變更  |
+```
+
+已經有這一節時，只補上或改掉那兩列，不另加一節。
+
+**Step 3 完成的判準**：`triage-labels.md` 列的每個標籤 (包含 `spec`、`ticket`) 與五個 `wayfinder:*` 標籤，在 tracker 上都存在。
 
 ## Step 4：寫 `docs/agents/workflow.md`
 

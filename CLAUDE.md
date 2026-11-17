@@ -6,7 +6,7 @@ Issues 放在 GitHub Issues (timsu92/agent-skills),使用 `gh` CLI。See `docs/a
 
 ### Triage labels
 
-使用五個預設的 triage label,名稱與角色相同,另加 `spec`、`plan` 兩個種類 label。See `docs/agents/triage-labels.md`.
+使用五個預設的 triage label,名稱與角色相同,另加 `spec`、`ticket` 兩個種類 label。See `docs/agents/triage-labels.md`.
 
 ### Domain docs
 

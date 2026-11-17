@@ -2,7 +2,7 @@
 
 `problem-router:upgrade-problem-router` 的 Step 2 照這份偵測，Step 3 照這份修改。依版本由舊到新排。改法要寫成的樣子，`problem-router:setup-problem-router` 有定義的照那裡寫，這裡只寫怎麼找出舊寫法，以及遷移時才有的動作。
 
-## 0.2.0：到這一版為止的所有變更
+## 0.3.0：到這一版為止的所有變更
 
 每個部分各自偵測、各自修改。
 
@@ -20,3 +20,8 @@
 
 - **偵測**：`docs/agents/manual.md` 裡有跟 `problem-router:linting-a-manual` 的 `page-rules.md` 重複的通用規則，例如層級的判準 (「把下一層換掉還成立嗎」)、未完成標記為什麼不放 frontmatter、規範性的說法要附來源，或是沒有引用單頁規則與可讀性規則的那一句
 - **改法**：照 setup Step 5 把通用規則換成那一句引用。repo 專屬的值留著，例如行數上限、frontmatter 欄位、未完成標記的字串、manual 不該指向的目錄，因為單頁規則就是靠這些值運作
+
+### issue 的種類標籤
+
+- **偵測**：列出 tracker 上的所有標籤，看有沒有 `spec`、`ticket`，再看 `docs/agents/triage-labels.md` 有沒有列出它們。缺的時候，從清單裡找出用來標記 spec 或 ticket 的舊標籤，例如用 `plan` 標記 ticket
+- **改法**：照 setup Step 3 建標籤 (有意思相同的舊標籤就改名) 並改好 `triage-labels.md`。還開著的 issue 要不要補貼種類標籤，問使用者

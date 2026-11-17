@@ -10,7 +10,7 @@
 
 1. **盤點**：逐項確認 repo 檔案、`CLAUDE.md` 或 `AGENTS.md` 的指向、tracker 上的標籤、要用到的 skill 是否都在，列成「有、缺、不適用」的表
 2. **補齊 stock 三份**：`issue-tracker.md`、`triage-labels.md`、`domain.md` 缺了就請人跑 `/mattpocock-skills:setup-matt-pocock-skills`
-3. **建標籤**：五個 triage 標籤加上 `wayfinder:*` 系列，已經有同義的就沿用
+3. **建標籤**：五個 triage 標籤、`wayfinder:*` 系列，以及分辨 issue 種類的 `spec`、`ticket`，已經有同義的就沿用
 4. **寫 `docs/agents/workflow.md`**：一次一題訪談九件事，包含測試指令、分支命名、要遮蔽的機敏欄位、檔名慣例、唯讀目錄。最後在標題下方記下設定時的 problem-router 版本
 5. **寫 `docs/agents/manual.md`**：repo 有 manual 才做，問出 manual 放哪、怎麼切、未完成標記的字串、manual 不該指向什麼、哪幾頁允許沒有 inbound link。通用的寫法只寫一句引用單頁規則與可讀性規則
 6. **接上指向**：在 `CLAUDE.md` 或 `AGENTS.md` 加一節指向 `workflow.md`，沒有這一行那份檔案沒人讀得到

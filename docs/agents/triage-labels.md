@@ -18,7 +18,7 @@ Edit the "Label in our tracker" column to match whatever vocabulary you actually
 
 除了上面五個 triage 角色,這個 repo 另外使用兩個 label 標記 issue 的種類,不屬於 triage 狀態
 
-| Label  | Meaning                          |
-| ------ | -------------------------------- |
-| `spec` | 描述要做什麼的規格 issue         |
-| `plan` | 描述怎麼做的實作計畫 issue       |
+| Label    | Meaning                                  |
+| -------- | ---------------------------------------- |
+| `spec`   | 描述要做什麼的規格 issue                 |
+| `ticket` | 一個要實作的單位,由 spec 拆出或是小變更  |
