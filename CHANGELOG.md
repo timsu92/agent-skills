@@ -1,5 +1,11 @@
 # 變更紀錄
 
+## 2026-11-17 (第五次)
+
+- **problem-router 0.2.0**：寫 manual 時就照 `linting-a-manual` 的單頁規則寫。寫一頁時就守得住的檢查抽成 `linting-a-manual/page-rules.md`，ticket 層與釐清層寫 manual 時照它與 `readability.md` 寫，寫完跑 `check-links.py`，lint 時也用同一份當判準 (#10)
+- **problem-router 0.2.0**：新增 `upgrade-problem-router`，在 problem-router 更新之後，把照舊版設定的 `docs/agents/` 更新到新版。`setup-problem-router` 在 `docs/agents/workflow.md` 記下設定時的版本，`problem-router` 發現版本比現在舊時提醒升級 (#10)
+- 0.1.2 到 0.2.0 的變更需要已經設定過的 repo 配合，要做的事見 [upgrade-problem-router 的遷移項目](plugins/problem-router/skills/upgrade-problem-router/migrations.md)
+
 ## 2026-11-17 (第四次)
 
 - **problem-router 0.1.3**：`linting-a-manual` 的 `check-links.py` 沒裝 PyMuPDF 時不再不出聲地跳過 `#page=` 的範圍檢查，而是停下來 (結束碼 3) 並說明要先問使用者要不要安裝。PDF 打不開時列成一筆 finding (#9)

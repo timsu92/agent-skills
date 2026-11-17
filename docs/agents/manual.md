@@ -2,6 +2,8 @@
 
 這份檔案只記錄這個 repo 專屬的 manual 規則,通用原則留在 `problem-router`。這個 repo 是 plugin marketplace,所以 manual 的讀者想知道的是各 plugin 與 skill 做什麼、彼此怎麼依賴、被依賴的對象升級時要注意什麼,而不是研究報告的四段式。
 
+通用的寫法見 `problem-router:linting-a-manual` 的單頁規則與可讀性規則。
+
 ## 位置與切法
 
 邊界對齊 plugin。

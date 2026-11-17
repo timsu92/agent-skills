@@ -29,7 +29,7 @@ grilling 原文把**事實**交給 agent 查，**決策**交給人。有些事�
 
 **每張票收尾時寫 manual。** wayfinder 的解票流程最後一步是「post the answer as a resolution comment、close、append a context pointer to Decisions-so-far」。在同一個 session 多做兩件事：把答案寫進 manual 對應小節，夠格的決策開一則 ADR。此時讀規範的 context 還熱，成本最低。
 
-**骨架與每一段內文都照 [可讀性規則](../linting-a-manual/readability.md) 寫。** 立骨架時對照「標題層級」與「標題與內文」兩條，填內文時逐條對照全部。
+**骨架與每一段內文都照 [單頁規則](../linting-a-manual/page-rules.md) 與 [可讀性規則](../linting-a-manual/readability.md) 寫。** 立骨架時對照單頁規則的〈擺放〉，以及可讀性規則的「標題層級」與「標題與內文」，填內文時兩份逐條對照全部，寫完照單頁規則跑一次 `check-links.py`。
 
 **決策住在三個地方，各裝各的。** wayfinder 原文說「a decision lives in exactly one place, its ticket」，這裡刻意偏離：
 

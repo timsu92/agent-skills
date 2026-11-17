@@ -13,7 +13,7 @@ description: Routes a task into the right skill and names the overrides that app
 
 一併存在的 stock 組態：`docs/agents/issue-tracker.md`（issue 怎麼開、怎麼關）、`docs/agents/triage-labels.md`、`docs/agents/domain.md`（`GLOSSARY.md` 與 ADR 在哪）、`docs/agents/manual.md`（manual 怎麼寫）。
 
-這幾份缺了任何一份，或 tracker 上還沒有 triage 與 `wayfinder:*` 標籤時，請使用者跑 `/problem-router:setup-problem-router`，它會盤點缺什麼並補齊。
+這幾份缺了任何一份，或 tracker 上還沒有 triage 與 `wayfinder:*` 標籤時，請使用者跑 `/problem-router:setup-problem-router`，它會盤點缺什麼並補齊。`docs/agents/workflow.md` 的[版本記錄](../upgrade-problem-router/version-record.md)比 plugin 現在的版本舊，或根本沒有版本記錄時，提醒使用者跑 `/problem-router:upgrade-problem-router`，然後照常繼續。
 
 ## 名稱
 
@@ -104,10 +104,8 @@ Method 段落用小標題切細，讓 spec 與 plan 能連到精確的錨點。�
 
 元件由幾個大到各自值得一節的子模組組成時，Method 以子模組分節。每節先用一兩句話點出它負責頁首 Problem 的哪幾項，再說它怎麼做，最後總結它解決了什麼。子模組小到幾句話就講完時，直接寫做法，否則頭尾那兩句只是在重複。
 
-**從寫第一段起就照 [可讀性規則](../linting-a-manual/readability.md) 寫**：術語、公式、列舉、標題層級、標題與內文、指令、叫法、數據來源。這是 `problem-router:linting-a-manual` 第四組檢查用的同一份判準，等 lint 才改，讀者已經卡過一次了。
+**從寫第一段起就照 [單頁規則](../linting-a-manual/page-rules.md) 與 [可讀性規則](../linting-a-manual/readability.md) 寫**：前者管擺放、內容與連結，例如每一層只寫這一層決定的事、規範性的說法附來源，後者管讀不讀得懂。這兩份就是 `problem-router:linting-a-manual` 檢查時用的判準，等 lint 才改，讀者已經卡過一次了。
 
 介面、流程、跨元件主題各有自己的骨架，套這四段會逼出空章節。
-
-**每一層只寫這一層決定了什麼。** 判準：把下一層的實作換掉，這句話還成立嗎？成立就往上搬。這條決定了同一件事該切成幾頁、各放哪一層。
 
 頁型、骨架、資料夾怎麼切，見 `docs/agents/manual.md`。

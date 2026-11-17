@@ -1,5 +1,7 @@
 # Workflow
 
+**初始化或升級 docs/agents/ 時的 problem-router 版本**：0.2.0
+
 這份檔案只記錄 repo 專屬的事實,流程本身留在 `problem-router`。
 
 ## 測試指令
@@ -60,7 +62,7 @@ spec、plan、spike 合併進主線後就凍結，不再改寫，有變動就開
 
 - **指令**：`bash scripts/docker_test.sh`
 - **內容**：在乾淨環境裡從 apt 裝套件開始,到安裝 Claude Code、加入 marketplace、安裝 plugins,把整條路徑完整跑過一次。加上 `--codex` 則改成裝進 Codex，確認 Codex 讀得到 Claude Code 格式的 marketplace 和 manifest (CI 也會跑)。這兩者都不問模型，所以確認 skill 真的被載入、行為正確時，還是要在 Docker 裡掛上 Codex 憑證、問它的 skill 清單，做法見 `docs/spikes/`
-- **跑的時機**：放在 spec 層的 `superpowers:finishing-a-development-branch`,ticket 層不跑,而改動 marketplace manifest 這類重要檔案時也建議跑一次
+- **跑的時機**：放在 spec 層的 `superpowers:finishing-a-development-branch`,平常 ticket 層不跑,而新增、刪除或改名 skill 時 ticket 層要跑,因為 `scripts/install_test.sh` 寫死了每個 plugin 應該裝出哪些 skill,要一起改那份清單。改動 marketplace manifest 這類重要檔案時也建議跑一次
 
 ## 會搶固定名稱外部資源的測試
 

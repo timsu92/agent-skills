@@ -61,7 +61,7 @@ plan 也逐字帶一份 ticket 的 acceptance criteria。實作 subagent 只讀�
 - **要寫的主題**：哪一頁、哪一節，新開還是改寫
 - **對照來源**：每個主題要對照哪段程式碼、哪條規範、哪份 spike 數據
 
-實作者看著 HEAD 寫，照 `docs/agents/manual.md` 與 [可讀性規則](../linting-a-manual/readability.md)。這個 task 排在它描述的程式碼 task 之後。
+實作者看著 HEAD 寫，照 `docs/agents/manual.md`、[單頁規則](../linting-a-manual/page-rules.md) 與 [可讀性規則](../linting-a-manual/readability.md)，寫完照單頁規則的〈連結的方向與斷連結〉跑一次 `check-links.py`。plan 只寫「照這三份寫」，不把規則抄進 plan，因為 plan 是凍結的，抄進去的規則會停在寫 plan 那天的版本。這個 task 排在它描述的程式碼 task 之後。
 
 ### 4. 對外界的斷言附證據
 
