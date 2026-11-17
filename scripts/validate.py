@@ -7,6 +7,11 @@ Every check returns a list of error strings that start with a path relative
 to the repo root; an empty list means the check passed. --base REF also fails
 when a plugin's content changed since REF without a version bump, because
 Claude Code only ships an update to users when `version` changes.
+
+docs/manual/dependencies.md must carry, for every dependency the plugins
+declare, the table of which of our skills name which of its skills. The table
+comes from check_third_party.skill_usage, the same reading the weekly PR uses,
+so the page and the PR cannot disagree.
 """
 from __future__ import annotations
 
@@ -18,6 +23,8 @@ import sys
 import urllib.parse
 from pathlib import Path
 
+from check_third_party import skill_usage
+
 CLAUDE_MARKETPLACE = Path(".claude-plugin/marketplace.json")
 MANIFEST = Path(".claude-plugin/plugin.json")
 REQUIRED_FIELDS = ("name", "version", "description")
@@ -27,6 +34,7 @@ NOT_ALLOWED = (Path(".agents/plugins/marketplace.json"),)
 NOT_ALLOWED_IN_PLUGIN = (Path("plugin.json"), Path(".codex-plugin/plugin.json"))
 FULL_SHA = re.compile(r"[0-9a-f]{40}")
 FORBIDDEN_PATHS = ("/home/", "~/.claude/skills", "$HOME/.claude/skills")
+DEPENDENCY_PAGE = Path("docs/manual/dependencies.md")
 
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 INLINE_CODE = re.compile(r"(`+)(?!`)(.+?)(?<!`)\1(?!`)")
@@ -314,12 +322,53 @@ def check_version_bumped(root: Path, base: str) -> list[str]:
     return errors
 
 
+def usage_table(dep_name: str, usage: dict[str, set[str]]) -> str:
+    """The table of which of our skills name which `dep_name` skills, each
+    linked to the 升級注意 section of its manual page."""
+    users: dict[str, list[str]] = {}
+    for ours in sorted(usage):
+        for skill in usage[ours]:
+            users.setdefault(skill, []).append(ours)
+    rows = [f"| `{dep_name}` 的 skill | 我們用到它的 skill |", "|---|---|"]
+    for skill in sorted(users):
+        links = "、".join(
+            f"[`{ours}`]({ours.replace(':', '/') if ':' in ours else ours + '/index'}.md#升級注意)"
+            for ours in users[skill])
+        rows.append(f"| `{dep_name}:{skill}` | {links} |")
+    return "\n".join(rows) + "\n"
+
+
+def check_dependency_page(root: Path) -> list[str]:
+    deps: set[str] = set()
+    for manifest in sorted((root / "plugins").glob(f"*/{MANIFEST}")):
+        try:
+            declared = json.loads(manifest.read_text()).get("dependencies", [])
+        except json.JSONDecodeError:
+            continue  # reported by check_plugin
+        deps.update(d.split("@")[0] for d in declared if isinstance(d, str))
+    if not deps:
+        return []
+    page = root / DEPENDENCY_PAGE
+    if not page.is_file():
+        return [f"{DEPENDENCY_PAGE}: missing; it lists which of our skills use "
+                f"{', '.join(sorted(deps))}"]
+    text = page.read_text()
+    errors = []
+    for dep in sorted(deps):
+        table = usage_table(dep, skill_usage(root / "plugins", dep))
+        if table not in text:
+            errors.append(f"{DEPENDENCY_PAGE}: the `{dep}` table does not match the skills "
+                          f"that name {dep}:<skill>; replace it with\n\n{table}")
+    return errors
+
+
 def validate(root: Path) -> list[str]:
     errors = check_marketplaces(root)
     plugins = root / "plugins"
     if plugins.is_dir():
         for plugin_dir in sorted(p for p in plugins.iterdir() if p.is_dir()):
             errors += check_plugin(plugin_dir)
+        errors += check_dependency_page(root)
     return errors
 
 

@@ -277,5 +277,46 @@ class VersionBumpTests(RepoTestCase):
         self.assertEqual(quiet_main(["--root", str(self.root), "--base", "HEAD"]), 1)
 
 
+class DependencyMatrixTests(RepoTestCase):
+    """docs/manual/dependencies.md carries, per dependency, the table of which of
+    our skills name which of its skills, the same one the weekly PR shows."""
+
+    PAGE = "docs/manual/dependencies.md"
+    TABLE = (
+        "| `dep` 的 skill | 我們用到它的 skill |\n"
+        "|---|---|\n"
+        "| `dep:build` | [`p:a`](p/a.md#升級注意) |\n"
+        "| `dep:test` | [`p:a`](p/a.md#升級注意)、[`p:b`](p/b.md#升級注意) |\n"
+    )
+
+    def setUp(self):
+        super().setUp()
+        self.edit_json(self.plugin / ".claude-plugin/plugin.json",
+                       lambda m: m.update(dependencies=["dep@market"]))
+        write(self.plugin / "skills/a/SKILL.md",
+              skill_md("a", "Use `dep:test`, then dep:build.\n"))
+        write(self.plugin / "skills/b/SKILL.md", skill_md("b", "Run dep:test.\n"))
+
+    def write_page(self, table: str) -> None:
+        write(self.root / self.PAGE, f"# 依賴\n\n## dep\n\n{table}\nMore text.\n")
+
+    def test_matching_table_passes(self):
+        self.write_page(self.TABLE)
+        self.assertNoErrors()
+
+    def test_missing_page_is_reported(self):
+        self.assertError(self.PAGE)
+
+    def test_stale_table_is_reported_with_the_table_to_paste(self):
+        self.write_page(self.TABLE.replace("、[`p:b`](p/b.md#升級注意)", ""))
+        errs = [e for e in self.errors() if self.PAGE in e]
+        self.assertEqual(len(errs), 1, errs)
+        self.assertIn(self.TABLE, errs[0])
+
+    def test_plugins_without_dependencies_need_no_page(self):
+        self.edit_json(self.plugin / ".claude-plugin/plugin.json", lambda m: m.pop("dependencies"))
+        self.assertNoErrors()
+
+
 if __name__ == "__main__":
     unittest.main()
