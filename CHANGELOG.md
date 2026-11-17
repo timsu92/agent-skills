@@ -1,5 +1,9 @@
 # 變更紀錄
 
+## 2026-11-17 (第四次)
+
+- **problem-router 0.1.3**：`linting-a-manual` 的 `check-links.py` 沒裝 PyMuPDF 時不再不出聲地跳過 `#page=` 的範圍檢查，而是停下來 (結束碼 2) 並說明要先問使用者要不要安裝。PDF 打不開時列成一筆 finding (#9)
+
 ## 2026-11-17 (第三次)
 
 - **problem-router 0.1.2**：`setup-problem-router` 寫 `docs/agents/manual.md` 時，提醒寫進專案文件的 lint 指令不要包含 skill 的安裝路徑
