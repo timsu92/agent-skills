@@ -11,8 +11,10 @@
 # as an environment variable only, and git reads it through a credential helper.
 set -euo pipefail
 
-claude_version=2.1.326
-codex_version=0.165.0
+# The latest Claude Code, like CI. Tagging the image by version keeps the
+# Docker cache until the next release.
+claude_version=$(curl -fsS https://downloads.claude.ai/claude-code-releases/latest)
+echo "Claude Code $claude_version"
 image=agent-skills-test:claude-$claude_version
 repo=$(cd "$(dirname "$0")/.." && pwd)
 
@@ -25,6 +27,12 @@ ENV PATH=/root/.local/bin:\$PATH
 EOF
 
 if [[ "${1:-}" == --codex ]]; then
+  # The latest Codex, like CI: the test is there to notice a new release that
+  # stops reading the Claude Code files. Tagging the image by version keeps the
+  # Docker cache until the next release.
+  codex_version=$(curl -fsS https://registry.npmjs.org/@openai/codex/latest |
+    python3 -c 'import json, sys; print(json.load(sys.stdin)["version"])')
+  echo "Codex $codex_version"
   codex_image=agent-skills-codex:$codex_version
   docker build -q -t "$codex_image" - >/dev/null <<EOF
 FROM ubuntu:24.04

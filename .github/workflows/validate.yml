@@ -30,8 +30,10 @@ jobs:
 
       - name: Install Claude Code
         run: |
-          curl -fsSL https://claude.ai/install.sh | bash -s 2.1.326
+          # The latest release, like the machines that use these plugins.
+          curl -fsSL https://claude.ai/install.sh | bash -s latest
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/claude" --version
 
       - name: claude plugin validate
         run: |
@@ -42,14 +44,17 @@ jobs:
         run: bash scripts/install_test.sh "$GITHUB_WORKSPACE"
 
   # Codex reads the Claude Code marketplace and manifests; this fails if a
-  # Codex release stops doing that. No Codex login: the model is never asked.
+  # Codex release stops doing that, so it installs the latest Codex rather
+  # than a pinned one. No Codex login: the model is never asked.
   codex:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
 
       - name: Install Codex
-        run: npm install -g @openai/codex@0.165.0
+        run: |
+          npm install -g @openai/codex
+          codex --version
 
       - name: Codex install test
         run: bash scripts/codex_install_test.sh "$GITHUB_WORKSPACE"
