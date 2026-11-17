@@ -4,6 +4,7 @@
 
 ## 2026-11-17 (第十次)
 
+- **problem-router 0.3.4**：`check-links.py` 裡缺 PyMuPDF 時改用 uv 重跑的那段程式，上方的註解補上 `doc-formats` 新增的第三份副本 `check-drawio-overlap.py`，三份註解都列出另外兩份。只改了註解，行為不變。已經設定過的 repo 不用改什麼。這個 repo 的版本記錄更新到 0.3.4 (#6)
 - **doc-formats 0.1.3**：`checking-drawio-diagrams` 的 `check-drawio-overlap.py` 缺字型或 Pillow 時不再不出聲地改用每個字固定寬度的估計，因為那種估計會少算英文字串的寬度而漏報重疊。找不到 DejaVu Sans 或 Droid Sans Fallback，或字型檔讀不出來時停下來 (結束碼 3)，依發行版印出要以 root 執行的 `apt` 或 `apk` 安裝指令，字型的位置也認得 Alpine 的。缺 Pillow 或 Pillow 沒有 FreeType 時跟 `pdf-rect.py` 一樣自己用 `uv run --no-project --with 'pillow>=8.0'` 重新執行 (#6)
 
 ## 2026-11-17 (第九次)
