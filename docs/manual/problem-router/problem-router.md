@@ -14,11 +14,12 @@
 
 開 issue 時貼種類標籤，跟說明接下來輪到誰的 triage 標籤同時貼上。spec 貼 `spec`，ticket 與小變更貼 `ticket`，spec 只有一張 ticket、兩層疊成一層時兩個都貼，wayfinder 的 map 與子票都不額外貼。
 
-做的過程中遇到要人決定的事時，暫停的是那張 ticket，而不是整個 session，理由見 [ADR 0001](../../adr/0001-pause-the-ticket-not-the-session.md)。要人決定的事有兩類，一類是 `superpowers:subagent-driven-development` (下面簡稱 SDD) 自己會停下來問人的四種情況，另一類是 controller (負責派工與裁決的那個 session) 判斷過、真的得由人決定的事，例如事實之間互相衝突而沒有明顯該以誰為準，或會改變 spec 承諾的功能。其餘的事 controller 自己裁決，記成 `Ruling: <做法> — <考慮過的其他做法與不選的理由> — <後續要注意的事>`。暫停時依序發生三件事：
+做的過程中遇到要人決定的事時，暫停的是那張 ticket，而不是整個 session，理由見 [ADR 0001](../../adr/0001-pause-the-ticket-not-the-session.md)。要人決定的事有兩類，一類是 `superpowers:subagent-driven-development` (下面簡稱 SDD) 自己會停下來問人的四種情況，另一類是 controller (負責派工與裁決的那個 session) 判斷過、真的得由人決定的事，例如事實之間互相衝突而沒有明顯該以誰為準，或會改變 spec 承諾的功能。其餘的事 controller 自己裁決，記成 `Ruling: <做法> — <考慮過的其他做法與不選的理由> — <後續要注意的事>`。暫停時依序發生四件事：
 
 1. 問題寫成 issue tracker 上的一則 comment
 2. ticket 本文的〈待決問題〉節加一行 checklist，連到那則 comment
-3. session 繼續做不受影響的 ticket，直到沒有任何工作可做，才一次列出所有還沒回答的問題並停下來
+3. harness 有推播工具時發推播通知，讓人不在電腦前也知道有事要決定
+4. session 繼續做不受影響的 ticket，直到沒有任何工作可做，才一次列出所有還沒回答的問題並停下來
 
 暫停的 ticket 靠〈待決問題〉裡還沒打勾的那一行辨認，所以壓縮之後或換一個 session，只讀 tracker 就知道哪張暫停了。人在對話裡貼上 comment 連結回答，有了結論才把答案與理由寫進那則 comment，並把那一行打勾。這套規則寫在 `pausing.md`，ticket 層、spec 層與 `closing-a-plan` 遇到要人決定的事時都指向它。
 
