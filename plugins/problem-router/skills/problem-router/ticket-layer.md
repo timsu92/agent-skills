@@ -52,7 +52,7 @@ plan 也逐字帶一份 ticket 的 acceptance criteria。實作 subagent 只讀�
 
 四行分別擋掉一種廢測試：「行為」擋掉測 import，「測試位置」擋掉往內部細節鑽，「期望值來源」擋掉用同一支程式算出期望值的 tautological test，「必須抓到的破綻」是收尾的 mutation check 前移。
 
-測試位置不在 spec 的 Testing Decisions 上時，實作者回報 `NEEDS_CONTEXT`，由 controller 轉給人決定，決定後回填進 spec 的 Testing Decisions 再繼續。
+測試位置不在 spec 的 Testing Decisions 上時，實作者回報 `NEEDS_CONTEXT`，controller 照 [pausing.md](pausing.md) 暫停這張 ticket 問人，決定後回填進 spec 的 Testing Decisions 再繼續。
 
 ### 3. manual 的 task 只列主題與對照來源
 
@@ -77,13 +77,15 @@ task 內文需要 spec、manual、ADR 或前一個 task 的內容時，寫出錨
 
 ## `superpowers:subagent-driven-development`
 
-照單全收，一處覆寫，三處值得留意。
+照單全收，兩處覆寫，三處值得留意。
 
 **implementer 一律用 sonnet。** 原文〈Model Selection〉依任務複雜度在三個等級之間挑，「需要設計判斷」的任務會用到最強的模型。這條 pipeline 的設計判斷在 spec 與 plan 就做完了，所以 implementer 一律派 sonnet，dispatch 時明寫。唯一的例外是原文的 fix round 4、5：那時 implementer 已經卡住，照原文升一級。reviewer 的模型照原文挑，最終的全 branch review 仍用最強的模型。
 
+**要人決定的事暫停這張 ticket，session 不停。** 原文三處「停下來問人」都照 [pausing.md](pausing.md) 改。SDD 開工時在 ledger 第一行的 plan 識別之後寫一行 `Override: SDD 說停下來問人的地方照 problem-router 的 pausing.md 暫停這張 ticket。Ruling 照 pausing.md〈不暫停的裁決〉三段`，因為壓縮之後 controller 只重讀 ledger，到修正迴圈的 breaker 與最終 review 時，最近的文字是 SDD 原文。
+
 **ledger 是跨 compaction 存活的東西。** 每個 task 完成、每一輪 fix、每一條裁決都寫進去，收尾要靠它回填。
 
-**task reviewer 對 plan 沒有豁免權。** 它的 calibration 明寫：就算是 plan 明文要求的東西，只要構成缺陷（空斷言的測試、整段重複的邏輯），照樣開單並標記 `plan-mandated`，交人裁決。plan 不替自己的產出打分數。
+**task reviewer 對 plan 沒有豁免權。** 它的 calibration 明寫：就算是 plan 明文要求的東西，只要構成缺陷（空斷言的測試、整段重複的邏輯），照樣開單並標記 `plan-mandated`，交 controller 裁決，符合 [pausing.md](pausing.md)〈什麼會暫停〉的才暫停。plan 不替自己的產出打分數。
 
 **workspace 留到 `problem-router:closing-a-plan` 做完才刪。** SDD 原文在最終 review 乾淨後就刪掉 plan 的 workspace，連同 ledger。ticket 迴圈不一定有人讀它最後那則訊息裡的〈Rulings I made〉，`problem-router:closing-a-plan` 要從 ledger 把裁決收進 plan 與 ticket，才算有人看得到。
 
