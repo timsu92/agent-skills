@@ -7,6 +7,7 @@
 - Minor 不進 fix loop，這點照 `references/fix-loop.md`。下面的外觀 Minor 與其他 Minor 只決定它們什麼時候處理
 - task review 的 ⚠️ Cannot verify 項目照 `references/cannot-verify.md` 由 controller 自己判斷。判斷之後還是不確定的，才是下面的〈確認不了〉
 - 標記 `plan-mandated` 的 finding 照 `references/fix-loop.md` 裁決，裁決之後再依這裡分類
+- 分類只做一次，在 review 點的報告回來、進 fix loop 之前。`references/fix-loop.md` 在進迴圈前只留 Minor 與 `plan-mandated` 兩條出口，這裡再加上誤報、既有問題、很難發生又很難修、要人決定。進了迴圈之後，re-review 回來的結果 (NOT ADDRESSED 的項目、fix diff 裡的新問題) 照 `references/fix-loop.md`，包括「只在上限那一輪裁決」，不重新分類，也不因為這份檔案就把 NOT ADDRESSED 的項目判成誤報。唯一的例外是〈確認不了〉修正者重現不了的回報，它回到 controller 重新判斷
 
 ## 分類與處理
 
