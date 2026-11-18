@@ -224,3 +224,18 @@ controller 讀過每條 finding 後歸進一類：
 - **phase 2 的驗證方式**：在 agf、acal 各開一條新 branch，在新的 tmux window 開一個 Claude Code (sonnet) 跑 `upgrade-problem-router`，不告訴它 agent-skills 改了什麼，這樣才測得出遷移項目寫得夠不夠完整。`upgrade-problem-router` 在盤點表格那一步會問人，透過 tmux 的 `send-keys` 與 `capture-pane` 回答。跑完後派 review agent 檢查更新的內容：該做沒做的，或多做了但值得參考回來的，都回頭改 `upgrade-problem-router`。改完把 repo 還原，再跑一次，直到結果正確。我自己也在 tmux 裡，所以開關 window 都要明確指定 `<session>:<window>`
 - **未驗證的假設**：判斷「跑在 Codex 裡」的環境變數、撞到上限時 `codex exec` 的結束碼與輸出、`rateLimitReachedType` 的值。前者在實作時實測，後兩者沒辦法刻意重現，wrapper 對它們採取寬鬆判斷，誤判的後果只是少一次 Codex review
 - Codex 的輸出格式可能隨版本改變，wrapper 不解析它，所以格式改了也不會壞，只是 controller 讀到的文字不同
+
+## Tickets
+
+| ticket | 內容 | blocked by |
+|---|---|---|
+| #24 | tests 依 plugin 與 skill 分資料夾 | 無 |
+| #25 | 暫停 ticket 與待決問題 | 無 |
+| #26 | 各 tracker 的待決問題操作 | #25 |
+| #27 | findings 分類與 reviewer 回報欄位 | #25 |
+| #28 | Codex 加入 task review | #24、#27 |
+| #29 | Codex 用量上限與逾時 | #28 |
+| #30 | Codex 加入其他 review 點 | #28 |
+| #31 | 比較做法 | #28 |
+
+problem-router 的版本由第一張改到它的 ticket 調到 0.4.0 並新增 `CHANGELOG.md` 的段落，之後的 ticket 在同一段補一行。
