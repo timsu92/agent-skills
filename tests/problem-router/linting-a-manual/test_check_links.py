@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-SCRIPT = (Path(__file__).resolve().parent.parent
+SCRIPT = (Path(__file__).resolve().parents[3]
           / "plugins/problem-router/skills/linting-a-manual/check-links.py")
 spec = importlib.util.spec_from_file_location("check_links", SCRIPT)
 assert spec and spec.loader

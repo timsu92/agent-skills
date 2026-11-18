@@ -35,7 +35,7 @@ drawio MCP 沒有輸出圖片的工具，多數環境也沒有 drawio CLI，而�
 
 - `render-drawio.py` 寫死了 viewer 在外掛裡的位置 (`.obsidian/plugins/drawio-editor/webapp/js/viewer-static.min.js`)。drawio-editor 改了檔案配置時，腳本會誤報成沒裝外掛
 - 最低字級同時寫在 `check-drawio-overlap.py` 的 `MIN_FONT_SIZE` 與 SKILL.md 裡，改一邊要改另一邊
-- `check-drawio-overlap.py` 缺 Pillow 時的 `uv` 退路有別的副本，改它時見 [doc-formats 的升級注意](index.md#升級注意)。缺字型、缺 Pillow 與判斷重疊的行為由 `tests/test_check_drawio_overlap.py` 檢查，但測試用的是假字型，量出來的寬度跟 draw.io 實際渲染差多少沒有測試
+- `check-drawio-overlap.py` 缺 Pillow 時的 `uv` 退路有別的副本，改它時見 [doc-formats 的升級注意](index.md#升級注意)。缺字型、缺 Pillow 與判斷重疊的行為由 `tests/doc-formats/checking-drawio-diagrams/test_check_drawio_overlap.py` 檢查，但測試用的是假字型，量出來的寬度跟 draw.io 實際渲染差多少沒有測試
 - `render-drawio.py` 沒有單元測試，改了之後要拿實際的 `.drawio` 檔跑一次
 
 ## 與其他 skill、plugin 的關係
