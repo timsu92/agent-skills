@@ -62,6 +62,8 @@ Testing Decisions 就是 `mattpocock-skills:tdd` 要求「先跟人確認」的 
 
 ## ticket 迴圈
 
+新的 session 接手這份 spec 的 ticket 迴圈時，先照 [codex-review.md](codex-review.md)〈開工檢查〉檢查 Codex，因為上一個 session 選的「不用 Codex」不帶到這一個。
+
 每張 ticket 照 [ticket-layer.md](ticket-layer.md) 走完，每關掉或暫停一張就查一次 frontier：
 
 **frontier**：這份 spec 底下還開著、每個 blocker 都已關閉、而且〈待決問題〉沒有未打勾那一行的 ticket。暫停的 ticket 不在 frontier 裡，辨認方式見 [pausing.md](pausing.md)〈暫停的 ticket 在 tracker 上〉。

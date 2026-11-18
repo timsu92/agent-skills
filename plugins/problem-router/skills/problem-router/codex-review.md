@@ -4,7 +4,7 @@ Codex (OpenAI 的 CLI) 在 review 點與 subagent reviewer 同時跑，當第二
 
 ## 呼叫腳本
 
-腳本 `codex-review.py` 和這份檔案放在同一個資料夾，用這支 skill 自己的資料夾找它：
+腳本 `codex-review.py` 和這份檔案放在同一個資料夾，用這支 skill 自己的資料夾找它，寫法如下。
 
 ```bash
 python3 <這支 skill 的資料夾>/codex-review.py check
@@ -12,11 +12,11 @@ python3 <這支 skill 的資料夾>/codex-review.py review --base <ref> --spec <
 ```
 
 - `check`：Codex 能不能用
-- `review`：先做同一個檢查，通過了才跑 Codex review。範圍是 `--base <ref>` 或 `--commit <sha>` 擇一，`--spec` 必填，`--plan` 可以重複
+- `review`：先做同一個檢查，通過了才跑 Codex review。範圍是 `--base <ref>` 或 `--commit <sha>` 擇一，`--spec` 必填，`--spec` 與 `--plan` 都可以重複
 
 輸出的第一行是狀態，`review` 在後面接 Codex 的原文，腳本不解析它。每一種狀態的結束碼都是 0，所以讀第一行，不看結束碼。結束碼不是 0 的時候不是狀態，而是呼叫錯了 (參數不對是 2，讀不到 `findings.md` 的回報欄位是 1)，照 stderr 的訊息改正呼叫。
 
-給 Codex 的是 spec 與 plan 的**路徑** (spec 帶錨點)，不貼全文。回報欄位、`CLAUDE.md` 與 sandbox 腳本自己處理，所以 controller 不另外加參數，也不在別處貼回報欄位。
+給 Codex 的是 spec 與 plan 的**路徑** (spec 帶錨點)，不貼全文。plan 的 **Spec:** 那一行常常有好幾個路徑與錨點，有幾個就重複幾次 `--spec`，只給一個的話其他的 Codex 看不到。回報欄位、`CLAUDE.md` 與 sandbox 腳本自己處理，所以 controller 不另外加參數，也不在別處貼回報欄位。
 
 ## 狀態
 
@@ -39,29 +39,31 @@ python3 <這支 skill 的資料夾>/codex-review.py review --base <ref> --spec <
 - spec 層開 integration branch 之前。只有一張 ticket 時不開 integration branch，檢查照跑，位置是第一張 ticket 開 worktree 之前
 - 小變更開 worktree 之前
 
-一個 session 跑一次。已經選了不用 Codex 的 session 不再跑。
+**每個 session 在這份 spec 上做第一件事之前跑一次**，因為「不用 Codex」只管選了它的那個 session。新開的 spec 在開 integration branch 之前跑，接手已經開工的 spec 或 ticket 迴圈的新 session (例如隔天接著做) 在做第一件事之前跑，小變更每個 session 也跑。同一個 session 已經跑過就不再跑，壓縮不算新 session，因為壓縮之後靠下面的 comment 與 ledger 接著做。
 
-`check` 回 `ok` 或 `skipped` 就開工。回 `unavailable` 時，停下整個 session，問使用者要哪一個：
+`check` 回 `ok` 或 `skipped` 就開工。`ok` 代表這個 session 的 Codex 是開著的，所以 spec issue (小變更是它的 issue) 上最新那則 Codex 的 comment 如果寫的是「不用 Codex」，就補一則寫上日期與「Codex 恢復使用」的新 comment，ledger 照最新那則寫 (見下面)。`skipped` 不補，因為這個 session 本來就不會呼叫 Codex。
+
+回 `unavailable` 時，停下整個 session，問使用者要哪一個：
 
 - 安裝 Codex，裝好之後重跑 `check`
 - 登入 Codex，登好之後重跑 `check`
 - 不用 Codex 繼續
 
-**不用 Codex 繼續**：這個 session 之後的每個 review 點都不呼叫 Codex，也不再問，包括中途才變成 `unavailable` 的情況。這個選擇記在兩個地方，因為壓縮之後 controller 只讀得到寫下來的東西，讀不到這個選擇就會在第一個 task review 再問一次：
+**不用 Codex 繼續**：這個 session 之後的每個 review 點都不呼叫 Codex，也不再問，包括中途才變成 `unavailable` 的情況。這個選擇記在兩個地方，因為壓縮之後 controller 只讀得到寫下來的東西，讀不到這個選擇就會在下一個 task review 再問一次：
 
 - spec 層：在 spec issue 留一則 comment，寫明日期與「這個 session 不用 Codex」，放在 [spec-layer.md](spec-layer.md)〈授權〉那則 comment 旁邊。開工檢查到第一份 ledger 之間隔著 `superpowers:writing-plans`，一張做完到下一張開始之間 `problem-router:closing-a-plan` 又刪掉前一張的 ledger，這兩段只有 spec issue 留得住。小變更沒有 spec issue，所以留在 SKILL.md〈小變更〉步驟 1 開的那張 issue 上
-- ledger：每份新的 ledger 開出來時，`Override:` 那一行從上面那則 comment 抄過來，見 [ticket-layer.md](ticket-layer.md)〈`superpowers:subagent-driven-development`〉。並行時每張 ticket 的 controller 各自照做
+- ledger：`Override:` 那一行結尾寫 `Codex off for this session`，見 [ticket-layer.md](ticket-layer.md)〈`superpowers:subagent-driven-development`〉。每份新的 ledger 開出來時，照 spec issue 上**最新**那則 Codex 的 comment 抄，它寫不用就寫，寫恢復使用就不寫。選的當下已經開著一份 ledger (中途才變成 `unavailable`) 時，馬上把這一句補在那份 ledger 的 `Override:` 那一行。接手一份前一個 session 留下的 ledger 時，開工檢查之後也照最新那則 comment 改它。並行時每張 ticket 的 controller 各自照做
 
-**完成判準**：`check` 的狀態已經讀到，回 `unavailable` 的話使用者已經回答，而且選了不用 Codex 的已經寫成 spec issue 或小變更 issue 上的 comment。
+**完成判準**：`check` 的狀態已經讀到，回 `unavailable` 的話使用者已經回答，選了不用 Codex 的已經寫成 spec issue 或小變更 issue 上的 comment 與手上那份 ledger 的 `Override:`，`ok` 而最新的 comment 寫不用的已經補上恢復使用的 comment。
 
 ## task review
 
-每個 task 的 review 都跑 Codex，與 SDD 派 task reviewer 同時開始，兩邊都回來才進 fix round 1。
+每個 task 的 review 都跑 Codex，與 SDD 派 task reviewer 同時開始，兩邊都回來才進 fix round 1。ledger 的 `Override:` 那一行帶 `Codex off for this session` 的話例外，不呼叫也不問，只等 task reviewer。
 
 1. 派 task reviewer 的同一個回合，把 Codex 放到背景執行，輸出導到這張 plan 的 workspace 裡的 `codex-task-<N>.txt`，檔名固定，壓縮之後靠它找回結果。背景的做法用 harness 提供的，指令結束時 harness 會通知，那時檔案才寫完整
 
    ```bash
-   python3 <這支 skill 的資料夾>/codex-review.py review --base <這個 task 的 BASE> --spec <plan 的 **Spec:** 那一行 (路徑帶錨點)> --plan <這份 plan 的檔案> > <workspace>/codex-task-<N>.txt
+   python3 <這支 skill 的資料夾>/codex-review.py review --base <這個 task 的 BASE> --spec <plan 的 **Spec:** 那一行的第一個路徑，帶錨點> [--spec <其他的>]... --plan <這份 plan 的檔案> > <workspace>/codex-task-<N>.txt
    ```
 
 2. 等 task reviewer 與 Codex 都回來。Codex 回來的意思是背景指令結束了，讀檔案的第一行，`ok` 就讀後面的原文，`unavailable` 照〈狀態〉，`skipped` 就只等 task reviewer
@@ -77,12 +79,8 @@ Codex 的原文是一份 review 報告，沒有現成的 finding 清單，contro
 - P2：Important
 - P3：Minor
 
-對應之後，Codex 的 findings 與 task reviewer 的 findings 一起照 [findings.md](findings.md)〈分類與處理〉分類。兩邊指到同一處、同一個問題的算重複，合併成一條並註明兩邊都提了。腳本已經要求 Codex 對每條 Critical 與 Important 附上觸發條件、可能性與修正成本，所以〈很難發生又很難修〉照同樣的欄位判斷。
+對應之後，Codex 的 findings 與 task reviewer 的 findings 一起照 [findings.md](findings.md)〈分類與處理〉分類。兩邊指到同一處、同一個問題的算重複，合併成一條並註明兩邊都提了。腳本已經要求 Codex 對每條 Critical 與 Important 附上觸發條件、可能性與修正成本，所以 [findings.md](findings.md)〈分類與處理〉裡很難發生又很難修的那一類，照同樣的欄位判斷。
 
 ## 其他 review 點
 
 ticket 層最終 review、spec 層 code-review 與修正之後的 re-review 在這份檔案還沒有規則，那幾點目前只有 subagent reviewer。
-
-## 用量上限與逾時
-
-這份檔案還沒有規則。
