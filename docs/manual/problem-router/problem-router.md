@@ -74,16 +74,16 @@ Codex 可能沒裝、沒登入，或這條流程本身就跑在 Codex 裡，所�
 
 `skipped` 的原因寫在狀態的第二個詞，除了 `inside-codex` 與 `error`，另外兩種是腳本自己處理的：
 
-- **`rate-limited`**：review 失敗而且輸出含 `usage limit` 時，腳本向 Codex 查用量上限什麼時候重置，50 分鐘之內就等到重置後再跑一次，查不到、重置更晚或重跑還是撞到上限才略過。不在開跑前預查，因為「快用完」不好定義，跑到一半才撞到最多損失一次 review
-- **`timeout`**：一次 review 超過 30 分鐘，或登入檢查超過 60 秒。等過重置的那次重跑有自己的 30 分鐘
+- **`rate-limited`**：review 或比較失敗而且輸出含 `usage limit` 時，腳本向 Codex 查用量上限什麼時候重置，50 分鐘之內就等到重置後再跑一次，查不到、重置更晚或重跑還是撞到上限才略過。不在開跑前預查，因為「快用完」不好定義，跑到一半才撞到最多損失一次 review 或比較
+- **`timeout`**：一次 review 或比較超過 30 分鐘，或登入檢查超過 60 秒。等過重置的那次重跑有自己的 30 分鐘
 
 使用者選了不用 Codex 繼續，這個 session 之後每個 review 點都不再呼叫也不再問，包括中途才變成 `unavailable` 的情況。這個選擇只管選了它的那個 session。它記在 spec issue 的 comment (小變更是它的 issue) 與手上那份 ledger 的 `Override:` 那一行，之後每份新 ledger 照最新那則 comment 抄，因為壓縮之後 controller 只讀得到寫下來的東西。下一個 session 的開工檢查回 `ok` 時，最新的 comment 如果寫不用，就補一則恢復使用的 comment，Codex 才不會悄悄停用到整份 spec 做完。
 
-review 回來的 finding 有時提的不是缺陷，而是「換一種做法比較好」。controller 讀完 spec、ADR 與 manual 還是判斷不了實作者與 reviewer 誰對時，才讓 Codex 比較這兩種做法，三份文件已經分得出對錯的就直接分類，因為一次比較和一次 review 一樣最久約 115 分鐘。提這條 finding 的是 subagent reviewer 還是 Codex 都一樣，所以 task review、最終 review 與 spec 層的 code-review 都可能遇到。
+review 回來的 finding 有時提的不是缺陷，而是「換一種做法比較好」。controller 讀完 spec、ADR 與 manual 還是判斷不了實作者與 reviewer 誰對時，才讓 Codex 比較這兩種做法，三份文件已經分得出對錯的就直接分類，因為一次比較最久約 115 分鐘，和一次 review 一樣。提這條 finding 的是 subagent reviewer 還是 Codex 都一樣，所以 task review、最終 review 與 spec 層的 code-review 都可能遇到。只比較這一輪會修的 finding，也就是 Critical、Important，以及最終 reviewer 挑進 fix wave 的 Minor。task review 的 Minor 先延後，最終 reviewer 挑了它才比較，spec 層只會列進回報的 Minor 不比較。
 
-controller 先把這件事寫成一份說明檔，裡面有三節，分別是 finding 牽涉的 spec 段落、實作者的做法與 reviewer 的替代做法，再用 `codex-review.py compare` 交給 Codex。Codex 不能用的時候 (沒裝、沒登入、跑在 Codex 裡，或是跑失敗、撞到用量上限、逾時)，這一次改派一個 subagent 比較。比較是在判斷設計而不是機械地檢查，所以這個 subagent 的模型等級照那個 review 點的 reviewer，不降級。沒裝或沒登入時照上面問使用者，但這一次比較不等答案。使用者選了不用 Codex 繼續的 session，比較直接交給 subagent。
+controller 先把這件事寫成一份說明檔，裡面有三節，分別是 finding 牽涉的 spec 段落、實作者的做法與 reviewer 的替代做法，再用 `codex-review.py compare` 交給 Codex。Codex 不能用的時候 (沒裝、沒登入、跑在 Codex 裡，或是跑失敗、撞到用量上限、逾時)，這一次改派一個 subagent 比較。比較是在判斷設計而不是機械地檢查，所以這個 subagent 一律用最強的模型。沒裝或沒登入時照上面問使用者，但這一次比較不等答案。使用者選了不用 Codex 繼續的 session，比較直接交給 subagent。
 
-Codex 與 subagent 給的答案形狀一樣，包含實作者與 reviewer 各自的優缺點、推薦哪一邊 (`implementer`、`reviewer` 或 `undecided`)，以及理由。這份答案只是 controller 分類那條 finding 的參考，不會自動改任何程式碼，採不採用 reviewer 的做法仍由 controller 決定，再照上面九類處理。`undecided` 不是答案，只表示兩邊都有道理。比較沒有結果之前不進 fix loop 或 fix dispatch，因為一次修正要帶齊分類之後的清單。每次比較的結論和採不採用的理由記進 ledger (spec 層沒有 ledger，記進給使用者的回報)，壓縮之後靠說明檔與 ledger 判斷哪一次比較還沒做完。做法的細節在 `codex-review.md`〈比較做法〉。
+Codex 與 subagent 給的答案形狀一樣，包含實作者與 reviewer 各自的優缺點、推薦哪一邊 (`implementer`、`reviewer` 或 `undecided`)，以及理由。這份答案只是 controller 分類那條 finding 的參考，不會自動改任何程式碼，採不採用 reviewer 的做法仍由 controller 決定，採用的照上面九類處理，不採用的算處理過，另記一行 `Ruling:` (保留實作者的做法、reviewer 的替代做法與不選的理由、後續要注意的事)，這樣結案時收得到。`undecided` 不是答案，只表示兩邊都有道理。比較沒有結果之前不進 fix loop 或 fix dispatch，因為一次修正要帶齊分類之後的清單。每次比較的結論和採不採用的理由記進 ledger (spec 層沒有 ledger，記進給使用者的回報)，壓縮之後靠說明檔與 ledger 判斷哪一次比較還沒做完。做法的細節在 `codex-review.md`〈比較做法〉。
 
 `mattpocock-skills` 的 wayfinder、grill-with-docs、to-spec、to-tickets、implement 只有人能觸發，所以分流落在它們時，這支 skill 會說出要打哪一支的全名，然後等人執行。
 
@@ -117,10 +117,10 @@ Codex 與 subagent 給的答案形狀一樣，包含實作者與 reviewer 各自
   - `-c project_doc_fallback_filenames=["CLAUDE.md"]` 讓 Codex 讀 `CLAUDE.md`
   - host 上的 `-c sandbox_mode="read-only"`，與 container 裡的 `--dangerously-bypass-approvals-and-sandbox`。Codex 的 sandbox 起不來時它仍以結束碼 0 結束，只在 stderr 留一行 `bwrap:` 開頭的訊息，腳本靠這一行判成 `skipped error`，`compare` 也一樣，所以那一次比較改派 subagent
   - `-o` (`--output-last-message`) 把 Codex 的最後一則訊息寫進檔案，腳本把這個檔案當 review 或比較的原文，不看 stdout，因為 stdout 是進度
-  - `compare` 用 `codex exec` (不是 `codex exec review`)，靠三樣東西。比較請求以位置參數 (positional prompt) 給，裡面只放說明檔的路徑。`--output-schema` 指向 `compare-schema.json`，限定答案的形狀。`-o` 同上，把答案寫成檔案。`compare-schema.json` 的物件不允許多餘的欄位，`implementer`、`reviewer`、`recommendation`、`reason` 四個欄位都必填，`recommendation` 只能是三個值之一。腳本只檢查答案是不是 JSON 物件而且有這四個欄位，不檢查型別與 `recommendation` 的值，所以 CLI 對 schema 的限制或 `-o` 的內容形狀一變，腳本不一定看得出來
+  - `compare` 用 `codex exec` (不是 `codex exec review`)，靠三樣東西。比較請求以位置參數 (positional prompt) 給，不放說明檔的內容，只放路徑。`--output-schema` 指向 `compare-schema.json`，限定答案的形狀。`-o` 同上，把答案寫成檔案。`compare-schema.json` 的物件不允許多餘的欄位，`implementer`、`reviewer`、`recommendation`、`reason` 四個欄位都必填，`recommendation` 只能是三個值之一。腳本只檢查答案是不是 JSON 物件而且有這四個欄位，不檢查型別與 `recommendation` 的值，所以 CLI 對 schema 的限制或 `-o` 的內容形狀一變，腳本不一定看得出來
   - 重測 `compare` 照 `docs/spikes/2026-11-18-codex-compare-cli.md` 的做法在 Docker 裡跑。要在 container 裡測出有內容的答案，得像腳本一樣關掉 sandbox，因為 container 裡 read-only 的 sandbox 起不來時，Codex 讀不到說明檔，會以結束碼 0 回一份空的 `undecided`
   - `codex login status` 的結束碼，0 是已登入，非 0 是沒登入
-  - `codex exec review` 非 0 結束，而且 stderr 或 `-o` 的文字含 `usage limit`，就當撞到用量上限。真的撞到上限時的結束碼與輸出還沒驗證過，所以比對放得很寬，措辭變了就比對不到，撞到上限時會回 `skipped error` 而不等重置
+  - `codex exec review` 或 `codex exec` (`compare`) 非 0 結束，而且 stderr 或 `-o` 的文字含 `usage limit`，就當撞到用量上限。真的撞到上限時的結束碼與輸出還沒驗證過，所以比對放得很寬，措辭變了就比對不到，撞到上限時會回 `skipped error` 而不等重置
   - `codex app-server` 是 Codex 的本機服務，腳本用標準輸入輸出對它講 JSON-RPC，依序送 `initialize`、`initialized` 通知與 `account/rateLimits/read`，從回應 `rateLimits` 的 `primary` 與 `secondary` 取 `resetsAt` (epoch 秒) 與 `usedPercent`，用來知道用量上限什麼時候重置。參數或回應的形狀變了，腳本讀不到 `resetsAt`，就不等重置而回 `skipped rate-limited`。回應裡有帳號 ID，腳本不印它
   - 環境變數 `CODEX_THREAD_ID`、`CODEX_SESSION_ID` 有值就代表跑在 Codex 裡
 - `findings.md` 的〈派 reviewer 時附上的回報欄位〉改了標題，或底下沒有 fenced block。`codex-review.py review` 在 Codex 能用時會讀不到它，以結束碼 1 停下，不當成 `skipped error`，因為少了回報欄位的 review 不能默默照跑。腳本與 `findings.md` 也要留在同一個資料夾

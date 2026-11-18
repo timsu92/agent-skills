@@ -28,36 +28,36 @@ python3 <這支 skill 的資料夾>/codex-review.py compare <說明檔>
 
 | 狀態 | 意思 | controller 做什麼 |
 |---|---|---|
-| `ok` | `check` 是 Codex 能用，`review` 是後面接 Codex 的 review 原文 | 往下做，原文照〈Codex 的等級〉處理 |
+| `ok` | `check` 是 Codex 能用，`review` 與 `compare` 是後面接 Codex 的原文 | 往下做，原文照〈Codex 的等級〉處理 |
 | `unavailable not-installed` | 沒有裝 Codex | 停下整個 session，照〈開工檢查〉問使用者 |
 | `unavailable not-logged-in` | 沒有登入 Codex | 停下整個 session，照〈開工檢查〉問使用者 |
 | `skipped inside-codex` | 這條 pipeline 本身跑在 Codex 裡 | 整個 session 都不再呼叫 Codex，也不問，不告訴使用者 |
 | `skipped error` | Codex 跑失敗 (網路、當掉、沒有輸出) | 略過這一次，這個 review 點只用 subagent reviewer，不告訴使用者 |
 | `skipped rate-limited` | Codex 撞到用量上限，而且重置太晚、查不到重置時間，或等過之後重跑還是撞到 | 同 `skipped error`，詳見〈用量上限與逾時〉 |
-| `skipped timeout` | Codex 太久沒回，`review` 跑超過 30 分鐘，或登入檢查超過 60 秒 | 同 `skipped error`，詳見〈用量上限與逾時〉 |
+| `skipped timeout` | Codex 太久沒回，`review` 或 `compare` 跑超過 30 分鐘，或登入檢查超過 60 秒 | 同 `skipped error`，詳見〈用量上限與逾時〉 |
 
 `unavailable` 開工時與中途都一樣處理，因為中途才登入過期或被移除，使用者也要知道之後的 review 少了 Codex。停下來的是整個 session，不是 [pausing.md](pausing.md) 的暫停那張 ticket，所以不寫問題 comment。使用者回答之後，手上已經回來的 reviewer 報告照常往下處理。
 
 `skipped` 靜默略過，因為暫時性的失敗不該打斷使用者。其中只有 `skipped inside-codex` 是整個 session 都不再呼叫 Codex，其他的 `skipped` 只管這一次，下一個 review 點照常呼叫。
 
-上表的「controller 做什麼」寫的是 `review`。`compare` 的 `unavailable` 與 `skipped` 不是少一個 reviewer，而是改派 subagent，見〈比較做法〉。
+上表的「controller 做什麼」寫的是 `review`。`compare` 的 `unavailable` 與 `skipped` 不是少一個 reviewer，而是改派 subagent，見〈比較做法〉。`compare` 回 `unavailable` 時仍然照上表停下整個 session，只是這一次比較不等使用者的回答。
 
 ## 用量上限與逾時
 
 這兩件事腳本自己處理，controller 不查用量也不自己計時，只讀第一行的狀態：
 
-- **用量上限**：Codex 的 review 失敗，而且 stderr 或 Codex 寫進 `-o` 的文字含 `usage limit` (不分大小寫)，腳本就向 Codex 查用量什麼時候重置。重置在 50 分鐘之內時，等到重置時間再加 30 秒 (重置時間已經過了就馬上)，把同一個 review 再跑一次。重置在 50 分鐘之後、查不到或查超過 60 秒，或再跑一次還是撞到上限，狀態是 `skipped rate-limited`。腳本不在開跑前預查用量，所以撞到上限最多損失一次 review
-- **逾時**：一次 review 跑超過 30 分鐘就被停掉，登入檢查 (`check` 和 `review` 開頭都有) 超過 60 秒，狀態都是 `skipped timeout`。等過重置時間再跑的那一次有自己的 30 分鐘，它逾時回的是 `skipped timeout`，不是 `skipped rate-limited`
+- **用量上限**：Codex 的 review 或比較失敗，而且 stderr 或 Codex 寫進 `-o` 的文字含 `usage limit` (不分大小寫)，腳本就向 Codex 查用量什麼時候重置。重置在 50 分鐘之內時，等到重置時間再加 30 秒 (重置時間已經過了就馬上)，把同一個 review 或比較再跑一次。重置在 50 分鐘之後、查不到或查超過 60 秒，或再跑一次還是撞到上限，狀態是 `skipped rate-limited`。腳本不在開跑前預查用量，所以撞到上限最多損失一次 review 或比較
+- **逾時**：一次 review 或比較跑超過 30 分鐘就被停掉，登入檢查 (`check` 和 `review` 開頭都有) 超過 60 秒，狀態都是 `skipped timeout`。等過重置時間再跑的那一次有自己的 30 分鐘，它逾時回的是 `skipped timeout`，不是 `skipped rate-limited`
 
-**一次 `review` 最久約 115 分鐘**，也就是下面幾段相加再進位：
+**一次 `review` 或 `compare` 最久約 115 分鐘**，也就是下面幾段相加再進位：
 
 - 登入檢查最多 60 秒
-- 第一次 review 最多 30 分鐘
+- 第一次跑最多 30 分鐘
 - 查用量重置時間最多 60 秒
 - 等重置最多 50 分鐘，加 30 秒的緩衝
 - 重跑最多 30 分鐘
 
-沒撞到上限的話最久約 31 分鐘。`review` 在背景執行，所以這段時間指令沒結束就繼續等，不要因為超過 30 分鐘就當作卡住而放棄，也不要停掉它。腳本每一種狀態都會在上面的時間內結束，結束時檔案的第一行就是狀態。
+沒撞到上限的話最久約 31 分鐘。`review` 與 `compare` 在背景執行，所以這段時間指令沒結束就繼續等，不要因為超過 30 分鐘就當作卡住而放棄，也不要停掉它。腳本每一種狀態都會在上面的時間內結束，結束時檔案的第一行就是狀態。
 
 ## 開工檢查
 
@@ -165,11 +165,11 @@ mkdir -p .superpowers/codex && { [ -e .superpowers/codex/.gitignore ] || echo '*
 
 ## 比較做法
 
-一條 finding 提的不是缺陷，而是「換一種做法比較好」，而且 controller 讀完 spec、ADR 與 manual 還是判斷不了誰對時，才跑比較。這三份文件已經分得出對錯的，直接照它們分類，不比較，因為一次比較最久約 115 分鐘。提這條 finding 的是 subagent reviewer 還是 Codex 都一樣。比較發生在 [findings.md](findings.md)〈分類與處理〉的時候，所以 task review、最終 review 與 spec 層的 code-review 都用得到。
+一條 finding 提的不是缺陷，而是「換一種做法比較好」，而且 controller 讀完 spec、ADR 與 manual 還是判斷不了誰對時，才跑比較。這三份文件已經分得出對錯的，直接照它們分類，不比較，因為一次比較最久約 115 分鐘。提這條 finding 的是 subagent reviewer 還是 Codex 都一樣。比較發生在 [findings.md](findings.md)〈分類與處理〉的時候，所以 task review、最終 review 與 spec 層的 code-review 都用得到。只比較這一輪會修的 finding，也就是 Critical、Important，以及最終 reviewer 挑進 fix wave 的 Minor。task review 的 Minor 先照 [findings.md](findings.md) 記成其他 Minor 延後，到最終 review 時最終 reviewer 挑了它才比較。spec 層 code-review 報的、只會列進給使用者回報的 Minor 不比較，因為不管比較的結果是什麼，它這一輪都不修。
 
 比較的結果只是 controller 分類這一條 finding 時的參考。它不改程式碼，要不要改仍照 [findings.md](findings.md) 分類之後的處理。
 
-1. 寫說明檔。controller 寫，每一次比較一份，檔名固定，壓縮之後靠它找回來。k 是這個 task 的第幾次比較，從 1 開始
+1. 寫說明檔。controller 寫，每一次比較一份，檔名固定，壓縮之後靠它找回來。k 是同一個 review 點的第幾次比較，從 1 開始
 
    | 比較發生在 | 說明檔 | 答案檔 |
    |---|---|---|
@@ -195,25 +195,26 @@ mkdir -p .superpowers/codex && { [ -e .superpowers/codex/.gitignore ] || echo '*
 
 3. 指令結束之後讀答案檔的第一行。`ok` 就讀後面的 JSON，往下進步驟 5。`unavailable` 照〈狀態〉停下整個 session 問使用者，而這一次比較不等使用者的回答，馬上進步驟 4。`skipped` (任何一種原因，包括 Codex 的 sandbox 起不來而回的 `skipped error`) 也進步驟 4，而且不告訴使用者
 
-4. 改派一個 subagent 比較。給它同一份說明檔的路徑和 `compare-schema.json` 的路徑 (和 `codex-review.py` 在同一個資料夾)，要它讀說明檔、檔裡列的路徑與相關的程式碼，比較兩種做法，再照 `compare-schema.json` 的形狀只回一個 JSON 物件。模型的等級照那個 review 點的 reviewer：task review 照 SDD 原文挑 reviewer 的方式，最終 review 與 code-review 用最強的。因為這是在判斷設計而不是機械地檢查，降級的話比較就沒有價值。subagent 回來之後，把答案檔改寫成第一行 `ok`，後面接它的 JSON 原文，這樣步驟 5 以後不用管是誰回答的
+4. 改派一個 subagent 比較。給它同一份說明檔的路徑和 `compare-schema.json` 的路徑 (和 `codex-review.py` 在同一個資料夾)，要它讀說明檔、檔裡列的路徑與相關的程式碼，比較兩種做法，再照 `compare-schema.json` 的形狀只回一個 JSON 物件。模型一律用最強的，不論是哪個 review 點，因為這是在判斷設計而不是機械地檢查，降級的話比較就沒有價值。subagent 回來之後，把答案檔改寫成第一行 `ok`，後面接它的 JSON 原文，這樣步驟 5 以後不用管是誰回答的
 
-5. 讀 JSON。`implementer` 與 `reviewer` 各有 `pros` 與 `cons`，`recommendation` 是 `implementer`、`reviewer` 或 `undecided`，`reason` 說明理由。controller 把它當分類這條 finding 的參考，自己決定採不採用 reviewer 的做法，再照 [findings.md](findings.md)〈分類與處理〉分類。`undecided` 不是答案，它只表示兩邊都有道理，controller 照分類判準處理，符合 [pausing.md](pausing.md)〈什麼會暫停〉的就交人
+5. 讀 JSON。`implementer` 與 `reviewer` 各有 `pros` 與 `cons`，`recommendation` 是 `implementer`、`reviewer` 或 `undecided`，`reason` 說明理由。controller 把它當分類這條 finding 的參考，自己決定採不採用 reviewer 的做法。採用的照 [findings.md](findings.md)〈分類與處理〉分類 (直接修等)。不採用的算處理過，不用再分類，形狀與計數見 [findings.md](findings.md)〈分類與處理〉的比較做法那一段。`undecided` 不是答案，它只表示兩邊都有道理，controller 照分類判準處理。不論採用、不採用或 `undecided`，決定符合 [pausing.md](pausing.md)〈什麼會暫停〉的就交人，照那份檔案暫停
 
-6. 記錄。task review 與最終 review 在 ledger 寫一行，`<N>` 在最終 review 寫 `final`，`<採用或不採用，為什麼>` 寫出 controller 的決定和理由
+6. 記錄。task review 與最終 review 在 ledger 寫一行，`<N>` 在最終 review 寫 `final`，`<採用或不採用，為什麼>` 寫出 controller 的決定和理由。不採用的另外寫一行 `Ruling:`，形狀照 [findings.md](findings.md)〈分類與處理〉的比較做法那一段，因為 SDD 收尾的〈Rulings I made〉與 `problem-router:closing-a-plan` 只讀 `Ruling:` 行。不採用的先寫 `Ruling:` 行再寫下面這一行，因為下面這一行是這次比較做完的標記
 
    ```
    Task <N>: compare <k> — <finding> — <recommendation> — <採用或不採用，為什麼>
    ```
 
-   spec 層沒有 ledger，所以寫進給使用者的回報，一次比較一行，形狀照上面但是不寫 `Task <N>: `
+   spec 層沒有 ledger，所以寫進給使用者的回報，一次比較一行，形狀照上面但是不寫 `Task <N>: `，不採用的 `Ruling:` 行也一樣寫進回報
 
-**壓縮之後**：比較要跑很久，壓縮可能發生在 Codex 還在背景跑或 subagent 還沒回來的時候，而答案檔直到步驟 3 或 4 才有內容，ledger 也到步驟 6 才有那一行。所以 workspace 裡有 `compare-<N>-<k>.md`，而 ledger 沒有對應的 `Task <N>: compare <k>` 那一行，就是這次比較還沒做完，不要重開一次 (k 加一會留下沒用的檔案，同一個 k 會讓兩邊寫同一個答案檔)，也不要不等它就進 fix round 1 或 fix wave。照答案檔接著做：
+**壓縮之後**：比較要跑很久，壓縮可能發生在 Codex 還在背景跑或 subagent 還沒回來的時候，而答案檔直到步驟 3 或 4 才有內容，ledger 也到步驟 6 才有那一行。所以 workspace 裡有 `compare-<N>-<k>.md` (最終 review 是 `compare-final-<k>.md`)，而 ledger 沒有對應的 `Task <N>: compare <k>` 那一行，就是這次比較還沒做完，不要重開一次 (k 加一會留下沒用的檔案，同一個 k 會讓兩邊寫同一個答案檔)，也不要不等它就進 fix round 1 或 fix wave。照答案檔接著做：
 
-- 答案檔是空的或還不存在，而背景指令還沒結束或 subagent 還沒回來，就繼續等
+- 步驟 4 的 subagent 已經派出去而還沒回來，就繼續等，不論答案檔寫什麼，因為 Codex 回的 `skipped` 或 `unavailable` 在 subagent 回來改寫之前還留在檔案裡，照它做會再派一個 subagent
+- 答案檔是空的或還不存在，而背景指令還沒結束，就繼續等
 - 第一行是 `ok`，從步驟 5 接著做
-- 第一行是 `skipped` 或 `unavailable`，或背景指令已經結束而答案檔不存在、是空的，從步驟 4 接著做
+- 第一行是 `skipped` 或 `unavailable`，或背景指令已經結束而答案檔不存在、是空的，而且沒有 subagent 在跑，從步驟 4 接著做
 
-spec 層沒有 ledger，記錄只在最後給使用者的回報，所以壓縮之後 `.superpowers/codex/` 裡每一份 `spec-<spec issue 編號>-compare-<k>.md` 都當作還沒做完，照同一張清單判斷從哪一步接著做，已經記進回報的就不再做。
+spec 層沒有 ledger，記錄只在最後給使用者的回報。`.superpowers/codex/spec-<spec issue 編號>-fixes.md` 已經存在，表示在它之前的比較都已經用掉了，fix dispatch 帶著分類之後的清單派出去了。這份檔案還不存在的時候，壓縮之後 `.superpowers/codex/` 裡每一份 `spec-<spec issue 編號>-compare-<k>.md` 都當作還沒做完，照同一張清單判斷從哪一步接著做，已經記進回報的就不再做。
 
 **完成判準**：答案檔的第一行是 `ok` 而且 JSON 讀過，不論是 Codex 還是 subagent 答的，並且上面那一行已經記下來。`unavailable` 的使用者回答不影響這次比較，只影響之後的 review 點。
 

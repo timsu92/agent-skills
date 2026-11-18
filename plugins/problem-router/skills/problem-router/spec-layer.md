@@ -100,7 +100,7 @@ spec 底下每張 ticket 都關閉了才進來。四步固定順序。spec issue
 
 兩軸的報告分開呈現，不合併排序。
 
-派 Standards 與 Spec 的同一個回合，照 [codex-review.md](codex-review.md)〈最終 review 與 code-review〉在背景跑 Codex。派這兩個 sub-agent 時，照 [findings.md](findings.md)〈派 reviewer 時附上的回報欄位〉加上那一段。兩份報告與 Codex 都回來 (或 Codex `skipped`) 之後，Codex 的等級照 [codex-review.md](codex-review.md)〈Codex 的等級〉對應，與兩份報告的 findings 一起照 [findings.md](findings.md)〈分類與處理〉確認並分類，再進下面的〈findings 一次處理〉。
+派 Standards 與 Spec 的同一個回合，照 [codex-review.md](codex-review.md)〈最終 review 與 code-review〉在背景跑 Codex。派這兩個 sub-agent 時，照 [findings.md](findings.md)〈派 reviewer 時附上的回報欄位〉加上那一段。兩份報告與 Codex 都回來 (或 Codex `skipped`) 之後，Codex 的等級照 [codex-review.md](codex-review.md)〈Codex 的等級〉對應，與兩份報告的 findings 一起照 [findings.md](findings.md)〈分類與處理〉確認並分類，再進下面的〈findings 一次處理〉。分類時有 finding 要比較做法的，照 [codex-review.md](codex-review.md)〈比較做法〉，進 fix dispatch 之前要等比較有結果。
 
 **findings 一次處理**：一次 fix dispatch 帶完整清單、一次 scoped re-review、裁決殘留。那一輪修的 finding 有 Codex 提的，Codex 也加入 re-review，見 [codex-review.md](codex-review.md)〈re-review〉。逐條自己修會讓每個 fixer 各自重建 context、各自重跑測試。修的時候跟 spec 或 manual 不一致，照 `problem-router:closing-a-plan` 第 2 項的兩類處理：只換做法的自己裁決並更新 manual，功能或意思變了的照 [pausing.md](pausing.md) 暫停，問題寫在 spec issue 上。
 
