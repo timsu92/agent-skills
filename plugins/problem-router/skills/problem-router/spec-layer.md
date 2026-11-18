@@ -98,6 +98,8 @@ spec 底下每張 ticket 都關閉了才進來。四步固定順序。spec issue
 
 兩軸的報告分開呈現，不合併排序。
 
+派 Standards 與 Spec 這兩個 sub-agent 時，照 [findings.md](findings.md)〈派 reviewer 時附上的回報欄位〉加上那一段。兩份報告回來之後，先照 [findings.md](findings.md)〈分類與處理〉確認並分類，再進下面的〈findings 一次處理〉。
+
 **findings 一次處理**：一次 fix dispatch 帶完整清單、一次 scoped re-review、裁決殘留。逐條自己修會讓每個 fixer 各自重建 context、各自重跑測試。修的時候跟 spec 或 manual 不一致，照 `problem-router:closing-a-plan` 第 2 項的兩類處理：只換做法的自己裁決並更新 manual，功能或意思變了的照 [pausing.md](pausing.md) 暫停，問題寫在 spec issue 上。
 
 ### 2. spec 層的測試
