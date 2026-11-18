@@ -124,3 +124,21 @@ Expected: OK, OK, no findings
 git add plugins CHANGELOG.md docs/manual
 git commit -m "docs(problem-router): document Codex usage limits and timeouts"
 ```
+
+## 執行紀錄
+
+- **實測**：Task 1 Step 1 在 Docker (`ubuntu:24.04`、Codex 0.169.0) 對 app-server 送一次查詢，證實 Global Constraints 標成假設的兩件事。`initialize` 只要 `{"clientInfo":{"name","version"}}`，答案在 `result.rateLimits.primary.resetsAt` (epoch 秒的整數)，這個帳號的 `secondary` 是 `null`。另外量到 id 2 的回應之前會先來 `configWarning`、`remoteControl/status/changed`、`account/updated` 幾則通知，所以讀取端要跳過 id 不是 2 的行。回應裡有 `accountId`、`limitId` 與 credit 的 id，腳本一個都不印。真的撞到上限時的結束碼與訊息仍然沒驗證 (spike〈還沒驗證的〉)
+- **Task 1**：`ff0decc`，腳本與 25 支測試。task review (opus) 抓到兩個 Important，第 1 輪在 `9b2053d` 修掉：測試替換的是真的 `time.sleep`，在負載下會不穩，以及共用的呼叫紀錄讓 3 個 subtest 什麼都沒驗到
+- **Task 2**：`ae1e925`，`codex-review.md` 的狀態表與〈用量上限與逾時〉、manual、CHANGELOG。task review 沒有 Critical 或 Important
+- **最終 review** (opus)：1 個 Important，在 `0d91c27` 修掉。這條 branch 讓 Codex 跑在自己的 session，好讓逾時時能殺掉整個 process group，但 wrapper 收到 SIGTERM 或 SIGHUP 時 Python 直接結束，Codex 就變成沒有時限的孤兒。現在 `check` 與 `review` 期間把這兩個信號轉成 `SystemExit(128 + 信號)`，清理路徑照常跑。同一次也修了最終 reviewer 挑出的兩條 Minor：用完的窗口讀不到 `resetsAt` 時改成略過，不再退回去等別的窗口；`read_reset_time` 的直接呼叫改從命令列介面測。所有外觀 Minor 在 `0d91c27`、`8c1ba99` 一起修掉，scoped re-review 沒有新的問題
+- **裁決**：
+  - 兩個窗口都用完時等比較晚的 `resetsAt`，因為兩個都要重置 Codex 才跑得動，等早的那個會直接再撞到另一個上限。後續要注意週窗口很遠時結果就是略過，這是預期的
+  - 沒有窗口用完時照 plan 等最早的 `resetsAt`。考慮過「沒有窗口用完就直接略過」，不選，因為真的撞到上限時 `usedPercent` 會不會到 100 沒驗證過，那樣改可能連近的重置都等不到。後續要注意，review 的內容本身提到 usage limit、又因為別的原因失敗時，會多等最多 50 分 30 秒再跑一次，總時限仍在 115 分鐘內，不會回錯的 `ok`
+  - Task 1 第 1 輪修正 (17 行測試) 由 controller 讀 diff 並在 16 個 busy loop 下跑過，沒有另派 re-review
+  - spec 寫「輸出含 `usage limit`」，實作讀的是 stderr 與 Codex 寫進 `-o` 的文字，因為 `codex exec review` 的 stdout 接 `DEVNULL`
+  - `codex login status` 也加上 60 秒上限，逾時回 `skipped timeout`，所以 `check` 也可能回 `skipped`。`codex-review.md`〈開工檢查〉原本說「`skipped` 不補」，改成只限 `skipped inside-codex`
+- **留著的 Minor**：
+  - `test_the_retry_gets_a_limit_of_its_own` 用真的時間 (1 秒 sleep 對 1.5 秒上限)，不穩時改成 2 秒對 3 秒
+  - SIGHUP 原本被忽略 (`nohup`) 時也會被覆寫成結束並停掉 Codex。controller 透過 harness 背景執行，不會遇到
+  - 信號剛好落在子程序 exec 與 `Popen` 回傳之間，或第二個信號打斷清理時，子程序仍可能漏掉，窗口極小
+  - 終止測試沒有斷言 `-o` 的暫存目錄被刪掉，由 `with` 區塊保證
