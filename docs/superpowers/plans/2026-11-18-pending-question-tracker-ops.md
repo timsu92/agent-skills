@@ -125,3 +125,19 @@ Expected: no findings, OK, OK
 git add docs
 git commit -m "docs: pending-question operations for this repo's tracker"
 ```
+
+## 執行紀錄
+
+- **Task 1**：`ebde774`。GitLab 的指令先用 `glab --help` 與 GitLab REST 文件查證，`glab issue note` 會不會印出 note 的網址查不到，所以樣板一律用 API 讀回 note id 再組連結。task review (opus) 抓到兩個 Important，第 1 輪在 `5cf148a` 修掉：本地 tracker 寫答案的位置會夾進下一題的錨點與標題之間，以及打勾的指令沒限定在〈待決問題〉節內，會把 code block 裡的格式範例一起勾掉。第 1 輪改用的 awk 在 CRLF 換行的本文上什麼都不勾，第 2 輪在 `cb23521` 修掉
+- **Task 2**：`4e89a1b`。這個 repo 的 `issue-tracker.md` 補上 GitHub 版本，版本記錄改成 0.4.0
+- **最終 review** (opus)：3 個 Important，在 `80f1626`、`6a18e5f` 修掉：`upgrade-problem-router` Step 2 的通則把「缺少某一節」判成沒命中，跟 0.4.0 的遷移項目矛盾，暫存檔寫進當下的目錄 (通常是 ticket 的 worktree)，以及本地 tracker 的 `#q<k>` 在檔案外引用時分不出是哪個檔案。同一次也修了 7 個 Minor：GitLab 空描述讀成 `null`、本地版本的標題對不上 stock 檔案的第一行、setup 那句的理由與「只由這支補上」、manual 三處措辭、兩個接 code block 的冒號、`migrations.md` 的連結、#25 那行 CHANGELOG 的過時說法
+- **裁決**：
+  - GitLab 的 note 連結寫成 `<issue 網址>#note_<id>`，沒有在真的 GitLab issue 上確認過。這是 GitLab 標準的 note 連結，樣板從 API 讀回的 id 組出來，錨點錯了也還是打得開 issue。考慮過暫停去真的 GitLab issue 測，不選是因為錯的代價只是錨點沒跳到。後續第一次在 GitLab repo 暫停 ticket 時確認
+  - 本地 tracker 在保留標題的 heading 上方放一行 `<a id="q<k>"></a>`，連結寫 `#q<k>`。heading 自動產生的錨點每種 renderer 不同，標題有中文或標點時會安靜地失效。考慮過照使用者原本說的直接用 heading 的錨點，不選是因為它失效時看不出來。這偏離了使用者說的「heading 錨點」，要在回報時告訴使用者
+  - 保留實作者多加的「送出前 diff 確認恰好差一行」，因為它把找不到那一行變成看得到的停止
+  - 第 2 輪 CRLF 修正由 controller 在 gawk 與 mawk 上用 LF、CRLF 兩份本文實測確認，沒有另派 re-review。busybox awk 沒測
+- **延後的 Minor**：
+  - 本地 tracker 在 Q<k> 之後被附加了無關的 comment，而且沒有下一題時，答案會寫在那則無關 comment 之後
+  - `pausing.md` 在缺少〈待決問題的操作〉時叫使用者跑 upgrade，但已經是 0.4.0 的 repo 在 upgrade Step 1 就結束了
+  - awk 不認 `~~~` 的 code fence
+  - 每次用 `--jq .body` 讀回再寫入會多一個結尾換行，不影響顯示
