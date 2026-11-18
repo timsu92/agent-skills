@@ -26,6 +26,8 @@
 | 很難發生又很難修 | 由回報欄位判斷 | 回報時問人，附上不修的建議，不暫停 |
 | 要人決定 | 符合 [pausing.md](pausing.md)〈什麼會暫停〉的判準 | 暫停 ticket，不暫停 session |
 
+finding 提的是另一種做法而不是缺陷，而 spec、ADR 與 manual 都判斷不了誰對時，先照 [codex-review.md](codex-review.md)〈比較做法〉比較，結果只當分類時的參考。
+
 各類在這條 pipeline 裡的細節：
 
 - **重複**：註明的是 reviewer 的名單，所以同一個問題只修一次，也看得出是哪幾個 reviewer 一起指到它。spec 層 Standards 與 Spec 的報告仍然分開呈現，合併只發生在交給修正者的清單上

@@ -9,16 +9,18 @@ Codex (OpenAI 的 CLI) 在 review 點與 subagent reviewer 同時跑，當第二
 ```bash
 python3 <這支 skill 的資料夾>/codex-review.py check
 python3 <這支 skill 的資料夾>/codex-review.py review --base <ref> --spec <spec 路徑[#錨點]> --plan <plan 路徑> [--findings <路徑> [--brief <路徑>]]
+python3 <這支 skill 的資料夾>/codex-review.py compare <說明檔>
 ```
 
 - `check`：Codex 能不能用
 - `review`：先做同一個檢查，通過了才跑 Codex review。範圍是 `--base <ref>` 或 `--commit <sha>` 擇一，`--spec` 必填，`--spec` 與 `--plan` 都可以重複
 - `--findings`：修正之後的 re-review 用，指到上一輪交給修正者的清單。腳本把它的路徑列給 Codex，要 Codex 對清單裡的每一條回報修好了沒有，再回報這一輪的修正有沒有弄壞新的東西
 - `--brief`：只能和 `--findings` 一起用，指到修正者拿到的任務說明
+- `compare`：同一個檢查通過之後，請 Codex 比較兩種做法。只收一個參數，是已經存在的說明檔，格式與用法見〈比較做法〉
 
 `--findings` 與 `--brief` 各只能給一次，而且都要是已經存在的檔案，不然腳本以結束碼 2 停下來，因為 Codex 讀不到清單的話，re-review 會悄悄變成一般的 review。
 
-輸出的第一行是狀態，`review` 在後面接 Codex 的原文，腳本不解析它。每一種狀態的結束碼都是 0，所以讀第一行，不看結束碼。結束碼不是 0 的時候不是狀態，而是呼叫錯了 (參數不對是 2，讀不到 `findings.md` 的回報欄位是 1)，照 stderr 的訊息改正呼叫。
+輸出的第一行是狀態，`review` 與 `compare` 在後面接 Codex 的原文，腳本不解析 `review` 的原文，只檢查 `compare` 的原文是不是 JSON 物件而且有四個欄位。每一種狀態的結束碼都是 0，所以讀第一行，不看結束碼。結束碼不是 0 的時候不是狀態，而是呼叫錯了 (參數不對是 2，讀不到 `findings.md` 的回報欄位是 1)，照 stderr 的訊息改正呼叫。
 
 給 Codex 的是 spec、plan、findings 與 brief 的**路徑** (spec 帶錨點)，不貼全文。plan 的 **Spec:** 那一行常常有好幾個路徑與錨點，有幾個就重複幾次 `--spec`，只給一個的話其他的 Codex 看不到。回報欄位、`CLAUDE.md` 與 sandbox 腳本自己處理，所以 controller 不另外加參數，也不在別處貼回報欄位。
 
@@ -37,6 +39,8 @@ python3 <這支 skill 的資料夾>/codex-review.py review --base <ref> --spec <
 `unavailable` 開工時與中途都一樣處理，因為中途才登入過期或被移除，使用者也要知道之後的 review 少了 Codex。停下來的是整個 session，不是 [pausing.md](pausing.md) 的暫停那張 ticket，所以不寫問題 comment。使用者回答之後，手上已經回來的 reviewer 報告照常往下處理。
 
 `skipped` 靜默略過，因為暫時性的失敗不該打斷使用者。其中只有 `skipped inside-codex` 是整個 session 都不再呼叫 Codex，其他的 `skipped` 只管這一次，下一個 review 點照常呼叫。
+
+上表的「controller 做什麼」寫的是 `review`。`compare` 的 `unavailable` 與 `skipped` 不是少一個 reviewer，而是改派 subagent，見〈比較做法〉。
 
 ## 用量上限與逾時
 
@@ -158,6 +162,52 @@ mkdir -p .superpowers/codex && { [ -e .superpowers/codex/.gitignore ] || echo '*
 4. 只有 task 的 fix round 會有下一輪。下一輪的 findings 檔照步驟 1 重寫，沒修好的與新弄壞的照它們原本的標記帶過去，Codex 在這一輪回報的也標 `(Codex)`。檔裡有 `(Codex)` 標記的，就照這四步再來一次，k 加一
 
 **完成判準**：scoped re-reviewer 的報告到了，而且 Codex 的檔案第一行是 `ok` 並且原文讀過，或第一行是 `skipped`。那一輪沒有呼叫 Codex 的，只要 scoped re-reviewer 的報告到了。
+
+## 比較做法
+
+一條 finding 提的不是缺陷，而是「換一種做法比較好」，而且 controller 讀完 spec、ADR 與 manual 還是判斷不了誰對時，才跑比較。這三份文件已經分得出對錯的，直接照它們分類，不比較，因為一次比較最久約 115 分鐘。提這條 finding 的是 subagent reviewer 還是 Codex 都一樣。比較發生在 [findings.md](findings.md)〈分類與處理〉的時候，所以 task review、最終 review 與 spec 層的 code-review 都用得到。
+
+比較的結果只是 controller 分類這一條 finding 時的參考。它不改程式碼，要不要改仍照 [findings.md](findings.md) 分類之後的處理。
+
+1. 寫說明檔。controller 寫，每一次比較一份，檔名固定，壓縮之後靠它找回來。k 是這個 task 的第幾次比較，從 1 開始
+
+   | 比較發生在 | 說明檔 | 答案檔 |
+   |---|---|---|
+   | task N 的 review | `<workspace>/compare-<N>-<k>.md` | `<workspace>/compare-<N>-<k>.txt` |
+   | ticket 層最終 review (含只有一張 ticket 時合成的 review) | `<workspace>/compare-final-<k>.md` | `<workspace>/compare-final-<k>.txt` |
+   | spec 層 code-review | `.superpowers/codex/spec-<spec issue 編號>-compare-<k>.md` | `.superpowers/codex/spec-<spec issue 編號>-compare-<k>.txt` |
+
+   spec 層的資料夾與它的 `.gitignore` 照〈最終 review 與 code-review〉建。說明檔是 Markdown，正好這三個二級標題，每個標題底下都要有內容
+
+   - `## spec`：這條 finding 牽涉的 spec 段落，寫路徑加錨點，有相關的 ADR 或 manual 也寫路徑
+   - `## 實作者的做法`：實作者怎麼做，以及為什麼
+   - `## reviewer 的替代做法`：reviewer 提的替代做法，以及為什麼
+
+   spec、ADR 與 manual 寫**路徑**，不貼全文，Codex 與 subagent 自己去讀。缺一個標題或有一節是空的，腳本以結束碼 2 停下來，訊息會說是哪一個，這不是狀態，照訊息補好說明檔再呼叫
+
+2. 判斷這一次交給誰。ledger 的 `Override:` 那一行帶 `Codex off for this session` (spec 層看 spec issue 上最新那則 Codex 的 comment 寫的是不是不用) 就不呼叫 Codex，直接進步驟 4。否則把 Codex 放到背景執行，輸出導到答案檔
+
+   ```bash
+   python3 <這支 skill 的資料夾>/codex-review.py compare <說明檔> > <答案檔>
+   ```
+
+   這個指令與 `review` 一樣最久約 115 分鐘 (見〈用量上限與逾時〉)，所以指令沒結束就繼續等。其他 finding 可以先照 [findings.md](findings.md) 分類，但是進 fix loop 或 fix dispatch 之前要等到這一條比較有結果，因為一次修正要帶齊分類之後的清單
+
+3. 指令結束之後讀答案檔的第一行。`ok` 就讀後面的 JSON，往下進步驟 5。`unavailable` 照〈狀態〉停下整個 session 問使用者，而這一次比較不等使用者的回答，馬上進步驟 4。`skipped` (任何一種原因，包括 Codex 的 sandbox 起不來而回的 `skipped error`) 也進步驟 4，而且不告訴使用者
+
+4. 改派一個 subagent 比較。給它同一份說明檔的路徑和 `compare-schema.json` 的路徑 (和 `codex-review.py` 在同一個資料夾)，要它讀說明檔、檔裡列的路徑與相關的程式碼，比較兩種做法，再照 `compare-schema.json` 的形狀只回一個 JSON 物件。模型的等級照那個 review 點的 reviewer：task review 照 SDD 原文挑 reviewer 的方式，最終 review 與 code-review 用最強的。因為這是在判斷設計而不是機械地檢查，降級的話比較就沒有價值。subagent 回來之後，把答案檔改寫成第一行 `ok`，後面接它的 JSON 原文，這樣步驟 5 以後不用管是誰回答的
+
+5. 讀 JSON。`implementer` 與 `reviewer` 各有 `pros` 與 `cons`，`recommendation` 是 `implementer`、`reviewer` 或 `undecided`，`reason` 說明理由。controller 把它當分類這條 finding 的參考，自己決定採不採用 reviewer 的做法，再照 [findings.md](findings.md)〈分類與處理〉分類。`undecided` 不是答案，它只表示兩邊都有道理，controller 照分類判準處理，符合 [pausing.md](pausing.md)〈什麼會暫停〉的就交人
+
+6. 記錄。task review 與最終 review 在 ledger 寫一行，`<N>` 在最終 review 寫 `final`，`<採用或不採用，為什麼>` 寫出 controller 的決定和理由
+
+   ```
+   Task <N>: compare <k> — <finding> — <recommendation> — <採用或不採用，為什麼>
+   ```
+
+   spec 層沒有 ledger，所以寫進給使用者的回報，一次比較一行，形狀照上面但是不寫 `Task <N>: `
+
+**完成判準**：答案檔的第一行是 `ok` 而且 JSON 讀過，不論是 Codex 還是 subagent 答的，並且上面那一行已經記下來。`unavailable` 的使用者回答不影響這次比較，只影響之後的 review 點。
 
 ## 只有一張 ticket 時
 
