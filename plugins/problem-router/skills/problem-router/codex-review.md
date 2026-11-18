@@ -27,10 +27,29 @@ python3 <這支 skill 的資料夾>/codex-review.py review --base <ref> --spec <
 | `unavailable not-logged-in` | 沒有登入 Codex | 停下整個 session，照〈開工檢查〉問使用者 |
 | `skipped inside-codex` | 這條 pipeline 本身跑在 Codex 裡 | 整個 session 都不再呼叫 Codex，也不問，不告訴使用者 |
 | `skipped error` | Codex 跑失敗 (網路、當掉、沒有輸出) | 略過這一次，這個 review 點只用 subagent reviewer，不告訴使用者 |
+| `skipped rate-limited` | Codex 撞到用量上限，而且重置太晚、查不到重置時間，或等過之後重跑還是撞到 | 同 `skipped error`，詳見〈用量上限與逾時〉 |
+| `skipped timeout` | Codex 太久沒回，`review` 跑超過 30 分鐘，或登入檢查超過 60 秒 | 同 `skipped error`，詳見〈用量上限與逾時〉 |
 
 `unavailable` 開工時與中途都一樣處理，因為中途才登入過期或被移除，使用者也要知道之後的 review 少了 Codex。停下來的是整個 session，不是 [pausing.md](pausing.md) 的暫停那張 ticket，所以不寫問題 comment。使用者回答之後，手上已經回來的 reviewer 報告照常往下處理。
 
-`skipped` 靜默略過，因為暫時性的失敗不該打斷使用者。
+`skipped` 靜默略過，因為暫時性的失敗不該打斷使用者。其中只有 `skipped inside-codex` 是整個 session 都不再呼叫 Codex，其他的 `skipped` 只管這一次，下一個 review 點照常呼叫。
+
+## 用量上限與逾時
+
+這兩件事腳本自己處理，controller 不查用量也不自己計時，只讀第一行的狀態：
+
+- **用量上限**：Codex 的 review 失敗，而且 stderr 或輸出含 `usage limit` (不分大小寫)，腳本就向 Codex 查用量什麼時候重置。重置在 50 分鐘之內時，等到重置時間再加 30 秒 (重置時間已經過了就馬上)，把同一個 review 再跑一次。重置在 50 分鐘之後、查不到或查超過 60 秒，或再跑一次還是撞到上限，狀態是 `skipped rate-limited`。腳本不在開跑前預查用量，所以撞到上限最多損失一次 review
+- **逾時**：一次 review 跑超過 30 分鐘就被停掉，登入檢查 (`check` 和 `review` 開頭都有) 超過 60 秒，狀態都是 `skipped timeout`。等過重置時間再跑的那一次有自己的 30 分鐘，它逾時回的是 `skipped timeout`，不是 `skipped rate-limited`
+
+**一次 `review` 最久約 115 分鐘**，也就是下面幾段相加再進位：
+
+- 登入檢查最多 60 秒
+- 第一次 review 最多 30 分鐘
+- 查用量重置時間最多 60 秒
+- 等重置最多 50 分鐘，加 30 秒的緩衝
+- 重跑最多 30 分鐘
+
+沒撞到上限的話最久約 32 分鐘。`review` 在背景執行，所以這段時間指令沒結束就繼續等，不要因為超過 30 分鐘就當作卡住而放棄，也不要停掉它。腳本每一條路徑都會在上面的時間內結束，結束時檔案的第一行就是狀態。
 
 ## 開工檢查
 
@@ -41,7 +60,7 @@ python3 <這支 skill 的資料夾>/codex-review.py review --base <ref> --spec <
 
 **每個 session 在這份 spec 上做第一件事之前跑一次**，因為「不用 Codex」只管選了它的那個 session。新開的 spec 在開 integration branch 之前跑，接手已經開工的 spec 或 ticket 迴圈的新 session (例如隔天接著做) 在做第一件事之前跑，小變更每個 session 也跑。同一個 session 已經跑過就不再跑，壓縮不算新 session，因為壓縮之後靠下面的 comment 與 ledger 接著做。
 
-`check` 回 `ok` 或 `skipped` 就開工。`ok` 代表這個 session 的 Codex 是開著的，所以 spec issue (小變更是它的 issue) 上最新那則 Codex 的 comment 如果寫的是「不用 Codex」，就補一則寫上日期與「Codex 恢復使用」的新 comment，ledger 照最新那則寫 (見下面)。`skipped` 不補，因為這個 session 本來就不會呼叫 Codex。
+`check` 回 `ok` 或 `skipped` 就開工。`ok` 代表這個 session 的 Codex 是開著的，所以 spec issue (小變更是它的 issue) 上最新那則 Codex 的 comment 如果寫的是「不用 Codex」，就補一則寫上日期與「Codex 恢復使用」的新 comment，ledger 照最新那則寫 (見下面)。`skipped` 不補，因為 `check` 沒有說 Codex 能用，而 `skipped inside-codex` 的 session 本來就不會呼叫 Codex。
 
 回 `unavailable` 時，停下整個 session，問使用者要哪一個：
 
@@ -65,6 +84,8 @@ python3 <這支 skill 的資料夾>/codex-review.py review --base <ref> --spec <
    ```bash
    python3 <這支 skill 的資料夾>/codex-review.py review --base <這個 task 的 BASE> --spec <plan 的 **Spec:** 那一行的第一個路徑，帶錨點> [--spec <其他的>]... --plan <這份 plan 的檔案> > <workspace>/codex-task-<N>.txt
    ```
+
+   這個指令最久約 115 分鐘 (見〈用量上限與逾時〉)，所以 task reviewer 先回來也繼續等，不要中途放棄
 
 2. 等 task reviewer 與 Codex 都回來。Codex 回來的意思是背景指令結束了，讀檔案的第一行，`ok` 就讀後面的原文，`unavailable` 照〈狀態〉，`skipped` 就只等 task reviewer
 3. 兩邊的 findings 合在一起，照〈Codex 的等級〉與 [findings.md](findings.md)〈分類與處理〉分類，才進 fix round 1。Codex 先回來也不先修，因為一輪修正要帶齊所有 findings，不要多一輪
