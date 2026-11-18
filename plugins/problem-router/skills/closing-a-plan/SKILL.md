@@ -43,7 +43,7 @@ ledger 不進版控，workspace 一刪就沒了，所以這一步是裁決留下
 逐段掃 spec 的 Implementation Decisions 與 Testing Decisions，以及這次動到的 manual 小節，對照實際做出來的東西。每一處不一致先分類，分類決定誰來裁決：
 
 - **只換了做法**：功能與意思都跟 spec 寫的一樣，只是達成的方式不同。自己裁決，照 [pausing.md](../problem-router/pausing.md)〈不暫停的裁決〉的格式寫一條 `Ruling`，manual 照實作改，在 spec issue 留 comment，然後繼續
-- **功能或意思變了**：做出來的東西能做的事、或它代表的意思跟 spec 不同，或者偏離了規範、標準這類 domain knowledge。**暫停這張 ticket 問人**，照 [pausing.md](../problem-router/pausing.md)：問題 comment 裡把「spec 這樣寫、實作那樣做」並列出來，說明哪一邊比較對以及為什麼。改 spec 還是改實作是人的決定，人回覆之前不進 `superpowers:finishing-a-development-branch`
+- **功能或意思變了**：做出來的東西能做的事、或它代表的意思跟 spec 不同，或者偏離了規範、標準這類 domain knowledge。**暫停這張 ticket 問人**：照 [pausing.md](../problem-router/pausing.md) 寫問題 comment，把「spec 這樣寫、實作那樣做」並列出來，說明哪一邊比較對以及為什麼。改 spec 還是改實作是人的決定，人回覆之前不做第 3 到 5 項、不關 ticket、不進 `superpowers:finishing-a-development-branch`
 
 拿不準屬於哪一類時，當成第二類。
 
@@ -89,4 +89,4 @@ spec 修訂、manual 修訂、新 ADR、plan 的回填與標記，全部 commit 
 
 ## 回報
 
-五項各一段，最前面放需要人裁決的事。沒有需要裁決的事就說沒有，然後刪掉 plan 的 workspace，接 `superpowers:finishing-a-development-branch`。
+五項各一段，最前面放需要人裁決的事。沒有需要裁決的事就說沒有，然後刪掉 plan 的 workspace，接 `superpowers:finishing-a-development-branch`。有待決問題還開著時，照 [pausing.md](../problem-router/pausing.md) 暫停這張 ticket，workspace 留著，回到 spec 層查 frontier。

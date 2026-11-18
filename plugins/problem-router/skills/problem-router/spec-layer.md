@@ -62,7 +62,7 @@ Testing Decisions 就是 `mattpocock-skills:tdd` 要求「先跟人確認」的 
 
 ## ticket 迴圈
 
-每張 ticket 照 [ticket-layer.md](ticket-layer.md) 走完，每關掉一張就查一次 frontier：
+每張 ticket 照 [ticket-layer.md](ticket-layer.md) 走完，每關掉或暫停一張就查一次 frontier：
 
 **frontier**：這份 spec 底下還開著、每個 blocker 都已關閉、而且〈待決問題〉沒有未打勾那一行的 ticket。暫停的 ticket 不在 frontier 裡，辨認方式見 [pausing.md](pausing.md)〈暫停的 ticket 在 tracker 上〉。
 
@@ -72,7 +72,7 @@ frontier 空了而 spec 底下還有開著的 ticket，要先看剩下的是不�
 
 ### 一次一張還是並行
 
-frontier 上有好幾張票，而且它們的測試彼此不搶外部資源、結果不影響彼此、實作項目不互相依賴時，**並行**。其他情況**一次一張**，取 spec 檔 ticket 清單裡排最前面的那張。
+frontier 上有好幾張票，而且它們的測試彼此不搶外部資源、結果不影響彼此、實作項目不互相依賴時，**並行**。其他情況**一次一張**，取 frontier 裡、spec 檔 ticket 清單排最前面的那張。
 
 並行時：
 
@@ -85,7 +85,7 @@ frontier 上有好幾張票，而且它們的測試彼此不搶外部資源、�
 
 ## 收尾
 
-spec 底下每張 ticket 都關閉了才進來。四步固定順序。
+spec 底下每張 ticket 都關閉了才進來。四步固定順序。spec issue 本文的〈待決問題〉有一行沒打勾時，不往下一步走，見 [pausing.md](pausing.md)。
 
 只有一張 ticket 時，SDD 做完就進來，`problem-router:closing-a-plan` 插在第 1 步與第 2 步之間，那張 ticket 就是 spec issue，留到第 4 步才關。
 
