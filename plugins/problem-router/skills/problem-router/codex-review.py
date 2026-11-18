@@ -112,25 +112,33 @@ def build_review_args(scope, spec, plans, container):
     return argv + ([BYPASS_SANDBOX] if container else ["-c", READ_ONLY])
 
 
+def sandbox_failed(stderr):
+    """Codex's sandbox (bwrap) couldn't start, as on Ubuntu 24.04 without an AppArmor profile
+    for it, or in an LXC. Codex then exits 0 with prose saying its `git diff` was blocked,
+    which is no review. It echoes bwrap's own line, `bwrap: No permissions to create a new
+    namespace, ...`, to stderr, so only a line that starts with `bwrap:` counts."""
+    return any(line.lstrip().startswith("bwrap:") for line in stderr.splitlines())
+
+
 def run_review(argv):
-    """Run the review command and return (status, Codex's text). Codex's text is what it
-    wrote to the -o file, not its stdout, which is progress. A failure or an empty answer
-    is `skipped error` whatever the cause, so a transient fault never stops the session."""
+    """Run the review command and return (status, Codex's text, a diagnostic for stderr).
+    Codex's text is what it wrote to the -o file, not its stdout, which is progress. A
+    failure, a sandbox that didn't start or an empty answer is `skipped error` whatever the
+    cause, so a transient fault never stops the session. Printing is the caller's, because
+    the status line must reach stdout before anything reaches stderr."""
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "last-message.txt"
         try:
             done = subprocess.run([*argv, "-o", str(out)], capture_output=True, text=True,
                                   errors="replace")
         except OSError as error:
-            print("codex-review.py: could not run codex: %s" % error, file=sys.stderr)
-            return "skipped error", ""
+            return "skipped error", "", "codex-review.py: could not run %s: %s" % (argv[0], error)
         text = out.read_text(encoding="utf-8", errors="replace") if out.exists() else ""
-    if done.returncode != 0 or not text.strip():
+    if done.returncode != 0 or sandbox_failed(done.stderr) or not text.strip():
         tail = "\n".join(done.stderr.splitlines()[-20:])
-        print("codex-review.py: codex review gave no result (exit %d)\n%s" % (done.returncode, tail),
-              file=sys.stderr)
-        return "skipped error", ""
-    return "ok", text
+        return "skipped error", "", "codex-review.py: codex review gave no result (exit %d)\n%s" % (
+            done.returncode, tail)
+    return "ok", text, ""
 
 
 def review(args):
@@ -140,9 +148,13 @@ def review(args):
         return
     scope = ["--base", args.base] if args.base else ["--commit", args.commit]
     argv = build_review_args(scope, args.spec, args.plan, in_container())
-    status, text = run_review(argv)
-    print(status)
-    print(text, end="")
+    status, text, diagnostic = run_review(argv)
+    # Flushed first: stdout to a pipe or file is block-buffered, stderr is not, and the
+    # controller reads both as one stream.
+    print(status, flush=True)
+    print(text, end="", flush=True)
+    if diagnostic:
+        print(diagnostic, file=sys.stderr)
 
 
 def main(argv=None):

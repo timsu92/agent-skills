@@ -5,6 +5,7 @@ import io
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import tomllib
@@ -173,6 +174,46 @@ class ReviewStatusTests(ReviewCase):
                 self.assertEqual(result.out, status + "\n")
                 self.assertStatus(result, status)
                 self.assertFalse([call for call in result.calls if call[:1] == ["exec"]])
+
+    def test_a_sandbox_that_could_not_start_is_skipped_error_even_though_codex_exits_0(self):
+        # What Codex 0.169.0 wrote to stderr in a container, where bwrap can't make a
+        # namespace: it still exits 0 and its text only says the diff was blocked.
+        stderr = (" exited 1 in 0ms:\n"
+                  "bwrap: No permissions to create a new namespace, likely because the kernel "
+                  "does not allow non-privileged user namespaces. On e.g. debian this can be "
+                  "enabled with 'sysctl kernel.unprivileged_userns_clone=1'.\n\ncodex\n")
+        result = self.run_cli(*BASE_REVIEW, container=False, env={
+            "FAKE_CODEX_STDERR": stderr,
+            "FAKE_CODEX_REVIEW_TEXT": "the sandbox blocked the requested git diff"})
+        self.assertEqual(result.out, "skipped error\n")
+        self.assertStatus(result, "skipped error")
+
+    def test_a_review_that_only_mentions_bwrap_is_still_ok(self):
+        result = self.run_cli(*BASE_REVIEW, env={
+            "FAKE_CODEX_STDERR": "- [P2] the bwrap: wrapper drops flags\n",
+            "FAKE_CODEX_REVIEW_TEXT": "the review"})
+        self.assertEqual(result.out, "ok\nthe review")
+
+    def test_run_review_returns_its_diagnostic_and_prints_nothing_itself(self):
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            status, text, diagnostic = codex_review.run_review(["/nonexistent/codex", "exec", "review"])
+        self.assertEqual((status, text), ("skipped error", ""))
+        self.assertIn("/nonexistent/codex", diagnostic)
+        self.assertEqual(err.getvalue(), "")
+
+    def test_the_status_is_the_first_line_when_stderr_is_merged_into_stdout(self):
+        """As the Bash tool sees it: one stream, stdout to a file is block-buffered."""
+        env = {"PATH": self.path_with_fake, "FAKE_CODEX_LOG": str(self.log),
+               "FAKE_CODEX_REVIEW_EXIT": "1", "FAKE_CODEX_STDERR": "network error\n"}
+        merged = Path(self.tmp.name) / "merged.txt"
+        with open(merged, "w") as sink:
+            done = subprocess.run([str(SCRIPT), *BASE_REVIEW], env=env, stdout=sink,
+                                  stderr=subprocess.STDOUT)
+        lines = merged.read_text().splitlines()
+        self.assertEqual(done.returncode, 0)
+        self.assertEqual(lines[:1], ["skipped error"])
+        self.assertIn("network error", "\n".join(lines))
 
     def test_the_review_leaves_no_output_file_behind(self):
         result = self.run_cli(*BASE_REVIEW, env={"FAKE_CODEX_REVIEW_TEXT": "x"})
