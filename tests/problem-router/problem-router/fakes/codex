@@ -1,0 +1,33 @@
+#!/usr/bin/env python3
+"""A stand-in for the `codex` CLI, driven by environment variables.
+
+Records every call's argv as one JSON line in $FAKE_CODEX_LOG. Answers:
+  codex login status        exit $FAKE_CODEX_LOGIN_EXIT (default 0)
+  codex exec review ... -o F  write $FAKE_CODEX_REVIEW_TEXT to F (unless
+                            $FAKE_CODEX_NO_OUTPUT is set), print
+                            $FAKE_CODEX_STDOUT / $FAKE_CODEX_STDERR, exit
+                            $FAKE_CODEX_REVIEW_EXIT (default 0)
+"""
+import json
+import os
+import sys
+
+argv = sys.argv[1:]
+with open(os.environ["FAKE_CODEX_LOG"], "a") as log:
+    log.write(json.dumps(argv) + "\n")
+
+if argv[:2] == ["login", "status"]:
+    code = int(os.environ.get("FAKE_CODEX_LOGIN_EXIT", "0"))
+    print("Logged in using ChatGPT" if code == 0 else "Not logged in")
+    sys.exit(code)
+
+if argv[:2] == ["exec", "review"]:
+    print(os.environ.get("FAKE_CODEX_STDOUT", ""), end="")
+    print(os.environ.get("FAKE_CODEX_STDERR", ""), end="", file=sys.stderr)
+    if "-o" in argv and "FAKE_CODEX_NO_OUTPUT" not in os.environ:
+        with open(argv[argv.index("-o") + 1], "w") as out:
+            out.write(os.environ.get("FAKE_CODEX_REVIEW_TEXT", ""))
+    sys.exit(int(os.environ.get("FAKE_CODEX_REVIEW_EXIT", "0")))
+
+print("fake codex: unexpected arguments: %s" % argv, file=sys.stderr)
+sys.exit(64)
