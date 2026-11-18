@@ -8,15 +8,19 @@ Codex (OpenAI 的 CLI) 在 review 點與 subagent reviewer 同時跑，當第二
 
 ```bash
 python3 <這支 skill 的資料夾>/codex-review.py check
-python3 <這支 skill 的資料夾>/codex-review.py review --base <ref> --spec <spec 路徑[#錨點]> --plan <plan 路徑>
+python3 <這支 skill 的資料夾>/codex-review.py review --base <ref> --spec <spec 路徑[#錨點]> --plan <plan 路徑> [--findings <路徑> [--brief <路徑>]]
 ```
 
 - `check`：Codex 能不能用
 - `review`：先做同一個檢查，通過了才跑 Codex review。範圍是 `--base <ref>` 或 `--commit <sha>` 擇一，`--spec` 必填，`--spec` 與 `--plan` 都可以重複
+- `--findings`：修正之後的 re-review 用，指到上一輪交給修正者的清單。腳本把它的路徑列給 Codex，要 Codex 對清單裡的每一條回報修好了沒有，再回報這一輪的修正有沒有弄壞新的東西
+- `--brief`：只能和 `--findings` 一起用，指到修正者拿到的任務說明
+
+`--findings` 與 `--brief` 各只能給一次，而且都要是已經存在的檔案，不然腳本以結束碼 2 停下來，因為 Codex 讀不到清單的話，re-review 會悄悄變成一般的 review。
 
 輸出的第一行是狀態，`review` 在後面接 Codex 的原文，腳本不解析它。每一種狀態的結束碼都是 0，所以讀第一行，不看結束碼。結束碼不是 0 的時候不是狀態，而是呼叫錯了 (參數不對是 2，讀不到 `findings.md` 的回報欄位是 1)，照 stderr 的訊息改正呼叫。
 
-給 Codex 的是 spec 與 plan 的**路徑** (spec 帶錨點)，不貼全文。plan 的 **Spec:** 那一行常常有好幾個路徑與錨點，有幾個就重複幾次 `--spec`，只給一個的話其他的 Codex 看不到。回報欄位、`CLAUDE.md` 與 sandbox 腳本自己處理，所以 controller 不另外加參數，也不在別處貼回報欄位。
+給 Codex 的是 spec、plan、findings 與 brief 的**路徑** (spec 帶錨點)，不貼全文。plan 的 **Spec:** 那一行常常有好幾個路徑與錨點，有幾個就重複幾次 `--spec`，只給一個的話其他的 Codex 看不到。回報欄位、`CLAUDE.md` 與 sandbox 腳本自己處理，所以 controller 不另外加參數，也不在別處貼回報欄位。
 
 ## 狀態
 
@@ -102,6 +106,59 @@ Codex 的原文是一份 review 報告，沒有現成的 finding 清單，contro
 
 對應之後，Codex 的 findings 與 task reviewer 的 findings 一起照 [findings.md](findings.md)〈分類與處理〉分類。兩邊指到同一處、同一個問題的算重複，合併成一條並註明兩邊都提了。腳本已經要求 Codex 對每條 Critical 與 Important 附上觸發條件、可能性與修正成本，所以 [findings.md](findings.md)〈分類與處理〉裡很難發生又很難修的那一類，照同樣的欄位判斷。
 
-## 其他 review 點
+## 最終 review 與 code-review
 
-ticket 層最終 review、spec 層 code-review 與修正之後的 re-review 在這份檔案還沒有規則，那幾點目前只有 subagent reviewer。
+ticket 層的最終 review、spec 層的 `mattpocock-skills:code-review`，以及只有一張 ticket 時兩者合成的那一次 review 都跑 Codex，與派 subagent reviewer 同時開始，兩邊都回來才進修正。這個 session 不用 Codex 的話就不呼叫也不問，只等 subagent reviewer。ticket 層看 ledger 的 `Override:` 那一行有沒有 `Codex off for this session`，spec 層看 spec issue 上最新那則 Codex 的 comment 寫的是不是不用。
+
+| review 點 | `--base` | `--spec` / `--plan` | 輸出檔 |
+|---|---|---|---|
+| ticket 層最終 review | plan 的 **Base:**，也就是 integration branch | plan 的 **Spec:** 那一行的每個路徑 (帶錨點)，各一個 `--spec`，另外加這份 plan | `<workspace>/codex-final.txt` |
+| spec 層 code-review | 長期主線 | 這份 spec，另外 **Spec:** 指到這份 spec 的每一份 plan 各一個 `--plan` | `.superpowers/codex/spec-<spec issue 編號>.txt` |
+| 只有一張 ticket 時合成的 review | 長期主線，這時 **Base:** 寫的就是它 | 同 ticket 層最終 review | `<workspace>/codex-final.txt` |
+
+`<workspace>` 是這張 plan 的 SDD workspace，task review 的 `codex-task-<N>.txt` 也在那裡。spec 層沒有 workspace，所以它的檔案放在 integration branch 那個 checkout 的根目錄下的 `.superpowers/codex/`。這個資料夾不存在就建起來，並放一個內容是 `*` 的 `.gitignore`，因為這些檔案是 controller 的工作檔，不該出現在 `git status`。
+
+```bash
+mkdir -p .superpowers/codex && { [ -e .superpowers/codex/.gitignore ] || echo '*' > .superpowers/codex/.gitignore; }
+```
+
+1. 派 reviewer 的同一個回合，把 Codex 放到背景執行，輸出導到上表的檔案，檔名固定，壓縮之後靠它找回結果。spec 層先照上面建好 `.superpowers/codex/`。這個指令一樣最久約 115 分鐘 (見〈用量上限與逾時〉)，所以 reviewer 先回來也繼續等
+
+   ```bash
+   python3 <這支 skill 的資料夾>/codex-review.py review --base <上表> --spec <上表> [--spec <其他的>]... [--plan <上表>]... > <上表的輸出檔>
+   ```
+
+2. 等每一個 reviewer 與 Codex 都回來。Codex 回來的意思是背景指令結束了，讀檔案的第一行，`ok` 就讀後面的原文，`unavailable` 照〈狀態〉，`skipped` 就只等 subagent reviewer
+3. 所有 reviewer 的 findings 與 Codex 的 findings 合在一起，照〈Codex 的等級〉與 [findings.md](findings.md)〈分類與處理〉分類，才進修正。Codex 先回來也不先修，因為一次 fix dispatch 要帶齊完整的清單。spec 層 Standards 與 Spec 的報告照舊分開呈現，Codex 是第三份，不併進任何一軸
+
+**完成判準**：每一個 subagent reviewer 的報告到了，而且 Codex 的檔案第一行是 `ok` 並且原文讀過，或第一行是 `skipped`。第一行是 `unavailable` 的，使用者回答之後也算。
+
+## re-review
+
+修正之後的 scoped re-review，只在**那一輪修的 finding 裡有 Codex 提的**時才讓 Codex 加入，Codex 與 subagent 都提的重複 finding 也算。那一輪修的 finding 都是 subagent 提的就不呼叫 Codex，因為它沒有東西要確認。Codex 是加入 scoped re-review，不取代它，也不單獨跑。這個 session 不用 Codex 時一樣不呼叫。
+
+三處都適用：task review 的每一輪 fix round、最終 review 的 fix wave (只有一張 ticket 時是合成那次 review 的 fix dispatch)、spec 層 code-review 的 fix dispatch。
+
+| 修正的是 | findings 檔 | `--brief` | 輸出檔 |
+|---|---|---|---|
+| task 的第 k 輪 fix round | `<workspace>/fix-<N>-<k>.md` | `<workspace>/task-<N>-brief.md` | `<workspace>/codex-task-<N>-fix<k>.txt` |
+| 最終 review 的 fix wave | `<workspace>/final-fixes.md` | 不給 | `<workspace>/codex-final-fix.txt` |
+| spec 層 code-review 的 fix dispatch | `.superpowers/codex/spec-<spec issue 編號>-fixes.md` | 不給 | `.superpowers/codex/spec-<spec issue 編號>-fix.txt` |
+
+`--base` 是 `FIX_BASE`，也就是上一次 review 看到的那個 head，跟 scoped re-reviewer 看的範圍一樣。`--spec` 與 `--plan` 照它重新 review 的那個點：task review 照〈task review〉，另外兩處照上一節的表。task 以外的修正者沒有另外的任務說明，findings 檔就是它唯一拿到的東西，所以不給 `--brief`。
+
+1. fix dispatch 派出去之前，把要交給修正者的清單原樣寫進上表的 findings 檔，也就是分類之後的清單，不是 reviewer 的原始回報，Codex 提的與 subagent 提的都在裡面。先寫檔再派，因為 Codex 讀的要跟修正者拿到的是同一份
+2. 修正者回報、controller 照 SDD 備好 scoped re-review 之後，派 scoped re-reviewer 的同一個回合，把 Codex 放到背景執行
+
+   ```bash
+   python3 <這支 skill 的資料夾>/codex-review.py review --base <FIX_BASE> --spec <同這個點的 review> [--spec <其他的>]... [--plan <同這個點的 review>]... --findings <上表的 findings 檔> [--brief <上表的 brief>] > <上表的輸出檔>
+   ```
+
+3. 等 scoped re-reviewer 與 Codex 都回來，讀法同上一節的步驟 2。Codex 的原文有兩部分，findings 檔裡每一條修好了沒有，以及這一輪的修正新弄壞了什麼。沒修好的與新弄壞的，跟 scoped re-reviewer 的 NOT ADDRESSED 與 fix diff 裡的新問題一起照 SDD 處理，不重新分類，等級照〈Codex 的等級〉
+4. 只有 task 的 fix round 會有下一輪。下一輪修的 finding 裡又有 Codex 提的，就照這四步再來一次，k 加一
+
+**完成判準**：scoped re-reviewer 的報告到了，而且 Codex 的檔案第一行是 `ok` 並且原文讀過，或第一行是 `skipped`。那一輪沒有呼叫 Codex 的，只要 scoped re-reviewer 的報告到了。
+
+## 只有一張 ticket 時
+
+最終 review 與 code-review 合成一次，SDD 的最終 reviewer、Standards、Spec 與 Codex 四路平行，之後一次 fix dispatch、一次 re-review，流程寫在 [spec-layer.md](spec-layer.md)〈收尾〉，這份檔案只管 Codex 這一路。review 用〈最終 review 與 code-review〉表的第三列，修正之後的 re-review 用〈re-review〉表的第二列。
