@@ -77,11 +77,13 @@ task 內文需要 spec、manual、ADR 或前一個 task 的內容時，寫出錨
 
 ## `superpowers:subagent-driven-development`
 
-照單全收，兩處覆寫，三處值得留意。
+照單全收，三處覆寫，三處值得留意。
 
 **implementer 一律用 sonnet。** 原文〈Model Selection〉依任務複雜度在三個等級之間挑，「需要設計判斷」的任務會用到最強的模型。這條 pipeline 的設計判斷在 spec 與 plan 就做完了，所以 implementer 一律派 sonnet，dispatch 時明寫。唯一的例外是原文的 fix round 4、5：那時 implementer 已經卡住，照原文升一級。reviewer 的模型照原文挑，最終的全 branch review 仍用最強的模型。
 
-**要人決定的事暫停這張 ticket，session 不停。** 原文三處「停下來問人」都照 [pausing.md](pausing.md) 改。SDD 開工時在 ledger 第一行的 plan 識別之後寫一行 `Override: SDD 說停下來問人的地方照 problem-router 的 pausing.md 暫停這張 ticket。Ruling 照 pausing.md〈不暫停的裁決〉三段`，因為壓縮之後 controller 只重讀 ledger，到修正迴圈的 breaker 與最終 review 時，最近的文字是 SDD 原文。
+**要人決定的事暫停這張 ticket，session 不停。** 原文三處「停下來問人」都照 [pausing.md](pausing.md) 改。SDD 開工時在 ledger 第一行的 plan 識別之後寫一行 `Override: SDD 說停下來問人的地方照 problem-router 的 pausing.md 暫停這張 ticket。Ruling 照 pausing.md〈不暫停的裁決〉三段。review 的 findings 照 problem-router 的 findings.md 分類之後才處理`，因為壓縮之後 controller 只重讀 ledger，到修正迴圈的 breaker 與最終 review 時，最近的文字是 SDD 原文。
+
+**review 回來的 findings 先分類再處理。** task review 與最終 review 的 findings，controller 照 [findings.md](findings.md) 確認並歸類，派這兩種 reviewer 時也附上它〈派 reviewer 時附上的回報欄位〉那一段。SDD 原文把 findings 直接交給修正者，所以 ledger 的 `Override:` 那行也寫了這條。
 
 **ledger 是跨 compaction 存活的東西。** 每個 task 完成、每一輪 fix、每一條裁決都寫進去，收尾要靠它回填。
 

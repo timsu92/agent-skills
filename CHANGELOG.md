@@ -5,6 +5,7 @@
 ## 2026-11-18
 
 - **problem-router 0.4.0**：需要人決定的事改成暫停那張 ticket，session 照樣做其他不受影響的 ticket，沒有工作可做時才停下來，一次列出所有沒回答的待決問題。新增 `pausing.md` 寫完整流程：什麼會暫停、implementer、controller、coordinator 各做什麼、ticket 本文的〈待決問題〉節與每個問題各一則的 comment、怎麼回答，並覆寫 `superpowers:subagent-driven-development` 三處「只有四種情況會停」的原文。不暫停的裁決改記成「做法、考慮過的其他做法與不選的理由、後續要注意的事」三段，`closing-a-plan` 寫進結案 comment。已經設定過的 repo 現在不用改什麼，各 tracker 的待決問題操作隨後續的 ticket 補進這一段 (#25)
+- **problem-router 0.4.0**：review 回來的 findings 改成 controller 先確認、再歸進九類之一 (重複、誤報、確認不了、既有問題、直接修、外觀 Minor、其他 Minor、很難發生又很難修、要人決定)，一類一種固定處理，寫在新增的 `findings.md`。派 task reviewer、ticket 層最終 reviewer 與 code-review 的 Standards、Spec 時，加一段要求每條 Critical 與 Important finding 附上觸發條件、可能性與修正成本。`closing-a-plan` 的 resolution comment 多列誤報與不修建議。已經設定過的 repo 不用改什麼 (#27)
 
 ## 2026-11-17 (第十次)
 
