@@ -340,6 +340,94 @@ class ReviewArgumentTests(ReviewCase):
         self.assertFalse([call for call in result.calls if call[:1] == ["exec"]])
 
 
+class ReReviewTests(ReviewCase):
+    LEAD = "這是修正之後的 re-review："
+
+    def setUp(self):
+        super().setUp()
+        self.findings = Path(self.tmp.name) / "fix-2-1.md"
+        self.findings.write_text("FINDINGS-BODY-MARKER: the list the fixer got\n")
+        self.brief = Path(self.tmp.name) / "task-2-brief.md"
+        self.brief.write_text("BRIEF-BODY-MARKER: the task's own words\n")
+
+    def test_findings_and_brief_are_listed_by_path_under_the_background_documents(self):
+        text = self.instructions(self.run_cli(
+            *BASE_REVIEW, "--findings", str(self.findings), "--brief", str(self.brief)))
+        lines = text.splitlines()
+        self.assertIn("- **findings**：" + str(self.findings), lines)
+        self.assertIn("- **brief**：" + str(self.brief), lines)
+        # Under the same list as the spec, not after the paragraph or the fields.
+        self.assertLess(lines.index("- **spec**：" + SPEC), lines.index("- **findings**：" + str(self.findings)))
+        self.assertLess(lines.index("- **brief**：" + str(self.brief)), lines.index(""))
+
+    def test_findings_alone_lists_no_brief(self):
+        text = self.instructions(self.run_cli(*BASE_REVIEW, "--findings", str(self.findings)))
+        self.assertIn("- **findings**：" + str(self.findings), text.splitlines())
+        self.assertNotIn("- **brief**：", text)
+
+    def test_a_re_review_paragraph_asks_for_every_finding_and_then_new_breakage(self):
+        text = self.instructions(self.run_cli(*BASE_REVIEW, "--findings", str(self.findings)))
+        paragraphs = [p for p in text.split("\n\n") if p.startswith(self.LEAD)]
+        self.assertEqual(len(paragraphs), 1, text)
+        paragraph = paragraphs[0]
+        self.assertIn("findings", paragraph)
+        self.assertIn("每一條", paragraph)
+        self.assertIn("修正", paragraph)
+        self.assertIn("新", paragraph)
+
+    def test_without_findings_there_is_no_re_review_paragraph_or_label(self):
+        text = self.instructions(self.run_cli(*BASE_REVIEW))
+        for absent in ("re-review", "- **findings**：", "- **brief**："):
+            self.assertNotIn(absent, text)
+
+    def test_the_paths_are_given_and_never_the_files_contents(self):
+        call = self.review_call(self.run_cli(
+            *BASE_REVIEW, "--findings", str(self.findings), "--brief", str(self.brief)))
+        self.assertFalse(any("BODY-MARKER" in arg for arg in call))
+
+    def test_the_spec_plan_and_reviewer_fields_stay_with_the_new_arguments(self):
+        text = self.instructions(self.run_cli(
+            *BASE_REVIEW, "--plan", PLANS[0], "--findings", str(self.findings), "--brief", str(self.brief)))
+        for kept in (SPEC, PLANS[0], "- **spec**：", "- **plan**：",
+                     "**觸發條件**", "**可能性**", "**修正成本**", "P0", "Critical"):
+            self.assertIn(kept, text)
+
+    def test_a_brief_without_findings_is_a_usage_error(self):
+        result = self.run_cli(*BASE_REVIEW, "--brief", str(self.brief))
+        self.assertEqual(result.code, 2)
+        self.assertIn("--findings", result.err)
+        self.assertEqual(result.calls, [])
+        self.assertEqual(result.out, "")
+
+    def test_a_missing_file_or_a_directory_or_an_empty_value_is_a_usage_error(self):
+        for flag in ("--findings", "--brief"):
+            for value in (str(Path(self.tmp.name) / "nope.md"), self.tmp.name, "", "  "):
+                with self.subTest(flag=flag, value=value):
+                    self.log.unlink(missing_ok=True)
+                    other = ["--brief", str(self.brief)] if flag == "--findings" else ["--findings", str(self.findings)]
+                    result = self.run_cli(*BASE_REVIEW, flag, value, *other)
+                    self.assertEqual(result.code, 2)
+                    self.assertNotEqual(result.err, "")
+                    self.assertEqual(result.calls, [])
+                    self.assertEqual(result.out, "")
+
+    def test_each_of_the_two_may_be_given_at_most_once(self):
+        other = Path(self.tmp.name) / "other.md"
+        other.write_text("x\n")
+        for argv in (["--findings", str(self.findings), "--findings", str(other)],
+                     ["--findings", str(self.findings), "--brief", str(self.brief), "--brief", str(other)]):
+            with self.subTest(argv):
+                self.log.unlink(missing_ok=True)
+                result = self.run_cli(*BASE_REVIEW, *argv)
+                self.assertEqual(result.code, 2)
+                self.assertEqual(result.calls, [])
+
+    def test_a_usage_error_never_reaches_the_login_check(self):
+        result = self.run_cli(*BASE_REVIEW, "--brief", str(self.brief), installed=False)
+        self.assertEqual(result.code, 2)
+        self.assertEqual(result.out, "")
+
+
 NOW = 1795000000.0
 MINUTE = 60
 LIMIT_MESSAGE = "ERROR: You've hit your usage limit. Upgrade to Pro, or try again at 3:14 PM.\n"
