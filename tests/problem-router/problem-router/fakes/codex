@@ -8,10 +8,11 @@ Records every call's argv as one JSON line in $FAKE_CODEX_LOG. Answers:
                             $FAKE_CODEX_NO_OUTPUT is set), print
                             $FAKE_CODEX_STDOUT / $FAKE_CODEX_STDERR, exit
                             $FAKE_CODEX_REVIEW_EXIT (default 0)
+  codex exec PROMPT ... -o F  the same, except that the text is $FAKE_CODEX_EXEC_TEXT (what `compare` calls)
   codex exec review, again   $FAKE_CODEX_REVIEW_SEQUENCE, a JSON list of {"exit", "stderr", "text"} objects,
-                            sets what the Nth review (counted from the log) does, and the last
+                            sets what the Nth `exec` call of the same kind (counted from the log) does, and the last
                             entry repeats; an entry may also have "sleep" seconds. Without an
-                            entry, $FAKE_CODEX_REVIEW_SLEEP seconds pass before a review answers.
+                            entry, $FAKE_CODEX_REVIEW_SLEEP seconds pass before a call answers.
   codex app-server          reads JSON lines from stdin. Answers id 1 (initialize) with an empty
                             result and id 2 (account/rateLimits/read) with $FAKE_CODEX_RATE_LIMITS
                             as its "result" (an error object when it is "error"), ignores the rest.
@@ -46,19 +47,21 @@ if argv[:2] == ["login", "status"]:
     print("Logged in using ChatGPT" if code == 0 else "Not logged in")
     sys.exit(code)
 
-if argv[:2] == ["exec", "review"]:
+if argv[:1] == ["exec"]:
+    reviewing = argv[:2] == ["exec", "review"]
     if "FAKE_CODEX_PIDFILE" in os.environ:
         with open(os.environ["FAKE_CODEX_PIDFILE"], "a") as pids:
             pids.write("%d\n" % os.getpid())
     stdout = os.environ.get("FAKE_CODEX_STDOUT", "")
     stderr = os.environ.get("FAKE_CODEX_STDERR", "")
-    text = os.environ.get("FAKE_CODEX_REVIEW_TEXT", "")
+    text = os.environ.get("FAKE_CODEX_REVIEW_TEXT" if reviewing else "FAKE_CODEX_EXEC_TEXT", "")
     code = int(os.environ.get("FAKE_CODEX_REVIEW_EXIT", "0"))
     sleep = float(os.environ.get("FAKE_CODEX_REVIEW_SLEEP", "0"))
     if "FAKE_CODEX_REVIEW_SEQUENCE" in os.environ:
         sequence = json.loads(os.environ["FAKE_CODEX_REVIEW_SEQUENCE"])
         with open(os.environ["FAKE_CODEX_LOG"]) as log:
-            nth = sum(1 for line in log if json.loads(line)[:2] == ["exec", "review"])
+            nth = sum(1 for line in log
+                      if json.loads(line)[:1] == ["exec"] and (json.loads(line)[:2] == ["exec", "review"]) == reviewing)
         step = sequence[min(nth, len(sequence)) - 1]
         stderr, text, code = step.get("stderr", ""), step.get("text", ""), step.get("exit", 0)
         sleep = float(step.get("sleep", sleep))
