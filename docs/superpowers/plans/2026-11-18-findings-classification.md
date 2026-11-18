@@ -123,3 +123,24 @@ Expected: no findings, OK, OK
 git add docs/manual
 git commit -m "docs(manual): describe how review findings are classified"
 ```
+
+## 執行紀錄
+
+- **Task 1**：`07c45bb`。task review (opus) 抓到兩個 Important，第 1 輪在 `e1b1bfa` 修掉：compaction 之後 ledger 的 `Override:` 行只叫 controller 分類，沒叫它派 reviewer 時附上回報欄位，以及 `findings.md` 沒說它多出來的出口與 SDD fix-loop「只在上限那一輪裁決」的關係
+- **Task 2**：`673b4e9`。task review 認為 manual 重寫了九類的表，違反 plan 的 Global Constraints，controller 裁決保留，見下面的裁決
+- **最終 review** (opus)：2 個 Important，在 `43f4aca`、`d8afee7` 修掉：「其他 Minor」在 ticket 層最終 review 與 spec 層 code-review 沒有去處，以及 ledger 裡的外觀 Minor 跟其他延後的 Minor 長得一樣，compaction 之後會被當成可挑可不挑。同一次也修了 6 個一句話的 Minor：不修建議在結案 comment 重複列、manual 漏了確認不了的例外、manual 的術語沒有解釋、manual 漏了 user story 32、SDD step 5 與新出口的關係、誤報 ledger 行加上 `Task <N>: `
+- **裁決**：
+  - 要人決定的判斷欄連到 `pausing.md`〈什麼會暫停〉，不照 spec 寫「見下一節的判準」，因為 `findings.md` 沒有下一節。考慮過把判準抄過來，不選是因為判準只該有一份
+  - 回報欄位那一段要求 code-review 的 Standards、Spec 把每一條 finding 都當成要附欄位，而字數上限只算 findings 本身，因為 code-review 的 sub-agent 沒有 Critical、Important 的分級，又限 400 字。後續要注意 reviewer 的報告會變長
+  - 有外觀 Minor 等著時，最後那次 fix wave 一定會派，即使沒有其他 finding。spec 要求外觀 Minor 在最後那次修正一起修。後續要注意乾淨的 branch 也可能多一次 dispatch
+  - 多張 ticket 時，spec 層的誤報、不修建議與其他 Minor 寫進給使用者的回報，不寫進 PR 的〈偏離〉，因為那時沒有 ledger。考慮過擴充〈偏離〉，不選是因為超出這張的範圍。後續要注意 PR 的讀者可能看不到它們
+  - 既有問題另開的 issue 貼 `needs-triage` 角色的標籤，因為還沒有人分流過它
+  - manual 保留九類的清單，即使 plan 的 Global Constraints 寫了只有 `findings.md` 列表格。manual 是使用者唯一會讀的地方，而 manual 的「同一個定義只寫在一頁」說的是 manual 頁之間，`findings.md` 是 skill 檔案。後續要注意改了某一類的處理時 manual 也要跟著改，`closing-a-plan` 第 2 項會檢查
+  - 要人決定的 finding 要等人回答後才算處理完，因為那張 ticket 本來就暫停了
+  - 三次只改一兩行的修正由 controller 讀 diff 確認，沒有另派 re-review
+- **延後的 Minor**：
+  - 最終 review 新冒出的其他 Minor 沒說要寫進 ledger，在最終 review 與 `closing-a-plan` 之間 compaction 的話可能遺失
+  - `<N>` 寫成 `final` 的說明只在誤報那一行，Ruling 那一行沒說
+  - 表格裡的誤報欄沒有 `Task <N>: ` 前綴，因為是照 spec 抄的
+  - manual 對 fix loop 的解釋比 SDD 窄，SDD 在 spec ❌ 與確認過的 ⚠️ 時也會進迴圈
+  - `Override:` 行只說完成那一行要寫分類掉幾條，沒寫出 `<M> classified out` 的字面
