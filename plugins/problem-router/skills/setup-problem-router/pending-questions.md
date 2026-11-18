@@ -57,11 +57,11 @@ gh api --method PATCH repos/{owner}/{repo}/issues/comments/$id -F body=@comment.
 
 ```bash
 gh issue view <n> --json body --jq .body > body.md
-awk '/^```/{f=!f} !f && /^## /{s=($0=="## 待決問題")} s && !f && index($0,"- [ ] Q<k> ")==1{sub(/^- \[ \] /,"- [x] ")} 1' body.md > body.new
+awk '/^```/{f=!f} !f && /^## /{s=($0 ~ /^## 待決問題\r?$/)} s && !f && index($0,"- [ ] Q<k> ")==1{sub(/^- \[ \] /,"- [x] ")} 1' body.md > body.new
 gh issue edit <n> --body-file body.new
 ```
 
-由新的一題接手時，同一行還要註明，把大括號裡的 `sub(...)` 換成 `{sub(/^- \[ \] /,"- [x] "); $0=$0 " (由 Q<m> 接手)"}`。
+由新的一題接手時，同一行還要註明，把大括號裡的 `sub(...)` 換成 `{sub(/^- \[ \] /,"- [x] "); sub(/\r?$/," (由 Q<m> 接手)&")}`。送出前用 `diff body.md body.new` 確認恰好差那一行，沒有差異代表沒找到那一行，不要送出。
 
 # GitLab
 
@@ -112,11 +112,11 @@ glab api -X PUT projects/:id/issues/<n>/notes/$id -F body=@comment.md
 
 ```bash
 glab issue view <n> -F json | jq -r .description > body.md
-awk '/^```/{f=!f} !f && /^## /{s=($0=="## 待決問題")} s && !f && index($0,"- [ ] Q<k> ")==1{sub(/^- \[ \] /,"- [x] ")} 1' body.md > body.new
+awk '/^```/{f=!f} !f && /^## /{s=($0 ~ /^## 待決問題\r?$/)} s && !f && index($0,"- [ ] Q<k> ")==1{sub(/^- \[ \] /,"- [x] ")} 1' body.md > body.new
 glab issue update <n> --description-file body.new
 ```
 
-由新的一題接手時，同一行還要註明，把大括號裡的 `sub(...)` 換成 `{sub(/^- \[ \] /,"- [x] "); $0=$0 " (由 Q<m> 接手)"}`。
+由新的一題接手時，同一行還要註明，把大括號裡的 `sub(...)` 換成 `{sub(/^- \[ \] /,"- [x] "); sub(/\r?$/," (由 Q<m> 接手)&")}`。送出前用 `diff body.md body.new` 確認恰好差那一行，沒有差異代表沒找到那一行，不要送出。
 
 # 本地 markdown
 
