@@ -8,7 +8,7 @@
 
 review 問的是「程式碼有沒有做到說好的事」，這支問的是相反方向，也就是說好的事需不需要改。它先讀這份 plan、它的 spec 和 ticket、被這張 ticket 擋住的 ticket、同時進行中的 ticket、還沒執行的 plan、`superpowers:subagent-driven-development` 執行時留下的 ledger (逐 task 的進度與裁決紀錄)，以及這條分支的 diff。接著做五項判斷，每一項都要指出證據：
 
-1. **回填**：ledger 裡的裁決與暫緩的 findings 寫回 plan 或 spec。裁決用 `Ruling: <做法> — <考慮過的其他做法與不選的理由> — <後續要注意的事>` 的三段格式，三段都要讀。ledger 不進版控，這是留下紀錄的唯一機會
+1. **回填**：ledger 裡的裁決與暫緩的 findings 寫回 plan 或 spec。裁決的三段格式見 [`problem-router`](problem-router.md#做什麼)，三段都要讀。ledger 不進版控，這是留下紀錄的唯一機會
 2. **上游漂移**：實作有沒有推翻 spec 或 manual 的敘述。只換了做法就自己裁決並照實作改 manual，功能或意思變了就暫停這張 ticket 問人，理由見 [ADR 0001](../../adr/0001-pause-the-ticket-not-the-session.md)，做法見 [`problem-router`](problem-router.md#做什麼)。人回覆之前不往下收尾
 3. **下游失效**：還沒做的 ticket 與 plan 的前提有沒有被推翻。被推翻的 ticket 留 comment，還沒執行的 plan 則在它的 header 標一行
 4. **ADR 收成**：難以逆轉、不解釋會被誤讀、有真實取捨，三項全中的決定才寫成 ADR
@@ -24,7 +24,7 @@ review 問的是「程式碼有沒有做到說好的事」，這支問的是相�
 
 ## 升級注意
 
-- `superpowers:subagent-driven-development` 改了 ledger 的位置或 `Ruling:` 的格式時，第 1 項會找不到東西。problem-router 把它擴充成第 1 項寫的三段，所以 SDD 的格式一變，就要回頭看這個擴充還接不接得上
+- `superpowers:subagent-driven-development` 改了 ledger 的位置或 `Ruling:` 的格式時，第 1 項會找不到東西。problem-router 把它擴充成做法、考慮過的其他做法與不選的理由、後續要注意的事三段，所以 SDD 的格式一變，就要回頭看這個擴充還接不接得上
 - `superpowers:writing-plans` 改了 header 的格式時，三個欄位可能不再被寫進 plan
 
 ## 與其他 skill、plugin 的關係
