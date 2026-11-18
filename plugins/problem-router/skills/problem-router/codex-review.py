@@ -154,9 +154,10 @@ def reviewer_fields():
     return "\n".join(block)
 
 
-RE_REVIEW = ("這是修正之後的 re-review：findings 是上一輪 review 的結論，已經交給修正的人處理。"
-             "請先對 findings 裡的每一條回報它修好了沒有，再回報這一輪的修正有沒有弄壞新的東西。"
+RE_REVIEW = ("這是修正之後的 re-review，findings 是交給修正的人的那份清單，已經分類過，不是每個 reviewer 的原始回報。"
+             "請先對 findings 裡的每一條回報它修好了沒有，沒修好的寫出還差什麼，再回報這一輪的修正有沒有弄壞新的東西。"
              "新弄壞的東西一樣用下面的欄位回報。")
+BRIEF_SENTENCE = "brief 是這個 task 原本的任務說明，修正之後的程式碼仍要做到它要求的事。"
 
 
 def developer_instructions(specs, plans, findings=None, brief=None):
@@ -173,7 +174,7 @@ def developer_instructions(specs, plans, findings=None, brief=None):
         lines.append("- **brief**：" + brief)
     lines.append("")
     if findings is not None:
-        lines += [RE_REVIEW, ""]
+        lines += [RE_REVIEW + (BRIEF_SENTENCE if brief is not None else ""), ""]
     lines += ["你的 P0、P1 就是下面說的 Critical，P2 是 Important，P3 是 Minor，"
               "所以下面「每條 Critical 與 Important」指你回報的 P0 到 P2。",
               "",

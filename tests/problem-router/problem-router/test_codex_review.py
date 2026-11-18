@@ -341,7 +341,7 @@ class ReviewArgumentTests(ReviewCase):
 
 
 class ReReviewTests(ReviewCase):
-    LEAD = "這是修正之後的 re-review："
+    LEAD = "這是修正之後的 re-review，"
 
     def setUp(self):
         super().setUp()
@@ -374,6 +374,22 @@ class ReReviewTests(ReviewCase):
         self.assertIn("每一條", paragraph)
         self.assertIn("修正", paragraph)
         self.assertIn("新", paragraph)
+
+    def test_the_paragraph_asks_what_a_not_fixed_item_still_lacks(self):
+        text = self.instructions(self.run_cli(*BASE_REVIEW, "--findings", str(self.findings)))
+        paragraph = next(p for p in text.split("\n\n") if p.startswith(self.LEAD))
+        self.assertIn("沒修好的寫出還差什麼", paragraph)
+        self.assertIn("已經分類過", paragraph)
+
+    def test_the_brief_sentence_appears_only_with_a_brief(self):
+        sentence = "brief 是這個 task 原本的任務說明，修正之後的程式碼仍要做到它要求的事。"
+        with_brief = self.instructions(self.run_cli(
+            *BASE_REVIEW, "--findings", str(self.findings), "--brief", str(self.brief)))
+        self.log.unlink(missing_ok=True)
+        without = self.instructions(self.run_cli(*BASE_REVIEW, "--findings", str(self.findings)))
+        paragraph = next(p for p in with_brief.split("\n\n") if p.startswith(self.LEAD))
+        self.assertIn(sentence, paragraph)
+        self.assertNotIn("brief 是", without)
 
     def test_without_findings_there_is_no_re_review_paragraph_or_label(self):
         text = self.instructions(self.run_cli(*BASE_REVIEW))

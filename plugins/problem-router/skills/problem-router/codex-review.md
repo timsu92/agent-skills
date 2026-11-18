@@ -104,7 +104,7 @@ Codex 的原文是一份 review 報告，沒有現成的 finding 清單，contro
 - P2：Important
 - P3：Minor
 
-對應之後，Codex 的 findings 與 task reviewer 的 findings 一起照 [findings.md](findings.md)〈分類與處理〉分類。兩邊指到同一處、同一個問題的算重複，合併成一條並註明兩邊都提了。腳本已經要求 Codex 對每條 Critical 與 Important 附上觸發條件、可能性與修正成本，所以 [findings.md](findings.md)〈分類與處理〉裡很難發生又很難修的那一類，照同樣的欄位判斷。
+對應之後，Codex 的 findings 與該 review 點 subagent reviewer 的 findings 一起照 [findings.md](findings.md)〈分類與處理〉分類。兩邊指到同一處、同一個問題的算重複，合併成一條並註明兩邊都提了。腳本已經要求 Codex 對每條 Critical 與 Important 附上觸發條件、可能性與修正成本，所以 [findings.md](findings.md)〈分類與處理〉裡很難發生又很難修的那一類，照同樣的欄位判斷。
 
 ## 最終 review 與 code-review
 
@@ -135,7 +135,7 @@ mkdir -p .superpowers/codex && { [ -e .superpowers/codex/.gitignore ] || echo '*
 
 ## re-review
 
-修正之後的 scoped re-review，只在**那一輪修的 finding 裡有 Codex 提的**時才讓 Codex 加入，Codex 與 subagent 都提的重複 finding 也算。那一輪修的 finding 都是 subagent 提的就不呼叫 Codex，因為它沒有東西要確認。Codex 是加入 scoped re-review，不取代它，也不單獨跑。這個 session 不用 Codex 時一樣不呼叫。
+修正之後的 scoped re-review，只在**那一輪修的 finding 裡有 Codex 提的**時才讓 Codex 加入，Codex 與 subagent 都提的重複 finding 也算。判斷靠 findings 檔裡每一條的 `(Codex)` 標記 (見下面的步驟 1)。那一輪修的 finding 都沒有這個標記，也就是都是 subagent 提的時候，不呼叫 Codex，因為它沒有東西要確認。Codex 是加入 scoped re-review，不取代它，也不單獨跑。這個 session 不用 Codex 時一樣不呼叫。
 
 三處都適用：task review 的每一輪 fix round、最終 review 的 fix wave (只有一張 ticket 時是合成那次 review 的 fix dispatch)、spec 層 code-review 的 fix dispatch。
 
@@ -147,15 +147,15 @@ mkdir -p .superpowers/codex && { [ -e .superpowers/codex/.gitignore ] || echo '*
 
 `--base` 是 `FIX_BASE`，也就是上一次 review 看到的那個 head，跟 scoped re-reviewer 看的範圍一樣。`--spec` 與 `--plan` 照它重新 review 的那個點：task review 照〈task review〉，另外兩處照上一節的表。task 以外的修正者沒有另外的任務說明，findings 檔就是它唯一拿到的東西，所以不給 `--brief`。
 
-1. fix dispatch 派出去之前，把要交給修正者的清單原樣寫進上表的 findings 檔，也就是分類之後的清單，不是 reviewer 的原始回報，Codex 提的與 subagent 提的都在裡面。先寫檔再派，因為 Codex 讀的要跟修正者拿到的是同一份
-2. 修正者回報、controller 照 SDD 備好 scoped re-review 之後，派 scoped re-reviewer 的同一個回合，把 Codex 放到背景執行
+1. fix dispatch 派出去之前，把要交給修正者的清單原樣寫進上表的 findings 檔，也就是分類之後的清單，不是 reviewer 的原始回報，Codex 提的與 subagent 提的都在裡面。每一條都寫出提它的 reviewer，Codex 提的 (包含 Codex 與 subagent 都提的) 標 `(Codex)`，上一次 re-review 時 Codex 回報的 (沒修好的或新弄壞的) 也標 `(Codex)`，因為壓縮之後 controller 只讀得到這份檔案。先寫檔再派，因為 Codex 讀的要跟修正者拿到的是同一份
+2. 修正者回報、controller 照該 review 點的做法備好 scoped re-review 之後，派 scoped re-reviewer 的同一個回合，把 Codex 放到背景執行
 
    ```bash
    python3 <這支 skill 的資料夾>/codex-review.py review --base <FIX_BASE> --spec <同這個點的 review> [--spec <其他的>]... [--plan <同這個點的 review>]... --findings <上表的 findings 檔> [--brief <上表的 brief>] > <上表的輸出檔>
    ```
 
-3. 等 scoped re-reviewer 與 Codex 都回來，讀法同上一節的步驟 2。Codex 的原文有兩部分，findings 檔裡每一條修好了沒有，以及這一輪的修正新弄壞了什麼。沒修好的與新弄壞的，跟 scoped re-reviewer 的 NOT ADDRESSED 與 fix diff 裡的新問題一起照 SDD 處理，不重新分類，等級照〈Codex 的等級〉
-4. 只有 task 的 fix round 會有下一輪。下一輪修的 finding 裡又有 Codex 提的，就照這四步再來一次，k 加一
+3. 等 scoped re-reviewer 與 Codex 都回來，讀法同上一節的步驟 2。Codex 的原文有兩部分，findings 檔裡每一條修好了沒有 (沒修好的寫出還差什麼)，以及這一輪的修正新弄壞了什麼。沒修好的與新弄壞的，跟 scoped re-reviewer 的 NOT ADDRESSED 與 fix diff 裡的新問題一起帶進後續處理，task 的 fix round 照 SDD 的 fix loop，最終 review 與 code-review 裁決殘留，都不重新分類，等級照〈Codex 的等級〉
+4. 只有 task 的 fix round 會有下一輪。下一輪的 findings 檔照步驟 1 重寫，沒修好的與新弄壞的照它們原本的標記帶過去，Codex 在這一輪回報的也標 `(Codex)`。檔裡有 `(Codex)` 標記的，就照這四步再來一次，k 加一
 
 **完成判準**：scoped re-reviewer 的報告到了，而且 Codex 的檔案第一行是 `ok` 並且原文讀過，或第一行是 `skipped`。那一輪沒有呼叫 Codex 的，只要 scoped re-reviewer 的報告到了。
 
