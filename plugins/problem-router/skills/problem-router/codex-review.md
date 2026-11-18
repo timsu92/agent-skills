@@ -47,15 +47,18 @@ python3 <這支 skill 的資料夾>/codex-review.py review --base <ref> --spec <
 - 登入 Codex，登好之後重跑 `check`
 - 不用 Codex 繼續
 
-**不用 Codex 繼續**：這個 session 之後的每個 review 點都不呼叫 Codex，也不再問，包括中途才變成 `unavailable` 的情況。這個選擇寫進 SDD ledger 的 `Override:` 那一行，見 [ticket-layer.md](ticket-layer.md)〈`superpowers:subagent-driven-development`〉，因為壓縮之後 controller 只重讀 ledger，讀不到這個選擇就會再問一次。開工檢查發生在 ledger 開出來之前，所以先帶著這個選擇，開 ledger 時第一行就寫。並行時 coordinator 派票的指示也帶上它，每張 ticket 的 controller 開自己的 ledger 時照寫。
+**不用 Codex 繼續**：這個 session 之後的每個 review 點都不呼叫 Codex，也不再問，包括中途才變成 `unavailable` 的情況。這個選擇記在兩個地方，因為壓縮之後 controller 只讀得到寫下來的東西，讀不到這個選擇就會在第一個 task review 再問一次：
 
-**完成判準**：`check` 的狀態已經讀到，回 `unavailable` 的話使用者已經回答，而且選了不用 Codex 的已經記下來。
+- spec 層：在 spec issue 留一則 comment，寫明日期與「這個 session 不用 Codex」，放在 [spec-layer.md](spec-layer.md)〈授權〉那則 comment 旁邊。開工檢查到第一份 ledger 之間隔著 `superpowers:writing-plans`，一張做完到下一張開始之間 `problem-router:closing-a-plan` 又刪掉前一張的 ledger，這兩段只有 spec issue 留得住。小變更沒有 spec issue，所以留在 SKILL.md〈小變更〉步驟 1 開的那張 issue 上
+- ledger：每份新的 ledger 開出來時，`Override:` 那一行從上面那則 comment 抄過來，見 [ticket-layer.md](ticket-layer.md)〈`superpowers:subagent-driven-development`〉。並行時每張 ticket 的 controller 各自照做
+
+**完成判準**：`check` 的狀態已經讀到，回 `unavailable` 的話使用者已經回答，而且選了不用 Codex 的已經寫成 spec issue 或小變更 issue 上的 comment。
 
 ## task review
 
 每個 task 的 review 都跑 Codex，與 SDD 派 task reviewer 同時開始，兩邊都回來才進 fix round 1。
 
-1. 派 task reviewer 的同一個回合，把 Codex 放到背景執行，輸出導到這張 plan 的 workspace 裡的檔案。背景的做法用 harness 提供的，指令結束時 harness 會通知，那時檔案才寫完整
+1. 派 task reviewer 的同一個回合，把 Codex 放到背景執行，輸出導到這張 plan 的 workspace 裡的 `codex-task-<N>.txt`，檔名固定，壓縮之後靠它找回結果。背景的做法用 harness 提供的，指令結束時 harness 會通知，那時檔案才寫完整
 
    ```bash
    python3 <這支 skill 的資料夾>/codex-review.py review --base <這個 task 的 BASE> --spec <plan 的 **Spec:** 那一行 (路徑帶錨點)> --plan <這份 plan 的檔案> > <workspace>/codex-task-<N>.txt
