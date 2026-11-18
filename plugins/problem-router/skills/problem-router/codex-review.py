@@ -11,14 +11,25 @@ first line:
     ok
     unavailable not-installed | not-logged-in    stop the session and ask the user
     skipped inside-codex | error                 carry on without Codex
+    skipped rate-limited | timeout               carry on without Codex
+
+`review` can take a long time, because it runs in the background and is waited on: up to
+30 minutes for the first run, then when Codex hit its usage limit and the limit resets
+within 50 minutes, a wait until then (plus 30 seconds) and a second run of up to 30 minutes.
+That is about 110 minutes at most, and a review that hit a limit resetting later than that is
+skipped at once.
 """
 import argparse
 import json
+import math
 import os
+import select
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 INSIDE_CODEX_VARIABLES = ("CODEX_THREAD_ID", "CODEX_SESSION_ID")
@@ -30,6 +41,33 @@ FIELDS_HEADING = "## 派 reviewer 時附上的回報欄位"
 FALLBACK_FILENAMES = 'project_doc_fallback_filenames=["CLAUDE.md"]'
 BYPASS_SANDBOX = "--dangerously-bypass-approvals-and-sandbox"
 READ_ONLY = 'sandbox_mode="read-only"'
+REVIEW_TIMEOUT = 30 * 60  # seconds a review may run, each time it is run
+LOGIN_TIMEOUT = 60  # seconds `codex login status` may take
+APP_SERVER_TIMEOUT = 60  # seconds the whole limits query may take
+MAX_WAIT = 50 * 60  # the longest wait for a usage limit's reset that is worth it
+RETRY_MARGIN = 30  # seconds past the reset before the retry
+RATE_LIMITED = "skipped rate-limited"
+
+
+def kill_group(process):
+    """Kill `process` and everything it started, which share its session (see run_bounded)."""
+    try:
+        os.killpg(process.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        process.kill()
+
+
+def run_bounded(argv, timeout, **options):
+    """subprocess.run that, over `timeout` seconds, kills the whole process group and raises
+    TimeoutExpired. Codex starts children of its own, which would keep a pipe open and
+    outlive a plain kill of Codex alone."""
+    with subprocess.Popen(argv, start_new_session=True, **options) as process:
+        try:
+            stdout, stderr = process.communicate(timeout=timeout)
+        except BaseException:
+            kill_group(process)
+            raise
+        return subprocess.CompletedProcess(argv, process.returncode, stdout, stderr)
 
 
 def detect(env):
@@ -40,8 +78,10 @@ def detect(env):
     if codex is None:
         return "unavailable not-installed"
     try:
-        code = subprocess.run([codex, "login", "status"], env=dict(env), stdin=subprocess.DEVNULL,
-                              capture_output=True).returncode
+        code = run_bounded([codex, "login", "status"], LOGIN_TIMEOUT, env=dict(env),
+                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE).returncode
+    except subprocess.TimeoutExpired:
+        return "skipped timeout"
     except OSError:
         return "unavailable not-installed"
     if code in SHELL_CANNOT_RUN:  # a broken shim, which is no answer about the login
@@ -124,28 +164,132 @@ def sandbox_failed(stderr):
     return any(line.lstrip().startswith("bwrap:") for line in stderr.splitlines())
 
 
+def hit_usage_limit(exit_code, stderr, text):
+    """A failed run whose stderr or -o text says `usage limit`, in any case. The match is
+    loose on purpose, because the exit code and the exact words of a real limit were never
+    seen. A review of code that handles usage limits can match too, and then the worst case is
+    one limits query and a skip, never a wrong `ok`."""
+    return exit_code != 0 and "usage limit" in (stderr + "\n" + text).lower()
+
+
 def run_review(argv):
     """Run the review command and return (status, Codex's text, a diagnostic for stderr).
     Codex's text is what it wrote to the -o file, not its stdout, which is progress. A
     failure, a sandbox that didn't start or an empty answer is `skipped error` whatever the
-    cause, so a transient fault never stops the session. Printing is the caller's, because
+    cause, so a transient fault never stops the session. A run over REVIEW_TIMEOUT is killed
+    and is `skipped timeout`, and a failed run that hit the usage limit is `skipped rate-limited`
+    here and is the caller's to wait out (see wait_for_reset). Printing is the caller's, because
     the status line must reach stdout before anything reaches stderr."""
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "last-message.txt"
         try:
             # Stdout is Codex's progress and is never used, and a background Codex must not
             # wait on an open stdin. Only stderr's tail and the -o file matter.
-            done = subprocess.run([*argv, "-o", str(out)], stdin=subprocess.DEVNULL,
-                                  stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
-                                  errors="replace")
+            done = run_bounded([*argv, "-o", str(out)], REVIEW_TIMEOUT, stdin=subprocess.DEVNULL,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
+                               errors="replace")
+        except subprocess.TimeoutExpired:
+            return "skipped timeout", "", "codex-review.py: codex review ran over %d s and was stopped" % REVIEW_TIMEOUT
         except OSError as error:
             return "skipped error", "", "codex-review.py: could not run %s: %s" % (argv[0], error)
         text = out.read_text(encoding="utf-8", errors="replace") if out.exists() else ""
+    if hit_usage_limit(done.returncode, done.stderr, text):
+        return RATE_LIMITED, "", "codex-review.py: codex hit its usage limit"
     if done.returncode != 0 or sandbox_failed(done.stderr) or not text.strip():
         tail = "\n".join(done.stderr.splitlines()[-20:])
         return "skipped error", "", "codex-review.py: codex review gave no result (exit %d)\n%s" % (
             done.returncode, tail)
     return "ok", text, ""
+
+
+def number(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def choose_reset_time(result):
+    """`resetsAt` out of an `account/rateLimits/read` result, or None. The windows are
+    rateLimits.primary and rateLimits.secondary, when present. Those used up (usedPercent 100
+    or more) are what blocks Codex, and all of them must reset, so the latest of them is
+    chosen. When none is used up, the earliest resetsAt is."""
+    limits = result.get("rateLimits") if isinstance(result, dict) else None
+    if not isinstance(limits, dict):
+        return None
+    windows = [w for w in (limits.get("primary"), limits.get("secondary"))
+               if isinstance(w, dict) and number(w.get("resetsAt"))]
+    used_up = [w for w in windows if number(w.get("usedPercent")) and w["usedPercent"] >= 100]
+    if used_up:
+        return float(max(w["resetsAt"] for w in used_up))
+    return float(min(w["resetsAt"] for w in windows)) if windows else None
+
+
+def ask_limits(process):
+    """Send `initialize`, `initialized` and `account/rateLimits/read` to a running
+    `codex app-server` and return the `result` of the answer to the last, or None when it
+    errors, closes or says nothing within APP_SERVER_TIMEOUT. The server also sends
+    notifications of its own, which are skipped."""
+    deadline = time.monotonic() + APP_SERVER_TIMEOUT
+    for message in ({"id": 1, "method": "initialize", "params": {"clientInfo": {"name": "codex-review", "version": "0"}}},
+                    {"method": "initialized"},
+                    {"id": 2, "method": "account/rateLimits/read"}):
+        process.stdin.write((json.dumps(message) + "\n").encode())
+    process.stdin.flush()
+    pending = b""
+    while True:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0 or not select.select([process.stdout], [], [], remaining)[0]:
+            return None
+        chunk = os.read(process.stdout.fileno(), 65536)
+        if not chunk:
+            return None
+        *lines, pending = (pending + chunk).split(b"\n")
+        for line in lines:
+            try:
+                answer = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(answer, dict) and answer.get("id") == 2:
+                return answer.get("result")
+
+
+def read_reset_time(codex_path, env):
+    """When the usage limit resets, as epoch seconds (it can be in the past), or None when it
+    can't be told: the app-server won't start, fails, says nothing in time, or has no
+    `resetsAt`. The app-server never outlives this call."""
+    try:
+        process = subprocess.Popen([codex_path, "app-server"], env=dict(env), bufsize=0,
+                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                   stderr=subprocess.DEVNULL, start_new_session=True)
+    except OSError:
+        return None
+    try:
+        return choose_reset_time(ask_limits(process))
+    except OSError:
+        return None
+    finally:
+        kill_group(process)
+        process.wait()
+        process.stdin.close()
+        process.stdout.close()
+
+
+def wait_for_reset(argv, env):
+    """The review hit the usage limit: read when it resets, wait for that when it is within
+    MAX_WAIT, and run the review once more. Returns what run_review does, with `skipped
+    rate-limited` when the reset can't be read or is too far or the retry hits the limit too.
+    The retry has a REVIEW_TIMEOUT of its own, and its `skipped timeout` stays as it is."""
+    codex = shutil.which("codex", path=env.get("PATH", "")) or argv[0]
+    reset = read_reset_time(codex, env)
+    if reset is None:
+        return RATE_LIMITED, "", "codex-review.py: codex hit its usage limit and when it resets is unknown"
+    wait = reset - time.time()
+    if wait > MAX_WAIT:
+        return RATE_LIMITED, "", "codex-review.py: codex hit its usage limit, which resets in %d s, over the %d s waited" % (
+            wait, MAX_WAIT)
+    if wait > 0:
+        time.sleep(wait + RETRY_MARGIN)
+    status, text, diagnostic = run_review(argv)
+    note = "codex-review.py: codex hit its usage limit, waited %d s and ran the review again" % max(wait, 0)
+    return status, text, note + ("\n" + diagnostic if diagnostic else "")
 
 
 def review(args):
@@ -156,6 +300,8 @@ def review(args):
     scope = ["--base", args.base] if args.base is not None else ["--commit", args.commit]
     argv = build_review_args(scope, args.spec, args.plan, in_container())
     status, text, diagnostic = run_review(argv)
+    if status == RATE_LIMITED:
+        status, text, diagnostic = wait_for_reset(argv, os.environ)
     # Flushed first: stdout to a pipe or file is block-buffered, stderr is not, and the
     # controller reads both as one stream.
     print(status, flush=True)
