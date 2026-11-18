@@ -61,7 +61,7 @@
 
 | 工具 | 我們用到它的 skill | 沒有它時 | 升級時看哪裡 |
 |---|---|---|---|
-| Codex CLI (`codex`) | [`problem-router:problem-router`](problem-router/problem-router.md#升級注意) | review 點只用 subagent reviewer，其他不變。沒裝或沒登入時，開工會問使用者一次要安裝、登入還是不用 | [`problem-router` 的升級注意](problem-router/problem-router.md#升級注意) |
+| Codex CLI (`codex`) | [`problem-router:problem-router`](problem-router/problem-router.md#升級注意) | review 點只用 subagent reviewer，其他不變。沒裝或沒登入時 (開工時或中途)，整個 session 會停下來問使用者要安裝、登入還是不用 Codex 繼續 | [`problem-router` 的升級注意](problem-router/problem-router.md#升級注意) |
 
 ## 依賴出新版時
 
