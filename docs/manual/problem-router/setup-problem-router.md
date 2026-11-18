@@ -16,7 +16,7 @@
 6. **接上指向**：在 `CLAUDE.md` 或 `AGENTS.md` 加一節指向 `workflow.md`，沒有這一行那份檔案沒人讀得到
 7. **回報**：列出盤點表的最終狀態，說明哪些是這次補的
 
-〈待決問題的操作〉是 [`problem-router`](problem-router.md) 暫停 ticket 時要用的四個動作，也就是開問題 comment 並取得連結、在 comment 後面寫答案、在本文的〈待決問題〉節加一行、把那一行打勾。這四個動作在 GitHub、GitLab 與本地 markdown 上的指令各不相同，所以 setup 看 `issue-tracker.md` 第一行的 tracker 種類，把 `pending-questions.md` 裡對應的那一版原樣附在檔案最後，不改寫。已經有這一節的不重寫，不論是手寫的還是先前補的。這一節不是 `setup-matt-pocock-skills` 產的，所以只由 setup 補上。這三種以外的 tracker，setup 會問使用者四個動作各怎麼做，再照同樣的結構寫成一節。
+〈待決問題的操作〉是 [`problem-router`](problem-router.md) 暫停 ticket 時要用的四個動作，也就是開問題 comment 並取得連結、在 comment 後面寫答案、在本文的〈待決問題〉節加一行、把那一行打勾。這四個動作在 GitHub、GitLab 與本地 markdown 上的指令各不相同，所以 setup 看 `issue-tracker.md` 第一行的 tracker 種類，把 `pending-questions.md` 裡對應的那一版原樣附在檔案最後，不改寫。這一節不是 `setup-matt-pocock-skills` 產的，所以由 setup 補上，重跑 setup 或跑 `upgrade-problem-router` 時缺了才補。已經有這一節的不重寫，不論是手寫的還是先前補的，因為重寫會蓋掉使用者改過的內容。這三種以外的 tracker，setup 會問使用者四個動作各怎麼做，再照同樣的結構寫成一節。
 
 ## 依賴
 
@@ -27,11 +27,11 @@
 
 - 第 1 步檢查的 skill 清單是照 [`problem-router`](problem-router.md) 點名的 skill 抄的。`problem-router` 多點名或少點名一支，這份清單要一起改
 - `setup-matt-pocock-skills` 產出的檔名或格式變了，第 2 步的判斷就會失準
-- `pending-questions.md` 每一版的指令都寫死了 `gh` 或 `glab` 的用法與連結格式。這兩個 CLI 改了輸出或參數，那一版就要跟著改
-- 那一節的標題 `## 待決問題的操作` 同時是 [`upgrade-problem-router`](upgrade-problem-router.md) 偵測的字串，所以改標題時，`pending-questions.md` 與遷移項目要一起改
+- `pending-questions.md` 的 GitHub 與 GitLab 兩版，指令寫死了 `gh` 或 `glab` 的用法與連結格式。這兩個 CLI 改了輸出或參數，那一版就要跟著改
+- 那一節的標題 `## 待決問題的操作` 同時是 [`upgrade-problem-router`](upgrade-problem-router.md) 偵測的字串，也是 `SKILL.md` 第 2 步判斷「已經有這一節」的字串，所以改標題時，`pending-questions.md`、`SKILL.md` 第 2 步與遷移項目要一起改
 
 ## 與其他 skill、plugin 的關係
 
 - 它替 [`problem-router`](problem-router.md) 準備環境，`problem-router` 發現缺設定檔時會叫人來跑它
-- 它把 repo 設定到當時的版本，之後的版本由 [`upgrade-problem-router`](upgrade-problem-router.md) 接手，版本記錄就是兩者的交接點。在這支 skill 之前就設定過的 repo 沒有那一節，由 upgrade 補上
+- 它把 repo 設定到當時的版本，之後的版本由 [`upgrade-problem-router`](upgrade-problem-router.md) 接手，版本記錄就是兩者的交接點。在加入這一節之前設定的 repo 沒有那一節，由 upgrade 補上
 - 第 5 步問出的未完成標記字串，以及「不該指向什麼」「哪幾頁允許沒有 inbound link」兩題的答案，就是 [`linting-a-manual`](linting-a-manual.md) 要用的值
