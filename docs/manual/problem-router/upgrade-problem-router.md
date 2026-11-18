@@ -15,6 +15,8 @@
 
 每個遷移項目都寫成「怎麼偵測」加上「要改什麼」。版本記錄決定要看哪幾項，偵測決定那一項要不要改，因為 repo 可能被人手改過，版本記錄只代表上次設定或升級時的狀態。
 
+遷移項目的完整清單在這支 skill 的 `migrations.md`。其中一項處理〈待決問題的操作〉，在 `docs/agents/issue-tracker.md` 沒有 `## 待決問題的操作` 這一節時命中，改法是照 [`setup-problem-router`](setup-problem-router.md) 的第 2 步，依 `issue-tracker.md` 第一行的 tracker 種類附上 `pending-questions.md` 的那一版。偵測只看標題在不在，所以手寫的或先前補的都不算命中，也就不會被重寫。`issue-tracker.md` 本身不存在時，先請人跑 `/mattpocock-skills:setup-matt-pocock-skills` 補齊 stock 三份。
+
 ## 依賴
 
 - **plugin 的 `.claude-plugin/plugin.json`**：用來知道現在的版本
