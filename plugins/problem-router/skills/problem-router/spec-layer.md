@@ -64,9 +64,9 @@ Testing Decisions 就是 `mattpocock-skills:tdd` 要求「先跟人確認」的 
 
 每張 ticket 照 [ticket-layer.md](ticket-layer.md) 走完，每關掉一張就查一次 frontier：
 
-**frontier**：這份 spec 底下還開著、而且每個 blocker 都已關閉的 ticket。
+**frontier**：這份 spec 底下還開著、每個 blocker 都已關閉、而且〈待決問題〉沒有未打勾那一行的 ticket。暫停的 ticket 不在 frontier 裡，辨認方式見 [pausing.md](pausing.md)〈暫停的 ticket 在 tracker 上〉。
 
-frontier 空了而 spec 底下還有開著的 ticket，代表依賴圖有環或某個 blocker 在別的 spec，照 [pausing.md](pausing.md) 把問題寫在 spec issue 上。
+frontier 空了而 spec 底下還有開著的 ticket，要先看剩下的是不是都是暫停的 ticket 或被它們擋住的 ticket。是的話照 [pausing.md](pausing.md)〈session 什麼時候停〉停下來，列出待決問題。不是的話代表依賴圖有環或某個 blocker 在別的 spec，照 [pausing.md](pausing.md) 把問題寫在 spec issue 上。
 
 **搶不搶外部資源**：固定名稱的 network namespace、介面、socket、port、資料庫這類，同時跑的兩組測試碰到同一份就會互相打掉。`docs/agents/workflow.md` 有寫的照它，沒寫的自己判斷，判斷結果在 spec issue 留一則 comment，之後每張 ticket 的 controller 都讀得到。這個判斷同時適用於同一份 spec 的票之間，以及跟別份 spec 之間。
 
@@ -111,7 +111,7 @@ base 是長期主線，選「Push and create a Pull Request」。PR body 照 `ma
 整份 spec 的 commit 常常超過 50 個，人不會去讀程式碼。人讀過 spec 與 plan，所以 PR 要告訴他兩件事：每張 ticket 做得如何，以及過程中偏離了什麼、該對照 manual 的哪裡讀。
 
 - **Summary**：ticket 清單，一張一行，寫成 `#N：<一句話說做到什麼程度>`。標題不用寫出來，GitHub 會自動展開
-- **偏離**：模板沒有這一節，加在 Summary 之後。彙總每張 ticket 的 resolution comment 裡跟 spec 不一致的地方，只換做法的與人裁決過的功能變更分開列，一條一行：偏離了什麼、指向記錄它的地方（plan 的執行紀錄、ADR）、對照閱讀的 manual 章節。沒有偏離就寫「無」
+- **偏離**：模板沒有這一節，加在 Summary 之後。彙總每張 ticket 的 resolution comment 裡跟 spec 不一致的地方，只換做法的與人裁決過的功能變更分開列，一條一行：偏離了什麼、指向記錄它的地方（plan 的執行紀錄、ADR）、對照閱讀的 manual 章節。每張 ticket 的裁決也列進來，一條一行，照 [pausing.md](pausing.md)〈不暫停的裁決〉的三段，有 ADR 記錄的連到那份 ADR。沒有偏離與裁決就寫「無」
 - **Evidence**：測試與 spec 層測試的結果
 - **Closes**：`Closes #<spec issue>`
 
