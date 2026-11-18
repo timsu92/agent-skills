@@ -2,7 +2,7 @@
 
 ## Problem Statement
 
-problem-router 的每個 review 點都只有 Claude 的 subagent 在看，同一個模型家族的盲點會一起漏掉。我想讓 Codex 在每個 review 點一起 review，當成第二意見。但 codex plugin 的 `/codex:review` 與 `/codex:adversarial-review` 只有人打得動，agent 叫不到。Codex 在這台機器上原本連 sandbox 都起不來，也讀不到 repo 的 `CLAUDE.md`，這兩件事已經在 env_setup 處理掉 (env_setup #34、#35)，剩下的是 problem-router 要怎麼用它。
+problem-router 的每個 review 點都只有 Claude 的 subagent 在看，同一個模型家族的盲點會一起漏掉。我想讓 Codex 在每個 review 點一起 review，當成第二意見。但 codex plugin 的 `/codex:review` 與 `/codex:adversarial-review` 只有人打得動，agent 叫不到。Codex 在這台機器上原本連 sandbox 都起不來，也讀不到 repo 的 `CLAUDE.md`，這兩件事已經在 env_setup 處理掉 (env_setup [#34](https://github.com/timsu92/env_setup/pull/34)、[#35](https://github.com/timsu92/env_setup/pull/35))，剩下的是 problem-router 要怎麼用它。
 
 review 點多了一個 reviewer，findings 也跟著變多，有些是誤報、有些是重複、有些是這次改動以前就有的問題，有些修起來的代價遠超過它造成的麻煩。現在的流程沒有把這些分開，controller 要嘛全部丟給修正者，要嘛自己默默決定。
 
@@ -12,7 +12,7 @@ review 點多了一個 reviewer，findings 也跟著變多，有些是誤報、�
 
 ## Solution
 
-problem-router 帶一支 wrapper，讓 agent 能呼叫 `codex exec review`。四個 review 點 (task review、最終 review、spec 層 code-review、修了 Codex finding 的那輪 re-review) 都讓 Codex 與 subagent reviewer 平行跑，兩邊回來後由 controller 確認每條 finding 是真的，再分成直接修、延後、交人決定幾類。修正沿用三個 review 點原本的修正者。Codex 沒裝或沒登入時，開工前就停下來問我。撞到用量上限或逾時就略過，不打擾我。
+problem-router 帶一支 wrapper，讓 agent 能呼叫 `codex exec review`。四個 review 點 (task review、ticket 層最終 review、spec 層 code-review、修了 Codex finding 的那輪 re-review) 都讓 Codex 與 subagent reviewer 平行跑，兩邊回來後由 controller 確認每條 finding 是真的，再分成直接修、延後、交人決定幾類。修正沿用三個 review 點原本的修正者。Codex 沒裝或沒登入時，開工前就停下來問我。撞到用量上限或逾時就略過，不打擾我。
 
 需要我決定的事，暫停的是那張 ticket 而不是 session。問題寫在 tracker 上，ticket 本文多一節〈待決問題〉列出 checklist，每個問題各一則 comment，寫清楚背景與選項，同時發推播通知給我，session 繼續做其他不受影響的 ticket。我在對話裡貼 comment 連結回答，agent 有結論後把答案寫回那則 comment 並打勾。不重要的決定照舊由 controller 裁決，回報時附上考慮過的其他做法。
 
@@ -23,7 +23,7 @@ problem-router 帶一支 wrapper，讓 agent 能呼叫 `codex exec review`。四
 ### Codex review
 
 1. As a 使用者, I want Codex 在 ticket 層的每個 task review 都一起 review, so that 同一個模型家族的盲點有第二個模型補上
-2. As a 使用者, I want Codex 也在 plan 的最終 review 與 spec 層的 code-review 一起 review, so that 跨 task、跨 ticket 的問題也有第二意見
+2. As a 使用者, I want Codex 也在 ticket 層最終 review 與 spec 層的 code-review 一起 review, so that 跨 task、跨 ticket 的問題也有第二意見
 3. As a controller, I want 用一個指令就能對 task 範圍、branch 範圍或單一 commit 呼叫 Codex review, so that 不用每次自己組 `codex exec review` 的參數
 4. As a controller, I want Codex review 與 subagent reviewer 同時開始, so that 等 Codex 的時間和等 subagent 的時間重疊
 5. As a controller, I want 兩邊的 findings 都回來才進第 1 輪修正, so that 一輪修正就帶齊所有 findings，不用多一輪
@@ -33,9 +33,9 @@ problem-router 帶一支 wrapper，讓 agent 能呼叫 `codex exec review`。四
 9. As a 使用者, I want 傳給 Codex 的是 spec 與 plan 的路徑而不是全文, so that 不額外花 Claude 的 token
 10. As a 使用者, I want Codex 依照 repo 的 `CLAUDE.md` review, so that 它的 findings 會引用專案規範
 11. As a 使用者, I want 在 host 上 Codex 永遠用 read-only sandbox, so that reviewer 不會改動我的 worktree
-12. As a 使用者, I want 在 container 裡 Codex 才關掉自己的 sandbox, so that container 本身就是隔離層，而 host 上不會有沒有 sandbox 的 Codex
-13. As a 使用者, I want pipeline 本身跑在 Codex 上時不再呼叫 Codex review, so that 不會變成同一個模型看自己的成果
-14. As a 使用者, I want 只有一張 ticket 時，最終 review 與 code-review 合成一次、四路 reviewer 平行跑, so that 同一份 diff 不會被修兩輪
+12. As a 使用者, I want 在 container 裡 Codex 才關掉自己的 sandbox 而且 container 本身就是隔離層, so that container 不會遇到 seccomp 的問題，而 host 上不會有沒有 sandbox 的 Codex
+13. As a 使用者, I want pipeline 本身跑在 Codex 上時不再呼叫 Codex review, so that 不會變成 reviewer 跟 Codex review 都同一個模型看自己的成果，根本是消耗2倍 token 卻沒有第二意見
+14. As a 使用者, I want 只有一張 ticket 時，ticket 層最終 review 與 code-review 合成一次、四路 reviewer 平行跑, so that 同一份 diff 不會被修兩輪
 15. As a controller, I want 一份 finding 確認不了是不是比較好的做法時，能讓 Codex 比較實作者的做法與 reviewer 的替代做法, so that 有第二個模型的意見再決定
 16. As a controller, I want Codex 不能跑時改派 subagent 做這個比較, so that 比較不會因為 Codex 不在就跳過
 
@@ -44,9 +44,9 @@ problem-router 帶一支 wrapper，讓 agent 能呼叫 `codex exec review`。四
 17. As a 使用者, I want 開工時就檢查 Codex 有沒有裝、有沒有登入, so that 有問題時我人還在電腦前
 18. As a 使用者, I want Codex 沒裝或沒登入時整個 session 停下來，問我要安裝、登入還是不用 Codex 繼續, so that 我能決定要不要先修好
 19. As a 使用者, I want 選了不用 Codex 繼續之後，這個 session 不再問, so that 不會每個 review 點都被打斷
-20. As a 使用者, I want Codex 中途才失效時也停下來問我, so that 我知道之後的 review 少了 Codex
-21. As a 使用者, I want 撞到用量上限、重置時間在 50 分鐘內時等到重置再試一次, so that 不會為了短暫的上限少一次 review
-22. As a 使用者, I want 重置時間超過 50 分鐘或查不到時直接略過、不告訴我, so that session 不為了 Codex 空等到 cache 冷掉
+20. As a 使用者, I want Codex 中途才變成沒裝或沒登入時也停下整個 session 問我，撞到用量上限、逾時或其他錯誤則照樣略過, so that 我知道之後的 review 少了 Codex，而暫時性的失敗不會打斷我
+21. As a 使用者, I want Codex 撞到用量上限、重置時間在 50 分鐘內時等到重置再試一次, so that 不會為了短暫的上限少一次 review
+22. As a 使用者, I want Codex 重置時間超過 50 分鐘或查不到時直接略過、不告訴我, so that session 不為了 Codex 空等到 cache 冷掉或 auto compact
 23. As a 使用者, I want Codex 超過 30 分鐘沒回來就略過, so that 卡住的 Codex 不會卡住整條流程
 
 ### findings 的處理
@@ -66,7 +66,7 @@ problem-router 帶一支 wrapper，讓 agent 能呼叫 `codex exec review`。四
 
 34. As a 使用者, I want 只有真的要我決定的事才暫停 ticket, so that 我不用在不重要的事情上一直做決定
 35. As a controller, I want 再想一下答案就很明顯、有一個做法明顯較好、副作用不大的事自己裁決, so that 流程不為小事停下來
-36. As a 使用者, I want 自己裁決的事回報時寫出做法、考慮過的其他做法與不選的理由、後續要注意的事, so that 我讀得出為什麼這樣選
+36. As a 使用者, I want 自己裁決的事回報時寫出做法、考慮過的其他做法與不選的理由、後續要注意的事, so that 我讀得出為什麼這樣選。這件事 ADR 可能也會寫，所以也可以在回報裡指向 ADR
 37. As a controller, I want SDD 原本的四種停止情況也改成暫停那張 ticket, so that session 還有別的工作時不會整個停下來
 38. As a coordinator, I want 一張 ticket 暫停時繼續派其他不受影響的 ticket, so that 使用者不在時工作照樣推進
 39. As a 使用者, I want 沒有任何能做的工作時 session 才停下來，把所有待決問題一次列給我, so that 我回來時一次看完
@@ -120,12 +120,12 @@ problem-router 帶一支 wrapper，讓 agent 能呼叫 `codex exec review`。四
   | review 點 | 範圍 | 給 Codex 的路徑 |
   |---|---|---|
   | ticket 層 task review | `--base <task 的 BASE>` | spec (含錨點)、這張的 plan |
-  | plan 的最終 review | `--base <integration branch>` | 同上 |
+  | ticket 層最終 review | `--base <integration branch>` | 同上 |
   | spec 層 code-review | `--base <長期主線>` | spec、spec 底下每張 ticket 的 plan |
   | re-review (只在那一輪含 Codex 的 finding 時) | `--base <FIX_BASE>` | 上面那些，加上這輪要確認的 findings 與 brief |
 
 - Codex 與 subagent reviewer 同時開始，兩邊都回來 (或 Codex 回報 `skipped`) 才進修正
-- **一張 ticket 時**：最終 review 與 code-review 合成一次，SDD 最終 reviewer、Standards、Spec、Codex 四路平行，之後一次 fix dispatch、一次 re-review。多張 ticket 時兩者範圍不同，維持分開
+- **一張 ticket 時**：ticket 層最終 review 與 code-review 合成一次，SDD 最終 reviewer、Standards、Spec、Codex 四路平行，之後一次 fix dispatch、一次 re-review。多張 ticket 時兩者範圍不同，維持分開
 - **比較做法**：一條 finding 不是缺陷而是「換一種做法比較好」，而且 controller 從 spec、ADR、manual 都判斷不了誰對時，跑 compare。Codex 不能跑時改派 subagent。結果只當 controller 分類時的參考
 
 ### reviewer 的回報欄位
@@ -145,12 +145,12 @@ controller 讀過每條 finding 後歸進一類：
 | 重複 | 兩個以上 reviewer 指到同一處、同一個問題 | 合併成一條，註明哪些 reviewer 都提了 |
 | 誤報 | 讀過程式碼確認不成立 | 不修，ledger 記「誤報：finding、為什麼不成立」，回報時列出 |
 | 確認不了 | 光讀程式碼判斷不了 | 交給修正者先寫測試重現，紅了照真的修，重現不了就回報，由 controller 判成誤報或交人 |
-| 既有問題 | 真的，但不是這次改動造成 | 照 `issue-tracker.md` 另開 issue。會讓這次改動本身出錯的除外，那種直接修 |
-| 直接修 | 真的、這次造成、沒有要人決定的部分 | 交給該 review 點原本的修正者 |
+| 既有問題 | 真的，但不是這次改動造成 | 照該 repo 的 `issue-tracker.md` 另開 issue。會讓這次改動本身出錯的除外，那種直接修 |
+| 直接修 | 真的、這次造成、沒有要人決定的部分 | 交給該 review 點原本的修正者/實作者 |
 | 外觀 Minor | 改名、改檔名、修措辭 | 放進最後那次 fix dispatch。名稱在這次 branch 新增的文件或 manual 裡就一起改，已經凍結的文件不動 |
 | 其他 Minor | | 照 SDD 記進 ledger 延後 |
 | 很難發生又很難修 | 由回報欄位判斷 | 回報時問人，附上不修的建議，不暫停 |
-| 要人決定 | 見下一節的判準 | 暫停 ticket |
+| 要人決定 | 見下一節的判準 | 暫停 ticket，不暫停 session |
 
 ### 暫停與待決問題
 
@@ -216,7 +216,7 @@ controller 讀過每條 finding 後歸進一類：
 - phase 2「env_setup 改為從 marketplace 安裝」，以及 agf、acal 的任何改動
 - pipeline 跑在 Codex 上時改用 Claude Code 做第二意見
 - 開跑前預查 Codex 用量
-- codex plugin 的 slash command，它們留給人手動使用
+- codex plugin 的 slash command 的移除，它們留給人手動使用
 - 修改 superpowers、mattpocock-skills 的原文，所有改變都以 problem-router 覆寫的方式寫
 
 ## Further Notes

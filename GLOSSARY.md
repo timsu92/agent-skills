@@ -15,7 +15,7 @@ _Avoid_: 主 controller、dispatcher
 ## review
 
 **review 點**:
-流程裡固定會做一次 review 的位置：ticket 層的 task review、plan 的最終 review、spec 層的 code-review，以及修正之後只看修正範圍的 re-review。
+流程裡固定會做一次 review 的位置：ticket 層的 task review、ticket 層最終 review、spec 層的 code-review，以及修正之後只看修正範圍的 re-review。
 _Avoid_: review 階段、checkpoint
 
 **finding**:
