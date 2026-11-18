@@ -49,13 +49,13 @@ SDD 規定 task 有未處理的 Critical 或 Important 就不進下一個 task�
 
 review 點上還多一個 reviewer，是 Codex (OpenAI 的命令列工具，`codex`)，它和 subagent reviewer 同時看同一份改動，因為同一個模型家族的盲點會一起漏掉。規則寫在 `codex-review.md`，呼叫它的是同資料夾的 `codex-review.py`，只用 Python 3 的標準函式庫。目前只有 SDD 的 task review 會跑它，ticket 層的最終 review、spec 層的 `code-review` 與修正之後的 re-review 還只有 subagent reviewer。Codex 不能用的時候，review 點照樣運作，只是少一個 reviewer。
 
-task review 時，controller 在派 task reviewer 的同一個回合，把 `codex-review.py review` 放到背景，範圍是這個 task 開始時的 commit (BASE) 起的改動。給 Codex 的是 spec 與 plan 的路徑 (spec 帶錨點)，不貼全文，腳本也會附上上面那三項回報欄位。兩邊都回來才進第一輪 fix loop，所以一輪修正帶得齊所有 findings。這個指令在背景跑，撞到用量上限時要等重置，所以最久約 115 分鐘，controller 不會因為久就放棄。Codex 的 P0、P1 當 Critical，P2 當 Important，P3 當 Minor，再和 task reviewer 的 findings 一起照上面的九類分類，兩邊指到同一處的算重複。sandbox 是 Codex 用來限制自己能讀寫什麼的隔離機制。腳本在 host (直接跑在你自己機器上的環境) 讓 Codex 的 sandbox 保持唯讀，只有在 container (例如 Docker 容器) 裡才關掉它，因為 container 裡 Codex 的 sandbox 起不來，而 container 本身就是隔離。
+task review 時，controller 在派 task reviewer 的同一個回合，把 `codex-review.py review` 放到背景，範圍是這個 task 開始時的 commit (BASE) 起的改動。給 Codex 的是 spec 與 plan 的路徑 (spec 帶錨點)，不貼全文，腳本也會附上上面那三項回報欄位。兩邊都回來才進第一輪 fix loop，所以一輪修正帶得齊所有 findings。這個指令在背景跑，撞到用量上限時要等重置，所以最久約 115 分鐘 (怎麼算出來的，見 `codex-review.md`〈用量上限與逾時〉)，controller 不會因為久就放棄。Codex 的 P0、P1 當 Critical，P2 當 Important，P3 當 Minor，再和 task reviewer 的 findings 一起照上面的九類分類，兩邊指到同一處的算重複。sandbox 是 Codex 用來限制自己能讀寫什麼的隔離機制。腳本在 host (直接跑在你自己機器上的環境) 讓 Codex 的 sandbox 保持唯讀，只有在 container (例如 Docker 容器) 裡才關掉它，因為 container 裡 Codex 的 sandbox 起不來，而 container 本身就是隔離。
 
 Codex 可能沒裝、沒登入，或這條流程本身就跑在 Codex 裡，所以每個 session 在這份 spec 上做第一件事之前先跑一次 `codex-review.py check` (新的 spec 是開 integration branch 之前，只有一張 ticket 時是第一張 ticket 開 worktree 之前，接手已經開工的 spec 的新 session 是做第一件事之前，小變更是開 worktree 之前)。它輸出的第一行是狀態，依第一個詞分成三種，各有處理：
 
 - **`ok`**：往下做
 - **`unavailable`** (沒裝或沒登入，開工時與中途都一樣)：停下整個 session，問使用者要安裝、登入還是不用 Codex 繼續。停的是整個 session，不是上面暫停的那一張 ticket，所以不寫問題 comment
-- **`skipped`** (跑在 Codex 裡，或 review 時 Codex 跑失敗，例如網路或當機，或撞到用量上限、逾時)：靜默略過，這個 review 點只用 subagent reviewer，因為暫時性的失敗不該打斷使用者。跑在 Codex 裡時整個 session 都不呼叫也不問，其他原因只略過這一次
+- **`skipped`** (跑在 Codex 裡，或 Codex 跑失敗、撞到用量上限或逾時)：靜默略過，這個 review 點只用 subagent reviewer，因為暫時性的失敗不該打斷使用者。跑在 Codex 裡時整個 session 都不呼叫也不問，其他原因只略過這一次
 
 `skipped` 的原因寫在狀態的第二個詞，除了 `inside-codex` 與 `error`，另外兩種是腳本自己處理的：
 
