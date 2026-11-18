@@ -23,15 +23,17 @@
 
 暫停的 ticket 靠〈待決問題〉裡還沒打勾的那一行辨認，所以壓縮之後或換一個 session，只讀 tracker 就知道哪張暫停了。人在對話裡貼上 comment 連結回答，有了結論才把答案與理由寫進那則 comment，並把那一行打勾。這套規則寫在 `pausing.md`，ticket 層、spec 層與 `closing-a-plan` 遇到要人決定的事時都指向它。
 
-review 回來的 findings 也不原樣交給修正者。review 點有三個，分別是 SDD 的 task review、ticket 層的最終 review 與 spec 層的 `mattpocock-skills:code-review`，它們回來的 findings 先由 controller 讀過 finding 指的程式碼，確認之後歸進九類的其中一類。reviewer 多了，誤報、重複與這次改動以前就有的問題也跟著多，所以不經確認就修，會讓修正者去修一個不存在或不該在這裡修的問題。規則寫在 `findings.md`，ticket 層與 spec 層都指向它，而它加在 SDD 的處理之上，沒有取代它。九類各有一種處理：
+review 回來的 findings 也不原樣交給修正者。review 點有三個，分別是 SDD 的 task review、ticket 層的最終 review 與 spec 層的 `mattpocock-skills:code-review`，它們回來的 findings 先由 controller 讀過 finding 指的程式碼，確認之後歸進九類的其中一類。reviewer 多了，誤報、重複與這次改動以前就有的問題也跟著多，所以不經確認就修，會讓修正者去修一個不存在或不該在這裡修的問題。規則寫在 `findings.md`，ticket 層與 spec 層都指向它，而它加在 SDD 的處理之上，沒有取代它。
+
+下面用到 SDD 的幾個詞。**fix dispatch** 是派一個修正者去修一份 findings 清單。**fix loop** 是 task review 回報 Critical 或 Important 時，「修、再 review 一次」的迴圈，最多五輪。**re-review** 是修完之後只看修正內容的那次縮小範圍的 review。`code-review` 會派兩個 sub-agent，**Standards** 看程式碼合不合 repo 的寫法標準，**Spec** 看有沒有照 spec 做。「該層最後一次 fix dispatch」在 ticket 層是 SDD 最終 review 之後的那一次 fix wave，在 spec 層是 code-review 之後的那一次 fix dispatch。九類各有一種處理：
 
 - **重複**：兩個以上 reviewer 指到同一個問題時合併成一條，註明哪些 reviewer 都提了，所以只修一次
-- **誤報**：讀過程式碼確認不成立就不修，ledger (SDD 逐 task 的進度與裁決紀錄) 記 `誤報：<finding> — <為什麼不成立>`，回報時列出來
+- **誤報**：讀過程式碼確認不成立就不修，ledger (SDD 逐 task 的進度與裁決紀錄) 記 `Task <N>: 誤報：<finding> — <為什麼不成立>`，回報時列出來
 - **確認不了**：光讀程式碼判斷不了時，交給修正者先寫一條會紅的測試。紅了就照真的修，重現不了就回到 controller，由它判成誤報或交人
 - **既有問題**：真的，但不是這次改動造成，照 repo 的 `docs/agents/issue-tracker.md` 另開 issue，並貼 `docs/agents/triage-labels.md` 裡 `needs-triage` 角色的 label。會讓這次改動本身出錯的除外，那種直接修
 - **直接修**：真的、這次造成、沒有要人決定的部分，交給那個 review 點原本的修正者
-- **外觀 Minor**：改名、改檔名、修措辭，放進該層最後一次 fix dispatch。task review 回報的外觀 Minor 先記進 ledger，等那一次來領
-- **其他 Minor**：照 SDD 記進 ledger 延後
+- **外觀 Minor**：改名、改檔名、修措辭，放進該層最後一次 fix dispatch。task review 回報的外觀 Minor 先記進 ledger 並標 `外觀`，標了的一律由那一次來領。名稱出現在這次 branch 新增的 spec、manual、ADR 時一起改，已經凍結的文件不動
+- **其他 Minor**：照 SDD 記進 ledger 延後，最終 review 挑出要在 merge 前修的進最後那次 fix dispatch。沒挑出的與最終 review 新報的，列進給使用者的回報與 ticket 的 resolution comment，不會隨 ledger 消失
 - **很難發生又很難修**：不暫停也不先修，把不修的建議寫成 `Ruling:`，帶進 ticket 的 resolution comment 與給使用者的回報，由使用者決定要不要付修正的代價
 - **要人決定**：符合上面暫停的判準時，暫停那張 ticket
 
@@ -41,7 +43,9 @@ review 回來的 findings 也不原樣交給修正者。review 點有三個，�
 - **可能性**：高/中/低，加上為什麼是這個等級
 - **修正成本**：小/中/大，加上要改什麼
 
-分類只在 review 點的報告回來、進 fix loop 之前做一次。進了 fix loop 之後，re-review 的結果照 SDD 原本的規則，不重新分類。
+分類只在 review 點的報告回來、進 fix loop 之前做一次。進了 fix loop 之後，re-review 的結果照 SDD 原本的規則，不重新分類，唯一的例外是修正者重現不了的〈確認不了〉，它回到 controller 重新判斷。
+
+SDD 規定 task 有未處理的 Critical 或 Important 就不進下一個 task。被分類成誤報、既有問題或很難發生又很難修的算處理過，要人決定的則等人回答之後才算。task 完成時 ledger 的那一行寫明這幾類共有幾條。
 
 `mattpocock-skills` 的 wayfinder、grill-with-docs、to-spec、to-tickets、implement 只有人能觸發，所以分流落在它們時，這支 skill 會說出要打哪一支的全名，然後等人執行。
 
