@@ -147,3 +147,29 @@ Expected: OK
 git add docs/manual
 git commit -m "docs(manual): describe pausing a ticket"
 ```
+
+## 執行紀錄
+
+- **Task 1**：`74232dd`。task review (opus) 抓到兩個 Important，第 1 輪在 `98e20a9` 修掉：暫停的 ticket 原本仍在 frontier 裡，一次一張時會被再取一次，以及 spec 層 PR 的〈偏離〉原本沒有收裁決。後者不在 plan 列的檔案裡，但 spec 寫了「spec 層再彙整進 PR 的〈偏離〉」，所以照 spec 做
+- **Task 2**：`93dfef9`。task review 抓到 `Ruling:` 格式在兩頁 manual 各寫一次，在 `acecc85` 改成只寫在 problem-router 頁
+- **最終 review** (opus)：5 個 Important，都是離 controller 最近的文字仍會讓它停下或關票，在 `60259b6`、`9bd9da0`、`00bde93` 修掉：
+  - SDD 的 breaker 與最終 review 在 compaction 之後讀不到覆寫，所以 ticket 層要在 ledger 第一行之後寫一行 `Override:`
+  - `closing-a-plan` 第 2 項等人回覆時原本還會關 ticket，〈回報〉也還寫著停下來
+  - spec issue 上的問題原本在 tracker 上看不出來，也擋不住開 PR，所以 spec issue 本文也有〈待決問題〉節
+  - 一次一張的多 ticket session 原本沒有 coordinator 的職責 (推播、繼續做別張)，暫停也不會觸發查 frontier
+  - `ticket-layer.md` 的 `plan-mandated` finding 原本寫「交人裁決」
+- **裁決**：
+  - `pausing.md` 加上「spec 層的授權已經回答過的事不再暫停」。不加的話，SDD 的 merge 停止情況會讓每張 ticket 收尾時都暫停，跟授權互相矛盾。考慮過只改 `spec-layer.md`，不選是因為這條屬於暫停的規則。後續要注意這條只涵蓋授權點名的事
+  - checklist 每行寫成 `- [ ] Q1 [標題](連結)`。spec 只定了編號、標題與連結，`Q` 前綴是外觀。考慮過裸的 `1.`，不選是因為會被讀成 Markdown 的有序清單。後續 #26 各 tracker 的操作要用同一個格式
+  - spec 層的問題也在 spec issue 本文放〈待決問題〉節。spec 只寫「寫在 spec issue」，沿用 ticket 的格式讓規則只有一套。後續要注意 spec issue 本文因此也有這個凍結例外
+  - 一次一張的多 ticket session 也由同一個 session 兼任 controller 與 coordinator。spec 的角色分工只列了並行、一張 ticket 與小變更，這是補上沒寫到的情況，不改 spec 承諾的行為 (user story 38、40 本來就沒有限定情況)。考慮過暫停問人，不選是因為只是把既有規則延伸到漏掉的情況
+  - `debugging.md` 的「遮蔽後的輸出不足以診斷時，說出來並問人」不改。那是除錯對話裡的機敏資料限制，不是 ticket 的決定。後續要注意除錯如果跑在 ticket 迴圈裡，這句還是會讓 session 停下來
+  - 兩次只改一兩行措辭的修正 (Task 2 第 1 輪、最終 review 之後的 `00bde93`) 由 controller 讀 diff 確認，沒有另派 re-review。`00bde93` 也違反 SDD「最終 review 只修一次」，因為它修的措辭會讓 SDD 恢復時把 ledger 當成別份 plan 的，留到 #27 的話 #26 到 #31 都會先照錯的寫法做
+  - `Override:` 那一行只寫進 ledger，不另外寫進 plan 的 Global Constraints，因為 compaction 之後重讀的是 ledger
+- **延後的 Minor**：
+  - spec 的授權被拒時，`closing-a-plan` 會先關票，到 finishing 才暫停，跟「暫停的 ticket 保持開著」矛盾。只在拒絕授權時發生
+  - #26 完成前 `upgrade-problem-router` 補不出〈待決問題的操作〉，因為兩張在同一個 spec PR 出貨，只是過渡狀態
+  - SDD 〈Continuous execution〉其實是第四處重申四種停止情況，但它依賴已覆寫的〈Rulings, not stalls〉
+  - `pausing.md` 開頭轉述了 SDD 的四種停止情況，SDD 改寫時會漂移
+  - manual 的 closing-a-plan 頁寫「擴充」，`pausing.md` 寫「取代」
+  - manual 寫暫停時發生四件事，`pausing.md` 另外還寫一行 ledger，屬於內部記錄
