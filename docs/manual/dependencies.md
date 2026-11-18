@@ -1,6 +1,6 @@
 # 依賴圖與升級矩陣
 
-這頁記錄這個 marketplace 的 plugin 依賴哪些外部 plugin，以及依賴出新版時要回頭檢查我們的哪些 skill。安裝時怎麼帶上依賴，見各 plugin 頁的依賴一節。
+這頁記錄這個 marketplace 的 plugin 依賴哪些外部 plugin，以及依賴出新版時要回頭檢查我們的哪些 skill，也記錄不是 plugin 的選用外部工具。安裝時怎麼帶上依賴，見各 plugin 頁的依賴一節。
 
 ## 依賴圖
 
@@ -54,6 +54,14 @@
 | `superpowers:writing-plans` | [`problem-router:problem-router`](problem-router/problem-router.md#升級注意)、[`problem-router:setup-problem-router`](problem-router/setup-problem-router.md#升級注意) |
 
 <!-- END usage tables -->
+
+## 選用的外部工具
+
+外部的命令列工具不是 plugin，不能寫進 `dependencies`，每週檢查也看不到它，所以它出新版時沒人通知，要自己留意。缺了它流程照樣能走，因此和上面的依賴分開記：
+
+| 工具 | 我們用到它的 skill | 沒有它時 | 升級時看哪裡 |
+|---|---|---|---|
+| Codex CLI (`codex`) | [`problem-router:problem-router`](problem-router/problem-router.md#升級注意) | review 點只用 subagent reviewer，其他不變。沒裝或沒登入時，開工會問使用者一次要安裝、登入還是不用 | [`problem-router` 的升級注意](problem-router/problem-router.md#升級注意) |
 
 ## 依賴出新版時
 
