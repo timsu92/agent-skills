@@ -20,3 +20,12 @@
 
 - **偵測**：列出 tracker 上的所有標籤，看有沒有 `spec`、`ticket`，再看 `docs/agents/triage-labels.md` 有沒有列出它們。缺的時候，從清單裡找出用來標記 spec 或 ticket 的舊標籤，例如用 `plan` 標記 ticket
 - **改法**：照 setup Step 3 建標籤 (有意思相同的舊標籤就改名) 並改好 `triage-labels.md`。還開著的 issue 要不要補貼種類標籤，問使用者
+
+## 0.4.0：待決問題的操作
+
+每個部分各自偵測、各自修改。
+
+### `issue-tracker.md` 的〈待決問題的操作〉
+
+- **偵測**：`docs/agents/issue-tracker.md` 裡沒有標題為 `## 待決問題的操作` 的一節。已經有的就沒命中，不論是手寫的還是先前補的，也不看內容寫了什麼。`issue-tracker.md` 本身不存在時，先照 setup Step 2 讓 stock 三份補齊
+- **改法**：照 setup Step 2 補上，用 `issue-tracker.md` 第一行的 tracker 種類選 `pending-questions.md` 的那一版，附在檔案最後

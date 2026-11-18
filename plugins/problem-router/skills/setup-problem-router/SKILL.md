@@ -21,6 +21,7 @@ description: 在一個新 repo 上把 problem-router 需要的檔案、標籤與
 | `docs/agents/issue-tracker.md` | `/mattpocock-skills:setup-matt-pocock-skills` | `mattpocock-skills:to-spec`、`mattpocock-skills:to-tickets`、`mattpocock-skills:wayfinder` 不知道 issue 開在哪、怎麼開 |
 | `docs/agents/triage-labels.md` | `/mattpocock-skills:setup-matt-pocock-skills` | 標籤字串未知，貼標籤會貼錯 |
 | `docs/agents/domain.md` | `/mattpocock-skills:setup-matt-pocock-skills` | `GLOSSARY.md` 與 ADR 的位置未知 |
+| `docs/agents/issue-tracker.md` 的〈待決問題的操作〉一節 | **這支** | `problem-router:problem-router` 暫停 ticket 時不知道在這個 tracker 上怎麼開問題 comment、取連結、寫答案、打勾 |
 | `docs/agents/workflow.md` | **這支** | `problem-router:problem-router` 拿不到 repo 的事實：測試指令、長期主線、遮蔽清單、檔名慣例 |
 | `docs/agents/manual.md` | **這支**（可選） | manual 的骨架未定。沒有 manual 的 repo 標「不適用」 |
 
@@ -51,6 +52,10 @@ description: 在一個新 repo 上把 problem-router 需要的檔案、標籤與
 ## Step 2：補齊 stock 三份
 
 `docs/agents/issue-tracker.md`、`triage-labels.md`、`domain.md` 缺任何一份，請使用者跑 `/mattpocock-skills:setup-matt-pocock-skills`，等它跑完再回來。那支 skill 會問 issue tracker 在哪、標籤怎麼命名、domain 文件是單一還是多 context。
+
+stock 三份都有之後，`issue-tracker.md` 沒有〈待決問題的操作〉一節 (標題 `## 待決問題的操作`) 時，把這個 repo 的 tracker 對應的那一版從 [pending-questions.md](pending-questions.md) 原樣附在檔案最後。tracker 的種類看 `issue-tracker.md` 第一行的 `# Issue tracker: <種類>`。已經有這一節的不重寫，不論是手寫的還是先前補的，因為 `setup-matt-pocock-skills` 不是這個 plugin 的，這一節只由這支補上。
+
+**Step 2 完成的判準**：stock 三份都存在，`issue-tracker.md` 有〈待決問題的操作〉一節。
 
 ## Step 3：建標籤
 

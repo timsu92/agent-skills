@@ -1,0 +1,157 @@
+# 待決問題操作的範本
+
+`problem-router:setup-problem-router` 的 Step 2 照這份檔案，把〈待決問題的操作〉一節補進 `docs/agents/issue-tracker.md`。下面每個 `# <tracker>` 標題底下，從 `## 待決問題的操作` 到下一個 `# ` 標題之前 (或檔案結尾，程式碼區塊裡的 `#` 不算) 是要寫進去的完整一節，原樣複製，不改寫，也不把 `# <tracker>` 那一行帶進去。
+
+三種 tracker 都做同樣四件事，也就是 `pausing.md` 〈tracker 操作〉的四個抽象操作：開問題 comment 並取得連結、在 comment 後面寫答案、在本文的〈待決問題〉節加一行、把那一行打勾。格式是固定的：
+
+- 〈待決問題〉節的每一行是 `- [ ] Q<k> [<問題標題>](<comment 連結>)`，放在 `## 待決問題` 標題底下
+- 答案寫在同一則 comment 的 `---` 分隔線下面，問題本身保留
+
+選哪一版看 `issue-tracker.md` 第一行的 `# Issue tracker: <種類>`。這三種以外的 tracker，問使用者這四個操作各怎麼做，照下面同樣的結構寫成一節。
+
+# GitHub
+
+## 待決問題的操作
+
+`problem-router:problem-router` 的 `pausing.md` 把待決問題寫在 tracker 上，這一節是它在 GitHub 上的做法。「本文」是 ticket 的本文，或 spec issue 的本文，`<n>` 是問題所在的那張 issue 的編號。
+
+comment 的連結是 `https://github.com/<owner>/<repo>/issues/<n>#issuecomment-<id>`，最後的 `<id>` 就是 comment id。
+
+**開問題 comment 並取得連結**：
+
+```bash
+gh issue comment <n> --body-file question.md
+```
+
+指令會印出新 comment 的連結，就是〈待決問題〉那一行要用的連結。
+
+**在本文的〈待決問題〉節加一行**：
+
+```bash
+gh issue view <n> --json body --jq .body > body.md
+# 編輯 body.md，見下面的規則
+gh issue edit <n> --body-file body.md
+```
+
+- `<k>` 是這張 issue 的〈待決問題〉裡最大的編號加一，還沒有任何一行時是 1
+- 本文還沒有 `## 待決問題` 標題時，在本文最後加一個空行、`## 待決問題`、一個空行，再接新的一行
+- 已經有標題時，把新的一行放在那一節最後一個 checklist 行的後面，不動其他任何字
+
+**在 comment 後面寫答案**：編輯 comment 是整個 body 一起換，所以先讀回原本的問題，把答案接在後面，再整個寫回去。
+
+```bash
+id=<comment id>
+gh api repos/{owner}/{repo}/issues/comments/$id --jq .body > comment.md
+cat >> comment.md <<'EOF'
+
+---
+
+<決定與理由>
+EOF
+gh api --method PATCH repos/{owner}/{repo}/issues/comments/$id -F body=@comment.md
+```
+
+`---` 前面要留一個空行，不然上一行文字會被當成標題。寫完讀回 `.body`，確認開頭還是原本的問題。
+
+**把那一行打勾**：只換那一個 `Q<k>` 的那一行，本文其他沒打勾的行維持原樣。
+
+```bash
+gh issue view <n> --json body --jq .body > body.md
+sed 's/^- \[ \] Q<k> /- [x] Q<k> /' body.md > body.new
+gh issue edit <n> --body-file body.new
+```
+
+由新的一題接手時，同一行還要註明，把 sed 換成 `sed 's/^- \[ \] Q<k> \(.*\)$/- [x] Q<k> \1 (由 Q<m> 接手)/'`。
+
+# GitLab
+
+## 待決問題的操作
+
+`problem-router:problem-router` 的 `pausing.md` 把待決問題寫在 tracker 上，這一節是它在 GitLab 上的做法。「本文」是 ticket 的描述 (description)，或 spec issue 的描述，`<n>` 是問題所在的那張 issue 的編號。GitLab 把 comment 叫 note。
+
+`glab issue note` 的說明沒有寫它會印出新 note 的連結，所以連結不靠指令的輸出，而是每次讀回 note id 自己組。連結是 `<issue 網址>#note_<id>`，issue 網址由 `glab issue view <n> -F json | jq -r .web_url` 取得。
+
+**開問題 comment 並取得連結**：
+
+```bash
+glab issue note <n> < question.md
+glab api "projects/:id/issues/<n>/notes?sort=desc&order_by=created_at&activity_filter=only_comments&per_page=1" | jq '.[0] | {id, body}'
+```
+
+第二行取回最新的一則 note，確認 `body` 是剛寫的問題，`id` 就是 note id。問題文字裡以 `/` 開頭的行會被 GitLab 當成 quick action 執行並從 note 拿掉，所以問題不要這樣開頭。
+
+**在本文的〈待決問題〉節加一行**：
+
+```bash
+glab issue view <n> -F json | jq -r .description > body.md
+# 編輯 body.md，見下面的規則
+glab issue update <n> --description-file body.md
+```
+
+- `<k>` 是這張 issue 的〈待決問題〉裡最大的編號加一，還沒有任何一行時是 1
+- 本文還沒有 `## 待決問題` 標題時，在本文最後加一個空行、`## 待決問題`、一個空行，再接新的一行
+- 已經有標題時，把新的一行放在那一節最後一個 checklist 行的後面，不動其他任何字
+
+**在 comment 後面寫答案**：修改 note 是整個 body 一起換，所以先讀回原本的問題，把答案接在後面，再整個寫回去。
+
+```bash
+id=<note id>
+glab api projects/:id/issues/<n>/notes/$id | jq -r .body > comment.md
+cat >> comment.md <<'EOF'
+
+---
+
+<決定與理由>
+EOF
+glab api -X PUT projects/:id/issues/<n>/notes/$id -F body=@comment.md
+```
+
+`---` 前面要留一個空行，不然上一行文字會被當成標題。寫完讀回 `.body`，確認開頭還是原本的問題。
+
+**把那一行打勾**：只換那一個 `Q<k>` 的那一行，本文其他沒打勾的行維持原樣。
+
+```bash
+glab issue view <n> -F json | jq -r .description > body.md
+sed 's/^- \[ \] Q<k> /- [x] Q<k> /' body.md > body.new
+glab issue update <n> --description-file body.new
+```
+
+由新的一題接手時，同一行還要註明，把 sed 換成 `sed 's/^- \[ \] Q<k> \(.*\)$/- [x] Q<k> \1 (由 Q<m> 接手)/'`。
+
+# 本地 markdown
+
+## 待決問題的操作
+
+`problem-router:problem-router` 的 `pausing.md` 把待決問題寫在 tracker 上，這一節是它在本地 markdown 上的做法。「本文」是 issue 檔案 (`.scratch/<feature-slug>/issues/<NN>-<slug>.md`) 在 `## Comments` 之前的部分，spec issue 的本文則是 `.scratch/<feature-slug>/spec.md` 在 `## Comments` 之前的部分。問題與答案都寫在同一個檔案裡，所以連結是這個檔案內的錨點。
+
+每個問題在檔案最後的 `## Comments` 底下各佔一個小節：
+
+```markdown
+<a id="q<k>"></a>
+### Q<k> <問題標題>
+
+<問題內容>
+```
+
+錨點用 `<a id="q<k>"></a>` 明寫，不從標題推算，因為標題有中文或標點時，各種 markdown 預覽產生的錨點不一樣。這一行要緊貼在 `### Q<k>` 標題的上方。
+
+**開問題 comment 並取得連結**：檔案還沒有 `## Comments` 時，在最後加上這個標題。接著在它底下的最後面，照上面的樣子寫下新的小節。連結是 `#q<k>`，不需要再取得別的東西。
+
+**在本文的〈待決問題〉節加一行**：這一行是 `- [ ] Q<k> [<問題標題>](#q<k>)`。
+
+- `<k>` 是這個檔案的〈待決問題〉裡最大的編號加一，還沒有任何一行時是 1
+- 檔案還沒有 `## 待決問題` 標題時，在 `## Comments` 的前面 (沒有 `## Comments` 就在檔案最後) 加一個空行、`## 待決問題`、一個空行，再接新的一行
+- 已經有標題時，把新的一行放在那一節最後一個 checklist 行的後面，不動其他任何字
+
+**在 comment 後面寫答案**：在那一題 `### Q<k>` 小節的最後 (下一個 `###` 標題之前，或檔案結尾) 接上，不動問題本身：
+
+```markdown
+
+---
+
+<決定與理由>
+```
+
+`---` 前面要留一個空行，不然上一行文字會被當成標題。
+
+**把那一行打勾**：只把那一個 `Q<k>` 的 `- [ ]` 改成 `- [x]`，其他沒打勾的行維持原樣。由新的一題接手時，同一行最後加上 ` (由 Q<m> 接手)`。
