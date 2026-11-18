@@ -7,6 +7,8 @@ Records every call's argv as one JSON line in $FAKE_CODEX_LOG. Answers:
                             $FAKE_CODEX_NO_OUTPUT is set), print
                             $FAKE_CODEX_STDOUT / $FAKE_CODEX_STDERR, exit
                             $FAKE_CODEX_REVIEW_EXIT (default 0)
+When $FAKE_CODEX_STREAMS is set, also appends a line "<command> stdin_null=<bool>
+stdout_null=<bool>" saying whether fds 0 and 1 are /dev/null.
 """
 import json
 import os
@@ -15,6 +17,12 @@ import sys
 argv = sys.argv[1:]
 with open(os.environ["FAKE_CODEX_LOG"], "a") as log:
     log.write(json.dumps(argv) + "\n")
+
+if "FAKE_CODEX_STREAMS" in os.environ:
+    null = os.stat(os.devnull)
+    with open(os.environ["FAKE_CODEX_STREAMS"], "a") as streams:
+        streams.write("%s stdin_null=%s stdout_null=%s\n" % (
+            " ".join(argv[:2]), os.path.samestat(os.fstat(0), null), os.path.samestat(os.fstat(1), null)))
 
 if argv[:2] == ["login", "status"]:
     code = int(os.environ.get("FAKE_CODEX_LOGIN_EXIT", "0"))

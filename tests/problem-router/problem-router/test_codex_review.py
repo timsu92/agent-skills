@@ -93,6 +93,21 @@ class CheckTests(CliCase):
         self.assertStatus(result, "ok")
         self.assertEqual(result.calls, [["login", "status"]])
 
+    def test_login_status_that_cannot_run_is_not_installed_rather_than_not_logged_in(self):
+        for code in ("126", "127"):  # the shell's "not executable" and "not found", from a broken shim
+            with self.subTest(code):
+                result = self.run_cli("check", env={"FAKE_CODEX_LOGIN_EXIT": code})
+                self.assertEqual(result.out, "unavailable not-installed\n")
+
+    def test_a_codex_the_system_cannot_execute_is_not_installed(self):
+        broken = Path(self.tmp.name) / "broken"
+        broken.mkdir()
+        (broken / "codex").write_text("#!/nonexistent/interpreter\n")
+        (broken / "codex").chmod(0o755)
+        result = self.run_cli("check", env={"PATH": str(broken)})
+        self.assertEqual(result.out, "unavailable not-installed\n")
+        self.assertStatus(result, "unavailable not-installed")
+
     def test_inside_codex_is_skipped_and_never_calls_codex(self):
         for variable in ("CODEX_THREAD_ID", "CODEX_SESSION_ID"):
             with self.subTest(variable):
@@ -215,6 +230,14 @@ class ReviewStatusTests(ReviewCase):
         self.assertEqual(lines[:1], ["skipped error"])
         self.assertIn("network error", "\n".join(lines))
 
+    def test_codex_never_waits_on_stdin_and_its_stdout_is_not_collected(self):
+        streams = Path(self.tmp.name) / "streams.txt"
+        self.run_cli(*BASE_REVIEW, env={"FAKE_CODEX_STREAMS": str(streams),
+                                        "FAKE_CODEX_REVIEW_TEXT": "the review"})
+        self.assertEqual(streams.read_text().splitlines(), [
+            "login status stdin_null=True stdout_null=False",
+            "exec review stdin_null=True stdout_null=True"])
+
     def test_the_review_leaves_no_output_file_behind(self):
         result = self.run_cli(*BASE_REVIEW, env={"FAKE_CODEX_REVIEW_TEXT": "x"})
         call = self.review_call(result)
@@ -224,6 +247,17 @@ class ReviewStatusTests(ReviewCase):
         for argv in (["review", "--spec", SPEC],
                      ["review", "--base", "main"],
                      ["review", "--base", "main", "--commit", "abc123", "--spec", SPEC]):
+            with self.subTest(argv):
+                result = self.run_cli(*argv)
+                self.assertEqual(result.code, 2)
+                self.assertEqual(result.calls, [])
+
+
+    def test_an_empty_argument_is_a_usage_error(self):
+        for argv in (["review", "--base", "", "--spec", SPEC],
+                     ["review", "--commit", "", "--spec", SPEC],
+                     ["review", "--base", "main", "--spec", ""],
+                     ["review", "--base", "main", "--spec", SPEC, "--plan", ""]):
             with self.subTest(argv):
                 result = self.run_cli(*argv)
                 self.assertEqual(result.code, 2)
@@ -265,6 +299,14 @@ class ReviewArgumentTests(ReviewCase):
         text = self.instructions(self.run_cli(
             *BASE_REVIEW, "--plan", PLANS[0], "--plan", PLANS[1]))
         for path in [SPEC] + PLANS:
+            self.assertIn(path, text)
+
+    def test_every_spec_a_plan_names_reaches_codex(self):
+        # A plan's **Spec:** line often has several anchors.
+        specs = ["docs/specs/23-x.md#codex-wrapper", "docs/specs/23-x.md#testing-decisions"]
+        text = self.instructions(self.run_cli(
+            "review", "--base", "main", "--spec", specs[0], "--spec", specs[1]))
+        for path in specs:
             self.assertIn(path, text)
 
     def test_instructions_carry_the_paths_and_not_the_spec_text(self):

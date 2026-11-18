@@ -2,7 +2,7 @@
 """Asks Codex (OpenAI's CLI) for a second review, for problem-router's controller.
 
     codex-review.py check
-    codex-review.py review (--base REF | --commit SHA) --spec PATH[#ANCHOR] [--plan PATH]...
+    codex-review.py review (--base REF | --commit SHA) --spec PATH[#ANCHOR]... [--plan PATH]...
 
 Both print the status on the first line, and `review` then prints Codex's text
 as it came. The exit code is 0 for every status, so the controller reads the
@@ -22,6 +22,7 @@ import tempfile
 from pathlib import Path
 
 INSIDE_CODEX_VARIABLES = ("CODEX_THREAD_ID", "CODEX_SESSION_ID")
+SHELL_CANNOT_RUN = (126, 127)  # exit codes for "found but not executable" and "not found"
 CONTAINER_MARKERS = ("/.dockerenv", "/run/.containerenv")
 # The fields every reviewer reports are written once, in findings.md beside this script.
 FINDINGS = Path(__file__).resolve().with_name("findings.md")
@@ -39,11 +40,13 @@ def detect(env):
     if codex is None:
         return "unavailable not-installed"
     try:
-        logged_in = subprocess.run([codex, "login", "status"], env=dict(env),
-                                   capture_output=True).returncode == 0
+        code = subprocess.run([codex, "login", "status"], env=dict(env), stdin=subprocess.DEVNULL,
+                              capture_output=True).returncode
     except OSError:
         return "unavailable not-installed"
-    return None if logged_in else "unavailable not-logged-in"
+    if code in SHELL_CANNOT_RUN:  # a broken shim, which is no answer about the login
+        return "unavailable not-installed"
+    return None if code == 0 else "unavailable not-logged-in"
 
 
 def in_container():
@@ -87,11 +90,12 @@ def reviewer_fields():
     return "\n".join(block)
 
 
-def developer_instructions(spec, plans):
+def developer_instructions(specs, plans):
     """What Codex gets besides the diff: where the spec and plans are (paths only, it
     reads them itself), how its priorities map, and the fields to report."""
-    lines = ["這次 review 的背景文件，請自己讀，不要把內容當成已知：", "- spec：" + spec]
-    lines += ["- plan：" + plan for plan in plans]
+    lines = ["這次 review 的背景文件，請自己讀，不要把內容當成已知："]
+    lines += ["- **spec**：" + spec for spec in specs]
+    lines += ["- **plan**：" + plan for plan in plans]
     lines += ["",
               "你的 P0、P1 就是下面說的 Critical，P2 是 Important，P3 是 Minor，"
               "所以下面「每條 Critical 與 Important」指你回報的 P0 到 P2。",
@@ -100,13 +104,13 @@ def developer_instructions(spec, plans):
     return "\n".join(lines)
 
 
-def build_review_args(scope, spec, plans, container):
+def build_review_args(scope, specs, plans, container):
     """The `codex` command line for a review, without the output file. `scope` is
     ["--base", REF] or ["--commit", SHA]. --base can't take a prompt, so the paths and
     the fields go in developer_instructions, quoted as the TOML string Codex parses."""
     argv = ["codex", "exec", "review", *scope,
             "-c", FALLBACK_FILENAMES,
-            "-c", "developer_instructions=" + json.dumps(developer_instructions(spec, plans), ensure_ascii=False)]
+            "-c", "developer_instructions=" + json.dumps(developer_instructions(specs, plans), ensure_ascii=False)]
     # Codex's sandbox can't start inside a container (seccomp), where the container is the
     # isolation instead. Anywhere else the review stays read-only, never unsandboxed.
     return argv + ([BYPASS_SANDBOX] if container else ["-c", READ_ONLY])
@@ -129,7 +133,10 @@ def run_review(argv):
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "last-message.txt"
         try:
-            done = subprocess.run([*argv, "-o", str(out)], capture_output=True, text=True,
+            # Stdout is Codex's progress and is never used, and a background Codex must not
+            # wait on an open stdin. Only stderr's tail and the -o file matter.
+            done = subprocess.run([*argv, "-o", str(out)], stdin=subprocess.DEVNULL,
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
                                   errors="replace")
         except OSError as error:
             return "skipped error", "", "codex-review.py: could not run %s: %s" % (argv[0], error)
@@ -146,7 +153,7 @@ def review(args):
     if status:
         print(status)
         return
-    scope = ["--base", args.base] if args.base else ["--commit", args.commit]
+    scope = ["--base", args.base] if args.base is not None else ["--commit", args.commit]
     argv = build_review_args(scope, args.spec, args.plan, in_container())
     status, text, diagnostic = run_review(argv)
     # Flushed first: stdout to a pipe or file is block-buffered, stderr is not, and the
@@ -157,16 +164,24 @@ def review(args):
         print(diagnostic, file=sys.stderr)
 
 
+def non_empty(value):
+    if not value.strip():
+        raise argparse.ArgumentTypeError("must not be empty")
+    return value
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("check", help="is Codex installed, logged in, and not the host process")
     reviewing = commands.add_parser("review", help="run `codex exec review` over a diff")
     scope = reviewing.add_mutually_exclusive_group(required=True)
-    scope.add_argument("--base", help="review the changes since this ref")
-    scope.add_argument("--commit", help="review this one commit")
-    reviewing.add_argument("--spec", required=True, help="the spec's path, with #anchor if it has one")
-    reviewing.add_argument("--plan", action="append", default=[], help="a plan's path, repeatable")
+    scope.add_argument("--base", type=non_empty, help="review the changes since this ref")
+    scope.add_argument("--commit", type=non_empty, help="review this one commit")
+    reviewing.add_argument("--spec", action="append", required=True, type=non_empty,
+                           help="a spec's path, with #anchor if it has one, repeatable")
+    reviewing.add_argument("--plan", action="append", default=[], type=non_empty,
+                           help="a plan's path, repeatable")
     args = parser.parse_args(argv)
 
     if args.command == "check":
