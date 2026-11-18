@@ -149,3 +149,32 @@ Expected: OK, OK, no findings
 git add docs/manual
 git commit -m "docs(problem-router): describe comparing approaches in the manual"
 ```
+
+## 執行紀錄
+
+- **實測**：Task 1 Step 1 在 Docker 跑了一次 `codex exec` 加 `--output-schema`，schema 原樣被接受，`-o` 檔案就是那個 JSON 物件。那次在 container 裡用 read-only，sandbox 起不來，所以答案是空的 `undecided`。controller 另外跑了一次 spike，確認兩件事。第一，`codex exec` 在 sandbox 起不來時 stderr 也有 `bwrap:` 開頭的行，所以 `sandbox_failed` 也擋得住 `compare` 的空答案。第二，腳本的 `compare` 在 container 裡 (關掉 sandbox) 回 `ok`，給出讀過說明檔的完整比較。兩次實測寫成 `docs/spikes/2026-11-18-codex-compare-cli.md` (`8632718`)
+- **Task 1**：`9d726d6`，`compare` 子命令、`compare-schema.json` 與 30 支測試。task review (opus) 沒有 Critical 或 Important
+- **Task 2**：`a999295`，`codex-review.md`〈比較做法〉與 `findings.md` 的指標。task review (opus) 抓到一個 Important，第 1 輪在 `8d47164` 修掉：比較還在跑時壓縮，controller 看不出比較還沒做完，現在沒有對應 ledger 行的說明檔就代表還沒做完，`Override:` 也寫明 fix round 1 要等比較
+- **Task 3**：`75117e6`，manual 與 `dependencies.md`。task review 抓到一個 Important，第 1 輪在 `8632718` 修掉：manual 寫了測過的 Codex 版本與實測結果，唯一的紀錄卻在不進版控的報告裡，現在證據寫成 spike，manual 只指過去
+- **最終 review** (opus)：2 個 Important，在 `1c60432` 修掉。第一個是比較之後不採用的替代做法不屬於九類的任何一類，也沒有 `Ruling:` 行，所以 SDD 的完成條件放不過它，`problem-router:closing-a-plan` 也收不到這個決定。第二個是 Minor 等級的替代做法也會觸發比較並擋住 fix round，而 Minor 在那一輪本來就不修。同一次 (`1c60432`、`e5ed577`) 也修了挑出的 Minor 與所有外觀 Minor，scoped re-review 沒有新的問題
+- **裁決**：
+  - 說明檔的三個標題有缺或空的時候以結束碼 2 拒收，因為 Codex 比較半個問題會給出有把握卻錯的答案
+  - `ok` 的答案不是含四個鍵的 JSON 物件時算 `skipped error`，然後改派 subagent
+  - `recommendation` 多一個 `undecided`，兩邊相當時不硬選一邊
+  - Task 1 Step 1 只跑一次 read-only，沒有再跑，因為要驗證的是 schema 與 `-o` 的形狀。真正的比較品質由 controller 的 spike 補上
+  - 只比較這一輪會修的 finding (Critical、Important，或最終 reviewer 挑進 fix wave 的 Minor)。spec 的觸發條件沒有寫等級，照字面每條都比的話，Minor 會讓 fix round 等最久約 115 分鐘卻改不了任何事
+  - 不採用的替代做法算處理過，另外寫一行三段的 `Ruling:`。記成誤報會扭曲「哪個 reviewer 常誤報」，而 `Ruling:` 行讓 SDD 的〈Rulings I made〉與 `problem-router:closing-a-plan` 不用改就收得到
+  - 比較用的 subagent 一律用最強的模型，因為它判斷的是設計
+- **誤報**：Task 3 re-review 說 spike 寫的「stderr 是空的」、理由內容與完整的 `bwrap:` 句沒有紀錄，但這些 controller 在那次的完整輸出裡都看到了
+- **留著的 Minor**：
+  - 說明檔裡 code fence 的處理沒有測試，fence 沒關好時後面的標題會被藏起來 (以結束碼 2 拒收，方向是安全的)
+  - `compare()` 與 `review()` 的派送與輸出各寫了一份，約 8 行，狀態先印的約定兩邊都有測試釘住
+  - 結果檢查不看 `recommendation` 的值與型別，Codex 照 schema 輸出，manual 也寫明了
+  - 大約 3 支測試重複 #29 的情況或只測 fixture
+  - subagent 的答案不是單純的 JSON 時沒有規則，controller 自己改寫答案檔
+  - Codex off 時不經過腳本，說明檔的形狀檢查不會跑
+  - 〈比較做法〉沒有像〈task review〉那樣寫 harness 會通知結束，結束碼 2 留下的空答案檔看起來像還在跑
+  - manual 的重測那條不再列出要檢查什麼，spike 的第一個指令把 prompt 省略成 `...`
+  - manual 完成條件的摘要沒列不採用的替代做法
+  - 步驟 6 先寫 Ruling 再寫 compare 行，兩次寫入之間壓縮會讓 Ruling 寫兩次
+  - spec 層沒有 fix dispatch 時，壓縮之後已完成的比較會被當成還沒做完而重讀一次答案
