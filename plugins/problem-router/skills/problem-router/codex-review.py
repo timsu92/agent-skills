@@ -13,13 +13,15 @@ first line:
     skipped inside-codex | error                 carry on without Codex
     skipped rate-limited | timeout               carry on without Codex
 
-`review` can take a long time, because it runs in the background and is waited on: up to
-30 minutes for the first run, then when Codex hit its usage limit and the limit resets
+`review` can take a long time, so the controller runs it in the background and waits for it:
+up to 30 minutes for the first run, then when Codex hit its usage limit and the limit resets
 within 50 minutes, a wait until then (plus 30 seconds) and a second run of up to 30 minutes.
-That is about 110 minutes at most, and a review that hit a limit resetting later than that is
-skipped at once.
+With the 60 second login check and the 60 second limits query that is under 115 minutes
+(60 s + 30 min + 60 s + 50 min 30 s + 30 min = 112.5 min), and a review that hit a limit
+resetting later than 50 minutes is skipped at once.
 """
 import argparse
+import contextlib
 import json
 import math
 import os
@@ -47,6 +49,24 @@ APP_SERVER_TIMEOUT = 60  # seconds the whole limits query may take
 MAX_WAIT = 50 * 60  # the longest wait for a usage limit's reset that is worth it
 RETRY_MARGIN = 30  # seconds past the reset before the retry
 RATE_LIMITED = "skipped rate-limited"
+
+
+def exit_on_signal(signum, frame):
+    """Turn a SIGTERM or SIGHUP into SystemExit, so the cleanup in run_bounded, read_reset_time
+    and run_review runs. Codex has a session of its own and would otherwise outlive the wrapper."""
+    raise SystemExit(128 + signum)
+
+
+@contextlib.contextmanager
+def stopping_codex_on_termination():
+    """While active, SIGTERM and SIGHUP end the wrapper through its cleanup (see exit_on_signal),
+    and the previous handlers are put back after."""
+    previous = {signum: signal.signal(signum, exit_on_signal) for signum in (signal.SIGTERM, signal.SIGHUP)}
+    try:
+        yield
+    finally:
+        for signum, handler in previous.items():
+            signal.signal(signum, handler)
 
 
 def kill_group(process):
@@ -168,7 +188,7 @@ def hit_usage_limit(exit_code, stderr, text):
     """A failed run whose stderr or -o text says `usage limit`, in any case. The match is
     loose on purpose, because the exit code and the exact words of a real limit were never
     seen. A review of code that handles usage limits can match too, and then the worst case is
-    one limits query and a skip, never a wrong `ok`."""
+    one limits query, then at most a wait under 50 minutes and one retry, never a wrong `ok`."""
     return exit_code != 0 and "usage limit" in (stderr + "\n" + text).lower()
 
 
@@ -210,16 +230,20 @@ def choose_reset_time(result):
     """`resetsAt` out of an `account/rateLimits/read` result, or None. The windows are
     rateLimits.primary and rateLimits.secondary, when present. Those used up (usedPercent 100
     or more) are what blocks Codex, and all of them must reset, so the latest of them is
-    chosen. When none is used up, the earliest resetsAt is."""
+    chosen, and None when one of them has no readable resetsAt. When none is used up, the
+    earliest resetsAt is."""
     limits = result.get("rateLimits") if isinstance(result, dict) else None
     if not isinstance(limits, dict):
         return None
-    windows = [w for w in (limits.get("primary"), limits.get("secondary"))
-               if isinstance(w, dict) and number(w.get("resetsAt"))]
+    windows = [w for w in (limits.get("primary"), limits.get("secondary")) if isinstance(w, dict)]
     used_up = [w for w in windows if number(w.get("usedPercent")) and w["usedPercent"] >= 100]
     if used_up:
+        # A used-up window with no readable reset can't be waited for, whatever the others say.
+        if not all(number(w.get("resetsAt")) for w in used_up):
+            return None
         return float(max(w["resetsAt"] for w in used_up))
-    return float(min(w["resetsAt"] for w in windows)) if windows else None
+    readable = [w for w in windows if number(w.get("resetsAt"))]
+    return float(min(w["resetsAt"] for w in readable)) if readable else None
 
 
 def ask_limits(process):
@@ -283,12 +307,13 @@ def wait_for_reset(argv, env):
         return RATE_LIMITED, "", "codex-review.py: codex hit its usage limit and when it resets is unknown"
     wait = reset - time.time()
     if wait > MAX_WAIT:
-        return RATE_LIMITED, "", "codex-review.py: codex hit its usage limit, which resets in %d s, over the %d s waited" % (
+        return RATE_LIMITED, "", "codex-review.py: codex hit its usage limit, which resets in %d s, over the %d s it would wait for" % (
             wait, MAX_WAIT)
-    if wait > 0:
-        time.sleep(wait + RETRY_MARGIN)
+    slept = wait + RETRY_MARGIN if wait > 0 else 0
+    if slept:
+        time.sleep(slept)
     status, text, diagnostic = run_review(argv)
-    note = "codex-review.py: codex hit its usage limit, waited %d s and ran the review again" % max(wait, 0)
+    note = "codex-review.py: codex hit its usage limit, waited %d s and ran the review again" % slept
     return status, text, note + ("\n" + diagnostic if diagnostic else "")
 
 
@@ -330,10 +355,11 @@ def main(argv=None):
                            help="a plan's path, repeatable")
     args = parser.parse_args(argv)
 
-    if args.command == "check":
-        print(detect(os.environ) or "ok")
-    else:
-        review(args)
+    with stopping_codex_on_termination():
+        if args.command == "check":
+            print(detect(os.environ) or "ok")
+        else:
+            review(args)
     return 0
 
 

@@ -2,8 +2,9 @@
 """A stand-in for the `codex` CLI, driven by environment variables.
 
 Records every call's argv as one JSON line in $FAKE_CODEX_LOG. Answers:
-  codex login status        exit $FAKE_CODEX_LOGIN_EXIT (default 0) after $FAKE_CODEX_LOGIN_SLEEP seconds
-  codex exec review ... -o F  write $FAKE_CODEX_REVIEW_TEXT to F (unless
+  codex login status        exit $FAKE_CODEX_LOGIN_EXIT (default 0) after $FAKE_CODEX_LOGIN_SLEEP seconds.
+                            Its pid goes to $FAKE_CODEX_PIDFILE when that is set.
+  codex exec review ... -o F  (pid to $FAKE_CODEX_PIDFILE when set) write $FAKE_CODEX_REVIEW_TEXT to F (unless
                             $FAKE_CODEX_NO_OUTPUT is set), print
                             $FAKE_CODEX_STDOUT / $FAKE_CODEX_STDERR, exit
                             $FAKE_CODEX_REVIEW_EXIT (default 0)
@@ -37,6 +38,9 @@ if "FAKE_CODEX_STREAMS" in os.environ:
             " ".join(argv[:2]), os.path.samestat(os.fstat(0), null), os.path.samestat(os.fstat(1), null)))
 
 if argv[:2] == ["login", "status"]:
+    if "FAKE_CODEX_PIDFILE" in os.environ:
+        with open(os.environ["FAKE_CODEX_PIDFILE"], "a") as pids:
+            pids.write("%d\n" % os.getpid())
     time.sleep(float(os.environ.get("FAKE_CODEX_LOGIN_SLEEP", "0")))
     code = int(os.environ.get("FAKE_CODEX_LOGIN_EXIT", "0"))
     print("Logged in using ChatGPT" if code == 0 else "Not logged in")

@@ -5,6 +5,7 @@ import io
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -505,6 +506,7 @@ class UsageLimitTests(LimitCase):
                 result = self.run_limited(rate_limits=limits(window(reset_in)))
                 self.assertEqual(result.out, "ok\nthe review")
                 self.assertEqual([seconds for seconds in self.sleeps if seconds > 0], [])
+                self.assertIn("waited 0 s", result.err)
                 self.assertEqual(len(self.reviews(result)), 2)
 
     def test_the_full_window_is_the_one_waited_for_else_the_earliest(self):
@@ -523,6 +525,38 @@ class UsageLimitTests(LimitCase):
                 self.assertEqual(self.sleeps, [] if wait is None else [wait + 30])
                 self.assertStatus(result, "skipped rate-limited" if wait is None else "ok")
 
+    def test_a_full_window_without_a_reset_time_is_skipped_even_when_another_window_resets_soon(self):
+        full_but_unreadable = {"usedPercent": 100, "windowDurationMins": 300}
+        result = self.run_limited(rate_limits=limits(full_but_unreadable, window(5 * MINUTE, used=10)))
+        self.assertEqual(result.out, "skipped rate-limited\n")
+        self.assertStatus(result, "skipped rate-limited")
+        self.assertEqual(self.sleeps, [])
+        self.assertEqual(len(self.reviews(result)), 1)
+
+    def test_the_limits_query_is_initialize_then_initialized_then_the_limits_request(self):
+        self.run_limited()
+        messages = [json.loads(line) for line in self.server_log.read_text().splitlines()]
+        self.assertEqual([message.get("method") for message in messages],
+                         ["initialize", "initialized", "account/rateLimits/read"])
+        self.assertEqual([message.get("id") for message in messages], [1, None, 2])
+        client = messages[0]["params"]["clientInfo"]
+        self.assertTrue(client["name"])
+        self.assertIn("version", client)
+
+    def test_an_app_server_that_cannot_be_started_is_skipped_without_waiting(self):
+        # The review runs once, then codex is gone, as a codex uninstalled meanwhile would be.
+        shim_dir = Path(self.tmp.name) / "shim"
+        shim_dir.mkdir()
+        shim = shim_dir / "codex"
+        shim.write_text('#!/bin/sh\ncase "$1" in\n  login) exit 0 ;;\n'
+                        '  exec) /bin/rm -- "$0"; echo "usage limit" >&2; exit 1 ;;\nesac\nexit 64\n')
+        shim.chmod(0o755)
+        result = self.run_limited(env={"PATH": str(shim_dir)})
+        self.assertEqual(result.out, "skipped rate-limited\n")
+        self.assertStatus(result, "skipped rate-limited")
+        self.assertEqual(self.sleeps, [])
+        self.assertFalse(shim.exists(), "the review never ran")
+
     def test_the_account_id_and_the_rest_of_the_response_never_reach_the_output(self):
         cases = (("waited", limits(window(5 * MINUTE)), OK_AFTER_LIMIT),
                  ("too far", limits(window(80 * MINUTE)), OK_AFTER_LIMIT),
@@ -537,7 +571,7 @@ class UsageLimitTests(LimitCase):
 
     def test_the_diagnostic_names_the_wait(self):
         waited = self.run_limited(rate_limits=limits(window(5 * MINUTE)))
-        self.assertIn("waited 300 s", waited.err)
+        self.assertIn("waited 330 s", waited.err)  # 300 s to the reset and the 30 s margin
         skipped = self.run_limited(rate_limits=limits(window(80 * MINUTE)))
         self.assertIn("4800 s", skipped.err)
 
@@ -551,35 +585,6 @@ class UsageLimitTests(LimitCase):
         with open(merged, "w") as sink:
             subprocess.run([str(SCRIPT), *BASE_REVIEW], env=env, stdout=sink, stderr=subprocess.STDOUT)
         self.assertEqual(merged.read_text().splitlines()[:1], ["ok"])
-
-
-class AppServerQueryTests(LimitCase):
-    def query(self, rate_limits, env=None):
-        environ = {"PATH": self.path_with_fake, "FAKE_CODEX_LOG": str(self.log),
-                   "FAKE_CODEX_RATE_LIMITS": rate_limits, "FAKE_CODEX_APP_SERVER_LOG": str(self.server_log),
-                   "FAKE_CODEX_PIDFILE": str(self.pidfile)}
-        environ.update(env or {})
-        return codex_review.read_reset_time(str(FAKES / "codex"), environ)
-
-    def test_it_sends_initialize_then_initialized_then_the_limits_request(self):
-        self.query(limits(window(60)))
-        messages = [json.loads(line) for line in self.server_log.read_text().splitlines()]
-        self.assertEqual([message.get("method") for message in messages],
-                         ["initialize", "initialized", "account/rateLimits/read"])
-        self.assertEqual([message.get("id") for message in messages], [1, None, 2])
-        self.assertIn("clientInfo", messages[0]["params"])
-
-    def test_it_returns_the_chosen_resets_at_as_it_is_even_when_past(self):
-        self.assertEqual(self.query(limits(window(120))), NOW + 120)
-        self.assertEqual(self.query(limits(window(-120))), NOW - 120)
-
-    def test_it_returns_none_when_there_is_nothing_to_wait_for(self):
-        self.assertIsNone(self.query(limits()))
-        self.assertIsNone(self.query("error"))
-        self.assertIsNone(self.query(limits(window(60)), env={"FAKE_CODEX_APP_SERVER_EXIT": "1"}))
-
-    def test_a_program_that_cannot_run_gives_none(self):
-        self.assertIsNone(codex_review.read_reset_time("/nonexistent/codex", {}))
 
 
 class TimeoutTests(LimitCase):
@@ -619,6 +624,65 @@ class TimeoutTests(LimitCase):
         self.assertEqual(codex_review.LOGIN_TIMEOUT, 60)
         self.assertEqual(codex_review.APP_SERVER_TIMEOUT, 60)
         self.assertEqual(codex_review.MAX_WAIT, 50 * 60)
+
+
+class TerminationTests(LimitCase):
+    """The wrapper is stopped from outside while Codex runs. Codex lives in a session of its
+    own, so nothing but the wrapper's own cleanup can stop it."""
+
+    def pids(self):
+        return [int(pid) for pid in self.pidfile.read_text().split()] if self.pidfile.exists() else []
+
+    def wait_until(self, condition, seconds=30):
+        deadline = time.monotonic() + seconds
+        while time.monotonic() < deadline:
+            if condition():
+                return True
+            time.sleep(0.05)
+        return condition()
+
+    def alive(self, pid):
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return False
+        return True
+
+    def stop_leftovers(self, wrapper):
+        if wrapper.poll() is None:
+            wrapper.kill()
+            wrapper.wait()
+        for pid in self.pids():
+            with contextlib.suppress(ProcessLookupError):
+                os.kill(pid, signal.SIGKILL)
+
+    def test_stopping_the_wrapper_stops_codex(self):
+        # Each stage is one fake codex process the wrapper is waiting for, and how many pids
+        # have been recorded by the time it is the one running.
+        stages = (("login status", {"FAKE_CODEX_LOGIN_SLEEP": "60"}, 1),
+                  ("review", {"FAKE_CODEX_REVIEW_SLEEP": "60"}, 2),
+                  ("limits query", {"FAKE_CODEX_REVIEW_SEQUENCE": json.dumps(OK_AFTER_LIMIT),
+                                    "FAKE_CODEX_APP_SERVER_HANG": "1"}, 3))
+        for stage, stage_env, recorded in stages:
+            for signum in (signal.SIGTERM, signal.SIGHUP):
+                with self.subTest(stage=stage, signal=signum.name):
+                    self.log.unlink(missing_ok=True)
+                    self.pidfile.unlink(missing_ok=True)
+                    env = {"PATH": self.path_with_fake, "FAKE_CODEX_LOG": str(self.log),
+                           "FAKE_CODEX_APP_SERVER_LOG": str(self.server_log),
+                           "FAKE_CODEX_PIDFILE": str(self.pidfile), **stage_env}
+                    if stage != "login status":
+                        env["FAKE_CODEX_LOGIN_SLEEP"] = "0"
+                    wrapper = subprocess.Popen([str(SCRIPT), *BASE_REVIEW], env=env,
+                                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    self.addCleanup(self.stop_leftovers, wrapper)
+                    self.assertTrue(self.wait_until(lambda: len(self.pids()) >= recorded),
+                                    "codex never reached " + stage)
+                    wrapper.send_signal(signum)
+                    code = wrapper.wait(timeout=30)
+                    self.assertTrue(self.wait_until(lambda: not any(map(self.alive, self.pids()))),
+                                    "codex is still running after the wrapper exited")
+                    self.assertEqual(code, 128 + signum)
 
 
 class InContainerTests(unittest.TestCase):
