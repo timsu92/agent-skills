@@ -89,7 +89,7 @@ spec 層 ── 一份 spec 一條 integration branch，多份 spec 可同時進
 
 **spec 層與 ticket 層遇到要人決定的事**：讀 [pausing.md](pausing.md)。
 
-**一張 ticket 時兩層疊成一層。** 不開 integration branch，ticket 分支直接從長期主線分出來。兩個檔案的步驟都照做，順序是 SDD、`mattpocock-skills:code-review`、`problem-router:closing-a-plan`、spec 層的測試、`superpowers:finishing-a-development-branch` 開 PR。`problem-router:closing-a-plan` 排在 code-review 之後，它看到的才是修完的程式碼，而 ticket 層與 spec 層的兩次 finishing 合成這一次。
+**一張 ticket 時兩層疊成一層。** 不開 integration branch，ticket 分支直接從長期主線分出來。兩個檔案的步驟都照做，順序是 SDD 的 task 迴圈、合成的 review、`problem-router:closing-a-plan`、spec 層的測試、`superpowers:finishing-a-development-branch` 開 PR。合成的 review 把 SDD 的最終 review 與 `mattpocock-skills:code-review` 併成一次，SDD 的最終 reviewer、Standards、Spec 與 Codex 四路平行，一次 fix dispatch、一次 re-review，做法見 [spec-layer.md](spec-layer.md)〈收尾〉。`problem-router:closing-a-plan` 排在它之後，看到的才是修完的程式碼，而 ticket 層與 spec 層的兩次 finishing 合成這一次。
 
 ## 文件之間的連結是單向的
 

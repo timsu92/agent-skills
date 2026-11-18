@@ -4,6 +4,7 @@
 
 ## 2026-11-18
 
+- **problem-router 0.4.0**：Codex 也在 ticket 層的最終 review、spec 層的 `mattpocock-skills:code-review` 與修正之後的 re-review 跟 subagent reviewer 一起跑。re-review 只在那一輪修了 Codex 提的 finding 時才讓 Codex 加入，controller 先把修正者拿到的清單寫成檔，`codex-review.py review` 新增 `--findings` 與 `--brief` 把它交給 Codex。只有一張 ticket 時最終 review 與 code-review 合成一次四路 review，一次 fix dispatch、一次 re-review。已經設定過的 repo 不用改什麼 (#30)
 - **problem-router 0.4.0**：`codex-review.py` 處理 Codex 的用量上限與逾時。review 失敗而且輸出含 `usage limit` 時向 `codex app-server` 讀重置時間，50 分鐘內就等到重置後再跑一次，重置更晚、查不到或重跑還是撞到上限就回新狀態 `skipped rate-limited`。一次 review 超過 30 分鐘、`codex login status` 超過 60 秒回新狀態 `skipped timeout`。兩種都和 `skipped error` 一樣靜默略過，一次 `review` 最久約 115 分鐘，controller 在背景等它。已經設定過的 repo 不用改什麼 (#29)
 - **problem-router 0.4.0**：task review 加入 Codex。新增 `codex-review.py` 檢查 Codex 有沒有裝、有沒有登入，並用 `codex exec review` 對 task 的範圍跑 review，輸出第一行是狀態。新增 `codex-review.md` 寫 controller 的規則：每個 session 開工前檢查一次，沒裝或沒登入時停下整個 session 問使用者，選了不用 Codex 就寫進 spec issue 的 comment 與 ledger 的 `Override:` 行，這個 session 不再問，下一個 session 重新檢查，其他錯誤靜默略過。task review 與 task reviewer 同時開始，兩邊都回來才進 fix round 1，Codex 的 P0、P1 當 Critical，P2 當 Important，P3 當 Minor。已經設定過的 repo 不用改什麼 (#28)
 - **problem-router 0.4.0**：需要人決定的事改成暫停那張 ticket，session 照樣做其他不受影響的 ticket，沒有工作可做時才停下來，一次列出所有沒回答的待決問題。新增 `pausing.md` 寫完整流程：什麼會暫停、implementer、controller、coordinator 各做什麼、ticket 本文的〈待決問題〉節與每個問題各一則的 comment、怎麼回答，並覆寫 `superpowers:subagent-driven-development` 三處「只有四種情況會停」的原文。不暫停的裁決改記成「做法、考慮過的其他做法與不選的理由、後續要注意的事」三段，`closing-a-plan` 寫進結案 comment (#25)

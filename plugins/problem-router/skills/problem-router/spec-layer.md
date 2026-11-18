@@ -89,7 +89,7 @@ frontier 上有好幾張票，而且它們的測試彼此不搶外部資源、�
 
 spec 底下每張 ticket 都關閉了才進來。四步固定順序。spec issue 本文的〈待決問題〉有一行沒打勾時，不往下一步走，見 [pausing.md](pausing.md)。
 
-只有一張 ticket 時，SDD 做完就進來，`problem-router:closing-a-plan` 插在第 1 步與第 2 步之間，那張 ticket 就是 spec issue，留到第 4 步才關。
+只有一張 ticket 時，SDD 的 task 迴圈做完就進來，SDD 的最終 review 併進第 1 步，`problem-router:closing-a-plan` 插在第 1 步與第 2 步之間，那張 ticket 就是 spec issue，留到第 4 步才關。
 
 ### 1. `mattpocock-skills:code-review`
 
@@ -100,9 +100,18 @@ spec 底下每張 ticket 都關閉了才進來。四步固定順序。spec issue
 
 兩軸的報告分開呈現，不合併排序。
 
-派 Standards 與 Spec 這兩個 sub-agent 時，照 [findings.md](findings.md)〈派 reviewer 時附上的回報欄位〉加上那一段。兩份報告回來之後，先照 [findings.md](findings.md)〈分類與處理〉確認並分類，再進下面的〈findings 一次處理〉。
+派 Standards 與 Spec 的同一個回合，照 [codex-review.md](codex-review.md)〈最終 review 與 code-review〉在背景跑 Codex。派這兩個 sub-agent 時，照 [findings.md](findings.md)〈派 reviewer 時附上的回報欄位〉加上那一段。兩份報告與 Codex 都回來 (或 Codex `skipped`) 之後，Codex 的等級照 [codex-review.md](codex-review.md)〈Codex 的等級〉對應，與兩份報告的 findings 一起照 [findings.md](findings.md)〈分類與處理〉確認並分類，再進下面的〈findings 一次處理〉。
 
-**findings 一次處理**：一次 fix dispatch 帶完整清單、一次 scoped re-review、裁決殘留。逐條自己修會讓每個 fixer 各自重建 context、各自重跑測試。修的時候跟 spec 或 manual 不一致，照 `problem-router:closing-a-plan` 第 2 項的兩類處理：只換做法的自己裁決並更新 manual，功能或意思變了的照 [pausing.md](pausing.md) 暫停，問題寫在 spec issue 上。
+**findings 一次處理**：一次 fix dispatch 帶完整清單、一次 scoped re-review、裁決殘留。那一輪修的 finding 有 Codex 提的，Codex 也加入 re-review，見 [codex-review.md](codex-review.md)〈re-review〉。逐條自己修會讓每個 fixer 各自重建 context、各自重跑測試。修的時候跟 spec 或 manual 不一致，照 `problem-router:closing-a-plan` 第 2 項的兩類處理：只換做法的自己裁決並更新 manual，功能或意思變了的照 [pausing.md](pausing.md) 暫停，問題寫在 spec issue 上。
+
+**只有一張 ticket 時，這一步合成四路 review。** 它同時是 SDD 的最終 review，所以 SDD 的最終 reviewer、Standards、Spec 與 Codex 四路平行：
+
+1. 四路在同一個回合派出去，SDD 的最終 reviewer 照 SDD 的做法派 (並附上 ledger 裡延後與停放的 minor)，Codex 這一路的範圍與檔案見 [codex-review.md](codex-review.md)〈只有一張 ticket 時〉。三個 subagent reviewer 都附上 [findings.md](findings.md)〈派 reviewer 時附上的回報欄位〉那一段
+2. 四路都回來 (或 Codex `skipped`) 才分類，四路合成一份清單，兩個以上 reviewer 指到同一處的照 [findings.md](findings.md)〈分類與處理〉合併
+3. 一次 fix dispatch 帶完整的清單，不另外再有一次最終 review 的 fix wave
+4. 一次 scoped re-review，那一輪修的 finding 有 Codex 提的，Codex 也加入。裁決殘留，不再有第二次修正
+
+SDD 的最終 review 與它的 fix wave 不再單獨跑，因為這一次已經涵蓋它們。
 
 ### 2. spec 層的測試
 
@@ -123,7 +132,7 @@ base 是長期主線，選「Push and create a Pull Request」。PR body 照 `ma
 
 PR merge 的時候 agent 在場的話，照〈關 issue〉關掉 spec issue。不在場的由下一份 spec 的〈開工對帳〉補。
 
-**收尾的完成判準**：code-review 的每條 finding 都有裁決，spec 層的測試綠，PR 已開，PR body 的 ticket 清單涵蓋 spec 底下每一張 ticket。
+**收尾的完成判準**：code-review 與 Codex 的每條 finding 都有裁決，spec 層的測試綠，PR 已開，PR body 的 ticket 清單涵蓋 spec 底下每一張 ticket。
 
 ## 關 issue
 

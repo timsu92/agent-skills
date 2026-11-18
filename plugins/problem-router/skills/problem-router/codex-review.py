@@ -3,6 +3,10 @@
 
     codex-review.py check
     codex-review.py review (--base REF | --commit SHA) --spec PATH[#ANCHOR]... [--plan PATH]...
+                           [--findings PATH [--brief PATH]]
+
+`--findings` marks a re-review after a fix: the file is the list of findings that was fixed, and
+`--brief` the fixer's task brief (only with `--findings`). Both must be existing files.
 
 Both print the status on the first line, and `review` then prints Codex's text
 as it came. The exit code is 0 for every status, so the controller reads the
@@ -150,27 +154,43 @@ def reviewer_fields():
     return "\n".join(block)
 
 
-def developer_instructions(specs, plans):
+RE_REVIEW = ("這是修正之後的 re-review，findings 是交給修正的人的那份清單，已經分類過，不是每個 reviewer 的原始回報。"
+             "請先對 findings 裡的每一條回報它修好了沒有，沒修好的寫出還差什麼，再回報這一輪的修正有沒有弄壞新的東西。"
+             "新弄壞的東西一樣用下面的欄位回報。")
+BRIEF_SENTENCE = "brief 是這個 task 原本的任務說明，修正之後的程式碼仍要做到它要求的事。"
+
+
+def developer_instructions(specs, plans, findings=None, brief=None):
     """What Codex gets besides the diff: where the spec and plans are (paths only, it
-    reads them itself), how its priorities map, and the fields to report."""
+    reads them itself), how its priorities map, and the fields to report. For a re-review
+    (`findings`, and `brief` for a task), the two paths are listed too, with the paragraph
+    that says what a re-review reports."""
     lines = ["這次 review 的背景文件，請自己讀，不要把內容當成已知："]
     lines += ["- **spec**：" + spec for spec in specs]
     lines += ["- **plan**：" + plan for plan in plans]
-    lines += ["",
-              "你的 P0、P1 就是下面說的 Critical，P2 是 Important，P3 是 Minor，"
+    if findings is not None:
+        lines.append("- **findings**：" + findings)
+    if brief is not None:
+        lines.append("- **brief**：" + brief)
+    lines.append("")
+    if findings is not None:
+        lines += [RE_REVIEW + (BRIEF_SENTENCE if brief is not None else ""), ""]
+    lines += ["你的 P0、P1 就是下面說的 Critical，P2 是 Important，P3 是 Minor，"
               "所以下面「每條 Critical 與 Important」指你回報的 P0 到 P2。",
               "",
               reviewer_fields()]
     return "\n".join(lines)
 
 
-def build_review_args(scope, specs, plans, container):
+def build_review_args(scope, specs, plans, container, findings=None, brief=None):
     """The `codex` command line for a review, without the output file. `scope` is
     ["--base", REF] or ["--commit", SHA]. --base can't take a prompt, so the paths and
-    the fields go in developer_instructions, quoted as the TOML string Codex parses."""
+    the fields (and a re-review's paths) go in developer_instructions, quoted as the TOML string
+    Codex parses."""
+    instructions = developer_instructions(specs, plans, findings, brief)
     argv = ["codex", "exec", "review", *scope,
             "-c", FALLBACK_FILENAMES,
-            "-c", "developer_instructions=" + json.dumps(developer_instructions(specs, plans), ensure_ascii=False)]
+            "-c", "developer_instructions=" + json.dumps(instructions, ensure_ascii=False)]
     # Codex's sandbox can't start inside a container (seccomp), where the container is the
     # isolation instead. Anywhere else the review stays read-only, never unsandboxed.
     return argv + ([BYPASS_SANDBOX] if container else ["-c", READ_ONLY])
@@ -323,7 +343,7 @@ def review(args):
         print(status)
         return
     scope = ["--base", args.base] if args.base is not None else ["--commit", args.commit]
-    argv = build_review_args(scope, args.spec, args.plan, in_container())
+    argv = build_review_args(scope, args.spec, args.plan, in_container(), args.findings, args.brief)
     status, text, diagnostic = run_review(argv)
     if status == RATE_LIMITED:
         status, text, diagnostic = wait_for_reset(argv, os.environ)
@@ -341,6 +361,23 @@ def non_empty(value):
     return value
 
 
+def existing_file(value):
+    if not value.strip():
+        raise argparse.ArgumentTypeError("must not be empty")
+    if not os.path.isfile(value):
+        raise argparse.ArgumentTypeError("not an existing file: %s" % value)
+    return value
+
+
+class StoreOnce(argparse.Action):
+    """Like the default store, but a second occurrence is a usage error instead of replacing the first."""
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        if getattr(namespace, self.dest) is not None:
+            parser.error("%s may be given at most once" % option_string)
+        setattr(namespace, self.dest, values)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     commands = parser.add_subparsers(dest="command", required=True)
@@ -353,7 +390,13 @@ def main(argv=None):
                            help="a spec's path, with #anchor if it has one, repeatable")
     reviewing.add_argument("--plan", action="append", default=[], type=non_empty,
                            help="a plan's path, repeatable")
+    reviewing.add_argument("--findings", type=existing_file, action=StoreOnce,
+                           help="a re-review: the file listing the findings that were fixed")
+    reviewing.add_argument("--brief", type=existing_file, action=StoreOnce,
+                           help="a re-review of a task: the fixer's task brief, only with --findings")
     args = parser.parse_args(argv)
+    if args.command == "review" and args.brief is not None and args.findings is None:
+        parser.error("--brief is only valid together with --findings")
 
     with stopping_codex_on_termination():
         if args.command == "check":
