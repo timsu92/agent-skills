@@ -23,9 +23,9 @@
 
 暫停的 ticket 靠〈待決問題〉裡還沒打勾的那一行辨認，所以壓縮之後或換一個 session，只讀 tracker 就知道哪張暫停了。人在對話裡貼上 comment 連結回答，有了結論才把答案與理由寫進那則 comment，並把那一行打勾。這套規則寫在 `pausing.md`，ticket 層、spec 層與 `closing-a-plan` 遇到要人決定的事時都指向它。
 
-review 回來的 findings 也不原樣交給修正者。review 點有三個，分別是 SDD 的 task review、ticket 層的最終 review 與 spec 層的 `mattpocock-skills:code-review`，它們回來的 findings 先由 controller 讀過 finding 指的程式碼，確認之後歸進九類的其中一類。reviewer 多了，誤報、重複與這次改動以前就有的問題也跟著多，所以不經確認就修，會讓修正者去修一個不存在或不該在這裡修的問題。規則寫在 `findings.md`，ticket 層與 spec 層都指向它，而它加在 SDD 的處理之上，沒有取代它。
+review 回來的 findings 也不原樣交給修正者。review 點有三個，分別是 SDD 的 task review、ticket 層的最終 review 與 spec 層的 `mattpocock-skills:code-review` (spec 只有一張 ticket 時，後兩個併成一次 review)，它們回來的 findings 先由 controller 讀過 finding 指的程式碼，確認之後歸進九類的其中一類。reviewer 多了，誤報、重複與這次改動以前就有的問題也跟著多，所以不經確認就修，會讓修正者去修一個不存在或不該在這裡修的問題。規則寫在 `findings.md`，ticket 層與 spec 層都指向它，而它加在 SDD 的處理之上，沒有取代它。
 
-下面用到 SDD 的幾個詞。**fix dispatch** 是派一個修正者去修一份 findings 清單。**fix loop** 是 task review 回報 Critical 或 Important 時，「修、再 review 一次」的迴圈，最多五輪。**re-review** 是修完之後只看修正內容的那次縮小範圍的 review。`code-review` 會派兩個 sub-agent，**Standards** 看程式碼合不合 repo 的寫法標準，**Spec** 看有沒有照 spec 做。「該層最後一次 fix dispatch」在 ticket 層是 SDD 最終 review 之後的那一次 fix wave，在 spec 層是 code-review 之後的那一次 fix dispatch。九類各有一種處理：
+下面用到 SDD 的幾個詞。**fix dispatch** 是派一個修正者去修一份 findings 清單。**fix loop** 是 task review 回報 Critical 或 Important 時，「修、再 review 一次」的迴圈，最多五輪。**re-review** 是修完之後只看修正內容的那次縮小範圍的 review。`code-review` 會派兩個 sub-agent，**Standards** 看程式碼合不合 repo 的寫法標準，**Spec** 看有沒有照 spec 做。「該層最後一次 fix dispatch」在 ticket 層是 SDD 最終 review 之後的那一次 (SDD 稱它 fix wave)，在 spec 層是 code-review 之後的那一次，只有一張 ticket 時兩者是同一次。九類各有一種處理：
 
 - **重複**：兩個以上 reviewer 指到同一個問題時合併成一條，註明哪些 reviewer 都提了，所以只修一次
 - **誤報**：讀過程式碼確認不成立就不修，ledger (SDD 逐 task 的進度與裁決紀錄) 記 `Task <N>: 誤報：<finding> — <為什麼不成立>`，回報時列出來
@@ -47,9 +47,18 @@ review 回來的 findings 也不原樣交給修正者。review 點有三個，�
 
 SDD 規定 task 有未處理的 Critical 或 Important 就不進下一個 task。被分類成誤報、既有問題或很難發生又很難修的算處理過，要人決定的則等人回答之後才算。task 完成時 ledger 的那一行寫明這幾類共有幾條。
 
-review 點上還多一個 reviewer，是 Codex (OpenAI 的命令列工具，`codex`)，它和 subagent reviewer 同時看同一份改動，因為同一個模型家族的盲點會一起漏掉。規則寫在 `codex-review.md`，呼叫它的是同資料夾的 `codex-review.py`，只用 Python 3 的標準函式庫。目前只有 SDD 的 task review 會跑它，ticket 層的最終 review、spec 層的 `code-review` 與修正之後的 re-review 還只有 subagent reviewer。Codex 不能用的時候，review 點照樣運作，只是少一個 reviewer。
+review 點上還多一個 reviewer，是 Codex (OpenAI 的命令列工具，`codex`)，它和 subagent reviewer 同時看同一份改動，因為同一個模型家族的盲點會一起漏掉。三個 review 點都會跑它，修正之後的 re-review 則視情況加入。規則寫在 `codex-review.md`，呼叫它的是同資料夾的 `codex-review.py`，只用 Python 3 的標準函式庫。Codex 不能用的時候，review 點照樣運作，只是少一個 reviewer。
 
-task review 時，controller 在派 task reviewer 的同一個回合，把 `codex-review.py review` 放到背景，範圍是這個 task 開始時的 commit (BASE) 起的改動。給 Codex 的是 spec 與 plan 的路徑 (spec 帶錨點)，不貼全文，腳本也會附上上面那三項回報欄位。兩邊都回來才進第一輪 fix loop，所以一輪修正帶得齊所有 findings。這個指令在背景跑，撞到用量上限時要等重置，所以最久約 115 分鐘 (怎麼算出來的，見 `codex-review.md`〈用量上限與逾時〉)，controller 不會因為久就放棄。Codex 的 P0、P1 當 Critical，P2 當 Important，P3 當 Minor，再和 task reviewer 的 findings 一起照上面的九類分類，兩邊指到同一處的算重複。sandbox 是 Codex 用來限制自己能讀寫什麼的隔離機制。腳本在 host (直接跑在你自己機器上的環境) 讓 Codex 的 sandbox 保持唯讀，只有在 container (例如 Docker 容器) 裡才關掉它，因為 container 裡 Codex 的 sandbox 起不來，而 container 本身就是隔離。
+各個點給 Codex 看的範圍不同，而且都在派 subagent reviewer 的同一個回合啟動，所以兩邊一起跑：
+
+- **task review**：範圍是這個 task 開始時的 commit (BASE) 起的改動。兩邊都回來才進第一輪 fix loop，所以一輪修正帶得齊所有 findings
+- **ticket 層的最終 review**：範圍是這張 ticket 的 plan 記的 base 起的改動，也就是整份 plan 做的事
+- **spec 層的 code-review**：範圍是長期主線起的改動，也就是整份 spec。Codex 的報告是第三份，不併進 Standards 或 Spec 任何一軸
+- **re-review**：修正之後的 scoped re-review，只在那一輪修的 finding 裡有 Codex 提的 (與 subagent 重複的也算) 才讓 Codex 加入，因為都是 subagent 提的，Codex 沒有東西要確認。它對 findings 清單裡的每一條回報修好了沒有，也回報這一輪的修正有沒有弄壞新的東西。它加入 scoped re-review，不取代，也不單獨跑
+
+spec 只有一張 ticket 時，最終 review 與 code-review 併成一次，SDD 的最終 reviewer、Standards、Spec 與 Codex 四路平行，四路都回來才分類，之後一次 fix dispatch、一次 re-review。這樣 ticket 層與 spec 層不會各 review 一次同樣的改動。
+
+給 Codex 的是 spec 與 plan 的路徑 (spec 帶錨點)，不貼全文，腳本也會附上上面那三項回報欄位。re-review 時再加上 findings 清單的路徑，task 的 re-review 另外加上修正者拿到的任務說明。controller 先把交給修正者的清單原樣寫成檔案再派修正者，所以 Codex 讀的和修正者拿到的是同一份。這個指令在背景跑，撞到用量上限時要等重置，所以最久約 115 分鐘 (怎麼算出來的，見 `codex-review.md`〈用量上限與逾時〉)，controller 不會因為久就放棄。Codex 的 P0、P1 當 Critical，P2 當 Important，P3 當 Minor，再和 subagent reviewer 的 findings 一起照上面的九類分類，兩邊指到同一處的算重複。sandbox 是 Codex 用來限制自己能讀寫什麼的隔離機制。腳本在 host (直接跑在你自己機器上的環境) 讓 Codex 的 sandbox 保持唯讀，只有在 container (例如 Docker 容器) 裡才關掉它，因為 container 裡 Codex 的 sandbox 起不來，而 container 本身就是隔離。
 
 Codex 可能沒裝、沒登入，或這條流程本身就跑在 Codex 裡，所以每個 session 在這份 spec 上做第一件事之前先跑一次 `codex-review.py check` (新的 spec 是開 integration branch 之前，只有一張 ticket 時是第一張 ticket 開 worktree 之前，接手已經開工的 spec 的新 session 是做第一件事之前，小變更是開 worktree 之前)。它輸出的第一行是狀態，依第一個詞分成三種，各有處理：
 
@@ -92,7 +101,7 @@ Codex 可能沒裝、沒登入，或這條流程本身就跑在 Codex 裡，所�
 - `superpowers:subagent-driven-development` 的 `references/fix-loop.md` 或 `references/cannot-verify.md` 改了，或 `mattpocock-skills:code-review` 的 Standards、Spec sub-agent 換了做法，因為 `findings.md` 的分類加在這幾處之上，而且 reviewer 回報欄位的那一段要貼進它們的 prompt
 - `superpowers:subagent-driven-development` 改了「只有四種情況會停」的說法，或搬動了它的位置。SDD 在三處重申這件事，分別是 `SKILL.md` 〈Rulings, not stalls〉、`references/fix-loop.md` 〈The breaker〉與 `references/final-review.md`，而 `pausing.md` 逐處覆寫它們，所以措辭或位置一變，就要回頭檢查 `pausing.md` 的覆寫還對不對得上
 - Codex CLI 改了 `codex exec review` 的參數或行為。它不在每週檢查裡，要自己留意，而且 `codex-review.py` 的測試用假的 `codex` 跑，真的 CLI 變了測試不會紅，所以要照 `docs/spikes/2026-11-18-codex-review-cli.md` 與 `docs/spikes/2026-11-18-inside-codex-env.md` 的做法在 Docker 裡重測。腳本靠的是下面幾項：
-  - `--base`、`--commit` 選範圍。`--base` 不能同時帶 prompt，所以 spec 與 plan 的路徑和回報欄位走 `-c developer_instructions=...`
+  - `--base`、`--commit` 選範圍。`--base` 不能同時帶 prompt，所以 spec 與 plan 的路徑、回報欄位，以及 re-review 的 findings 與 brief 路徑都走 `-c developer_instructions=...`
   - `-c project_doc_fallback_filenames=["CLAUDE.md"]` 讓 Codex 讀 `CLAUDE.md`
   - host 上的 `-c sandbox_mode="read-only"`，與 container 裡的 `--dangerously-bypass-approvals-and-sandbox`。Codex 的 sandbox 起不來時它仍以結束碼 0 結束，只在 stderr 留一行 `bwrap:` 開頭的訊息，腳本靠這一行判成 `skipped error`
   - `-o` (`--output-last-message`) 把 Codex 的最後一則訊息寫進檔案，腳本把這個檔案當 review 原文，不看 stdout，因為 stdout 是進度
