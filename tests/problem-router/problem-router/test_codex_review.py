@@ -8,7 +8,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import tomllib
+import types
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -376,8 +378,13 @@ class LimitCase(ReviewCase):
                    "FAKE_CODEX_APP_SERVER_LOG": str(self.server_log),
                    "FAKE_CODEX_PIDFILE": str(self.pidfile)}
         environ.update(env or {})
-        with mock.patch.object(codex_review.time, "time", return_value=now), \
-                mock.patch.object(codex_review.time, "sleep", side_effect=self.sleeps.append):
+        # The fake picks "the Nth review" from the call log, so each run starts from an empty one.
+        for leftover in (self.log, self.server_log, self.pidfile):
+            leftover.unlink(missing_ok=True)
+        # Only the script's own reference to `time` is replaced. Patching the real module would
+        # also catch the sleeps subprocess makes while it waits for a child, under CPU load.
+        clock = types.SimpleNamespace(time=lambda: now, sleep=self.sleeps.append, monotonic=time.monotonic)
+        with mock.patch.object(codex_review, "time", clock):
             return self.run_cli(*args, env=environ)
 
     def reviews(self, result):
@@ -460,8 +467,8 @@ class UsageLimitTests(LimitCase):
         for name, env in (("answers", {}), ("hangs", {"FAKE_CODEX_APP_SERVER_HANG": "1"}),
                           ("fails", {"FAKE_CODEX_APP_SERVER_EXIT": "3"})):
             with self.subTest(name), mock.patch.object(codex_review, "APP_SERVER_TIMEOUT", 0.5):
-                self.pidfile.unlink(missing_ok=True)
-                self.run_limited(env=env)
+                result = self.run_limited(env=env)
+                self.assertEqual(len(self.server_runs(result)), 1)
                 self.assertGone([int(pid) for pid in self.pidfile.read_text().split()])
 
     def test_no_limits_are_queried_before_the_first_review_or_when_it_does_not_hit_the_limit(self):
@@ -523,6 +530,7 @@ class UsageLimitTests(LimitCase):
         for name, rate_limits, sequence in cases:
             with self.subTest(name):
                 result = self.run_limited(rate_limits=rate_limits, sequence=sequence)
+                self.assertEqual(len(self.server_runs(result)), 1)
                 for secret in (ACCOUNT_ID, CREDIT_ID, "accountId"):
                     self.assertNotIn(secret, result.out)
                     self.assertNotIn(secret, result.err)
@@ -530,7 +538,6 @@ class UsageLimitTests(LimitCase):
     def test_the_diagnostic_names_the_wait(self):
         waited = self.run_limited(rate_limits=limits(window(5 * MINUTE)))
         self.assertIn("waited 300 s", waited.err)
-        self.log.unlink()
         skipped = self.run_limited(rate_limits=limits(window(80 * MINUTE)))
         self.assertIn("4800 s", skipped.err)
 
