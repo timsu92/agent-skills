@@ -47,18 +47,24 @@ review 回來的 findings 也不原樣交給修正者。review 點有三個，�
 
 SDD 規定 task 有未處理的 Critical 或 Important 就不進下一個 task。被分類成誤報、既有問題或很難發生又很難修的算處理過，要人決定的則等人回答之後才算。task 完成時 ledger 的那一行寫明這幾類共有幾條。
 
-review 點上還多一個 reviewer，是 Codex (OpenAI 的命令列工具，`codex`)，它和 subagent reviewer 同時看同一份改動，因為同一個模型家族的盲點會一起漏掉。三個 review 點都會跑它，修正之後的 re-review 則視情況加入。規則寫在 `codex-review.md`，呼叫它的是同資料夾的 `codex-review.py`，只用 Python 3 的標準函式庫。Codex 不能用的時候，review 點照樣運作，只是少一個 reviewer。
+review 點上還多一個 reviewer，是 Codex (OpenAI 的命令列工具，`codex`)，它和 subagent reviewer 同時看同一份改動，因為同一個模型家族的盲點會一起漏掉。task review、最終 review 與 code-review 每次都跑，re-review 視情況加入。規則寫在 `codex-review.md`，呼叫它的是同資料夾的 `codex-review.py`，只用 Python 3 的標準函式庫。Codex 不能用的時候，review 點照樣運作，只是少一個 reviewer。
 
 各個點給 Codex 看的範圍不同，而且都在派 subagent reviewer 的同一個回合啟動，所以兩邊一起跑：
 
 - **task review**：範圍是這個 task 開始時的 commit (BASE) 起的改動。兩邊都回來才進第一輪 fix loop，所以一輪修正帶得齊所有 findings
 - **ticket 層的最終 review**：範圍是這張 ticket 的 plan 記的 base 起的改動，也就是整份 plan 做的事
 - **spec 層的 code-review**：範圍是長期主線起的改動，也就是整份 spec。Codex 的報告是第三份，不併進 Standards 或 Spec 任何一軸
-- **re-review**：修正之後的 scoped re-review，只在那一輪修的 finding 裡有 Codex 提的 (與 subagent 重複的也算) 才讓 Codex 加入，因為都是 subagent 提的，Codex 沒有東西要確認。它對 findings 清單裡的每一條回報修好了沒有，也回報這一輪的修正有沒有弄壞新的東西。它加入 scoped re-review，不取代，也不單獨跑
+- **re-review**：修正之後的 scoped re-review，範圍是上一次 review 看到的 head (FIX_BASE) 起的改動。只在那一輪修的 finding 裡有 Codex 提的 (與 subagent 重複的也算) 才讓 Codex 加入，都是 subagent 提的時候 Codex 沒有東西要確認，所以不叫它。判斷靠 findings 清單裡每一條的 `(Codex)` 標記，Codex 提的就標，這樣壓縮之後只讀清單也知道。它對清單裡的每一條回報修好了沒有，沒修好的寫出還差什麼，也回報這一輪的修正有沒有弄壞新的東西。它加入 scoped re-review，不取代，也不單獨跑
 
 spec 只有一張 ticket 時，最終 review 與 code-review 併成一次，SDD 的最終 reviewer、Standards、Spec 與 Codex 四路平行，四路都回來才分類，之後一次 fix dispatch、一次 re-review。這樣 ticket 層與 spec 層不會各 review 一次同樣的改動。
 
-給 Codex 的是 spec 與 plan 的路徑 (spec 帶錨點)，不貼全文，腳本也會附上上面那三項回報欄位。re-review 時再加上 findings 清單的路徑，task 的 re-review 另外加上修正者拿到的任務說明。controller 先把交給修正者的清單原樣寫成檔案再派修正者，所以 Codex 讀的和修正者拿到的是同一份。這個指令在背景跑，撞到用量上限時要等重置，所以最久約 115 分鐘 (怎麼算出來的，見 `codex-review.md`〈用量上限與逾時〉)，controller 不會因為久就放棄。Codex 的 P0、P1 當 Critical，P2 當 Important，P3 當 Minor，再和 subagent reviewer 的 findings 一起照上面的九類分類，兩邊指到同一處的算重複。sandbox 是 Codex 用來限制自己能讀寫什麼的隔離機制。腳本在 host (直接跑在你自己機器上的環境) 讓 Codex 的 sandbox 保持唯讀，只有在 container (例如 Docker 容器) 裡才關掉它，因為 container 裡 Codex 的 sandbox 起不來，而 container 本身就是隔離。
+給 Codex 的是 spec 與 plan 的路徑 (spec 帶錨點)，不貼全文，腳本也會附上上面那三項回報欄位。re-review 時再加上 findings 清單的路徑，task 的 re-review 另外加上修正者拿到的任務說明。controller 先把交給修正者的清單原樣寫成檔案再派修正者，所以 Codex 讀的和修正者拿到的是同一份。
+
+這個指令在背景跑，撞到用量上限時要等重置，所以最久約 115 分鐘 (怎麼算出來的，見 `codex-review.md`〈用量上限與逾時〉)，controller 不會因為久就放棄。
+
+Codex 的 P0、P1 當 Critical，P2 當 Important，P3 當 Minor，再和 subagent reviewer 的 findings 一起照上面的九類分類，兩邊指到同一處的算重複。
+
+sandbox 是 Codex 用來限制自己能讀寫什麼的隔離機制。腳本在 host (直接跑在你自己機器上的環境) 讓 Codex 的 sandbox 保持唯讀，只有在 container (例如 Docker 容器) 裡才關掉它，因為 container 裡 Codex 的 sandbox 起不來，而 container 本身就是隔離。
 
 Codex 可能沒裝、沒登入，或這條流程本身就跑在 Codex 裡，所以每個 session 在這份 spec 上做第一件事之前先跑一次 `codex-review.py check` (新的 spec 是開 integration branch 之前，只有一張 ticket 時是第一張 ticket 開 worktree 之前，接手已經開工的 spec 的新 session 是做第一件事之前，小變更是開 worktree 之前)。它輸出的第一行是狀態，依第一個詞分成三種，各有處理：
 
