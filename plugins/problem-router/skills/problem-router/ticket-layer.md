@@ -4,6 +4,8 @@ spec 層的 ticket 迴圈每取出一張 ticket，就照這裡走一遍。五步
 
 **完成判準**：ticket 已關閉並讀回確認，這張的 commit 已在 integration branch 上，integration branch 的完整測試套件是綠的，worktree 已清掉。
 
+新的 session 接手一份已經開工的 plan 或 ledger (包括從暫停的 ticket 接著做) 時，先照 [codex-review.md](codex-review.md)〈開工檢查〉檢查 Codex，並照 spec issue (小變更是它的 issue) 上最新那則 Codex 的 comment 更新 ledger 的 `Override:` 那一行，因為上一個 session 選的「不用 Codex」不帶到這一個。
+
 只有一張 ticket 時，前三步照做，之後接 [spec-layer.md](spec-layer.md)〈收尾〉，順序見 SKILL.md〈一張 ticket 時兩層疊成一層〉。
 
 ## Worktree

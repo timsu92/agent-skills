@@ -54,7 +54,7 @@ description: Routes a task into the right skill and names the overrides that app
 4. 改到 manual 描述的行為時，在同一條 branch 更新那幾節 manual
 5. `superpowers:finishing-a-development-branch` 開 PR，body 帶 `Closes #N`。issue 照 [spec-layer.md](spec-layer.md)〈關 issue〉關掉
 
-做的過程中遇到要人決定的事，照 [pausing.md](pausing.md) 暫停，問題寫在步驟 1 開的那張 issue 上。
+做的過程中遇到要人決定的事，照 [pausing.md](pausing.md) 暫停，問題寫在步驟 1 開的那張 issue 上。新的 session 接手做到一半的小變更時，先照 [codex-review.md](codex-review.md)〈開工檢查〉檢查 Codex，再從上次停下的那一步接著做。
 
 ## 種類標籤
 

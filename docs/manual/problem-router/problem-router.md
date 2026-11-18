@@ -57,7 +57,7 @@ Codex 可能沒裝、沒登入，或這條流程本身就跑在 Codex 裡，所�
 - **`unavailable`** (沒裝或沒登入，開工時與中途都一樣)：停下整個 session，問使用者要安裝、登入還是不用 Codex 繼續。停的是整個 session，不是上面暫停的那一張 ticket，所以不寫問題 comment
 - **`skipped`** (跑在 Codex 裡，或 review 時 Codex 跑失敗，例如網路或當機)：靜默略過，這個 review 點只用 subagent reviewer，因為暫時性的失敗不該打斷使用者。跑在 Codex 裡時整個 session 都不呼叫也不問
 
-使用者選了不用 Codex 繼續，這個 session 之後每個 review 點都不再呼叫也不再問，包括中途才變成 `unavailable` 的情況。這個選擇只管選了它的那個 session：記在 spec issue 的 comment (小變更是它的 issue) 與手上那份 ledger 的 `Override:` 那一行，之後每份新 ledger 照最新那則 comment 抄，因為壓縮之後 controller 只讀得到寫下來的東西。下一個 session 的開工檢查回 `ok` 時，最新的 comment 如果寫不用，就補一則恢復使用的 comment，Codex 才不會悄悄停用到整份 spec 做完。
+使用者選了不用 Codex 繼續，這個 session 之後每個 review 點都不再呼叫也不再問，包括中途才變成 `unavailable` 的情況。這個選擇只管選了它的那個 session。它記在 spec issue 的 comment (小變更是它的 issue) 與手上那份 ledger 的 `Override:` 那一行，之後每份新 ledger 照最新那則 comment 抄，因為壓縮之後 controller 只讀得到寫下來的東西。下一個 session 的開工檢查回 `ok` 時，最新的 comment 如果寫不用，就補一則恢復使用的 comment，Codex 才不會悄悄停用到整份 spec 做完。
 
 `mattpocock-skills` 的 wayfinder、grill-with-docs、to-spec、to-tickets、implement 只有人能觸發，所以分流落在它們時，這支 skill 會說出要打哪一支的全名，然後等人執行。
 
