@@ -167,7 +167,7 @@ class ReviewStatusTests(ReviewCase):
 
     def test_failed_codex_is_skipped_error_not_unavailable_or_ok(self):
         result = self.run_cli(*BASE_REVIEW, env={
-            "FAKE_CODEX_REVIEW_EXIT": "1", "FAKE_CODEX_REVIEW_TEXT": "half a review",
+            "FAKE_CODEX_EXEC_EXIT": "1", "FAKE_CODEX_REVIEW_TEXT": "half a review",
             "FAKE_CODEX_STDERR": "workspace routing discovery failed\n"})
         self.assertEqual(result.out, "skipped error\n")
         self.assertStatus(result, "skipped error")
@@ -223,7 +223,7 @@ class ReviewStatusTests(ReviewCase):
     def test_the_status_is_the_first_line_when_stderr_is_merged_into_stdout(self):
         """As the Bash tool sees it: one stream, stdout to a file is block-buffered."""
         env = {"PATH": self.path_with_fake, "FAKE_CODEX_LOG": str(self.log),
-               "FAKE_CODEX_REVIEW_EXIT": "1", "FAKE_CODEX_STDERR": "network error\n"}
+               "FAKE_CODEX_EXEC_EXIT": "1", "FAKE_CODEX_STDERR": "network error\n"}
         merged = Path(self.tmp.name) / "merged.txt"
         with open(merged, "w") as sink:
             done = subprocess.run([str(SCRIPT), *BASE_REVIEW], env=env, stdout=sink,
@@ -288,7 +288,7 @@ class ReviewArgumentTests(ReviewCase):
         self.assertEqual(self.config(call, "sandbox_mode"), "read-only")
 
     def test_host_never_bypasses_the_sandbox_even_when_codex_fails(self):
-        for env in ({"FAKE_CODEX_REVIEW_EXIT": "1"}, {"FAKE_CODEX_NO_OUTPUT": "1"}):
+        for env in ({"FAKE_CODEX_EXEC_EXIT": "1"}, {"FAKE_CODEX_NO_OUTPUT": "1"}):
             with self.subTest(env):
                 self.log.unlink(missing_ok=True)
                 call = self.review_call(self.run_cli(*BASE_REVIEW, container=False, env=env))
@@ -478,7 +478,7 @@ class LimitCase(ReviewCase):
         self.pidfile = Path(self.tmp.name) / "pids"
 
     def run_limited(self, sequence=OK_AFTER_LIMIT, rate_limits=None, env=None, now=NOW, args=BASE_REVIEW):
-        environ = {"FAKE_CODEX_REVIEW_SEQUENCE": json.dumps(sequence),
+        environ = {"FAKE_CODEX_EXEC_SEQUENCE": json.dumps(sequence),
                    "FAKE_CODEX_RATE_LIMITS": rate_limits or limits(window(10 * MINUTE)),
                    "FAKE_CODEX_APP_SERVER_LOG": str(self.server_log),
                    "FAKE_CODEX_PIDFILE": str(self.pidfile)}
@@ -682,7 +682,7 @@ class UsageLimitTests(LimitCase):
     def test_the_status_line_comes_before_any_diagnostic_in_one_merged_stream(self):
         # Nothing here waits: the reset is long past on any clock.
         env = {"PATH": self.path_with_fake, "FAKE_CODEX_LOG": str(self.log),
-               "FAKE_CODEX_REVIEW_SEQUENCE": json.dumps(OK_AFTER_LIMIT),
+               "FAKE_CODEX_EXEC_SEQUENCE": json.dumps(OK_AFTER_LIMIT),
                "FAKE_CODEX_RATE_LIMITS": limits(window(-NOW)),
                "FAKE_CODEX_APP_SERVER_LOG": str(self.server_log)}
         merged = Path(self.tmp.name) / "merged.txt"
@@ -764,8 +764,8 @@ class TerminationTests(LimitCase):
         # Each stage is one fake codex process the wrapper is waiting for, and how many pids
         # have been recorded by the time it is the one running.
         stages = (("login status", {"FAKE_CODEX_LOGIN_SLEEP": "60"}, 1),
-                  ("review", {"FAKE_CODEX_REVIEW_SLEEP": "60"}, 2),
-                  ("limits query", {"FAKE_CODEX_REVIEW_SEQUENCE": json.dumps(OK_AFTER_LIMIT),
+                  ("review", {"FAKE_CODEX_EXEC_SLEEP": "60"}, 2),
+                  ("limits query", {"FAKE_CODEX_EXEC_SEQUENCE": json.dumps(OK_AFTER_LIMIT),
                                     "FAKE_CODEX_APP_SERVER_HANG": "1"}, 3))
         for stage, stage_env, recorded in stages:
             for signum in (signal.SIGTERM, signal.SIGHUP):
@@ -787,6 +787,308 @@ class TerminationTests(LimitCase):
                     self.assertTrue(self.wait_until(lambda: not any(map(self.alive, self.pids()))),
                                     "codex is still running after the wrapper exited")
                     self.assertEqual(code, 128 + signum)
+
+
+PROMPT_LEAD = "請比較兩種做法，"
+SCHEMA = SCRIPT.with_name("compare-schema.json")
+SECTIONS = ("spec", "實作者的做法", "reviewer 的替代做法")
+# What Codex answers with in the schema's shape, as Step 1's run showed: the bare object in the -o file.
+ANSWER = json.dumps({
+    "implementer": {"pros": ["少一層"], "cons": ["之後難擴充"]},
+    "reviewer": {"pros": ["好擴充"], "cons": ["多一個函式"]},
+    "recommendation": "implementer", "reason": "spec 只要求兩數相加"}, ensure_ascii=False, indent=2) + "\n"
+
+
+class CompareCase(LimitCase):
+    """`compare <file>` against the fake `codex`. LimitCase gives it the usage-limit and timeout setups."""
+
+    def setUp(self):
+        super().setUp()
+        self.description = Path(self.tmp.name) / "compare-1-1.md"
+        self.write_description()
+
+    def write_description(self, **sections):
+        """The three sections, each overridden by a keyword (spec, implementer, reviewer) or left as a
+        marker line that names its section. A value of None leaves the heading out."""
+        bodies = {"spec": "SPEC-BODY-MARKER: docs/specs/31.md#codex-wrapper",
+                  "implementer": "IMPLEMENTER-BODY-MARKER: 直接相加",
+                  "reviewer": "REVIEWER-BODY-MARKER: 用 sum"}
+        bodies.update(sections)
+        parts = [("## %s\n\n%s\n" % (heading, body)) for heading, body in zip(SECTIONS, bodies.values())
+                 if body is not None]
+        self.description.write_text("\n".join(parts))
+
+    def compare_args(self, path=None):
+        return ["compare", str(path or self.description)]
+
+    def execs(self, result):
+        return [call for call in result.calls if call[:1] == ["exec"]]
+
+    def compare_call(self, result):
+        calls = self.execs(result)
+        self.assertEqual(len(calls), 1, result.calls)
+        return calls[0]
+
+    def run_compare(self, text=ANSWER, **kwargs):
+        env = {"FAKE_CODEX_EXEC_TEXT": text}
+        env.update(kwargs.pop("env", {}))
+        return self.run_cli(*self.compare_args(), env=env, **kwargs)
+
+
+class CompareCommandTests(CompareCase):
+    def test_it_runs_codex_exec_with_the_schema_and_never_exec_review(self):
+        call = self.compare_call(self.run_compare())
+        self.assertEqual(call[0], "exec")
+        self.assertNotEqual(call[1], "review")
+        self.assertNotIn("review", call)
+        self.assertEqual(call[call.index("--output-schema") + 1], str(SCHEMA))
+        self.assertTrue(os.path.isabs(str(SCHEMA)) and SCHEMA.is_file())
+        self.assertEqual(call.count("-o"), 1)
+
+    def test_the_prompt_starts_as_agreed_and_names_the_description_files_absolute_path(self):
+        # What the controller may well pass: a bare name, from the directory the file is in.
+        previous = os.getcwd()
+        os.chdir(self.tmp.name)
+        self.addCleanup(os.chdir, previous)
+        relative = self.description.name
+        result = self.run_cli("compare", relative, env={"FAKE_CODEX_EXEC_TEXT": ANSWER})
+        call = self.compare_call(result)
+        prompts = [arg for arg in call if arg.startswith(PROMPT_LEAD)]
+        self.assertEqual(len(prompts), 1, call)
+        self.assertEqual(call[1], prompts[0])  # the positional prompt, right after `exec`
+        self.assertIn(str(self.description.resolve()), prompts[0])
+
+    def test_claude_md_is_a_fallback_instruction_file_in_every_container_setting(self):
+        for container in (False, True):
+            with self.subTest(container=container):
+                self.log.unlink(missing_ok=True)
+                call = self.compare_call(self.run_compare(container=container))
+                self.assertEqual(self.config(call, "project_doc_fallback_filenames"), ["CLAUDE.md"])
+
+    def test_host_is_read_only_and_never_bypasses_the_sandbox_even_when_codex_fails(self):
+        for name, env in (("answers", {}), ("fails", {"FAKE_CODEX_EXEC_SEQUENCE": json.dumps([{"exit": 1}])})):
+            with self.subTest(name):
+                self.log.unlink(missing_ok=True)
+                call = self.compare_call(self.run_compare(env=env))
+                self.assertEqual(self.config(call, "sandbox_mode"), "read-only")
+                self.assertNotIn(BYPASS, call)
+
+    def test_container_bypasses_codex_own_sandbox_instead_of_read_only(self):
+        call = self.compare_call(self.run_compare(container=True))
+        self.assertIn(BYPASS, call)
+        self.assertFalse([arg for arg in call if arg.startswith("sandbox_mode")])
+
+    def test_the_description_files_text_never_reaches_the_command_line(self):
+        call = self.compare_call(self.run_compare())
+        for marker in ("SPEC-BODY-MARKER", "IMPLEMENTER-BODY-MARKER", "REVIEWER-BODY-MARKER", "docs/specs/31.md"):
+            self.assertFalse([arg for arg in call if marker in arg], marker)
+
+    def test_codex_never_waits_on_stdin_and_its_stdout_is_not_collected(self):
+        streams = Path(self.tmp.name) / "streams.txt"
+        result = self.run_compare(env={"FAKE_CODEX_STREAMS": str(streams)})
+        self.compare_call(result)
+        # The fake records the first two words of the command, which for compare are `exec` and the prompt.
+        lines = [line for line in streams.read_text().splitlines() if line.startswith("exec ")]
+        self.assertEqual(len(lines), 1, lines)
+        self.assertTrue(lines[0].endswith("stdin_null=True stdout_null=True"), lines[0])
+
+
+class CompareStatusTests(CompareCase):
+    def test_the_answer_follows_the_status_line_unchanged(self):
+        result = self.run_compare()
+        self.assertStatus(result, "ok")
+        self.assertEqual(result.out, "ok\n" + ANSWER)
+        self.assertEqual(result.err, "")
+
+    def test_an_answer_that_is_not_the_schemas_object_is_skipped_error_with_the_reason(self):
+        keys = json.loads(ANSWER)
+        cases = [("prose", "兩種做法差不多"), ("array", "[1, 2]"), ("a string", '"ok"'), ("null", "null"),
+                 ("fenced", "```json\n" + ANSWER + "```\n")]
+        cases += [("no " + key, json.dumps({k: v for k, v in keys.items() if k != key})) for key in keys]
+        for name, text in cases:
+            with self.subTest(name):
+                result = self.run_compare(text)
+                self.assertEqual(result.out, "skipped error\n")
+                self.assertStatus(result, "skipped error")
+                self.assertNotEqual(result.err.strip(), "")
+
+    def test_the_diagnostic_for_a_missing_key_names_it(self):
+        keys = json.loads(ANSWER)
+        del keys["reason"]
+        result = self.run_compare(json.dumps(keys))
+        self.assertIn("reason", result.err)
+
+    def test_codex_failure_or_an_empty_answer_is_skipped_error_not_ok(self):
+        cases = (("exit 1", {"FAKE_CODEX_EXEC_SEQUENCE": json.dumps([{"exit": 1, "text": ANSWER}])}),
+                 ("empty", {"FAKE_CODEX_EXEC_TEXT": ""}), ("no file", {"FAKE_CODEX_NO_OUTPUT": "1"}),
+                 ("sandbox", {"FAKE_CODEX_EXEC_SEQUENCE": json.dumps([{"text": ANSWER, "stderr": "bwrap: No permissions to create a new namespace\n"}])}))
+        for name, env in cases:
+            with self.subTest(name):
+                result = self.run_compare(env=env)
+                self.assertEqual(result.out, "skipped error\n")
+                self.assertStatus(result, "skipped error")
+
+    def test_it_stops_at_the_same_check_without_running_codex(self):
+        cases = (("not installed", dict(installed=False), "unavailable not-installed"),
+                 ("not logged in", dict(env={"FAKE_CODEX_LOGIN_EXIT": "1"}), "unavailable not-logged-in"),
+                 ("inside codex", dict(env={"CODEX_THREAD_ID": "019e-abc"}), "skipped inside-codex"))
+        for name, kwargs, status in cases:
+            with self.subTest(name):
+                self.log.unlink(missing_ok=True)
+                result = self.run_cli(*self.compare_args(), **kwargs)
+                self.assertEqual(result.out, status + "\n")
+                self.assertStatus(result, status)
+                self.assertEqual(self.execs(result), [])
+
+    def test_the_status_is_the_first_line_when_stderr_is_merged_into_stdout(self):
+        env = {"PATH": self.path_with_fake, "FAKE_CODEX_LOG": str(self.log),
+               "FAKE_CODEX_EXEC_SEQUENCE": json.dumps([{"exit": 1, "stderr": "boom\n"}])}
+        merged = Path(self.tmp.name) / "merged.txt"
+        with open(merged, "w") as sink:
+            subprocess.run([str(SCRIPT), *self.compare_args()], env=env, stdout=sink, stderr=subprocess.STDOUT)
+        self.assertEqual(merged.read_text().splitlines()[:1], ["skipped error"])
+
+    def test_the_leftover_files_are_not_kept(self):
+        before = set(os.listdir(tempfile.gettempdir()))
+        self.run_compare()
+        self.assertEqual(set(os.listdir(tempfile.gettempdir())) - before, set())
+
+
+class CompareReuseTests(CompareCase):
+    """That `compare` goes through the same run_review and wait_for_reset as `review`. #29's cases
+    are not tested again."""
+
+    def run_compare_limited(self, **kwargs):
+        env = {"FAKE_CODEX_EXEC_TEXT": ANSWER}
+        env.update(kwargs.pop("env", {}))
+        return self.run_limited(args=self.compare_args(), env=env, **kwargs)
+
+    def test_a_usage_limit_is_waited_out_and_the_same_command_run_again(self):
+        sequence = [{"exit": 1, "stderr": LIMIT_MESSAGE}, {"exit": 0, "text": ANSWER}]
+        result = self.run_compare_limited(sequence=sequence, rate_limits=limits(window(5 * MINUTE)))
+        self.assertEqual(result.out, "ok\n" + ANSWER)
+        self.assertEqual(self.sleeps, [5 * MINUTE + 30])
+        first, second = (call[:call.index("-o")] for call in self.execs(result))
+        self.assertEqual(first, second)
+        self.assertEqual(len(self.server_runs(result)), 1)
+
+    def test_a_reset_after_50_minutes_is_skipped_rate_limited_without_waiting(self):
+        result = self.run_compare_limited(rate_limits=limits(window(51 * MINUTE)))
+        self.assertEqual(result.out, "skipped rate-limited\n")
+        self.assertEqual(self.sleeps, [])
+
+    def test_a_run_over_its_limit_is_skipped_timeout_and_killed(self):
+        with mock.patch.object(codex_review, "REVIEW_TIMEOUT", 0.5):
+            result = self.run_compare_limited(sequence=[{"exit": 0, "text": ANSWER, "sleep": 30}])
+        self.assertEqual(result.out, "skipped timeout\n")
+        self.assertGone([int(pid) for pid in self.pidfile.read_text().split()])
+
+    def test_the_diagnostics_do_not_call_it_a_review(self):
+        with mock.patch.object(codex_review, "REVIEW_TIMEOUT", 0.5):
+            timed_out = self.run_compare_limited(sequence=[{"exit": 0, "text": ANSWER, "sleep": 30}])
+        failed = self.run_compare_limited(sequence=[{"exit": 1}])
+        waited = self.run_compare_limited(rate_limits=limits(window(5 * MINUTE)),
+                                          sequence=[{"exit": 1, "stderr": LIMIT_MESSAGE}, {"exit": 1}])
+        for result in (timed_out, failed, waited):
+            self.assertNotEqual(result.err, "")
+            self.assertNotIn("review", result.err.replace("codex-review.py", ""))
+
+
+class CompareDescriptionTests(CompareCase):
+    def assertUsageError(self, result, *named):
+        self.assertEqual(result.code, 2)
+        self.assertEqual(result.out, "")
+        self.assertEqual(result.calls, [])  # no login check, no Codex
+        for word in named:
+            self.assertIn(word, result.err)
+
+    def test_a_missing_heading_is_a_usage_error_that_names_it(self):
+        for key, heading in zip(("spec", "implementer", "reviewer"), SECTIONS):
+            with self.subTest(heading):
+                self.log.unlink(missing_ok=True)
+                self.write_description(**{key: None})
+                self.assertUsageError(self.run_cli(*self.compare_args(), installed=False), "## " + heading)
+
+    def test_an_empty_section_is_a_usage_error_that_names_it(self):
+        for key, heading in zip(("spec", "implementer", "reviewer"), SECTIONS):
+            for body in ("", " \n\t\n"):
+                with self.subTest(heading=heading, body=body):
+                    self.write_description(**{key: body})
+                    self.assertUsageError(self.run_cli(*self.compare_args(), installed=False), "## " + heading)
+
+    def test_a_section_with_only_the_next_heading_after_it_is_empty(self):
+        self.description.write_text("## spec\n## 實作者的做法\nx\n## reviewer 的替代做法\ny\n")
+        self.assertUsageError(self.run_cli(*self.compare_args()), "## spec")
+
+    def test_the_last_section_counts_too_when_the_file_ends_at_its_heading(self):
+        self.description.write_text("## spec\na\n## 實作者的做法\nb\n## reviewer 的替代做法")
+        self.assertUsageError(self.run_cli(*self.compare_args()), "## reviewer 的替代做法")
+
+    def test_only_a_second_level_heading_of_that_exact_name_counts(self):
+        for wrong in ("### spec", "# spec", "## specs", "## Spec", "#### spec", "##spec"):
+            with self.subTest(wrong):
+                self.description.write_text(
+                    "%s\na\n## 實作者的做法\nb\n## reviewer 的替代做法\nc\n" % wrong)
+                self.assertUsageError(self.run_cli(*self.compare_args()), "## spec")
+
+    def test_text_before_the_first_heading_is_no_section(self):
+        self.description.write_text("intro\n## spec\n## 實作者的做法\nb\n## reviewer 的替代做法\nc\n")
+        self.assertUsageError(self.run_cli(*self.compare_args()), "## spec")
+
+    def test_a_valid_file_may_have_longer_sections_in_any_order_with_a_trailing_newline_missing(self):
+        self.description.write_text(
+            "## reviewer 的替代做法\n\nc1\n\nc2\n\n## spec\n- a\n- b\n\n## 實作者的做法\nb")
+        self.assertStatus(self.run_compare(), "ok")
+
+    def test_no_file_a_missing_file_a_directory_or_an_empty_value_is_a_usage_error(self):
+        for name, argv in (("none", ["compare"]), ("missing", ["compare", str(Path(self.tmp.name) / "nope.md")]),
+                           ("directory", ["compare", self.tmp.name]), ("empty", ["compare", ""]),
+                           ("blank", ["compare", "  "])):
+            with self.subTest(name):
+                self.assertUsageError(self.run_cli(*argv, installed=False))
+                self.assertNotEqual(self.run_cli(*argv).err, "")
+
+    def test_nothing_but_the_one_file_is_accepted(self):
+        other = Path(self.tmp.name) / "other.md"
+        other.write_text("x\n")
+        for extra in (["--spec", "x"], [str(other)], ["--base", "main"]):
+            with self.subTest(extra):
+                self.assertUsageError(self.run_cli(*self.compare_args(), *extra))
+
+
+class CompareSchemaTests(unittest.TestCase):
+    def setUp(self):
+        self.schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
+
+    def closed_objects(self, node, where="schema"):
+        """Every object schema under `node`, which must be closed and fully required."""
+        if not isinstance(node, dict):
+            return
+        if node.get("type") == "object":
+            self.assertIs(node.get("additionalProperties"), False, where)
+            self.assertEqual(sorted(node.get("required", [])), sorted(node["properties"]), where)
+        for key, child in node.get("properties", {}).items():
+            self.closed_objects(child, where + "." + key)
+        self.closed_objects(node.get("items"), where + "[]")
+
+    def test_every_object_is_closed_and_every_property_required(self):
+        self.assertEqual(self.schema["type"], "object")
+        self.closed_objects(self.schema)
+
+    def test_it_asks_for_the_four_keys_in_the_agreed_shapes(self):
+        top = self.schema["properties"]
+        self.assertEqual(set(top), {"implementer", "reviewer", "recommendation", "reason"})
+        for side in ("implementer", "reviewer"):
+            self.assertEqual(set(top[side]["properties"]), {"pros", "cons"})
+            for part in ("pros", "cons"):
+                self.assertEqual(top[side]["properties"][part], {"type": "array", "items": {"type": "string"}})
+        self.assertEqual(top["recommendation"], {"type": "string", "enum": ["implementer", "reviewer", "undecided"]})
+        self.assertEqual(top["reason"], {"type": "string"})
+
+    def test_the_answer_the_tests_use_is_in_the_schemas_shape(self):
+        answer = json.loads(ANSWER)
+        self.assertEqual(set(answer), set(self.schema["properties"]))
+        self.assertIn(answer["recommendation"], self.schema["properties"]["recommendation"]["enum"])
 
 
 class InContainerTests(unittest.TestCase):

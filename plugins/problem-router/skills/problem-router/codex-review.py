@@ -4,11 +4,18 @@
     codex-review.py check
     codex-review.py review (--base REF | --commit SHA) --spec PATH[#ANCHOR]... [--plan PATH]...
                            [--findings PATH [--brief PATH]]
+    codex-review.py compare DESCRIPTION_FILE
 
 `--findings` marks a re-review after a fix: the file is the list of findings that was fixed, and
 `--brief` the fixer's task brief (only with `--findings`). Both must be existing files.
 
-Both print the status on the first line, and `review` then prints Codex's text
+`compare` asks Codex (`codex exec`, answering in compare-schema.json beside this script) to compare an
+implementer's approach with a reviewer's alternative. The description file is Markdown with three
+second-level headings, each followed by text: `## spec` (the spec paragraphs, and ADR or manual paths
+if any, by path with anchors), `## 實作者的做法` and `## reviewer 的替代做法`. Codex is told the file's path
+and reads it and the paths in it itself, and the file's text never goes on the command line.
+
+Every command prints the status on the first line, and `review` and `compare` then print Codex's text
 as it came. The exit code is 0 for every status, so the controller reads the
 first line:
 
@@ -17,11 +24,11 @@ first line:
     skipped inside-codex | error                 carry on without Codex
     skipped rate-limited | timeout               carry on without Codex
 
-`review` can take a long time, so the controller runs it in the background and waits for it:
+`review` and `compare` can take a long time, so the controller runs them in the background and waits:
 up to 30 minutes for the first run, then when Codex hit its usage limit and the limit resets
 within 50 minutes, a wait until then (plus 30 seconds) and a second run of up to 30 minutes.
 With the 60 second login check and the 60 second limits query that is under 115 minutes
-(60 s + 30 min + 60 s + 50 min 30 s + 30 min = 112.5 min), and a review that hit a limit
+(60 s + 30 min + 60 s + 50 min 30 s + 30 min = 112.5 min), and a run that hit a limit
 resetting later than 50 minutes is skipped at once.
 """
 import argparse
@@ -44,6 +51,11 @@ CONTAINER_MARKERS = ("/.dockerenv", "/run/.containerenv")
 # The fields every reviewer reports are written once, in findings.md beside this script.
 FINDINGS = Path(__file__).resolve().with_name("findings.md")
 FIELDS_HEADING = "## 派 reviewer 時附上的回報欄位"
+COMPARE_SCHEMA = Path(__file__).resolve().with_name("compare-schema.json")
+COMPARE_HEADINGS = ("## spec", "## 實作者的做法", "## reviewer 的替代做法")
+COMPARE_KEYS = ("implementer", "reviewer", "recommendation", "reason")
+COMPARE_PROMPT = ("請比較兩種做法，說明檔是 %s。請先讀它，再讀它列出的 spec、ADR 或 manual 路徑與相關程式碼，"
+                  "對照這些內容比較實作者的做法和 reviewer 的替代做法，最後照指定的 schema 回答。")
 FALLBACK_FILENAMES = 'project_doc_fallback_filenames=["CLAUDE.md"]'
 BYPASS_SANDBOX = "--dangerously-bypass-approvals-and-sandbox"
 READ_ONLY = 'sandbox_mode="read-only"'
@@ -213,7 +225,7 @@ def hit_usage_limit(exit_code, stderr, text):
 
 
 def run_review(argv):
-    """Run the review command and return (status, Codex's text, a diagnostic for stderr).
+    """Run the Codex command of `review` or `compare` and return (status, Codex's text, a diagnostic for stderr).
     Codex's text is what it wrote to the -o file, not its stdout, which is progress. A
     failure, a sandbox that didn't start or an empty answer is `skipped error` whatever the
     cause, so a transient fault never stops the session. A run over REVIEW_TIMEOUT is killed
@@ -229,7 +241,7 @@ def run_review(argv):
                                stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
                                errors="replace")
         except subprocess.TimeoutExpired:
-            return "skipped timeout", "", "codex-review.py: codex review ran over %d s and was stopped" % REVIEW_TIMEOUT
+            return "skipped timeout", "", "codex-review.py: codex ran over %d s and was stopped" % REVIEW_TIMEOUT
         except OSError as error:
             return "skipped error", "", "codex-review.py: could not run %s: %s" % (argv[0], error)
         text = out.read_text(encoding="utf-8", errors="replace") if out.exists() else ""
@@ -237,7 +249,7 @@ def run_review(argv):
         return RATE_LIMITED, "", "codex-review.py: codex hit its usage limit"
     if done.returncode != 0 or sandbox_failed(done.stderr) or not text.strip():
         tail = "\n".join(done.stderr.splitlines()[-20:])
-        return "skipped error", "", "codex-review.py: codex review gave no result (exit %d)\n%s" % (
+        return "skipped error", "", "codex-review.py: codex gave no result (exit %d)\n%s" % (
             done.returncode, tail)
     return "ok", text, ""
 
@@ -317,8 +329,8 @@ def read_reset_time(codex_path, env):
 
 
 def wait_for_reset(argv, env):
-    """The review hit the usage limit: read when it resets, wait for that when it is within
-    MAX_WAIT, and run the review once more. Returns what run_review does, with `skipped
+    """The review or comparison hit the usage limit: read when it resets, wait for that when it is
+    within MAX_WAIT, and run the same command once more. Returns what run_review does, with `skipped
     rate-limited` when the reset can't be read or is too far or the retry hits the limit too.
     The retry has a REVIEW_TIMEOUT of its own, and its `skipped timeout` stays as it is."""
     codex = shutil.which("codex", path=env.get("PATH", "")) or argv[0]
@@ -333,7 +345,7 @@ def wait_for_reset(argv, env):
     if slept:
         time.sleep(slept)
     status, text, diagnostic = run_review(argv)
-    note = "codex-review.py: codex hit its usage limit, waited %d s and ran the review again" % slept
+    note = "codex-review.py: codex hit its usage limit, waited %d s and ran it again" % slept
     return status, text, note + ("\n" + diagnostic if diagnostic else "")
 
 
@@ -349,6 +361,77 @@ def review(args):
         status, text, diagnostic = wait_for_reset(argv, os.environ)
     # Flushed first: stdout to a pipe or file is block-buffered, stderr is not, and the
     # controller reads both as one stream.
+    print(status, flush=True)
+    print(text, end="", flush=True)
+    if diagnostic:
+        print(diagnostic, file=sys.stderr)
+
+
+def description_problem(path):
+    """Why the description file at `path` can't be compared, or None when it has each heading of
+    COMPARE_HEADINGS with text under it. Only that shape is checked, since Codex would otherwise be
+    asked about half a question. A heading is a whole line `## name`, and a section runs to the next
+    `## ` line, so text before the first heading belongs to none. A heading inside a code fence is
+    not a heading."""
+    try:
+        lines = Path(path).read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError as error:
+        return "cannot read %s: %s" % (path, error)
+    sections, fence = {}, None
+    current = None
+    for line in lines:
+        marker = line.lstrip()[:3]
+        if marker in ("```", "~~~"):
+            fence = None if fence == marker else (fence or marker)
+        if fence is None and line.startswith("## "):
+            current = sections.setdefault(line.rstrip(), [])
+            current.append("")
+        elif current is not None:
+            current[-1] += line.strip()
+    for heading in COMPARE_HEADINGS:
+        if heading not in sections:
+            return "%s lacks the heading `%s`" % (path, heading)
+        if not all(sections[heading]):
+            return "%s has nothing under `%s`" % (path, heading)
+    return None
+
+
+def build_compare_args(description, container):
+    """The `codex` command line for a comparison, without the output file. The prompt names the
+    description file by absolute path and never carries its text. Sandbox as for a review."""
+    argv = ["codex", "exec", COMPARE_PROMPT % os.path.abspath(description),
+            "--output-schema", str(COMPARE_SCHEMA),
+            "-c", FALLBACK_FILENAMES]
+    return argv + ([BYPASS_SANDBOX] if container else ["-c", READ_ONLY])
+
+
+def answer_problem(text):
+    """Why `text` isn't the object compare-schema.json describes, or None. Only the four keys are
+    checked, because the schema is Codex's to keep to and a wrong shape is what must not pass as ok."""
+    try:
+        answer = json.loads(text)
+    except ValueError as error:
+        return "the answer is not JSON (%s)" % error
+    if not isinstance(answer, dict):
+        return "the answer is not a JSON object"
+    missing = [key for key in COMPARE_KEYS if key not in answer]
+    return "the answer lacks %s" % ", ".join(missing) if missing else None
+
+
+def compare(args):
+    status = detect(os.environ)
+    if status:
+        print(status)
+        return
+    argv = build_compare_args(args.file, in_container())
+    status, text, diagnostic = run_review(argv)
+    if status == RATE_LIMITED:
+        status, text, diagnostic = wait_for_reset(argv, os.environ)
+    problem = answer_problem(text) if status == "ok" else None
+    if problem:
+        status, text = "skipped error", ""
+        diagnostic = "codex-review.py: codex gave no usable comparison: %s" % problem + (
+            "\n" + diagnostic if diagnostic else "")
     print(status, flush=True)
     print(text, end="", flush=True)
     if diagnostic:
@@ -394,13 +477,22 @@ def main(argv=None):
                            help="a re-review: the file listing the findings that were fixed")
     reviewing.add_argument("--brief", type=existing_file, action=StoreOnce,
                            help="a re-review of a task: the fixer's task brief, only with --findings")
+    comparing = commands.add_parser("compare", help="run `codex exec` to compare two approaches")
+    comparing.add_argument("file", type=existing_file,
+                           help="the description file with the three headings")
     args = parser.parse_args(argv)
+    if args.command == "compare":
+        problem = description_problem(args.file)
+        if problem:
+            parser.error(problem)
     if args.command == "review" and args.brief is not None and args.findings is None:
         parser.error("--brief is only valid together with --findings")
 
     with stopping_codex_on_termination():
         if args.command == "check":
             print(detect(os.environ) or "ok")
+        elif args.command == "compare":
+            compare(args)
         else:
             review(args)
     return 0

@@ -1,0 +1,27 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["implementer", "reviewer", "recommendation", "reason"],
+  "properties": {
+    "implementer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pros", "cons"],
+      "properties": {
+        "pros": {"type": "array", "items": {"type": "string"}},
+        "cons": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "reviewer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pros", "cons"],
+      "properties": {
+        "pros": {"type": "array", "items": {"type": "string"}},
+        "cons": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "recommendation": {"type": "string", "enum": ["implementer", "reviewer", "undecided"]},
+    "reason": {"type": "string"}
+  }
+}

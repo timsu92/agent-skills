@@ -7,8 +7,8 @@
 - Minor 不進 fix loop，這點照 `references/fix-loop.md`。下面的外觀 Minor 與其他 Minor 只決定它們什麼時候處理
 - task review 的 ⚠️ Cannot verify 項目照 `references/cannot-verify.md` 由 controller 自己判斷。判斷之後還是不確定的，才是下面的〈確認不了〉
 - 標記 `plan-mandated` 的 finding 照 `references/fix-loop.md` 裁決，裁決之後再依這裡分類
-- SDD 的 task 完成條件是沒有未修、也沒有在上限那一輪附裁決停放的 Critical 或 Important 才進下一個 task。被分類成誤報、既有問題或很難發生又很難修的 finding 算處理過。要人決定的那條在人回答之前這個 task 仍然停著，回答之後才算處理過。task 的 completion line 在 `review clean` 或 `<K> parked` 之後，多寫 `<M> classified out`，M 是這四類的條數，這樣之後讀 ledger 的人看得出哪些 finding 沒有被修
-- 分類只做一次，在 review 點的報告回來、進 fix loop 之前。`references/fix-loop.md` 在進迴圈前只留 Minor 與 `plan-mandated` 兩條出口，這裡再加上誤報、既有問題、很難發生又很難修、要人決定。進了迴圈之後，re-review 回來的結果 (NOT ADDRESSED 的項目、fix diff 裡的新問題) 照 `references/fix-loop.md`，包括「只在上限那一輪裁決」，不重新分類，也不因為這份檔案就把 NOT ADDRESSED 的項目判成誤報。唯一的例外是〈確認不了〉修正者重現不了的回報，它回到 controller 重新判斷
+- SDD 的 task 完成條件是沒有未修、也沒有在上限那一輪附裁決停放的 Critical 或 Important 才進下一個 task。被分類成誤報、既有問題或很難發生又很難修的 finding 算處理過，比較過而決定不採用的替代做法也算 (見下面〈分類與處理〉的比較做法那一段)。要人決定的那條在人回答之前這個 task 仍然停著，回答之後才算處理過。task 的 completion line 在 `review clean` 或 `<K> parked` 之後，多寫 `<M> classified out`，M 是誤報、既有問題、很難發生又很難修、要人決定與不採用的替代做法這五種的條數，這樣之後讀 ledger 的人看得出哪些 finding 沒有被修
+- 分類只做一次，在 review 點的報告回來、進 fix loop 之前。`references/fix-loop.md` 在進迴圈前只留 Minor 與 `plan-mandated` 兩條出口，這裡再加上誤報、既有問題、很難發生又很難修、要人決定，以及比較之後不採用的替代做法。進了迴圈之後，re-review 回來的結果 (NOT ADDRESSED 的項目、fix diff 裡的新問題) 照 `references/fix-loop.md`，包括「只在上限那一輪裁決」，不重新分類，也不因為這份檔案就把 NOT ADDRESSED 的項目判成誤報。唯一的例外是〈確認不了〉修正者重現不了的回報，它回到 controller 重新判斷
 
 ## 分類與處理
 
@@ -25,6 +25,12 @@
 | 其他 Minor | | 照 SDD 記進 ledger 延後 |
 | 很難發生又很難修 | 由回報欄位判斷 | 回報時問人，附上不修的建議，不暫停 |
 | 要人決定 | 符合 [pausing.md](pausing.md)〈什麼會暫停〉的判準 | 暫停 ticket，不暫停 session |
+
+finding 提的是另一種做法而不是缺陷，而 spec、ADR 與 manual 都判斷不了誰對時，先照 [codex-review.md](codex-review.md)〈比較做法〉比較，結果只當分類時的參考。controller 決定採用的，照上表分類。決定不採用的不是上表的某一類，但它算處理過，task 的 completion line 要把它算進 `<M> classified out`，因為它在 ledger 裡只有 `compare` 那一行的話，SDD 收尾的〈Rulings I made〉與 `problem-router:closing-a-plan` 都收不到它。所以另寫一行 [pausing.md](pausing.md)〈不暫停的裁決〉的三段，`<N>` 在最終 review 寫 `final`：
+
+```
+Task <N>: Ruling: 保留實作者的做法 — <reviewer 的替代做法與不選的理由 (compare <k>)> — <後續要注意的事>
+```
 
 各類在這條 pipeline 裡的細節：
 
@@ -47,7 +53,7 @@
   同一份建議帶進 ticket 的 resolution comment (`problem-router:closing-a-plan` 第 5 項)，也帶進給使用者的回報，由使用者決定要不要付那個代價。因為它是 `Ruling:` 行，所以 SDD 收尾的〈Rulings I made〉會自動收進去
 - **要人決定**：判準是 [pausing.md](pausing.md)〈什麼會暫停〉，暫停的做法也照那份檔案，這裡不重述
 
-spec 層沒有 SDD 的 ledger 可記時 (spec 有一張以上的 ticket 時，每張的 workspace 在 `problem-router:closing-a-plan` 之後就刪了)，誤報、不修建議與沒修的其他 Minor 直接寫進給使用者的回報。
+spec 層沒有 SDD 的 ledger 可記時 (spec 有一張以上的 ticket 時，每張的 workspace 在 `problem-router:closing-a-plan` 之後就刪了)，誤報、不修建議、不採用的替代做法與沒修的其他 Minor 直接寫進給使用者的回報。
 
 ## 派 reviewer 時附上的回報欄位
 
