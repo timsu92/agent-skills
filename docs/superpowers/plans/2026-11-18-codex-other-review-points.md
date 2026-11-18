@@ -156,3 +156,23 @@ Expected: OK, OK, no findings
 git add docs/manual
 git commit -m "docs(problem-router): describe Codex at every review point in the manual"
 ```
+
+## 執行紀錄
+
+- **Task 1**：`4e7f116`，`review` 多了 `--findings` 與 `--brief`，10 支測試。task review 沒有 Critical 或 Important
+- **Task 2**：`89a8805`，`codex-review.md` 的〈最終 review 與 code-review〉〈re-review〉〈只有一張 ticket 時〉與各檔的指標。task review (opus) 抓到兩個 Important，第 1 輪在 `8dec0b1` 修掉。第一個是 ledger 的 `Override:` 文字少了結尾的反引號，讀不出要抄到哪裡，這是 controller 派工時要求刪掉那個反引號造成的。第二個是只有一張 ticket 時不單獨跑最終 review 的規則不在 `Override:` 裡，壓縮之後會照 SDD 原文多跑一次 fix wave
+- **Task 3**：`e1a84c2`，manual 的 Codex 段落、一張 ticket 時的順序，以及 `dependencies.md` 從 #28 就過期的一句
+- **最終 review** (opus)：1 個 Important，在 `777eecc` 修掉。Codex 要不要加入 re-review 取決於那一輪有沒有修 Codex 提的 finding，但這件事沒有寫在任何地方，壓縮之後判斷不了。現在 findings 檔裡 Codex 提的每一條都標 `(Codex)`，上一輪 re-review 裡 Codex 報的也標，`Override:` 那句也指到〈re-review〉。同一次 (`777eecc`、`5c4c057`) 也修了所有外觀 Minor，scoped re-review 沒有新的問題
+- **裁決**：
+  - spec 層的 Codex 輸出與 findings 檔放在 integration branch checkout 的 `.superpowers/codex/`，目錄裡放一個內容是 `*` 的 `.gitignore`。spec 層在 `problem-router:closing-a-plan` 刪掉每張的 workspace 之後沒有 SDD workspace，而壓縮之後要靠固定的路徑找回結果，scratchpad 撐不過 session。錯了的代價是 `codex-review.md` 改一個目錄名
+  - `--findings` 與 `--brief` 指的檔案不存在時結束碼 2。spec 只說 wrapper 接受這兩個參數，不檢查的話 Codex 讀不到清單，re-review 會安靜地變成一般 review。錯了的代價是拿掉檢查與一支測試
+  - `--brief` 只在 task 的 re-review 帶，最終 review 與 code-review 的修正者沒有另外的 brief，清單本身就是它的說明
+  - Codex 與 subagent 都提的重複 finding 算 Codex 提的，那一輪 re-review 要叫 Codex，因為 Codex 也要確認它提的有改好
+  - 只有一張 ticket 時，`Override:` 那一行另外加一句「task 迴圈做完不跑 SDD 的最終 review」，多張 ticket 時不加
+  - re-review 給 Codex 的說明開頭從 plan 指定的「這是修正之後的 re-review：」改成「這是修正之後的 re-review，」。冒號不在列舉前也不在粗體標題後，違反寫作規則，規則比 plan 的措辭優先
+- **留著的 Minor**：
+  - 只有一張 ticket 時，SDD 的最終 review 不單獨跑，所以 SDD 收尾那則〈Rulings I made〉訊息會不會送出沒寫清楚。裁決仍會經過 `problem-router:closing-a-plan` 第 5 項與 PR 的〈偏離〉到人手上
+  - `.superpowers/codex/` 在 spec 的 PR 之後不會清掉，它被 git 忽略，檔名帶 spec issue 編號，不會互相覆蓋
+  - `spec-layer.md`〈收尾〉第 1 步重述了 Codex 的等待、等級對應與加入條件，超出 spec 要的一行指標，目前與 `codex-review.md` 一致，只有之後漂移的風險
+  - `codex-review.md`〈re-review〉步驟 1 說清單「原樣」寫進檔案，同一步又要加 `(Codex)` 標記
+  - `ticket-layer.md` 的 `Override:` 裡 re-review 那句逗號太多
