@@ -58,9 +58,11 @@ Testing Decisions 就是 `mattpocock-skills:tdd` 要求「先跟人確認」的 
 
 ## 開 integration branch
 
-從長期主線分出來，指令與命名見 `docs/agents/workflow.md`。只有一張 ticket 時不開。
+先照 [codex-review.md](codex-review.md)〈開工檢查〉檢查 Codex，只有一張 ticket 時也要檢查。然後從長期主線分出來，指令與命名見 `docs/agents/workflow.md`。只有一張 ticket 時不開。
 
 ## ticket 迴圈
+
+新的 session 接手這份 spec 的 ticket 迴圈時，先照 [codex-review.md](codex-review.md)〈開工檢查〉檢查 Codex，因為上一個 session 選的「不用 Codex」不帶到這一個。
 
 每張 ticket 照 [ticket-layer.md](ticket-layer.md) 走完，每關掉或暫停一張就查一次 frontier：
 

@@ -47,6 +47,18 @@ review 回來的 findings 也不原樣交給修正者。review 點有三個，�
 
 SDD 規定 task 有未處理的 Critical 或 Important 就不進下一個 task。被分類成誤報、既有問題或很難發生又很難修的算處理過，要人決定的則等人回答之後才算。task 完成時 ledger 的那一行寫明這幾類共有幾條。
 
+review 點上還多一個 reviewer，是 Codex (OpenAI 的命令列工具，`codex`)，它和 subagent reviewer 同時看同一份改動，因為同一個模型家族的盲點會一起漏掉。規則寫在 `codex-review.md`，呼叫它的是同資料夾的 `codex-review.py`，只用 Python 3 的標準函式庫。目前只有 SDD 的 task review 會跑它，ticket 層的最終 review、spec 層的 `code-review` 與修正之後的 re-review 還只有 subagent reviewer。Codex 不能用的時候，review 點照樣運作，只是少一個 reviewer。
+
+task review 時，controller 在派 task reviewer 的同一個回合，把 `codex-review.py review` 放到背景，範圍是這個 task 開始時的 commit (BASE) 起的改動。給 Codex 的是 spec 與 plan 的路徑 (spec 帶錨點)，不貼全文，腳本也會附上上面那三項回報欄位。兩邊都回來才進第一輪 fix loop，所以一輪修正帶得齊所有 findings。Codex 的 P0、P1 當 Critical，P2 當 Important，P3 當 Minor，再和 task reviewer 的 findings 一起照上面的九類分類，兩邊指到同一處的算重複。sandbox 是 Codex 用來限制自己能讀寫什麼的隔離機制。腳本在 host (直接跑在你自己機器上的環境) 讓 Codex 的 sandbox 保持唯讀，只有在 container (例如 Docker 容器) 裡才關掉它，因為 container 裡 Codex 的 sandbox 起不來，而 container 本身就是隔離。
+
+Codex 可能沒裝、沒登入，或這條流程本身就跑在 Codex 裡，所以每個 session 在這份 spec 上做第一件事之前先跑一次 `codex-review.py check` (新的 spec 是開 integration branch 之前，只有一張 ticket 時是第一張 ticket 開 worktree 之前，接手已經開工的 spec 的新 session 是做第一件事之前，小變更是開 worktree 之前)。它輸出的第一行是狀態，依第一個詞分成三種，各有處理：
+
+- **`ok`**：往下做
+- **`unavailable`** (沒裝或沒登入，開工時與中途都一樣)：停下整個 session，問使用者要安裝、登入還是不用 Codex 繼續。停的是整個 session，不是上面暫停的那一張 ticket，所以不寫問題 comment
+- **`skipped`** (跑在 Codex 裡，或 review 時 Codex 跑失敗，例如網路或當機)：靜默略過，這個 review 點只用 subagent reviewer，因為暫時性的失敗不該打斷使用者。跑在 Codex 裡時整個 session 都不呼叫也不問
+
+使用者選了不用 Codex 繼續，這個 session 之後每個 review 點都不再呼叫也不再問，包括中途才變成 `unavailable` 的情況。這個選擇只管選了它的那個 session。它記在 spec issue 的 comment (小變更是它的 issue) 與手上那份 ledger 的 `Override:` 那一行，之後每份新 ledger 照最新那則 comment 抄，因為壓縮之後 controller 只讀得到寫下來的東西。下一個 session 的開工檢查回 `ok` 時，最新的 comment 如果寫不用，就補一則恢復使用的 comment，Codex 才不會悄悄停用到整份 spec 做完。
+
 `mattpocock-skills` 的 wayfinder、grill-with-docs、to-spec、to-tickets、implement 只有人能觸發，所以分流落在它們時，這支 skill 會說出要打哪一支的全名，然後等人執行。
 
 它也定了 manual 的寫法原則，也就是由上往下的說明書，而且從第一段起就照 `linting-a-manual` 的單頁規則 (`page-rules.md`) 與可讀性規則 (`readability.md`) 寫。ticket 層寫 manual 的 task 與釐清層每張票收尾時寫 manual，都照這兩份寫，寫完跑一次 `check-links.py`，plan 裡只寫「照 `docs/agents/manual.md` 與這兩份規則寫」，不把規則抄進去。元件頁預設用 Introduction、Problem、Related work、Method 四段，而 repo 的 `docs/agents/manual.md` 可以換掉這個骨架，例如這個 repo 就改用 plugin 頁與 skill 頁各自的骨架。
@@ -59,6 +71,10 @@ SDD 規定 task 有未處理的 Critical 或 Important 就不進下一個 task�
 - **`mattpocock-skills`**：釐清層、spec 層用到的 wayfinder、grill-with-docs、to-spec、to-tickets、implement，以及 `code-review`、`diagnosing-bugs`、`tdd` 等
 - **repo 的設定檔**：`docs/agents/workflow.md`、`issue-tracker.md`、`triage-labels.md`、`domain.md`、`manual.md`。缺了會叫人去跑 [`setup-problem-router`](setup-problem-router.md)
 
+另外有一項選用的，不算在上面三類：
+
+- **Codex CLI**：選用的。缺了它時的影響與升級時要看哪裡，見[選用的外部工具](../dependencies.md#選用的外部工具)，它不是 plugin，所以不在升級矩陣裡
+
 ## 升級注意
 
 這支 skill 的價值在於覆寫上游的預設，所以上游一改就可能需要跟著改。依賴的升級 PR 裡，下面這幾種變動要特別看：
@@ -70,6 +86,14 @@ SDD 規定 task 有未處理的 Critical 或 Important 就不進下一個 task�
 - `superpowers:brainstorming` 搬動或改名了 `visual-companion.md`
 - `superpowers:subagent-driven-development` 的 `references/fix-loop.md` 或 `references/cannot-verify.md` 改了，或 `mattpocock-skills:code-review` 的 Standards、Spec sub-agent 換了做法，因為 `findings.md` 的分類加在這幾處之上，而且 reviewer 回報欄位的那一段要貼進它們的 prompt
 - `superpowers:subagent-driven-development` 改了「只有四種情況會停」的說法，或搬動了它的位置。SDD 在三處重申這件事，分別是 `SKILL.md` 〈Rulings, not stalls〉、`references/fix-loop.md` 〈The breaker〉與 `references/final-review.md`，而 `pausing.md` 逐處覆寫它們，所以措辭或位置一變，就要回頭檢查 `pausing.md` 的覆寫還對不對得上
+- Codex CLI 改了 `codex exec review` 的參數或行為。它不在每週檢查裡，要自己留意，而且 `codex-review.py` 的測試用假的 `codex` 跑，真的 CLI 變了測試不會紅，所以要照 `docs/spikes/2026-11-18-codex-review-cli.md` 與 `docs/spikes/2026-11-18-inside-codex-env.md` 的做法在 Docker 裡重測。腳本靠的是下面幾項：
+  - `--base`、`--commit` 選範圍。`--base` 不能同時帶 prompt，所以 spec 與 plan 的路徑和回報欄位走 `-c developer_instructions=...`
+  - `-c project_doc_fallback_filenames=["CLAUDE.md"]` 讓 Codex 讀 `CLAUDE.md`
+  - host 上的 `-c sandbox_mode="read-only"`，與 container 裡的 `--dangerously-bypass-approvals-and-sandbox`。Codex 的 sandbox 起不來時它仍以結束碼 0 結束，只在 stderr 留一行 `bwrap:` 開頭的訊息，腳本靠這一行判成 `skipped error`
+  - `-o` (`--output-last-message`) 把 Codex 的最後一則訊息寫進檔案，腳本把這個檔案當 review 原文，不看 stdout，因為 stdout 是進度
+  - `codex login status` 的結束碼，0 是已登入，非 0 是沒登入
+  - 環境變數 `CODEX_THREAD_ID`、`CODEX_SESSION_ID` 有值就代表跑在 Codex 裡
+- `findings.md` 的〈派 reviewer 時附上的回報欄位〉改了標題，或底下沒有 fenced block。`codex-review.py review` 在 Codex 能用時會讀不到它，以結束碼 1 停下，不當成 `skipped error`，因為少了回報欄位的 review 不能默默照跑。腳本與 `findings.md` 也要留在同一個資料夾
 
 它直接連到 `linting-a-manual` 目錄裡的 `page-rules.md` 與 `readability.md`，所以這兩支必須放在同一個 plugin，搬家時要一起搬。
 
