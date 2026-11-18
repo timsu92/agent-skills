@@ -207,6 +207,14 @@ mkdir -p .superpowers/codex && { [ -e .superpowers/codex/.gitignore ] || echo '*
 
    spec 層沒有 ledger，所以寫進給使用者的回報，一次比較一行，形狀照上面但是不寫 `Task <N>: `
 
+**壓縮之後**：比較要跑很久，壓縮可能發生在 Codex 還在背景跑或 subagent 還沒回來的時候，而答案檔直到步驟 3 或 4 才有內容，ledger 也到步驟 6 才有那一行。所以 workspace 裡有 `compare-<N>-<k>.md`，而 ledger 沒有對應的 `Task <N>: compare <k>` 那一行，就是這次比較還沒做完，不要重開一次 (k 加一會留下沒用的檔案，同一個 k 會讓兩邊寫同一個答案檔)，也不要不等它就進 fix round 1 或 fix wave。照答案檔接著做：
+
+- 答案檔是空的或還不存在，而背景指令還沒結束或 subagent 還沒回來，就繼續等
+- 第一行是 `ok`，從步驟 5 接著做
+- 第一行是 `skipped` 或 `unavailable`，或背景指令已經結束而答案檔不存在、是空的，從步驟 4 接著做
+
+spec 層沒有 ledger，記錄只在最後給使用者的回報，所以壓縮之後 `.superpowers/codex/` 裡每一份 `spec-<spec issue 編號>-compare-<k>.md` 都當作還沒做完，照同一張清單判斷從哪一步接著做，已經記進回報的就不再做。
+
 **完成判準**：答案檔的第一行是 `ok` 而且 JSON 讀過，不論是 Codex 還是 subagent 答的，並且上面那一行已經記下來。`unavailable` 的使用者回答不影響這次比較，只影響之後的 review 點。
 
 ## 只有一張 ticket 時
