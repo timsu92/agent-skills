@@ -77,7 +77,7 @@ ledger 不進版控，workspace 一刪就沒了，所以這一步是裁決留下
 
 前四項的產出 commit 之後再做這一項，comment 裡的 commit 才指得到。
 
-- **resolution comment**：留在 `**Ticket:**` 那張 ticket。寫這張做到什麼程度、commit 範圍，以及第 2 項的每一處不一致，一條一行，標明是只換做法還是人裁決過的功能變更，指向第 1 項寫進 plan 的那一段與相關的 ADR、manual 章節。這張的每一條裁決也一條一行，照〈不暫停的裁決〉的格式，有 ADR 記錄的連到那份 ADR。review 的 findings 分類之後，誤報與不修建議 (見 [findings.md](../problem-router/findings.md)〈分類與處理〉) 也各列一行：誤報寫 finding 與為什麼不成立，不修建議寫 finding 與它的觸發條件、可能性、修正成本。spec 層的 PR 從這裡彙總〈偏離〉
+- **resolution comment**：留在 `**Ticket:**` 那張 ticket。寫這張做到什麼程度、commit 範圍，以及第 2 項的每一處不一致，一條一行，標明是只換做法還是人裁決過的功能變更，指向第 1 項寫進 plan 的那一段與相關的 ADR、manual 章節。這張的每一條裁決也一條一行，照〈不暫停的裁決〉的格式，有 ADR 記錄的連到那份 ADR。review 的 findings 分類之後 (見 [findings.md](../problem-router/findings.md)〈分類與處理〉)，誤報也各列一行，寫 finding 與為什麼不成立。不修建議已經是一條 `Ruling:`，它那一行帶著觸發條件、可能性、修正成本三項，所以不另列。沒修的其他 Minor 也各列一行，因為 workspace 刪掉之後它們沒有別的去處。spec 層的 PR 從這裡彙總〈偏離〉
 - **spec 的驗收改變時**：spec 是凍結的，在 spec issue 留 comment 說明
 - **關 ticket**：照 `docs/agents/issue-tracker.md` 的方式關，關完讀回狀態確認。`Closes #N` 只在 merge 進 default branch 時觸發，所以這裡要明確關。spec 只有一張 ticket 時，這張就是 spec issue，留 comment 但先不關，等 PR merge
 

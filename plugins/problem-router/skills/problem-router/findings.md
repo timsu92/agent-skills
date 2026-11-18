@@ -7,6 +7,7 @@
 - Minor 不進 fix loop，這點照 `references/fix-loop.md`。下面的外觀 Minor 與其他 Minor 只決定它們什麼時候處理
 - task review 的 ⚠️ Cannot verify 項目照 `references/cannot-verify.md` 由 controller 自己判斷。判斷之後還是不確定的，才是下面的〈確認不了〉
 - 標記 `plan-mandated` 的 finding 照 `references/fix-loop.md` 裁決，裁決之後再依這裡分類
+- SDD 的 task 完成條件是沒有未修、也沒有在上限那一輪附裁決停放的 Critical 或 Important 才進下一個 task。被分類成誤報、既有問題或很難發生又很難修的 finding 算處理過。要人決定的那條在人回答之前這個 task 仍然停著，回答之後才算處理過。task 的 completion line 在 `review clean` 或 `<K> parked` 之後，多寫 `<M> classified out`，M 是這四類的條數，這樣之後讀 ledger 的人看得出哪些 finding 沒有被修
 - 分類只做一次，在 review 點的報告回來、進 fix loop 之前。`references/fix-loop.md` 在進迴圈前只留 Minor 與 `plan-mandated` 兩條出口，這裡再加上誤報、既有問題、很難發生又很難修、要人決定。進了迴圈之後，re-review 回來的結果 (NOT ADDRESSED 的項目、fix diff 裡的新問題) 照 `references/fix-loop.md`，包括「只在上限那一輪裁決」，不重新分類，也不因為這份檔案就把 NOT ADDRESSED 的項目判成誤報。唯一的例外是〈確認不了〉修正者重現不了的回報，它回到 controller 重新判斷
 
 ## 分類與處理
@@ -30,22 +31,23 @@
 - **重複**：註明的是 reviewer 的名單，所以同一個問題只修一次，也看得出是哪幾個 reviewer 一起指到它。spec 層 Standards 與 Spec 的報告仍然分開呈現，合併只發生在交給修正者的清單上
 - **誤報**：ledger 的一行照這個形狀寫
   ```
-  誤報：<finding> — <為什麼不成立>
+  Task <N>: 誤報：<finding> — <為什麼不成立>
   ```
+  最終 review 沒有 task 編號，`<N>` 寫 `final`。
   「為什麼不成立」寫出讀到的程式碼或規範，使用者才看得出哪個 reviewer 常誤報。回報時把誤報一條一行列出來，`problem-router:closing-a-plan` 也把它們寫進 ticket 的 resolution comment
 - **確認不了**：連同 finding 一起交給修正者，要求先寫一條會紅的測試。紅了就照真的 finding 修，這條測試留下來。修正者重現不了就回報給 controller，不自己判成誤報。controller 重讀之後判成誤報，或照〈要人決定〉的判準交人
 - **既有問題**：開 issue 的做法照 `docs/agents/issue-tracker.md`，貼 `docs/agents/triage-labels.md` 裡 `needs-triage` 角色對應的 label，因為還沒有人 triage 過。這條 branch 不順手修，範圍會越修越大。唯一的例外是這次的新程式碼或測試碰到它就出錯，那種留在這條 branch 修，歸進〈直接修〉
 - **直接修**：修正者是那個 review 點原本的人。task review 的 finding 進 SDD 的 fix loop，交給原本的 implementer。ticket 層最終 review 與 spec 層 code-review 的 finding 都放進一次 fix dispatch，帶完整清單
-- **外觀 Minor**：放進該層最後那次 fix dispatch，ticket 層是 SDD 最終 review 的 fix wave，spec 層是 code-review 的 fix dispatch。task review 回報的外觀 Minor 不進 fix loop，所以在 ledger 記成 `Task <N>: minor (deferred): <一句話>`，讓最後那次 fix wave 領走。那一次本來不需要派時，因為有外觀 Minor 要修，所以照樣派。名稱出現在這次 branch 新增的 spec、manual、ADR 時一起改，已經凍結的文件不動
-- **其他 Minor**：記成 `Task <N>: minor (deferred): <一句話>`，最終 review 照 SDD 的做法挑出哪些要在 merge 前修
+- **外觀 Minor**：放進該層最後那次 fix dispatch，ticket 層是 SDD 最終 review 的 fix wave，spec 層是 code-review 的 fix dispatch。task review 回報的外觀 Minor 不進 fix loop，所以在 ledger 記成 `Task <N>: minor (deferred, 外觀): <一句話>`，讓最後那次 fix wave 領走。ledger 裡標 `外觀` 的 minor 一律進最後那次 fix wave，不等最終 reviewer 挑，最終 review 自己報的外觀 Minor 也直接進同一次。那一次本來不需要派時，因為有外觀 Minor 要修，所以照樣派。名稱出現在這次 branch 新增的 spec、manual、ADR 時一起改，已經凍結的文件不動
+- **其他 Minor**：task review 回報的記成 `Task <N>: minor (deferred): <一句話>`，最終 reviewer 照 SDD 的做法挑出哪些要在 merge 前修。挑出的放進最後那次 fix wave，不再延後。沒挑出的 ledger minor 與最終 review 自己新報的其他 Minor 沒有下一個 review 可以延後，所以一條一行列進給使用者的回報與 ticket 的 resolution comment (`problem-router:closing-a-plan` 第 5 項)，不然 workspace 一刪它們就無聲消失。spec 層 code-review 報的其他 Minor 同樣列進給使用者的回報
 - **很難發生又很難修**：只看回報欄位 (見下一節) 的可能性與修正成本，判斷這條是真的，但代價遠超過它造成的麻煩。判斷之後不暫停，也不先修，把不修的建議連同三個欄位寫進 ledger，用 [pausing.md](pausing.md)〈不暫停的裁決〉的三段：
   ```
-  Ruling: 建議不修 <finding> — 現在修不選，因為修正成本 <小/中/大，要改什麼>，而它只在 <觸發條件> 發生，可能性 <高/中/低，理由> — 使用者決定要修時另派一次 fix dispatch
+  Task <N>: Ruling: 建議不修 <finding> — 現在修不選，因為修正成本 <小/中/大，要改什麼>，而它只在 <觸發條件> 發生，可能性 <高/中/低，理由> — 使用者決定要修時另派一次 fix dispatch
   ```
   同一份建議帶進 ticket 的 resolution comment (`problem-router:closing-a-plan` 第 5 項)，也帶進給使用者的回報，由使用者決定要不要付那個代價。因為它是 `Ruling:` 行，所以 SDD 收尾的〈Rulings I made〉會自動收進去
 - **要人決定**：判準是 [pausing.md](pausing.md)〈什麼會暫停〉，暫停的做法也照那份檔案，這裡不重述
 
-spec 層沒有 SDD 的 ledger 可記時 (spec 有一張以上的 ticket 時，每張的 workspace 在 `problem-router:closing-a-plan` 之後就刪了)，誤報與不修建議直接寫進給使用者的回報。
+spec 層沒有 SDD 的 ledger 可記時 (spec 有一張以上的 ticket 時，每張的 workspace 在 `problem-router:closing-a-plan` 之後就刪了)，誤報、不修建議與沒修的其他 Minor 直接寫進給使用者的回報。
 
 ## 派 reviewer 時附上的回報欄位
 
