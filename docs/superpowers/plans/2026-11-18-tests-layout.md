@@ -100,3 +100,10 @@ Expected: `Ran 126 tests`, `OK`, and validate prints no error
 git add -A tests docs
 git commit -m "test: group tests by the plugin and skill they cover"
 ```
+
+## 執行紀錄
+
+- **Task 1**：照 plan 完成，`7001c5a`。搬家前後都是 `Ran 126 tests`，排序後的測試名稱清單相同。task review 通過，沒有 Critical、Important
+- **最終 review**：可以 merge。三筆 Minor 都是 `docs/agents/workflow.md`〈測試檔的位置〉的措辭，在 `6606b9e` 一起修掉：「同層的另一支」會被讀成同一個資料夾裡的另一支測試，改成「隔壁資料夾的測試」，拿掉沒有根據的「後來」，「套件」改成「測試套件」
+- **裁決**：`6606b9e` 只改兩行措辭，而且照最終 review 建議的字句改，所以由 controller 讀 diff 確認，沒有另派 re-review。錯了的代價是措辭的瑕疵留到 spec 層的 code-review 才被抓到
+- **最終 review 的實測**：拿掉 `tests/scripts/__init__.py` 時跑 34 支、拿掉 `tests/doc-formats/__init__.py` 時跑 103 支，結果都是 OK。所以只有比對測試數量抓得到漏放 `__init__.py`，#28 新增 `tests/problem-router/problem-router/` 時也要比對
