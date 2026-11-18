@@ -225,7 +225,7 @@ def hit_usage_limit(exit_code, stderr, text):
 
 
 def run_review(argv):
-    """Run the review command and return (status, Codex's text, a diagnostic for stderr).
+    """Run the Codex command of `review` or `compare` and return (status, Codex's text, a diagnostic for stderr).
     Codex's text is what it wrote to the -o file, not its stdout, which is progress. A
     failure, a sandbox that didn't start or an empty answer is `skipped error` whatever the
     cause, so a transient fault never stops the session. A run over REVIEW_TIMEOUT is killed
@@ -329,8 +329,8 @@ def read_reset_time(codex_path, env):
 
 
 def wait_for_reset(argv, env):
-    """The review hit the usage limit: read when it resets, wait for that when it is within
-    MAX_WAIT, and run the review once more. Returns what run_review does, with `skipped
+    """The review or comparison hit the usage limit: read when it resets, wait for that when it is
+    within MAX_WAIT, and run the same command once more. Returns what run_review does, with `skipped
     rate-limited` when the reset can't be read or is too far or the retry hits the limit too.
     The retry has a REVIEW_TIMEOUT of its own, and its `skipped timeout` stays as it is."""
     codex = shutil.which("codex", path=env.get("PATH", "")) or argv[0]

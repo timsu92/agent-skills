@@ -1,6 +1,6 @@
 # `codex exec` 帶 `--output-schema` 比較兩種做法的實測
 
-日期：2026-11-18。環境：Docker `ubuntu:24.04` 加裝 `ca-certificates`，Codex CLI 0.169.0 (把 host 上的 release 目錄唯讀掛進去)，`auth.json` 唯讀掛載後複製進 container 裡的 `~/.codex`。接續 [2026-11-18 的 Codex review CLI 實測](2026-11-18-codex-review-cli.md)，驗證 `codex-review.py compare` 靠的參數。
+日期：2026-11-18。環境：Docker `ubuntu:24.04` 加裝 `ca-certificates` (第二次實測另外裝了 `git` 與 `python3`)，Codex CLI 0.169.0 (把 host 上的 release 目錄唯讀掛進去)，`auth.json` 唯讀掛載後複製進 container 裡的 `~/.codex`。接續 [2026-11-18 的 Codex review CLI 實測](2026-11-18-codex-review-cli.md)，驗證 `codex-review.py compare` 靠的參數。
 
 ## 結論
 
@@ -14,7 +14,7 @@
 
 ## 做法
 
-兩次實測都在同一個 container 裡，建一個小 git repo，裡面有 `calc.py` (用 for 迴圈累加的 `total`) 與三節的說明檔 `desc.md`。`## spec` 寫 `total` 要回傳 items 的總和，`## 實作者的做法` 寫 for 迴圈，`## reviewer 的替代做法` 寫 `sum(items)`。
+兩次實測是兩次分開的 container，各自建一個形狀相同的小 git repo，裡面有 `calc.py` (用 for 迴圈累加的 `total`) 與三節的說明檔 `desc.md`。`## spec` 寫 `total` 要回傳 items 的總和，`## 實作者的做法` 寫 for 迴圈，`## reviewer 的替代做法` 寫 `sum(items)`。
 
 第一次是 `--output-schema` 與 `-o` 的形狀 (只確認 schema 與輸出，不看內容品質)：
 

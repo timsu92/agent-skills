@@ -167,7 +167,7 @@ class ReviewStatusTests(ReviewCase):
 
     def test_failed_codex_is_skipped_error_not_unavailable_or_ok(self):
         result = self.run_cli(*BASE_REVIEW, env={
-            "FAKE_CODEX_REVIEW_EXIT": "1", "FAKE_CODEX_REVIEW_TEXT": "half a review",
+            "FAKE_CODEX_EXEC_EXIT": "1", "FAKE_CODEX_REVIEW_TEXT": "half a review",
             "FAKE_CODEX_STDERR": "workspace routing discovery failed\n"})
         self.assertEqual(result.out, "skipped error\n")
         self.assertStatus(result, "skipped error")
@@ -223,7 +223,7 @@ class ReviewStatusTests(ReviewCase):
     def test_the_status_is_the_first_line_when_stderr_is_merged_into_stdout(self):
         """As the Bash tool sees it: one stream, stdout to a file is block-buffered."""
         env = {"PATH": self.path_with_fake, "FAKE_CODEX_LOG": str(self.log),
-               "FAKE_CODEX_REVIEW_EXIT": "1", "FAKE_CODEX_STDERR": "network error\n"}
+               "FAKE_CODEX_EXEC_EXIT": "1", "FAKE_CODEX_STDERR": "network error\n"}
         merged = Path(self.tmp.name) / "merged.txt"
         with open(merged, "w") as sink:
             done = subprocess.run([str(SCRIPT), *BASE_REVIEW], env=env, stdout=sink,
@@ -288,7 +288,7 @@ class ReviewArgumentTests(ReviewCase):
         self.assertEqual(self.config(call, "sandbox_mode"), "read-only")
 
     def test_host_never_bypasses_the_sandbox_even_when_codex_fails(self):
-        for env in ({"FAKE_CODEX_REVIEW_EXIT": "1"}, {"FAKE_CODEX_NO_OUTPUT": "1"}):
+        for env in ({"FAKE_CODEX_EXEC_EXIT": "1"}, {"FAKE_CODEX_NO_OUTPUT": "1"}):
             with self.subTest(env):
                 self.log.unlink(missing_ok=True)
                 call = self.review_call(self.run_cli(*BASE_REVIEW, container=False, env=env))
@@ -478,7 +478,7 @@ class LimitCase(ReviewCase):
         self.pidfile = Path(self.tmp.name) / "pids"
 
     def run_limited(self, sequence=OK_AFTER_LIMIT, rate_limits=None, env=None, now=NOW, args=BASE_REVIEW):
-        environ = {"FAKE_CODEX_REVIEW_SEQUENCE": json.dumps(sequence),
+        environ = {"FAKE_CODEX_EXEC_SEQUENCE": json.dumps(sequence),
                    "FAKE_CODEX_RATE_LIMITS": rate_limits or limits(window(10 * MINUTE)),
                    "FAKE_CODEX_APP_SERVER_LOG": str(self.server_log),
                    "FAKE_CODEX_PIDFILE": str(self.pidfile)}
@@ -682,7 +682,7 @@ class UsageLimitTests(LimitCase):
     def test_the_status_line_comes_before_any_diagnostic_in_one_merged_stream(self):
         # Nothing here waits: the reset is long past on any clock.
         env = {"PATH": self.path_with_fake, "FAKE_CODEX_LOG": str(self.log),
-               "FAKE_CODEX_REVIEW_SEQUENCE": json.dumps(OK_AFTER_LIMIT),
+               "FAKE_CODEX_EXEC_SEQUENCE": json.dumps(OK_AFTER_LIMIT),
                "FAKE_CODEX_RATE_LIMITS": limits(window(-NOW)),
                "FAKE_CODEX_APP_SERVER_LOG": str(self.server_log)}
         merged = Path(self.tmp.name) / "merged.txt"
@@ -764,8 +764,8 @@ class TerminationTests(LimitCase):
         # Each stage is one fake codex process the wrapper is waiting for, and how many pids
         # have been recorded by the time it is the one running.
         stages = (("login status", {"FAKE_CODEX_LOGIN_SLEEP": "60"}, 1),
-                  ("review", {"FAKE_CODEX_REVIEW_SLEEP": "60"}, 2),
-                  ("limits query", {"FAKE_CODEX_REVIEW_SEQUENCE": json.dumps(OK_AFTER_LIMIT),
+                  ("review", {"FAKE_CODEX_EXEC_SLEEP": "60"}, 2),
+                  ("limits query", {"FAKE_CODEX_EXEC_SEQUENCE": json.dumps(OK_AFTER_LIMIT),
                                     "FAKE_CODEX_APP_SERVER_HANG": "1"}, 3))
         for stage, stage_env, recorded in stages:
             for signum in (signal.SIGTERM, signal.SIGHUP):
@@ -866,7 +866,7 @@ class CompareCommandTests(CompareCase):
                 self.assertEqual(self.config(call, "project_doc_fallback_filenames"), ["CLAUDE.md"])
 
     def test_host_is_read_only_and_never_bypasses_the_sandbox_even_when_codex_fails(self):
-        for name, env in (("answers", {}), ("fails", {"FAKE_CODEX_REVIEW_SEQUENCE": json.dumps([{"exit": 1}])})):
+        for name, env in (("answers", {}), ("fails", {"FAKE_CODEX_EXEC_SEQUENCE": json.dumps([{"exit": 1}])})):
             with self.subTest(name):
                 self.log.unlink(missing_ok=True)
                 call = self.compare_call(self.run_compare(env=env))
@@ -919,9 +919,9 @@ class CompareStatusTests(CompareCase):
         self.assertIn("reason", result.err)
 
     def test_codex_failure_or_an_empty_answer_is_skipped_error_not_ok(self):
-        cases = (("exit 1", {"FAKE_CODEX_REVIEW_SEQUENCE": json.dumps([{"exit": 1, "text": ANSWER}])}),
+        cases = (("exit 1", {"FAKE_CODEX_EXEC_SEQUENCE": json.dumps([{"exit": 1, "text": ANSWER}])}),
                  ("empty", {"FAKE_CODEX_EXEC_TEXT": ""}), ("no file", {"FAKE_CODEX_NO_OUTPUT": "1"}),
-                 ("sandbox", {"FAKE_CODEX_REVIEW_SEQUENCE": json.dumps([{"text": ANSWER, "stderr": "bwrap: No permissions to create a new namespace\n"}])}))
+                 ("sandbox", {"FAKE_CODEX_EXEC_SEQUENCE": json.dumps([{"text": ANSWER, "stderr": "bwrap: No permissions to create a new namespace\n"}])}))
         for name, env in cases:
             with self.subTest(name):
                 result = self.run_compare(env=env)
@@ -942,7 +942,7 @@ class CompareStatusTests(CompareCase):
 
     def test_the_status_is_the_first_line_when_stderr_is_merged_into_stdout(self):
         env = {"PATH": self.path_with_fake, "FAKE_CODEX_LOG": str(self.log),
-               "FAKE_CODEX_REVIEW_SEQUENCE": json.dumps([{"exit": 1, "stderr": "boom\n"}])}
+               "FAKE_CODEX_EXEC_SEQUENCE": json.dumps([{"exit": 1, "stderr": "boom\n"}])}
         merged = Path(self.tmp.name) / "merged.txt"
         with open(merged, "w") as sink:
             subprocess.run([str(SCRIPT), *self.compare_args()], env=env, stdout=sink, stderr=subprocess.STDOUT)
