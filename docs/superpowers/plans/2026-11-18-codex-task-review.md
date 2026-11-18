@@ -170,3 +170,25 @@ Expected: no findings, OK, OK
 git add docs/manual
 git commit -m "docs(manual): Codex CLI as an optional reviewer"
 ```
+
+## 執行紀錄
+
+- **實測**：判斷「跑在 Codex 裡」的環境變數寫成 `docs/spikes/2026-11-18-inside-codex-env.md` (`3de60c2`)。Task 1 在 Docker 裡確認 `codex exec review` 接受 `-c sandbox_mode="read-only"`，controller 另外確認 `review --base <SHA>` 可用 (回 `ok` 並找出預先埋的 P1 bug)
+- **Task 1**：`a56e107`，`codex-review.py` 與 25 支測試。task review (opus) 抓到兩個 Important，第 1 輪在 `8f6c2e0` 修掉：stderr 與 stdout 合併時狀態行不在第一行，以及 Codex 的 sandbox 起不來 (stderr 有 `bwrap:` 開頭的行) 時仍回報 `ok`
+- **Task 2**：`50f52c4`，`codex-review.md` 與各處指標。task review (opus) 抓到兩個 Important，第 1 輪在 `86c62de` 修掉：「不用 Codex」在第一份 ledger 開出來之前與兩張 ticket 之間沒地方留，以及 ledger 的 `Override:` 行沒寫「兩邊都回來才修」
+- **Task 3**：`86855cb`，manual 的依賴頁與 problem-router 頁
+- **最終 review** (opus)：3 個 Important。其中兩個在 `326ec99`、`517e495`、`f71edd3` 修掉：中途選的「不用 Codex」沒寫進手上的 ledger，以及「這個 session 不用 Codex」會延續到後面的 session。同一次也修了 `login status` 回 126/127、空參數、`--spec` 只留最後一個、stdin/stdout 改 DEVNULL，以及所有外觀 Minor。re-review 又找到新 session 直接從 ledger 接手時不會經過檢查，在 `3b4633b` 修掉。第三個 Important (sandbox 永遠起不來時每次都安靜地略過) 跟使用者「Codex 沒跑就不用告訴我」的決定衝突，寫成 spec issue #23 的待決問題 Q1，spec 層收尾前回答
+- **裁決**：
+  - 每個狀態的結束碼都是 0，controller 讀第一行，因為非零結束碼在背景執行時只出現在 harness 的通知裡
+  - `bwrap:` 開頭的 stderr 行視為 sandbox 起不來，回 `skipped error`。考慮過比對更完整的訊息，不選是因為只實測過一次，訊息可能隨版本變。後續要注意別的 sandbox 失敗訊息仍會回 `ok`
+  - 「不用 Codex」的效力照 spec 只限選了它的那個 session：每個 session 開始做一份 spec、接手一份 plan 或一個小變更時都跑一次 `check`，回 `ok` 而最新的 comment 是不用時，留一則「恢復使用」的 comment。reviewer 提過改成整份 spec 都不用，不選是因為 spec 寫的是「這個 session」。後續要注意每個新 session 會多一次 `check`
+  - 三次只改幾行措辭的修正由 controller 讀 diff 確認，其中 `3b4633b` 是最終 review 之後的第二次修正，因為留著的話新 session 接手時 Codex 會一直安靜地關著，#29 到 #31 都建在這上面
+  - Codex CLI 放在 manual 的〈依賴〉一節而不是〈關係〉，照 plan 的指定，內文寫明它不算在必要的三類裡
+- **延後的 Minor**：
+  - `sandbox_failed` 的 `lstrip()` 也會吃到審查內容裡縮排的 `bwrap:` 行，誤判的方向是安全的 (回 `skipped error`)
+  - 診斷只留 stderr 最後 20 行，`bwrap:` 那一行可能被截掉
+  - 只測了一種壞掉的 `findings.md` 格式
+  - `login status` 沒帶 CLAUDE.md 備用檔名的 `-c`，它不讀專案文件所以沒有影響
+  - 中途選了安裝或登入之後，這個 task 的 Codex 要不要重跑沒寫
+  - 並行時中途的 `unavailable` 由誰問、怎麼通知已經開著的 ledger
+  - `-c sandbox_mode` 是真的生效還是剛好等於 Codex 的預設值沒分出來，要在 Docker 裡讓 `config.toml` 寫別的值再確認
