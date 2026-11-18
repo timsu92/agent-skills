@@ -49,13 +49,18 @@ SDD 規定 task 有未處理的 Critical 或 Important 就不進下一個 task�
 
 review 點上還多一個 reviewer，是 Codex (OpenAI 的命令列工具，`codex`)，它和 subagent reviewer 同時看同一份改動，因為同一個模型家族的盲點會一起漏掉。規則寫在 `codex-review.md`，呼叫它的是同資料夾的 `codex-review.py`，只用 Python 3 的標準函式庫。目前只有 SDD 的 task review 會跑它，ticket 層的最終 review、spec 層的 `code-review` 與修正之後的 re-review 還只有 subagent reviewer。Codex 不能用的時候，review 點照樣運作，只是少一個 reviewer。
 
-task review 時，controller 在派 task reviewer 的同一個回合，把 `codex-review.py review` 放到背景，範圍是這個 task 開始時的 commit (BASE) 起的改動。給 Codex 的是 spec 與 plan 的路徑 (spec 帶錨點)，不貼全文，腳本也會附上上面那三項回報欄位。兩邊都回來才進第一輪 fix loop，所以一輪修正帶得齊所有 findings。Codex 的 P0、P1 當 Critical，P2 當 Important，P3 當 Minor，再和 task reviewer 的 findings 一起照上面的九類分類，兩邊指到同一處的算重複。sandbox 是 Codex 用來限制自己能讀寫什麼的隔離機制。腳本在 host (直接跑在你自己機器上的環境) 讓 Codex 的 sandbox 保持唯讀，只有在 container (例如 Docker 容器) 裡才關掉它，因為 container 裡 Codex 的 sandbox 起不來，而 container 本身就是隔離。
+task review 時，controller 在派 task reviewer 的同一個回合，把 `codex-review.py review` 放到背景，範圍是這個 task 開始時的 commit (BASE) 起的改動。給 Codex 的是 spec 與 plan 的路徑 (spec 帶錨點)，不貼全文，腳本也會附上上面那三項回報欄位。兩邊都回來才進第一輪 fix loop，所以一輪修正帶得齊所有 findings。這個指令在背景跑，撞到用量上限時要等重置，所以最久約 115 分鐘 (怎麼算出來的，見 `codex-review.md`〈用量上限與逾時〉)，controller 不會因為久就放棄。Codex 的 P0、P1 當 Critical，P2 當 Important，P3 當 Minor，再和 task reviewer 的 findings 一起照上面的九類分類，兩邊指到同一處的算重複。sandbox 是 Codex 用來限制自己能讀寫什麼的隔離機制。腳本在 host (直接跑在你自己機器上的環境) 讓 Codex 的 sandbox 保持唯讀，只有在 container (例如 Docker 容器) 裡才關掉它，因為 container 裡 Codex 的 sandbox 起不來，而 container 本身就是隔離。
 
 Codex 可能沒裝、沒登入，或這條流程本身就跑在 Codex 裡，所以每個 session 在這份 spec 上做第一件事之前先跑一次 `codex-review.py check` (新的 spec 是開 integration branch 之前，只有一張 ticket 時是第一張 ticket 開 worktree 之前，接手已經開工的 spec 的新 session 是做第一件事之前，小變更是開 worktree 之前)。它輸出的第一行是狀態，依第一個詞分成三種，各有處理：
 
 - **`ok`**：往下做
 - **`unavailable`** (沒裝或沒登入，開工時與中途都一樣)：停下整個 session，問使用者要安裝、登入還是不用 Codex 繼續。停的是整個 session，不是上面暫停的那一張 ticket，所以不寫問題 comment
-- **`skipped`** (跑在 Codex 裡，或 review 時 Codex 跑失敗，例如網路或當機)：靜默略過，這個 review 點只用 subagent reviewer，因為暫時性的失敗不該打斷使用者。跑在 Codex 裡時整個 session 都不呼叫也不問
+- **`skipped`** (跑在 Codex 裡，或 Codex 跑失敗、撞到用量上限或逾時)：靜默略過，這個 review 點只用 subagent reviewer，因為暫時性的失敗不該打斷使用者。跑在 Codex 裡時整個 session 都不呼叫也不問，其他原因只略過這一次
+
+`skipped` 的原因寫在狀態的第二個詞，除了 `inside-codex` 與 `error`，另外兩種是腳本自己處理的：
+
+- **`rate-limited`**：review 失敗而且輸出含 `usage limit` 時，腳本向 Codex 查用量上限什麼時候重置，50 分鐘之內就等到重置後再跑一次，查不到、重置更晚或重跑還是撞到上限才略過。不在開跑前預查，因為「快用完」不好定義，跑到一半才撞到最多損失一次 review
+- **`timeout`**：一次 review 超過 30 分鐘，或登入檢查超過 60 秒。等過重置的那次重跑有自己的 30 分鐘
 
 使用者選了不用 Codex 繼續，這個 session 之後每個 review 點都不再呼叫也不再問，包括中途才變成 `unavailable` 的情況。這個選擇只管選了它的那個 session。它記在 spec issue 的 comment (小變更是它的 issue) 與手上那份 ledger 的 `Override:` 那一行，之後每份新 ledger 照最新那則 comment 抄，因為壓縮之後 controller 只讀得到寫下來的東西。下一個 session 的開工檢查回 `ok` 時，最新的 comment 如果寫不用，就補一則恢復使用的 comment，Codex 才不會悄悄停用到整份 spec 做完。
 
@@ -92,6 +97,8 @@ Codex 可能沒裝、沒登入，或這條流程本身就跑在 Codex 裡，所�
   - host 上的 `-c sandbox_mode="read-only"`，與 container 裡的 `--dangerously-bypass-approvals-and-sandbox`。Codex 的 sandbox 起不來時它仍以結束碼 0 結束，只在 stderr 留一行 `bwrap:` 開頭的訊息，腳本靠這一行判成 `skipped error`
   - `-o` (`--output-last-message`) 把 Codex 的最後一則訊息寫進檔案，腳本把這個檔案當 review 原文，不看 stdout，因為 stdout 是進度
   - `codex login status` 的結束碼，0 是已登入，非 0 是沒登入
+  - `codex exec review` 非 0 結束，而且 stderr 或 `-o` 的文字含 `usage limit`，就當撞到用量上限。真的撞到上限時的結束碼與輸出還沒驗證過，所以比對放得很寬，措辭變了就比對不到，撞到上限時會回 `skipped error` 而不等重置
+  - `codex app-server` 是 Codex 的本機服務，腳本用標準輸入輸出對它講 JSON-RPC，依序送 `initialize`、`initialized` 通知與 `account/rateLimits/read`，從回應 `rateLimits` 的 `primary` 與 `secondary` 取 `resetsAt` (epoch 秒) 與 `usedPercent`，用來知道用量上限什麼時候重置。參數或回應的形狀變了，腳本讀不到 `resetsAt`，就不等重置而回 `skipped rate-limited`。回應裡有帳號 ID，腳本不印它
   - 環境變數 `CODEX_THREAD_ID`、`CODEX_SESSION_ID` 有值就代表跑在 Codex 裡
 - `findings.md` 的〈派 reviewer 時附上的回報欄位〉改了標題，或底下沒有 fenced block。`codex-review.py review` 在 Codex 能用時會讀不到它，以結束碼 1 停下，不當成 `skipped error`，因為少了回報欄位的 review 不能默默照跑。腳本與 `findings.md` 也要留在同一個資料夾
 

@@ -5,10 +5,13 @@ import io
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 import tomllib
+import types
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -335,6 +338,351 @@ class ReviewArgumentTests(ReviewCase):
         self.assertIn("findings.md", result.err)
         self.assertEqual(result.out, "")
         self.assertFalse([call for call in result.calls if call[:1] == ["exec"]])
+
+
+NOW = 1795000000.0
+MINUTE = 60
+LIMIT_MESSAGE = "ERROR: You've hit your usage limit. Upgrade to Pro, or try again at 3:14 PM.\n"
+ACCOUNT_ID = "acct-FAKE-0000"  # what the real response holds, made up here
+CREDIT_ID = "credit-FAKE-0000"
+OK_AFTER_LIMIT = [{"exit": 1, "stderr": LIMIT_MESSAGE}, {"exit": 0, "text": "the review"}]
+
+
+def window(reset_in, used=100):
+    """One rate-limit window as `account/rateLimits/read` gives it. `reset_in` is seconds from NOW."""
+    return {"usedPercent": used, "windowDurationMins": 300, "resetsAt": NOW + reset_in}
+
+
+def limits(primary=None, secondary=None):
+    """The response's `result`, in the nesting Codex 0.169.0 answered with, ids made up."""
+    return json.dumps({
+        "ordinaryUsageAllowed": False,
+        "rateLimits": {"limitId": "codex", "primary": primary, "secondary": secondary,
+                       "rateLimitReachedType": None},
+        "rateLimitResetCredits": {"availableCount": 1, "credits": [{"id": CREDIT_ID}]},
+        "accountId": ACCOUNT_ID})
+
+
+class LimitCase(ReviewCase):
+    """A review whose first run hits the usage limit. The clock and the sleep are replaced, so
+    nothing here ever waits: `sleeps` is what the script asked to sleep."""
+
+    def setUp(self):
+        super().setUp()
+        self.sleeps = []
+        self.server_log = Path(self.tmp.name) / "server.jsonl"
+        self.pidfile = Path(self.tmp.name) / "pids"
+
+    def run_limited(self, sequence=OK_AFTER_LIMIT, rate_limits=None, env=None, now=NOW, args=BASE_REVIEW):
+        environ = {"FAKE_CODEX_REVIEW_SEQUENCE": json.dumps(sequence),
+                   "FAKE_CODEX_RATE_LIMITS": rate_limits or limits(window(10 * MINUTE)),
+                   "FAKE_CODEX_APP_SERVER_LOG": str(self.server_log),
+                   "FAKE_CODEX_PIDFILE": str(self.pidfile)}
+        environ.update(env or {})
+        # The fake picks "the Nth review" from the call log, so each run starts from an empty one.
+        for leftover in (self.log, self.server_log, self.pidfile):
+            leftover.unlink(missing_ok=True)
+        # Only the script's own reference to `time` is replaced. Patching the real module would
+        # also catch the sleeps subprocess makes while it waits for a child, under CPU load.
+        clock = types.SimpleNamespace(time=lambda: now, sleep=self.sleeps.append, monotonic=time.monotonic)
+        with mock.patch.object(codex_review, "time", clock):
+            return self.run_cli(*args, env=environ)
+
+    def reviews(self, result):
+        return [call for call in result.calls if call[:2] == ["exec", "review"]]
+
+    def server_runs(self, result):
+        return [call for call in result.calls if call[:1] == ["app-server"]]
+
+    def assertGone(self, pids):
+        for pid in pids:
+            with self.assertRaises(ProcessLookupError, msg="pid %d is still alive" % pid):
+                os.kill(pid, 0)
+
+
+class UsageLimitTests(LimitCase):
+    def test_a_reset_within_50_minutes_is_waited_for_and_the_review_retried(self):
+        result = self.run_limited(rate_limits=limits(window(49 * MINUTE)))
+        self.assertEqual(result.out, "ok\nthe review")
+        self.assertStatus(result, "ok")
+        self.assertEqual(self.sleeps, [49 * MINUTE + 30])
+        self.assertEqual(len(self.reviews(result)), 2)
+        first, second = (call[:call.index("-o")] for call in self.reviews(result))
+        self.assertEqual(first, second)
+
+    def test_a_reset_after_50_minutes_is_skipped_without_waiting(self):
+        result = self.run_limited(rate_limits=limits(window(51 * MINUTE)))
+        self.assertEqual(result.out, "skipped rate-limited\n")
+        self.assertStatus(result, "skipped rate-limited")
+        self.assertEqual(self.sleeps, [])
+        self.assertEqual(len(self.reviews(result)), 1)
+
+    def test_exactly_50_minutes_waits_and_one_second_more_does_not(self):
+        for seconds, status, sleeps in ((3000, "ok", [3030]), (3001, "skipped rate-limited", [])):
+            with self.subTest(seconds):
+                self.log.unlink(missing_ok=True)
+                self.sleeps.clear()
+                result = self.run_limited(rate_limits=limits(window(seconds)))
+                self.assertStatus(result, status)
+                self.assertEqual(self.sleeps, sleeps)
+
+    def test_a_retry_that_hits_the_limit_again_is_skipped_after_one_retry_and_one_query(self):
+        sequence = [{"exit": 1, "stderr": LIMIT_MESSAGE}, {"exit": 1, "stderr": LIMIT_MESSAGE},
+                    {"exit": 0, "text": "never reached"}]
+        result = self.run_limited(sequence=sequence)
+        self.assertEqual(result.out, "skipped rate-limited\n")
+        self.assertStatus(result, "skipped rate-limited")
+        self.assertEqual(len(self.reviews(result)), 2)
+        self.assertEqual(len(self.server_runs(result)), 1)
+        self.assertEqual(len(self.sleeps), 1)
+
+    def test_a_retry_that_fails_another_way_is_skipped_error_not_rate_limited(self):
+        result = self.run_limited(sequence=[{"exit": 1, "stderr": LIMIT_MESSAGE},
+                                            {"exit": 1, "stderr": "network error\n"}])
+        self.assertEqual(result.out, "skipped error\n")
+
+    def test_when_the_reset_time_cannot_be_read_it_is_skipped_without_waiting(self):
+        cases = (("app-server exits", {"FAKE_CODEX_APP_SERVER_EXIT": "1"}, None),
+                 ("app-server answers with an error", {}, "error"),
+                 ("no windows at all", {}, limits()),
+                 ("no resetsAt", {}, limits({"usedPercent": 100, "windowDurationMins": 300})),
+                 ("resetsAt is not a number", {}, limits({"usedPercent": 100, "resetsAt": "soon"})),
+                 ("an empty result", {}, "{}"),
+                 ("the result is not an object", {}, "[1]"))
+        for name, env, rate_limits in cases:
+            with self.subTest(name):
+                self.log.unlink(missing_ok=True)
+                result = self.run_limited(rate_limits=rate_limits, env=env)
+                self.assertEqual(result.out, "skipped rate-limited\n")
+                self.assertStatus(result, "skipped rate-limited")
+                self.assertEqual(self.sleeps, [])
+                self.assertEqual(len(self.reviews(result)), 1)
+
+    def test_an_app_server_that_never_answers_is_skipped_within_its_limit(self):
+        with mock.patch.object(codex_review, "APP_SERVER_TIMEOUT", 0.5):
+            result = self.run_limited(env={"FAKE_CODEX_APP_SERVER_HANG": "1"})
+        self.assertEqual(result.out, "skipped rate-limited\n")
+        self.assertEqual(self.sleeps, [])
+
+    def test_the_app_server_is_killed_whether_it_answers_fails_or_hangs(self):
+        for name, env in (("answers", {}), ("hangs", {"FAKE_CODEX_APP_SERVER_HANG": "1"}),
+                          ("fails", {"FAKE_CODEX_APP_SERVER_EXIT": "3"})):
+            with self.subTest(name), mock.patch.object(codex_review, "APP_SERVER_TIMEOUT", 0.5):
+                result = self.run_limited(env=env)
+                self.assertEqual(len(self.server_runs(result)), 1)
+                self.assertGone([int(pid) for pid in self.pidfile.read_text().split()])
+
+    def test_no_limits_are_queried_before_the_first_review_or_when_it_does_not_hit_the_limit(self):
+        for name, sequence in (("ok", [{"text": "the review"}]),
+                               ("other failure", [{"exit": 1, "stderr": "network error\n"}]),
+                               ("empty text", [{"text": ""}])):
+            with self.subTest(name):
+                self.log.unlink(missing_ok=True)
+                result = self.run_limited(sequence=sequence)
+                self.assertEqual(self.server_runs(result), [])
+                self.assertEqual(len(self.reviews(result)), 1)
+                self.assertEqual(self.sleeps, [])
+
+    def test_exit_0_with_usage_limit_in_the_text_is_not_the_limit_path(self):
+        result = self.run_limited(sequence=[{"exit": 0, "stderr": LIMIT_MESSAGE,
+                                             "text": "- [P2] the usage limit is not handled"}])
+        self.assertEqual(result.out, "ok\n- [P2] the usage limit is not handled")
+        self.assertEqual(self.server_runs(result), [])
+
+    def test_the_limit_is_recognised_in_either_place_and_in_any_case(self):
+        for name, step in (("stderr", {"exit": 1, "stderr": "ERROR: You've hit your USAGE LIMIT\n"}),
+                           ("text", {"exit": 1, "text": "You've hit your Usage Limit"})):
+            with self.subTest(name):
+                self.log.unlink(missing_ok=True)
+                result = self.run_limited(sequence=[step, {"text": "the review"}])
+                self.assertEqual(result.out, "ok\nthe review")
+                self.assertEqual(len(self.server_runs(result)), 1)
+
+    def test_a_reset_in_the_past_or_right_now_retries_at_once_without_a_negative_sleep(self):
+        for name, reset_in in (("past", -5 * MINUTE), ("now", 0)):
+            with self.subTest(name):
+                self.log.unlink(missing_ok=True)
+                self.sleeps.clear()
+                result = self.run_limited(rate_limits=limits(window(reset_in)))
+                self.assertEqual(result.out, "ok\nthe review")
+                self.assertEqual([seconds for seconds in self.sleeps if seconds > 0], [])
+                self.assertIn("waited 0 s", result.err)
+                self.assertEqual(len(self.reviews(result)), 2)
+
+    def test_the_full_window_is_the_one_waited_for_else_the_earliest(self):
+        cases = (("only the full one counts", limits(window(10 * MINUTE, used=40), window(40 * MINUTE)), 40 * MINUTE),
+                 ("a full one past the cap skips though another resets sooner",
+                  limits(window(10 * MINUTE, used=40), window(80 * MINUTE)), None),
+                 ("two full ones, both must reset", limits(window(10 * MINUTE), window(30 * MINUTE)), 30 * MINUTE),
+                 ("none full, the earliest", limits(window(30 * MINUTE, used=10), window(10 * MINUTE, used=90)), 10 * MINUTE),
+                 ("none full, only the secondary", limits(None, window(20 * MINUTE, used=10)), 20 * MINUTE),
+                 ("no usedPercent, the earliest", limits({"resetsAt": NOW + 5 * MINUTE}, {"resetsAt": NOW + 9 * MINUTE}), 5 * MINUTE))
+        for name, rate_limits, wait in cases:
+            with self.subTest(name):
+                self.log.unlink(missing_ok=True)
+                self.sleeps.clear()
+                result = self.run_limited(rate_limits=rate_limits)
+                self.assertEqual(self.sleeps, [] if wait is None else [wait + 30])
+                self.assertStatus(result, "skipped rate-limited" if wait is None else "ok")
+
+    def test_a_full_window_without_a_reset_time_is_skipped_even_when_another_window_resets_soon(self):
+        full_but_unreadable = {"usedPercent": 100, "windowDurationMins": 300}
+        result = self.run_limited(rate_limits=limits(full_but_unreadable, window(5 * MINUTE, used=10)))
+        self.assertEqual(result.out, "skipped rate-limited\n")
+        self.assertStatus(result, "skipped rate-limited")
+        self.assertEqual(self.sleeps, [])
+        self.assertEqual(len(self.reviews(result)), 1)
+
+    def test_the_limits_query_is_initialize_then_initialized_then_the_limits_request(self):
+        self.run_limited()
+        messages = [json.loads(line) for line in self.server_log.read_text().splitlines()]
+        self.assertEqual([message.get("method") for message in messages],
+                         ["initialize", "initialized", "account/rateLimits/read"])
+        self.assertEqual([message.get("id") for message in messages], [1, None, 2])
+        client = messages[0]["params"]["clientInfo"]
+        self.assertTrue(client["name"])
+        self.assertIn("version", client)
+
+    def test_an_app_server_that_cannot_be_started_is_skipped_without_waiting(self):
+        # The review runs once, then codex is gone, as a codex uninstalled meanwhile would be.
+        shim_dir = Path(self.tmp.name) / "shim"
+        shim_dir.mkdir()
+        shim = shim_dir / "codex"
+        shim.write_text('#!/bin/sh\ncase "$1" in\n  login) exit 0 ;;\n'
+                        '  exec) /bin/rm -- "$0"; echo "usage limit" >&2; exit 1 ;;\nesac\nexit 64\n')
+        shim.chmod(0o755)
+        result = self.run_limited(env={"PATH": str(shim_dir)})
+        self.assertEqual(result.out, "skipped rate-limited\n")
+        self.assertStatus(result, "skipped rate-limited")
+        self.assertEqual(self.sleeps, [])
+        self.assertFalse(shim.exists(), "the review never ran")
+
+    def test_the_account_id_and_the_rest_of_the_response_never_reach_the_output(self):
+        cases = (("waited", limits(window(5 * MINUTE)), OK_AFTER_LIMIT),
+                 ("too far", limits(window(80 * MINUTE)), OK_AFTER_LIMIT),
+                 ("still limited", limits(window(5 * MINUTE)), [OK_AFTER_LIMIT[0]]))
+        for name, rate_limits, sequence in cases:
+            with self.subTest(name):
+                result = self.run_limited(rate_limits=rate_limits, sequence=sequence)
+                self.assertEqual(len(self.server_runs(result)), 1)
+                for secret in (ACCOUNT_ID, CREDIT_ID, "accountId"):
+                    self.assertNotIn(secret, result.out)
+                    self.assertNotIn(secret, result.err)
+
+    def test_the_diagnostic_names_the_wait(self):
+        waited = self.run_limited(rate_limits=limits(window(5 * MINUTE)))
+        self.assertIn("waited 330 s", waited.err)  # 300 s to the reset and the 30 s margin
+        skipped = self.run_limited(rate_limits=limits(window(80 * MINUTE)))
+        self.assertIn("4800 s", skipped.err)
+
+    def test_the_status_line_comes_before_any_diagnostic_in_one_merged_stream(self):
+        # Nothing here waits: the reset is long past on any clock.
+        env = {"PATH": self.path_with_fake, "FAKE_CODEX_LOG": str(self.log),
+               "FAKE_CODEX_REVIEW_SEQUENCE": json.dumps(OK_AFTER_LIMIT),
+               "FAKE_CODEX_RATE_LIMITS": limits(window(-NOW)),
+               "FAKE_CODEX_APP_SERVER_LOG": str(self.server_log)}
+        merged = Path(self.tmp.name) / "merged.txt"
+        with open(merged, "w") as sink:
+            subprocess.run([str(SCRIPT), *BASE_REVIEW], env=env, stdout=sink, stderr=subprocess.STDOUT)
+        self.assertEqual(merged.read_text().splitlines()[:1], ["ok"])
+
+
+class TimeoutTests(LimitCase):
+    def test_a_review_over_its_limit_is_skipped_timeout_and_killed(self):
+        with mock.patch.object(codex_review, "REVIEW_TIMEOUT", 0.5):
+            result = self.run_limited(sequence=[{"exit": 0, "text": "late", "sleep": 30}])
+        self.assertEqual(result.out, "skipped timeout\n")
+        self.assertStatus(result, "skipped timeout")
+        self.assertEqual(self.server_runs(result), [])
+        self.assertGone([int(pid) for pid in self.pidfile.read_text().split()])
+
+    def test_a_retry_that_times_out_after_a_wait_is_skipped_timeout_not_rate_limited(self):
+        with mock.patch.object(codex_review, "REVIEW_TIMEOUT", 0.5):
+            result = self.run_limited(sequence=[{"exit": 1, "stderr": LIMIT_MESSAGE},
+                                                {"exit": 1, "stderr": LIMIT_MESSAGE, "sleep": 30}])
+        self.assertEqual(result.out, "skipped timeout\n")
+        self.assertEqual(len(self.sleeps), 1)
+
+    def test_the_retry_gets_a_limit_of_its_own(self):
+        # Together the two runs outlast the limit, and neither does alone.
+        with mock.patch.object(codex_review, "REVIEW_TIMEOUT", 1.5):
+            result = self.run_limited(sequence=[{"exit": 1, "stderr": LIMIT_MESSAGE, "sleep": 1},
+                                                {"exit": 0, "text": "the review", "sleep": 1}])
+        self.assertEqual(result.out, "ok\nthe review")
+
+    def test_a_login_status_over_its_limit_is_skipped_timeout_for_check_and_review(self):
+        for argv in (["check"], BASE_REVIEW):
+            with self.subTest(argv[0]), mock.patch.object(codex_review, "LOGIN_TIMEOUT", 0.5):
+                self.log.unlink(missing_ok=True)
+                result = self.run_cli(*argv, env={"FAKE_CODEX_LOGIN_SLEEP": "30"})
+                self.assertEqual(result.out, "skipped timeout\n")
+                self.assertStatus(result, "skipped timeout")
+                self.assertFalse([call for call in result.calls if call[:1] == ["exec"]])
+
+    def test_the_limits_are_30_minutes_for_a_review_and_60_seconds_for_the_rest(self):
+        self.assertEqual(codex_review.REVIEW_TIMEOUT, 30 * 60)
+        self.assertEqual(codex_review.LOGIN_TIMEOUT, 60)
+        self.assertEqual(codex_review.APP_SERVER_TIMEOUT, 60)
+        self.assertEqual(codex_review.MAX_WAIT, 50 * 60)
+
+
+class TerminationTests(LimitCase):
+    """The wrapper is stopped from outside while Codex runs. Codex lives in a session of its
+    own, so nothing but the wrapper's own cleanup can stop it."""
+
+    def pids(self):
+        return [int(pid) for pid in self.pidfile.read_text().split()] if self.pidfile.exists() else []
+
+    def wait_until(self, condition, seconds=30):
+        deadline = time.monotonic() + seconds
+        while time.monotonic() < deadline:
+            if condition():
+                return True
+            time.sleep(0.05)
+        return condition()
+
+    def alive(self, pid):
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return False
+        return True
+
+    def stop_leftovers(self, wrapper):
+        if wrapper.poll() is None:
+            wrapper.kill()
+            wrapper.wait()
+        for pid in self.pids():
+            with contextlib.suppress(ProcessLookupError):
+                os.kill(pid, signal.SIGKILL)
+
+    def test_stopping_the_wrapper_stops_codex(self):
+        # Each stage is one fake codex process the wrapper is waiting for, and how many pids
+        # have been recorded by the time it is the one running.
+        stages = (("login status", {"FAKE_CODEX_LOGIN_SLEEP": "60"}, 1),
+                  ("review", {"FAKE_CODEX_REVIEW_SLEEP": "60"}, 2),
+                  ("limits query", {"FAKE_CODEX_REVIEW_SEQUENCE": json.dumps(OK_AFTER_LIMIT),
+                                    "FAKE_CODEX_APP_SERVER_HANG": "1"}, 3))
+        for stage, stage_env, recorded in stages:
+            for signum in (signal.SIGTERM, signal.SIGHUP):
+                with self.subTest(stage=stage, signal=signum.name):
+                    self.log.unlink(missing_ok=True)
+                    self.pidfile.unlink(missing_ok=True)
+                    env = {"PATH": self.path_with_fake, "FAKE_CODEX_LOG": str(self.log),
+                           "FAKE_CODEX_APP_SERVER_LOG": str(self.server_log),
+                           "FAKE_CODEX_PIDFILE": str(self.pidfile), **stage_env}
+                    if stage != "login status":
+                        env["FAKE_CODEX_LOGIN_SLEEP"] = "0"
+                    wrapper = subprocess.Popen([str(SCRIPT), *BASE_REVIEW], env=env,
+                                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    self.addCleanup(self.stop_leftovers, wrapper)
+                    self.assertTrue(self.wait_until(lambda: len(self.pids()) >= recorded),
+                                    "codex never reached " + stage)
+                    wrapper.send_signal(signum)
+                    code = wrapper.wait(timeout=30)
+                    self.assertTrue(self.wait_until(lambda: not any(map(self.alive, self.pids()))),
+                                    "codex is still running after the wrapper exited")
+                    self.assertEqual(code, 128 + signum)
 
 
 class InContainerTests(unittest.TestCase):
