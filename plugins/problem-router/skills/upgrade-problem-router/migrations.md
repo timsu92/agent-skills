@@ -1,6 +1,6 @@
 # 遷移項目
 
-`problem-router:upgrade-problem-router` 的 Step 2 照這份偵測，Step 3 照這份修改。依版本由舊到新排。改法要寫成的樣子，`problem-router:setup-problem-router` 有定義的照那裡寫，這裡只寫怎麼找出舊寫法，以及遷移時才有的動作。
+`problem-router:upgrade-problem-router` 的 Step 2 照這份偵測，Step 3 照這份修改。依版本由舊到新排。改法要寫成的樣子，`problem-router:setup-problem-router` 有定義的照那裡寫，這裡只寫怎麼找出舊寫法或缺少的新段落，以及遷移時才有的動作。
 
 ## 0.3.0：到這一版為止的所有變更
 
@@ -28,4 +28,4 @@
 ### `issue-tracker.md` 的〈待決問題的操作〉
 
 - **偵測**：`docs/agents/issue-tracker.md` 裡沒有標題為 `## 待決問題的操作` 的一節。已經有的就沒命中，不論是手寫的還是先前補的，也不看內容寫了什麼。`issue-tracker.md` 本身不存在時，先照 setup Step 2 讓 stock 三份補齊
-- **改法**：照 setup Step 2 補上，用 `issue-tracker.md` 第一行的 tracker 種類選 `pending-questions.md` 的那一版，附在檔案最後
+- **改法**：照 setup Step 2 補上，用 `issue-tracker.md` 第一行的 tracker 種類選 [pending-questions.md](../setup-problem-router/pending-questions.md) 的那一版，附在檔案最後

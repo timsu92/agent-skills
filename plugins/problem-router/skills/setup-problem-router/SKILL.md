@@ -53,7 +53,7 @@ description: 在一個新 repo 上把 problem-router 需要的檔案、標籤與
 
 `docs/agents/issue-tracker.md`、`triage-labels.md`、`domain.md` 缺任何一份，請使用者跑 `/mattpocock-skills:setup-matt-pocock-skills`，等它跑完再回來。那支 skill 會問 issue tracker 在哪、標籤怎麼命名、domain 文件是單一還是多 context。
 
-stock 三份都有之後，`issue-tracker.md` 沒有〈待決問題的操作〉一節 (標題 `## 待決問題的操作`) 時，把這個 repo 的 tracker 對應的那一版從 [pending-questions.md](pending-questions.md) 原樣附在檔案最後。tracker 的種類看 `issue-tracker.md` 第一行的 `# Issue tracker: <種類>`。已經有這一節的不重寫，不論是手寫的還是先前補的，因為 `setup-matt-pocock-skills` 不是這個 plugin 的，這一節只由這支補上。
+stock 三份都有之後，`issue-tracker.md` 沒有〈待決問題的操作〉一節 (標題 `## 待決問題的操作`) 時，把這個 repo 的 tracker 對應的那一版從 [pending-questions.md](pending-questions.md) 原樣附在檔案最後。tracker 的種類看 `issue-tracker.md` 第一行的 `# Issue tracker: <種類>`。`setup-matt-pocock-skills` 不是這個 plugin 的，所以這一節由這支補上，重跑這支或跑 `problem-router:upgrade-problem-router` 時，缺了才補。已經有這一節的不重寫，不論是手寫的還是先前補的，因為重寫會蓋掉使用者改過的內容。
 
 **Step 2 完成的判準**：stock 三份都存在，`issue-tracker.md` 有〈待決問題的操作〉一節。
 
