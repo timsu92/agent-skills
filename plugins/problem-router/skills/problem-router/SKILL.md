@@ -54,6 +54,8 @@ description: Routes a task into the right skill and names the overrides that app
 4. 改到 manual 描述的行為時，在同一條 branch 更新那幾節 manual
 5. `superpowers:finishing-a-development-branch` 開 PR，body 帶 `Closes #N`。issue 照 [spec-layer.md](spec-layer.md)〈關 issue〉關掉
 
+做的過程中遇到要人決定的事，照 [pausing.md](pausing.md) 暫停，問題寫在步驟 1 開的那張 issue 上。
+
 ## 種類標籤
 
 triage 標籤說的是接下來輪到誰，種類標籤說的是這張 issue 是什麼，在 tracker 上篩選 spec 或 ticket 時靠後者。開 issue 的那一步就貼上：
@@ -85,6 +87,8 @@ spec 層 ── 一份 spec 一條 integration branch，多份 spec 可同時進
 - **spec 層**：[spec-layer.md](spec-layer.md)。spec 的主體是檔案，測試位置在這裡定案並要人點頭，收尾的 PR 怎麼寫也在那裡
 - **ticket 層**：[ticket-layer.md](ticket-layer.md)。plan 只寫實作者自己做不了的決定，測試步驟寫測試規格
 
+**任何一層遇到要人決定的事**：讀 [pausing.md](pausing.md)。
+
 **一張 ticket 時兩層疊成一層。** 不開 integration branch，ticket 分支直接從長期主線分出來。兩個檔案的步驟都照做，順序是 SDD、`mattpocock-skills:code-review`、`problem-router:closing-a-plan`、spec 層的測試、`superpowers:finishing-a-development-branch` 開 PR。`problem-router:closing-a-plan` 排在 code-review 之後，它看到的才是修完的程式碼，而 ticket 層與 spec 層的兩次 finishing 合成這一次。
 
 ## 文件之間的連結是單向的
@@ -98,7 +102,7 @@ ADR          ──→ ticket、spike（證據來源）
 
 spec、plan、ticket、ADR、spike 的內文都凍結，manual 持續修訂。凍結的指向活的，讀者跟過去看到的永遠是現況。manual 的連結只往 ADR 與規範走，這樣它不會累積一堆指向舊決策的線。
 
-ticket 的**狀態與依賴**是活的，因為 frontier 由「blocker 都已關閉」算出來。ticket 要補充時留 comment，內文不動。
+ticket 的**狀態、依賴與〈待決問題〉節**是活的。frontier 由「blocker 都已關閉」算出來，而暫停的 ticket 靠〈待決問題〉裡還沒打勾的那一行辨認，見 [pausing.md](pausing.md)〈暫停的 ticket 在 tracker 上〉。ticket 要補充時留 comment，內文不動。
 
 ## manual 的原則
 

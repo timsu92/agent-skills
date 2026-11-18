@@ -52,7 +52,7 @@ Testing Decisions 就是 `mattpocock-skills:tdd` 要求「先跟人確認」的 
 - **merge**：每張 ticket 的 `superpowers:finishing-a-development-branch` 直接選「Merge back to <base-branch> locally」，merge 回 integration branch，不再逐張詢問
 - **關 ticket**：每張 ticket 的 `problem-router:closing-a-plan` 收尾時照〈關 issue〉關掉它
 
-`superpowers:subagent-driven-development` 把「merge 進共用分支」列為四種停下來問人的情況之一，所以沒有這份授權，迴圈會在每張 ticket 收尾時停住。授權以 comment 留在 spec issue 上。SDD 的 ledger 在每份 plan 收尾後就刪了，spec issue 才是之後每張 ticket 的 controller 都讀得到的地方。
+`superpowers:subagent-driven-development` 把「merge 進共用分支」列為四種停止情況之一，沒有這份授權，每張 ticket 收尾時都會照 [pausing.md](pausing.md) 暫停。授權以 comment 留在 spec issue 上。SDD 的 ledger 在每份 plan 收尾後就刪了，spec issue 才是之後每張 ticket 的 controller 都讀得到的地方。
 
 只有一張 ticket 時不需要這份授權，因為收尾是開 PR，不是 merge。
 
@@ -66,7 +66,7 @@ Testing Decisions 就是 `mattpocock-skills:tdd` 要求「先跟人確認」的 
 
 **frontier**：這份 spec 底下還開著、而且每個 blocker 都已關閉的 ticket。
 
-frontier 空了而 spec 底下還有開著的 ticket，代表依賴圖有環或某個 blocker 在別的 spec，停下來問人。
+frontier 空了而 spec 底下還有開著的 ticket，代表依賴圖有環或某個 blocker 在別的 spec，照 [pausing.md](pausing.md) 把問題寫在 spec issue 上。
 
 **搶不搶外部資源**：固定名稱的 network namespace、介面、socket、port、資料庫這類，同時跑的兩組測試碰到同一份就會互相打掉。`docs/agents/workflow.md` 有寫的照它，沒寫的自己判斷，判斷結果在 spec issue 留一則 comment，之後每張 ticket 的 controller 都讀得到。這個判斷同時適用於同一份 spec 的票之間，以及跟別份 spec 之間。
 
@@ -76,7 +76,7 @@ frontier 上有好幾張票，而且它們的測試彼此不搶外部資源、�
 
 並行時：
 
-- **每張票一個 controller**：各自在自己的 worktree 跑完整個 ticket 層。開這份 spec 的那個 session 當 coordinator，負責派票、查 frontier、spec 層的收尾，它自己不跑 ticket 層
+- **每張票一個 controller**：各自在自己的 worktree 跑完整個 ticket 層。開這份 spec 的那個 session 當 coordinator，負責派票、查 frontier、spec 層的收尾，它自己不跑 ticket 層。某張 ticket 暫停時怎麼辦，見 [pausing.md](pausing.md)〈角色〉
 - **plan 各寫各的**：因為可以並行代表彼此不擋，所以前一張的成果不會改變後一張的前提
 - **merge 回 integration branch 一次一張**：照 [ticket-layer.md](ticket-layer.md)〈`superpowers:finishing-a-development-branch`〉先把 integration branch 最新的 tip merge 進自己的分支、重跑測試，綠了才 merge 回去。兩張同時要 merge 時，後到的那張重做這一步
 - **新解鎖的票**：一張關掉時 frontier 可能多出新票，coordinator 照同樣的判斷決定要不要再開一個 controller
@@ -98,7 +98,7 @@ spec 底下每張 ticket 都關閉了才進來。四步固定順序。
 
 兩軸的報告分開呈現，不合併排序。
 
-**findings 一次處理**：一次 fix dispatch 帶完整清單、一次 scoped re-review、裁決殘留。逐條自己修會讓每個 fixer 各自重建 context、各自重跑測試。修的時候跟 spec 或 manual 不一致，照 `problem-router:closing-a-plan` 第 2 項的兩類處理：只換做法的自己裁決並更新 manual，功能或意思變了的當下問人。
+**findings 一次處理**：一次 fix dispatch 帶完整清單、一次 scoped re-review、裁決殘留。逐條自己修會讓每個 fixer 各自重建 context、各自重跑測試。修的時候跟 spec 或 manual 不一致，照 `problem-router:closing-a-plan` 第 2 項的兩類處理：只換做法的自己裁決並更新 manual，功能或意思變了的照 [pausing.md](pausing.md) 暫停，問題寫在 spec issue 上。
 
 ### 2. spec 層的測試
 

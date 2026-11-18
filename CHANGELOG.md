@@ -2,6 +2,10 @@
 
 已經設定過的 repo 在 problem-router 更新之後要配合做的事，不論原本照哪一版設定，都見 [upgrade-problem-router 的遷移項目](plugins/problem-router/skills/upgrade-problem-router/migrations.md)。
 
+## 2026-11-18
+
+- **problem-router 0.4.0**：需要人決定的事改成暫停那張 ticket，session 照樣做其他不受影響的 ticket，沒有工作可做時才停下來，一次列出所有沒回答的待決問題。新增 `pausing.md` 寫完整流程：什麼會暫停、implementer、controller、coordinator 各做什麼、ticket 本文的〈待決問題〉節與每個問題各一則的 comment、怎麼回答，並覆寫 `superpowers:subagent-driven-development` 三處「只有四種情況會停」的原文。不暫停的裁決改記成「做法、考慮過的其他做法與不選的理由、後續要注意的事」三段，`closing-a-plan` 寫進結案 comment。已經設定過的 repo 現在不用改什麼，各 tracker 的待決問題操作隨後續的 ticket 補進這一段 (#25)
+
 ## 2026-11-17 (第十次)
 
 - **problem-router 0.3.4**：`check-links.py` 裡缺 PyMuPDF 時改用 uv 重跑的那段程式，上方的註解補上 `doc-formats` 新增的第三份副本 `check-drawio-overlap.py`，三份註解都列出另外兩份。只改了註解，行為不變。已經設定過的 repo 不用改什麼。這個 repo 的版本記錄更新到 0.3.4 (#6)
