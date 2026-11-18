@@ -10,6 +10,12 @@
 - **條件式**：無
 - **不算數的子專案**：無
 
+## 測試檔的位置
+
+- **對應規則**：`plugins/<plugin>/skills/<skill>/` 的測試放 `tests/<plugin>/<skill>/`，`scripts/` 的測試放 `tests/scripts/`
+- **共用的檔案**：測試共用的檔案 (例如假的 `codex`) 放在用到它的測試的最近共同上層。只有一支測試用就放在它旁邊，隔壁資料夾的測試也要用就往上移，只剩某個子資料夾的測試用就往下移
+- **`__init__.py`**：每個資料夾都要有一個空的 `__init__.py`，因為 `unittest discover` 會跳過沒有它的資料夾，而且測試套件照樣全綠，只是測試變少了
+
 ## 分支
 
 - **長期主線**：以 `git symbolic-ref refs/remotes/origin/HEAD` 指向的分支為準,不寫死分支名

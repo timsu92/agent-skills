@@ -23,7 +23,7 @@
 
 ## 升級注意
 
-- `pdf-rect.py` 缺 PyMuPDF 時的 `uv` 退路有別的副本，改它時見 [doc-formats 的升級注意](index.md#升級注意)。退路的行為由 `tests/test_pdf_rect.py` 檢查，而 rect 的計算與 `fmt-tables.py` 沒有單元測試，改了之後要拿實際的 PDF 與表格跑一次
+- `pdf-rect.py` 缺 PyMuPDF 時的 `uv` 退路有別的副本，改它時見 [doc-formats 的升級注意](index.md#升級注意)。退路的行為由 `tests/doc-formats/writing-obsidian-markdown/test_pdf_rect.py` 檢查，而 rect 的計算與 `fmt-tables.py` 沒有單元測試，改了之後要拿實際的 PDF 與表格跑一次
 - 表格的固定格式是對照 Obsidian 實際寫出的表格驗證的，不是照文件推的。Obsidian 改了表格編輯器的排法時，要拿它新寫出的表格重新對照 `fmt-tables.py`
 - `pdf-rect.py` 算的是 PDF++ 目前的 `rect` 格式，也就是原點在左下的 PDF 座標。PDF++ 改了連結格式時，要拿新版實際框一次來驗證
 
