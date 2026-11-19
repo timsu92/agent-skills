@@ -127,17 +127,17 @@ def time_left(deadline):
     return max(0.0, deadline - time.monotonic())
 
 
-def detect(env, timeout=None):
+def detect(env, timeout):
     """The status when Codex can't be used, or None when it can. `codex login status` may take
-    `timeout` seconds, LOGIN_TIMEOUT by default."""
+    `timeout` seconds."""
     if any(env.get(name) for name in INSIDE_CODEX_VARIABLES):
         return "skipped inside-codex"
     codex = shutil.which("codex", path=env.get("PATH", ""))
     if codex is None:
         return "unavailable not-installed"
     try:
-        code = run_bounded([codex, "login", "status"], LOGIN_TIMEOUT if timeout is None else timeout, env=dict(env),
-                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE).returncode
+        code = run_bounded([codex, "login", "status"], timeout, env=dict(env), stdin=subprocess.DEVNULL,
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE).returncode
     except subprocess.TimeoutExpired:
         return "skipped timeout"
     except OSError:
@@ -279,7 +279,7 @@ def hit_usage_limit(exit_code, stderr, text):
     """A failed run whose stderr or -o text says `usage limit`, in any case. The match is
     loose on purpose, because the exit code and the exact words of a real limit were never
     seen. A review of code that handles usage limits can match too, and then the worst case is
-    one limits query, then a wait that leaves MIN_RETRY_TIME of TOTAL_LIMIT and one retry, never a wrong `ok`."""
+    one limits query, then a wait that leaves at least MIN_RETRY_TIME of TOTAL_LIMIT and one retry, never a wrong `ok`."""
     return exit_code != 0 and "usage limit" in (stderr + "\n" + text).lower()
 
 
@@ -304,7 +304,7 @@ def run_review(argv, timeout):
                                stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
                                errors="replace")
         except subprocess.TimeoutExpired:
-            return "skipped timeout", "", "codex-review.py: codex ran over %d s and was stopped" % timeout
+            return "skipped timeout", "", "codex-review.py: codex ran over %g s and was stopped" % timeout
         except OSError as error:
             return "skipped error", "", "codex-review.py: could not run %s: %s" % (argv[0], error)
         text = out.read_text(encoding="utf-8", errors="replace") if out.exists() else ""
@@ -567,7 +567,7 @@ def main(argv=None):
 
     with stopping_codex_on_termination():
         if args.command == "check":
-            print(detect(os.environ) or "ok")
+            print(detect(os.environ, LOGIN_TIMEOUT) or "ok")
         elif args.command == "compare":
             compare(args)
         else:

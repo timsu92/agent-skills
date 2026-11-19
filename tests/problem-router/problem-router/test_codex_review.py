@@ -607,9 +607,9 @@ class UsageLimitTests(LimitCase):
 
     def test_a_hanging_limits_query_ends_with_the_total(self):
         started = time.monotonic()
-        with mock.patch.object(codex_review, "TOTAL_LIMIT", 0.5):
+        with mock.patch.object(codex_review, "TOTAL_LIMIT", 2.0):
             result = self.run_limited(env={"FAKE_CODEX_APP_SERVER_HANG": "1"})
-        self.assertLess(time.monotonic() - started, 5)
+        self.assertLess(time.monotonic() - started, 10)
         self.assertEqual(result.out, "skipped rate-limited\n")
         self.assertEqual(self.sleeps, [])
         self.assertGone([int(pid) for pid in self.pidfile.read_text().split()])
@@ -757,13 +757,13 @@ class TimeoutTests(LimitCase):
 
     def test_the_retry_is_bounded_by_what_is_left_and_not_by_the_review_limit(self):
         # The first run limits at once. The retry takes longer than REVIEW_TIMEOUT and still fits in what is left.
-        with mock.patch.object(codex_review, "REVIEW_TIMEOUT", 0.5):
+        with mock.patch.object(codex_review, "REVIEW_TIMEOUT", 2.0):
             result = self.run_limited(sequence=[{"exit": 1, "stderr": LIMIT_MESSAGE},
-                                                {"exit": 0, "text": "the review", "sleep": 1}])
+                                                {"exit": 0, "text": "the review", "sleep": 3}])
         self.assertEqual(result.out, "ok\nthe review\n")
 
     def test_the_first_run_gets_only_what_is_left_of_the_total(self):
-        with mock.patch.object(codex_review, "TOTAL_LIMIT", 0.5):
+        with mock.patch.object(codex_review, "TOTAL_LIMIT", 2.0):
             result = self.run_limited(sequence=[{"exit": 0, "text": "late", "sleep": 30}])
         self.assertEqual(result.out, "skipped timeout\n")
         self.assertStatus(result, "skipped timeout")
@@ -771,16 +771,16 @@ class TimeoutTests(LimitCase):
         self.assertGone([int(pid) for pid in self.pidfile.read_text().split()])
 
     def test_the_login_check_counts_against_the_total(self):
-        with mock.patch.object(codex_review, "TOTAL_LIMIT", 1.0):
-            result = self.run_limited(sequence=[{"exit": 0, "text": "the review", "sleep": 0.6}],
-                                      env={"FAKE_CODEX_LOGIN_SLEEP": "0.7"})
+        with mock.patch.object(codex_review, "TOTAL_LIMIT", 4.0):
+            result = self.run_limited(sequence=[{"exit": 0, "text": "the review", "sleep": 3.0}],
+                                      env={"FAKE_CODEX_LOGIN_SLEEP": "2.5"})
         self.assertEqual(result.out, "skipped timeout\n")
         self.assertStatus(result, "skipped timeout")
 
     def test_the_retry_gets_only_what_is_left_of_the_total(self):
         for retry_sleep, status in ((30, "skipped timeout"), (0, "ok")):
-            with self.subTest(retry_sleep), mock.patch.object(codex_review, "TOTAL_LIMIT", 40 * MINUTE + 1.0), \
-                    mock.patch.object(codex_review, "MIN_RETRY_TIME", 0.5):
+            with self.subTest(retry_sleep), mock.patch.object(codex_review, "TOTAL_LIMIT", 40 * MINUTE + 3.0), \
+                    mock.patch.object(codex_review, "MIN_RETRY_TIME", 1.5):
                 self.sleeps.clear()
                 result = self.run_limited(rate_limits=limits(window(39 * MINUTE + 30)),
                                           sequence=[{"exit": 1, "stderr": LIMIT_MESSAGE},
@@ -1059,6 +1059,14 @@ class CompareReuseTests(CompareCase):
         with mock.patch.object(codex_review, "REVIEW_TIMEOUT", 0.5):
             result = self.run_compare_limited(sequence=[{"exit": 0, "text": ANSWER, "sleep": 30}])
         self.assertEqual(result.out, "skipped timeout\n")
+        self.assertGone([int(pid) for pid in self.pidfile.read_text().split()])
+
+    def test_the_first_run_gets_only_what_is_left_of_the_total(self):
+        with mock.patch.object(codex_review, "TOTAL_LIMIT", 2.0):
+            result = self.run_compare_limited(sequence=[{"exit": 0, "text": ANSWER, "sleep": 30}])
+        self.assertEqual(result.out, "skipped timeout\n")
+        self.assertStatus(result, "skipped timeout")
+        self.assertEqual(self.server_runs(result), [])
         self.assertGone([int(pid) for pid in self.pidfile.read_text().split()])
 
     def test_the_diagnostics_do_not_call_it_a_review(self):
