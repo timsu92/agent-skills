@@ -58,13 +58,12 @@ sandbox 是 Codex 限制自己能讀寫什麼的隔離機制，腳本自己決�
 
 ### 沒有 sandbox 時的通知
 
-腳本不用 sandbox 時，在 stderr 寫一行 `codex-review.py: codex ran without its sandbox` 開頭的說明，背景指令的 `2>&1` 讓它落在輸出檔裡 Codex 的原文後面。這不是狀態，也不讓 session 停下來，controller 只做三件事：
+腳本不用 sandbox 時，在 stderr 寫一行 `codex-review.py: codex ran without its sandbox` 開頭的說明，背景指令的 `2>&1` 讓它落在輸出檔裡 Codex 的原文後面，自己占一行。這不是狀態，也不讓 session 停下來，controller 只做兩件事：
 
-- **報告**：這份 spec (或小變更) 的任何一個輸出檔有那一行，給使用者的報告就說一次「Codex 在這台機器上沒有 sandbox」，不多說
-- **收尾時檢查**：workspace 在每張 ticket 的 `problem-router:closing-a-plan` 之後就刪了，所以在它的第 5 項、刪 workspace 之前，檢查 workspace 的 `codex-*.txt` 與 `compare-*.txt`，有一個有那一行，就在 ticket 的 resolution comment 加那一句。spec 層檢查 `.superpowers/codex/*.txt`，有就加進 `## spec 層 review 的紀錄` 那則 comment
-- **結束 spec 的報告**：那些 comment 有那一句的話，結束這份 spec 的報告也說一次。小變更沒有那些 comment，直接看它自己的輸出檔
+- **留在 comment 裡**：workspace 在每張 ticket 的 `problem-router:closing-a-plan` 之後就刪了，所以在它的第 5 項、刪 workspace 之前，檢查 workspace 的 `codex-*.txt` 與 `compare-*.txt`，有一個有那一行，就在 ticket 的 resolution comment 加「Codex 在這台機器上沒有 sandbox」。spec 層檢查 `.superpowers/codex/*.txt`，有就在貼出之前加進紀錄的草稿 (見 [spec-layer.md](spec-layer.md)〈收尾〉)。這些 comment 是留得住的紀錄，結束的報告讀它們
+- **只說一次**：只在結束這份 spec (或小變更) 的報告說「Codex 在這台機器上沒有 sandbox」，`problem-router:closing-a-plan` 的回報與中途的報告都不提。那些 comment 有那一句，結束的報告就說。小變更沒有那些 comment，直接看它自己的輸出檔
 
-檢查用 `grep -l 'codex-review.py: codex ran without its sandbox' <檔案>...`，不加行首錨點，因為 Codex 的原文結尾沒有換行時，說明會接在最後一行後面。
+檢查用 `grep -l '^codex-review.py: codex ran without its sandbox' <檔案>...`。
 
 ## 用量上限與逾時
 
@@ -230,7 +229,7 @@ mkdir -p .superpowers/codex && { [ -e .superpowers/codex/.gitignore ] || echo '*
    Task <N>: compare <k> — <finding> — <recommendation> — <採用或不採用，為什麼>
    ```
 
-   spec 層沒有 ledger，所以寫進 spec issue 上標題為 `## spec 層 review 的紀錄` 的 comment，一次比較一行，形狀照上面但是不寫 `Task <N>: `，不採用的 `Ruling:` 行也一樣。那則 comment 的時機與其他內容見 [spec-layer.md](spec-layer.md)〈收尾〉。給使用者的回報可以再提它們，但紀錄是那則 comment
+   spec 層沒有 ledger，所以寫進紀錄的草稿 `.superpowers/codex/spec-<spec issue 編號>-record.md`，一次比較一行，形狀照上面但是不寫 `Task <N>: `，不採用的 `Ruling:` 行也一樣。草稿之後原樣貼成 spec issue 上標題為 `## spec 層 review 的紀錄` 的 comment，做法見 [spec-layer.md](spec-layer.md)〈收尾〉。給使用者的回報可以再提它們，但紀錄是那則 comment
 
 **壓縮之後**：比較要跑很久，壓縮可能發生在 Codex 還在背景跑或 subagent 還沒回來的時候，而答案檔直到步驟 3 或 4 才有內容，ledger 也到步驟 6 才有那一行。所以 workspace 裡有 `compare-<N>-<k>.md` (最終 review 是 `compare-final-<k>.md`)，而 ledger 沒有對應的 `Task <N>: compare <k>` 那一行，就是這次比較還沒做完，不要重開一次 (k 加一會留下沒用的檔案，同一個 k 會讓兩邊寫同一個答案檔)，也不要不等它就進 fix round 1 或 fix wave。照答案檔接著做：
 
@@ -239,7 +238,7 @@ mkdir -p .superpowers/codex && { [ -e .superpowers/codex/.gitignore ] || echo '*
 - 第一行是 `ok`，從步驟 5 接著做
 - 第一行是 `skipped` 或 `unavailable`，或背景指令已經結束而答案檔不存在、是空的，而且沒有 subagent 在跑，從步驟 4 接著做
 
-spec 層沒有 ledger，記錄是 spec issue 上那則 `## spec 層 review 的紀錄` comment，它要等 fix dispatch 與 re-review 都做完才寫 (見 [spec-layer.md](spec-layer.md)〈收尾〉)。那則 comment 已經存在，表示每一次比較都做完了，不再做任何一次。它還不存在而 `.superpowers/codex/spec-<spec issue 編號>-fixes.md` 已經存在，表示在它之前的比較都已經用掉了，fix dispatch 帶著分類之後的清單派出去了。兩者都還不存在的時候，壓縮之後 `.superpowers/codex/` 裡每一份 `spec-<spec issue 編號>-compare-<k>.md` 都當作還沒做完，照同一張清單判斷從哪一步接著做。
+spec 層沒有 ledger，紀錄的草稿 `.superpowers/codex/spec-<spec issue 編號>-record.md` 是它的替身 (見 [spec-layer.md](spec-layer.md)〈收尾〉)。草稿裡的 `compare <k>` 那一行，就是 ledger 的 `Task <N>: compare <k>` 那一行。`.superpowers/codex/` 裡有 `spec-<spec issue 編號>-compare-<k>.md`，而草稿沒有對應的 `compare <k>` 那一行，就是這次比較還沒做完，照上面同一張清單判斷從哪一步接著做。`.superpowers/codex/spec-<spec issue 編號>-fixes.md` 已經存在，表示在它之前的比較都已經用掉了，fix dispatch 帶著分類之後的清單派出去了。草稿已經貼成 `## spec 層 review 的紀錄` 那則 comment 的話，每一次比較都做完了，不再做任何一次。
 
 **完成判準**：答案檔的第一行是 `ok` 而且 JSON 讀過，不論是 Codex 還是 subagent 答的，並且上面那一行已經記下來。`unavailable` 的使用者回答不影響這次比較，只影響之後的 review 點。
 

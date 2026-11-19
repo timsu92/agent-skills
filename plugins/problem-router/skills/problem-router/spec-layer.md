@@ -113,13 +113,30 @@ spec 底下每張 ticket 都關閉了才進來。四步固定順序。spec issue
 
 SDD 的最終 review 與它的 fix wave 不再單獨跑，因為這一次已經涵蓋它們。
 
-**spec 層 review 的紀錄**：這一層沒有 ledger，而每張 ticket 的 workspace 早已刪了，所以 `findings 一次處理` 做完後沒修的東西只留在聊天裡的話，之後沒有地方查得到。多張 ticket 時，`findings 一次處理` 做完 (fix dispatch、scoped re-review、殘留裁決都完成) 之後、第 3 步開 PR 之前，在 spec issue 留一則 comment，標題是 `## spec 層 review 的紀錄`，內容一項一行，分三類：
+**spec 層 review 的紀錄**：這一層沒有 ledger，而每張 ticket 的 workspace 早已刪了，所以沒修的東西只留在聊天裡的話，之後沒有地方查得到。多張 ticket 時，`findings 一次處理` 做完 (fix dispatch、scoped re-review、殘留裁決都完成) 之後、第 3 步開 PR 之前，在 spec issue 留一則 comment，標題是 `## spec 層 review 的紀錄`，內容一項一行，分三類：
 
 - **裁決**：`建議不修` 與 `保留實作者的做法`，照 [pausing.md](pausing.md)〈不暫停的裁決〉的三段，加上每次比較的那一行，形狀見 [codex-review.md](codex-review.md)〈比較做法〉步驟 6，不寫 `Task <N>: `
 - **誤報**：finding 與為什麼不成立，形狀照 [findings.md](findings.md)〈分類與處理〉的誤報，不寫 `Task <N>: `
 - **沒修的其他 Minor**：一條一行，一句話
 
-某一類是空的就寫「無」。Codex 的輸出檔有沒有不用 sandbox 的說明，也照 [codex-review.md](codex-review.md)〈沒有 sandbox 時的通知〉檢查 `.superpowers/codex/*.txt`，有就加在這則 comment 裡。給使用者的回報可以再提這些，但紀錄是這則 comment。它只寫一次，所以壓縮之後先在 spec issue 找這個標題，找到了就不重寫，直接往下一步。
+**草稿是這一層的 ledger。** 那則 comment 要等 re-review 做完才貼，而 re-review 最久約 115 分鐘，壓縮可能發生在這段時間，所以分類與裁決不能只放在 context 裡。第一次要記東西時，建立 `.superpowers/codex/spec-<spec issue 編號>-record.md` (資料夾與它的 `.gitignore` 照 [codex-review.md](codex-review.md)〈最終 review 與 code-review〉建)，內容就是最後要貼的樣子，三類各一個標題，空的寫「無」：
+
+```markdown
+## spec 層 review 的紀錄
+
+### 裁決
+無
+
+### 誤報
+無
+
+### 沒修的其他 Minor
+無
+```
+
+之後每分類出一條誤報或沒修的其他 Minor、每做一個裁決或比較，就在對應那一類加一行，原本的「無」換掉。分類之後、派 fix dispatch 之前先記一次，因為那時 controller 讀過程式碼的判斷最完整。殘留裁決與 re-review 之後的裁決做完就補。Codex 的輸出檔有沒有不用 sandbox 的說明，照 [codex-review.md](codex-review.md)〈沒有 sandbox 時的通知〉檢查 `.superpowers/codex/*.txt`，有就在貼出之前補上那一句。
+
+re-review 做完、草稿補齊之後，把草稿原樣貼成 spec issue 上的那則 comment，tracker 上只有這一則。給使用者的回報可以再提這些，但紀錄是那則 comment。壓縮之後靠這兩樣東西找到自己在哪：草稿存在而 spec issue 上還沒有這個標題的 comment，就是還在分類、修正或 re-review 之中，讀草稿接著做，已經記下的不重做，也不重新分類，`.superpowers/codex/spec-<spec issue 編號>-fixes.md` 有沒有存在告訴你 fix dispatch 派了沒有。comment 已經在，草稿就不再改，直接往下一步。
 
 只有一張 ticket 時不另寫這則 comment。ledger 一路留到合成的 review 之後，所以這些項目是 ledger 裡 `Task final:` 開頭的行，由 `problem-router:closing-a-plan` 第 5 項寫進 spec issue 上的 resolution comment (spec issue 就是那張 ticket)。
 
@@ -143,7 +160,7 @@ base 是長期主線，選「Push and create a Pull Request」。PR body 照 `ma
 
 PR merge 的時候 agent 在場的話，照〈關 issue〉關掉 spec issue。不在場的由下一份 spec 的〈開工對帳〉補。
 
-**收尾的完成判準**：code-review 與 Codex 的每條 finding 都有裁決，多張 ticket 時 `## spec 層 review 的紀錄` 那則 comment 已留下，spec 層的測試綠，PR 已開，PR body 的 ticket 清單涵蓋 spec 底下每一張 ticket，也有 `## 沒有修的 findings` 一節。
+**收尾的完成判準**：code-review 與 Codex 的每條 finding 都有裁決，多張 ticket 時草稿已貼成 `## spec 層 review 的紀錄` 那則 comment，spec 層的測試綠，PR 已開，PR body 的 ticket 清單涵蓋 spec 底下每一張 ticket，也有 `## 沒有修的 findings` 一節。
 
 結束這份 spec 的報告，照 [codex-review.md](codex-review.md)〈沒有 sandbox 時的通知〉，有那一句就說一次。
 
