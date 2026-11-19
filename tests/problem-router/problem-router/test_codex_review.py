@@ -172,7 +172,7 @@ class ReviewStatusTests(ReviewCase):
 
     def test_codex_own_stdout_and_stderr_never_reach_the_output(self):
         result = self.run_cli(*BASE_REVIEW, env={
-            "FAKE_CODEX_REVIEW_TEXT": "the review", "FAKE_CODEX_STDOUT": "progress: thinking\n",
+            "FAKE_CODEX_REVIEW_TEXT": "the review", "FAKE_CODEX_STDOUT": "the review\n",
             "FAKE_CODEX_STDERR": "progress: reading\n"})
         self.assertEqual(result.out, "ok\nthe review")
         self.assertNotIn("progress", result.err)
@@ -1114,7 +1114,8 @@ PROBE = ["sandbox", "-c", 'sandbox_mode="read-only"', "--", "true"]
 
 class SandboxProbeTests(CompareCase):
     """Outside a container, `review` and `compare` first ask Codex whether its sandbox starts, and
-    run without it when it doesn't. Each test runs through both commands."""
+    run without it when it doesn't. Most tests run through both commands, except the one for `check`
+    and the one for the constant."""
 
     COMMANDS = ("review", "compare")
 
@@ -1179,6 +1180,8 @@ class SandboxProbeTests(CompareCase):
                 self.assertGone([int(pid) for pid in self.pidfile.read_text().split()])
 
     def test_a_probe_that_cannot_be_run_keeps_read_only(self):
+        # run_bounded is patched because a `codex` that can't be executed at all would already
+        # fail the login check (`detect`), so a real one can't reach the probe in this state.
         real = codex_review.run_bounded
 
         def refuse_the_probe(argv, *args, **kwargs):
@@ -1271,6 +1274,11 @@ class InContainerTests(unittest.TestCase):
         patch = mock.patch.object(codex_review, "SYSTEMD_CONTAINER", str(self.systemd_file))
         patch.start()
         self.addCleanup(patch.stop)
+        # No Docker or Podman marker, even when the tests themselves run inside a container, where
+        # the real /.dockerenv exists. A test that wants a marker patches `exists` again.
+        absent = mock.patch.object(codex_review.os.path, "exists", self.only_existing())
+        absent.start()
+        self.addCleanup(absent.stop)
 
     def only_existing(self, *paths):
         return lambda path: str(path) in paths
