@@ -2,6 +2,10 @@
 
 已經設定過的 repo 在 problem-router 更新之後要配合做的事，不論原本照哪一版設定，都見 [upgrade-problem-router 的遷移項目](plugins/problem-router/skills/upgrade-problem-router/migrations.md)。
 
+## 2026-11-19
+
+- **problem-router 0.4.0**：`codex-review.py` 在 Codex 的 sandbox 起不來時不用 sandbox 跑，不再讓那一次 review 白跑成 `skipped error`。判斷是不是 container 時也認 `/run/systemd/container`，所以 LXC 算 container。container 外的 `review` 與 `compare` 開跑前先用 `codex sandbox` 試一次 (最多 60 秒，`check` 不試)，結束碼不是 0 而且 stderr 有 `bwrap:` 開頭的行時，改用 `--dangerously-bypass-approvals-and-sandbox` 並在 stderr 說明原因與讓 sandbox 起得來的做法，其他結果仍是唯讀。理由見 ADR 0002 (`docs/adr/0002-bypass-codex-sandbox-that-cannot-start.md`)。一次 `review` 或 `compare` 最久仍在 115 分鐘內 (約 113.5 分鐘)。已經設定過的 repo 不用改什麼 (#32)
+
 ## 2026-11-18
 
 - **problem-router 0.4.0**：finding 提的是另一種做法而不是缺陷，而 spec、ADR 與 manual 判斷不了誰對時，`codex-review.py compare <說明檔>` 請 Codex 比較實作者的做法與 reviewer 的替代做法。說明檔有 `## spec`、`## 實作者的做法`、`## reviewer 的替代做法` 三節，只寫路徑與理由，答案照新增的 `compare-schema.json` 回 JSON，第一行同樣是狀態。Codex 不能跑 (`unavailable`、任何 `skipped`，或這個 session 不用 Codex) 時改派 subagent，答案寫進同一個檔案。結果只當 controller 分類時的參考，並在 ledger 記一行。已經設定過的 repo 不用改什麼 (#31)

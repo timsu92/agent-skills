@@ -64,7 +64,14 @@ spec 只有一張 ticket 時，最終 review 與 code-review 併成一次，SDD 
 
 Codex 的 P0、P1 當 Critical，P2 當 Important，P3 當 Minor，再和 subagent reviewer 的 findings 一起照上面的九類分類，兩邊指到同一處的算重複。
 
-sandbox 是 Codex 用來限制自己能讀寫什麼的隔離機制。腳本在 host (直接跑在你自己機器上的環境) 讓 Codex 的 sandbox 保持唯讀，只有在 container (例如 Docker 容器) 裡才關掉它，因為 container 裡 Codex 的 sandbox 起不來，而 container 本身就是隔離。
+sandbox 是 Codex 用來限制自己能讀寫什麼的隔離機制。腳本讓它保持唯讀，只在兩種情況不用它：
+
+- **container (Docker、Podman、LXC)**：sandbox 在裡面通常起不來，而 container 本身就是隔離，所以不依賴它
+- **sandbox 起不來的 host (直接跑在你自己機器上的環境)**：`review` 與 `compare` 開跑前，腳本先用 `codex sandbox` 試一次 (不跑模型，不花用量)，試不起來就不用 sandbox 跑，並在 stderr 說明
+
+第二種的理由見 [ADR 0002](../../adr/0002-bypass-codex-sandbox-that-cannot-start.md)。想讓 Codex 保持唯讀的話，讓 sandbox 起得來就好。bwrap 是 Codex 用來建出 sandbox 的工具，Ubuntu 24.04 以後預設不讓它建 user namespace (Linux 讓程式在自己的隔離範圍裡當管理者的功能)，所以要給 bwrap 一份 AppArmor profile (Linux 限制單一程式能做什麼的設定)，或在整台機器允許 unprivileged user namespaces。
+
+**怎麼知道有沒有不用 sandbox**：腳本的說明只寫在它的 stderr，也就是背景輸出的檔案 (`<workspace>/codex-task-<N>.txt`、`codex-final.txt`、`.superpowers/codex/spec-*.txt`)，不會另外通知你。想自己檢查這台機器，就跑 `codex sandbox -c 'sandbox_mode="read-only"' -- true`，結束碼不是 0 而且印出 `bwrap:` 開頭的行，就是 sandbox 起不來。不用 sandbox 時 Codex 以你的身分跑，沒有寫入限制，也不會要求核准。不想這樣跑的話，就讓 sandbox 起得來，或在開工檢查時選不用 Codex 繼續。container (含 LXC) 裡沒有這則說明，因為那裡本來就不期待 sandbox 能用。
 
 Codex 可能沒裝、沒登入，或這條流程本身就跑在 Codex 裡，所以每個 session 在這份 spec 上做第一件事之前先跑一次 `codex-review.py check` (新的 spec 是開 integration branch 之前，只有一張 ticket 時是第一張 ticket 開 worktree 之前，接手已經開工的 spec 的新 session 是做第一件事之前，小變更是開 worktree 之前)。它輸出的第一行是狀態，依第一個詞分成三種，各有處理：
 
@@ -115,8 +122,10 @@ Codex 與 subagent 給的答案形狀一樣，包含實作者與 reviewer 各自
 - Codex CLI 改了 `codex exec review` 或 `codex exec` 的參數或行為。它不在每週檢查裡，要自己留意，而且 `codex-review.py` 的測試用假的 `codex` 跑，真的 CLI 變了測試不會紅，所以要照 `docs/spikes/2026-11-18-codex-review-cli.md` 與 `docs/spikes/2026-11-18-inside-codex-env.md` 的做法在 Docker 裡重測。腳本靠的是下面幾項：
   - `--base`、`--commit` 選範圍。`--base` 不能同時帶 prompt，所以 spec 與 plan 的路徑、回報欄位，以及 re-review 的 findings 與 brief 路徑都走 `-c developer_instructions=...`
   - `-c project_doc_fallback_filenames=["CLAUDE.md"]` 讓 Codex 讀 `CLAUDE.md`
-  - host 上的 `-c sandbox_mode="read-only"`，與 container 裡的 `--dangerously-bypass-approvals-and-sandbox`。Codex 的 sandbox 起不來時它仍以結束碼 0 結束，只在 stderr 留一行 `bwrap:` 開頭的訊息，腳本靠這一行判成 `skipped error`，`compare` 也一樣，所以那一次比較改派 subagent
-  - `-o` (`--output-last-message`) 把 Codex 的最後一則訊息寫進檔案，腳本把這個檔案當 review 或比較的原文，不看 stdout，因為 stdout 是進度
+  - `-c sandbox_mode="read-only"` 與 `--dangerously-bypass-approvals-and-sandbox`，前者是預設，後者用在 container 與 sandbox 起不來的 host。Codex 的 sandbox 起不來時 `codex exec` 仍以結束碼 0 結束，只在 stderr 留一行 `bwrap:` 開頭的訊息，所以開跑之後腳本靠這一行判成 `skipped error`，`compare` 也一樣，那一次比較改派 subagent。開跑之前的判斷見下兩項
+  - `codex sandbox -c 'sandbox_mode="read-only"' -- true`，`review` 與 `compare` 在 container 外開跑前用它試 sandbox 起不起得來，不跑模型也不需要登入。腳本只在它以非 0 結束，而且 stderr 有 `bwrap:` 開頭的行時才不用 sandbox，所以這個子指令、它的結束碼，或失敗時那一行 `bwrap:` 一變，腳本就判不出 sandbox 起不來，退回開跑之後的 `skipped error`。重測照 `docs/spikes/2026-11-19-codex-sandbox-probe.md` 的做法在 Docker 裡跑，該 spike 只測過 Docker，Proxmox LXC 與沒有 bwrap AppArmor profile 的 Ubuntu 24.04 host 印的是不是同一行還沒驗證
+  - LXC 沒有 `/.dockerenv` 或 `/run/.containerenv`，所以腳本也讀 `/run/systemd/container`，有內容就當在 container 裡。依據是 systemd 的 Container Interface 文件寫到 systemd 會把 container manager 的名字複製進這個檔案，所有人可讀。文件沒有明說 host 上沒有這個檔案，那是腳本的假設，萬一某個 host 上有，腳本就把它當成 container 而不試 sandbox，那一次 Codex 就不用 sandbox 跑，stderr 也沒有說明
+  - `-o` (`--output-last-message`) 把 Codex 的最後一則訊息寫進檔案，腳本把這個檔案當 review 或比較的原文。stdout 裡也是同一則最後的訊息，腳本不讀它，因為檔案裡只有那一則訊息，而且 stdout 不接 pipe (DEVNULL) 就不會塞滿而卡住背景的執行。進度與錯誤都在 stderr，所以用量上限的比對讀的是 stderr
   - `compare` 用 `codex exec` (不是 `codex exec review`)，靠三樣東西。比較請求以位置參數 (positional prompt) 給，不放說明檔的內容，只放路徑。`--output-schema` 指向 `compare-schema.json`，限定答案的形狀。`-o` 同上，把答案寫成檔案。`compare-schema.json` 的物件不允許多餘的欄位，`implementer`、`reviewer`、`recommendation`、`reason` 四個欄位都必填，`recommendation` 只能是三個值之一。腳本只檢查答案是不是 JSON 物件而且有這四個欄位，不檢查型別與 `recommendation` 的值，所以 CLI 對 schema 的限制或 `-o` 的內容形狀一變，腳本不一定看得出來
   - 重測 `compare` 照 `docs/spikes/2026-11-18-codex-compare-cli.md` 的做法在 Docker 裡跑。要在 container 裡測出有內容的答案，得像腳本一樣關掉 sandbox，因為 container 裡 read-only 的 sandbox 起不來時，Codex 讀不到說明檔，會以結束碼 0 回一份空的 `undecided`
   - `codex login status` 的結束碼，0 是已登入，非 0 是沒登入

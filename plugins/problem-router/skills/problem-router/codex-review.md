@@ -32,7 +32,7 @@ python3 <這支 skill 的資料夾>/codex-review.py compare <說明檔>
 | `unavailable not-installed` | 沒有裝 Codex | 停下整個 session，照〈開工檢查〉問使用者 |
 | `unavailable not-logged-in` | 沒有登入 Codex | 停下整個 session，照〈開工檢查〉問使用者 |
 | `skipped inside-codex` | 這條 pipeline 本身跑在 Codex 裡 | 整個 session 都不再呼叫 Codex，也不問，不告訴使用者 |
-| `skipped error` | Codex 跑失敗 (網路、當掉、沒有輸出) | 略過這一次，這個 review 點只用 subagent reviewer，不告訴使用者 |
+| `skipped error` | Codex 跑失敗 (網路、當掉、沒有輸出，或 sandbox 在這一次跑裡起不來，見〈Codex 的 sandbox〉) | 略過這一次，這個 review 點只用 subagent reviewer，不告訴使用者 |
 | `skipped rate-limited` | Codex 撞到用量上限，而且重置太晚、查不到重置時間，或等過之後重跑還是撞到 | 同 `skipped error`，詳見〈用量上限與逾時〉 |
 | `skipped timeout` | Codex 太久沒回，`review` 或 `compare` 跑超過 30 分鐘，或登入檢查超過 60 秒 | 同 `skipped error`，詳見〈用量上限與逾時〉 |
 
@@ -42,22 +42,35 @@ python3 <這支 skill 的資料夾>/codex-review.py compare <說明檔>
 
 上表的「controller 做什麼」寫的是 `review`。`compare` 的 `unavailable` 與 `skipped` 不是少一個 reviewer，而是改派 subagent，見〈比較做法〉。`compare` 回 `unavailable` 時仍然照上表停下整個 session，只是這一次比較不等使用者的回答。
 
+## Codex 的 sandbox
+
+sandbox 是 Codex 限制自己能讀寫什麼的隔離機制，腳本自己決定要不要用它，controller 不傳參數，也不處理結果。
+
+- **container (含 Docker、Podman、LXC)**：不用 sandbox。sandbox 在 container 裡通常起不來，而 container 本身就是隔離，所以不依賴它，也不試
+- **其他環境的 `review` 與 `compare`**：開跑前先用 `codex sandbox -c 'sandbox_mode="read-only"' -- true` 試一次，最多 60 秒，不跑模型也不花用量。結束碼不是 0 而且 stderr 有 `bwrap:` 開頭的行，就是 sandbox 在這台機器上起不來，腳本改成不用 sandbox 跑，並在 stderr 說明原因與讓它起得來的做法 (給 bwrap 一份 AppArmor profile，Ubuntu 24.04 以後適用，或在整台機器開放 unprivileged user namespaces)。其他結果都維持唯讀，照常執行，包括結束碼 0 (就算有 `bwrap:` 的行)、別種失敗、試超過 60 秒、`codex` 跑不起來。每次呼叫只試一次，用量上限之後的重跑沿用同一組參數
+- **`check`**：不試
+
+試通過而真正跑的時候 sandbox 還是起不來 (stderr 有 `bwrap:` 開頭的行) 時，仍然是 `skipped error`。
+
+起不來就不用 sandbox 是使用者決定的，理由見 agent-skills 的 ADR 0002 (`docs/adr/0002-bypass-codex-sandbox-that-cannot-start.md`)，不要改回唯讀。狀態照 Codex 這一次的結果給，成功就是 `ok`，所以 controller 不需要知道有沒有用 sandbox。
+
 ## 用量上限與逾時
 
 這兩件事腳本自己處理，controller 不查用量也不自己計時，只讀第一行的狀態：
 
 - **用量上限**：Codex 的 review 或比較失敗，而且 stderr 或 Codex 寫進 `-o` 的文字含 `usage limit` (不分大小寫)，腳本就向 Codex 查用量什麼時候重置。重置在 50 分鐘之內時，等到重置時間再加 30 秒 (重置時間已經過了就馬上)，把同一個 review 或比較再跑一次。重置在 50 分鐘之後、查不到或查超過 60 秒，或再跑一次還是撞到上限，狀態是 `skipped rate-limited`。腳本不在開跑前預查用量，所以撞到上限最多損失一次 review 或比較
-- **逾時**：一次 review 或比較跑超過 30 分鐘就被停掉，登入檢查 (`check` 和 `review` 開頭都有) 超過 60 秒，狀態都是 `skipped timeout`。等過重置時間再跑的那一次有自己的 30 分鐘，它逾時回的是 `skipped timeout`，不是 `skipped rate-limited`
+- **逾時**：一次 review 或比較跑超過 30 分鐘就被停掉，登入檢查 (`check` 和 `review` 開頭都有) 超過 60 秒，狀態都是 `skipped timeout`。等過重置時間再跑的那一次有自己的 30 分鐘，它逾時回的是 `skipped timeout`，不是 `skipped rate-limited`。sandbox 試跑 (見〈Codex 的 sandbox〉) 超過 60 秒不是逾時，腳本當作 sandbox 沒問題而照常跑
 
 **一次 `review` 或 `compare` 最久約 115 分鐘**，也就是下面幾段相加再進位：
 
 - 登入檢查最多 60 秒
+- sandbox 試跑最多 60 秒 (只有 container 外的 `review` 與 `compare`)
 - 第一次跑最多 30 分鐘
 - 查用量重置時間最多 60 秒
 - 等重置最多 50 分鐘，加 30 秒的緩衝
 - 重跑最多 30 分鐘
 
-沒撞到上限的話最久約 31 分鐘。`review` 與 `compare` 在背景執行，所以這段時間指令沒結束就繼續等，不要因為超過 30 分鐘就當作卡住而放棄，也不要停掉它。腳本每一種狀態都會在上面的時間內結束，結束時檔案的第一行就是狀態。
+沒撞到上限的話最久約 32 分鐘。`review` 與 `compare` 在背景執行，所以這段時間指令沒結束就繼續等，不要因為超過 30 分鐘就當作卡住而放棄，也不要停掉它。腳本每一種狀態都會在上面的時間內結束，結束時檔案的第一行就是狀態。
 
 ## 開工檢查
 
@@ -193,7 +206,7 @@ mkdir -p .superpowers/codex && { [ -e .superpowers/codex/.gitignore ] || echo '*
 
    這個指令與 `review` 一樣最久約 115 分鐘 (見〈用量上限與逾時〉)，所以指令沒結束就繼續等。其他 finding 可以先照 [findings.md](findings.md) 分類，但是進 fix loop 或 fix dispatch 之前要等到這一條比較有結果，因為一次修正要帶齊分類之後的清單
 
-3. 指令結束之後讀答案檔的第一行。`ok` 就讀後面的 JSON，往下進步驟 5。`unavailable` 照〈狀態〉停下整個 session 問使用者，而這一次比較不等使用者的回答，馬上進步驟 4。`skipped` (任何一種原因，包括 Codex 的 sandbox 起不來而回的 `skipped error`) 也進步驟 4，而且不告訴使用者
+3. 指令結束之後讀答案檔的第一行。`ok` 就讀後面的 JSON，往下進步驟 5。`unavailable` 照〈狀態〉停下整個 session 問使用者，而這一次比較不等使用者的回答，馬上進步驟 4。`skipped` (任何一種原因，包括跑的時候 sandbox 還是起不來而回的 `skipped error`) 也進步驟 4，而且不告訴使用者
 
 4. 改派一個 subagent 比較。給它同一份說明檔的路徑和 `compare-schema.json` 的路徑 (和 `codex-review.py` 在同一個資料夾)，要它讀說明檔、檔裡列的路徑與相關的程式碼，比較兩種做法，再照 `compare-schema.json` 的形狀只回一個 JSON 物件。模型一律用最強的，不論是哪個 review 點，因為這是在判斷設計而不是機械地檢查，降級的話比較就沒有價值。subagent 回來之後，把答案檔改寫成第一行 `ok`，後面接它的 JSON 原文，這樣步驟 5 以後不用管是誰回答的
 
