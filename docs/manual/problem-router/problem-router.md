@@ -23,9 +23,9 @@
 
 暫停的 ticket 靠〈待決問題〉裡還沒打勾的那一行辨認，所以壓縮之後或換一個 session，只讀 tracker 就知道哪張暫停了。人在對話裡貼上 comment 連結回答，有了結論才把答案與理由寫進那則 comment，並把那一行打勾。這套規則寫在 `pausing.md`，ticket 層、spec 層與 `closing-a-plan` 遇到要人決定的事時都指向它。
 
-review 回來的 findings 也不原樣交給修正者。review 點有三個，分別是 SDD 的 task review、ticket 層的最終 review 與 spec 層的 `mattpocock-skills:code-review` (spec 只有一張 ticket 時，後兩個併成一次 review)，它們回來的 findings 先由 controller 讀過 finding 指的程式碼，確認之後歸進九類的其中一類。reviewer 多了，誤報、重複與這次改動以前就有的問題也跟著多，所以不經確認就修，會讓修正者去修一個不存在或不該在這裡修的問題。規則寫在 `findings.md`，ticket 層與 spec 層都指向它，而它加在 SDD 的處理之上，沒有取代它。
+review 回來的 findings 也不原樣交給修正者。review 點有四個，分別是 SDD 的 task review、ticket 層的最終 review、spec 層的 `mattpocock-skills:code-review` (spec 只有一張 ticket 時，最終 review 與它併成一次 review)，以及小變更的 `mattpocock-skills:code-review`，也就是小變更交給 `/mattpocock-skills:implement` 做完時，它最後跑的那一次。它們回來的 findings 先由 controller 讀過 finding 指的程式碼，確認之後歸進九類的其中一類。reviewer 多了，誤報、重複與這次改動以前就有的問題也跟著多，所以不經確認就修，會讓修正者去修一個不存在或不該在這裡修的問題。規則寫在 `findings.md`，ticket 層、spec 層與小變更都指向它，而它加在 SDD 的處理之上，沒有取代它。
 
-下面用到 SDD 的幾個詞。**fix dispatch** 是派一個修正者去修一份 findings 清單。**fix loop** 是 task review 回報 Critical 或 Important 時，「修、再 review 一次」的迴圈，最多五輪。**re-review** 是修完之後只看修正內容的那次縮小範圍的 review。`code-review` 會派兩個 sub-agent，**Standards** 看程式碼合不合 repo 的寫法標準，**Spec** 看有沒有照 spec 做。「該層最後一次 fix dispatch」在 ticket 層是 SDD 最終 review 之後的那一次 (SDD 稱它 fix wave)，在 spec 層是 code-review 之後的那一次，只有一張 ticket 時兩者是同一次。九類各有一種處理：
+下面用到 SDD 的幾個詞。**fix dispatch** 是派一個修正者去修一份 findings 清單。**fix loop** 是 task review 回報 Critical 或 Important 時，「修、再 review 一次」的迴圈，最多五輪。**re-review** 是修完之後只看修正內容的那次縮小範圍的 review。`code-review` 會派兩個 sub-agent，**Standards** 看程式碼合不合 repo 的寫法標準，**Spec** 看有沒有照 spec (小變更是它的 issue) 做。「該層最後一次 fix dispatch」在 ticket 層是 SDD 最終 review 之後的那一次 (SDD 稱它 fix wave)，在 spec 層是 code-review 之後的那一次，只有一張 ticket 時兩者是同一次，小變更則是它的 code-review 之後的那一次。九類各有一種處理：
 
 - **重複**：兩個以上 reviewer 指到同一個問題時合併成一條，註明哪些 reviewer 都提了，所以只修一次
 - **誤報**：讀過程式碼確認不成立就不修，ledger (SDD 逐 task 的進度與裁決紀錄) 記 `Task <N>: 誤報：<finding> — <為什麼不成立>`，回報時列出來
@@ -33,8 +33,8 @@ review 回來的 findings 也不原樣交給修正者。review 點有三個，�
 - **既有問題**：真的，但不是這次改動造成，照 repo 的 `docs/agents/issue-tracker.md` 另開 issue，並貼 `docs/agents/triage-labels.md` 裡 `needs-triage` 角色的 label。會讓這次改動本身出錯的除外，那種直接修
 - **直接修**：真的、這次造成、沒有要人決定的部分，交給那個 review 點原本的修正者
 - **外觀 Minor**：改名、改檔名、修措辭，放進該層最後一次 fix dispatch。task review 回報的外觀 Minor 先記進 ledger 並標 `外觀`，標了的一律由那一次來領。名稱出現在這次 branch 新增的 spec、manual、ADR 時一起改，已經凍結的文件不動
-- **其他 Minor**：照 SDD 記進 ledger 延後，最終 review 挑出要在 merge 前修的進最後那次 fix dispatch。沒挑出的與最終 review 新報的，列進給使用者的回報與 ticket 的 resolution comment，不會隨 ledger 消失。spec 層 code-review 報的其他 Minor 沒有 ledger 可記，記在下面「spec 層沒修的 findings 記在哪」那一段說的紀錄
-- **很難發生又很難修**：不暫停也不先修，把不修的建議寫成 `Ruling:`，帶進 ticket 的 resolution comment 與給使用者的回報 (spec 層的帶進 spec 層的紀錄，見「spec 層沒修的 findings 記在哪」那一段)，由使用者決定要不要付修正的代價
+- **其他 Minor**：照 SDD 記進 ledger 延後，最終 review 挑出要在 merge 前修的進最後那次 fix dispatch。沒挑出的與最終 review 新報的，列進給使用者的回報與 ticket 的 resolution comment，不會隨 ledger 消失。spec 層與小變更 code-review 報的其他 Minor 沒有 ledger 可記，記在下面「spec 層沒修的 findings 記在哪」與「小變更沒修的 findings 記在哪」那兩段說的紀錄
+- **很難發生又很難修**：不暫停也不先修，把不修的建議寫成 `Ruling:`，帶進 ticket 的 resolution comment 與給使用者的回報 (spec 層與小變更的帶進各自的紀錄，見那兩段)，由使用者決定要不要付修正的代價
 - **要人決定**：符合上面暫停的判準時，暫停那張 ticket
 
 很難發生又很難修的判斷靠回報欄位。controller 派 task reviewer、ticket 層的最終 reviewer 與 `code-review` 的 Standards、Spec 兩個 sub-agent 時，會在 prompt 後面要它們為每條 Critical 與 Important finding 附上三項，每一項都要寫出理由，不能只寫等級：
@@ -51,6 +51,8 @@ PR body 用到那則 comment 的地方有兩處。這一層自己的裁決 (`Rul
 
 spec 只有一張 ticket 時不另寫那則 comment，因為 ledger 一路留到合成的 review 之後，這些項目在 ledger 裡以 `Task final:` 開頭，由 `closing-a-plan` 寫進 resolution comment，PR 的兩處都改指向那些行。
 
+**小變更沒修的 findings 記在哪**：小變更的 code-review 照 spec 層有多張 ticket 時的做法處理 findings，也就是分類之後一次 fix dispatch、一次 re-review，再裁決殘留。小變更從來沒有 ledger，所以沒修的東西一律照上面 spec 層的做法記，草稿建立與貼出的時機都一樣，只是 comment 貼在小變更自己的 issue 上，標題是 `## 小變更 review 的紀錄`。review 什麼都沒報時也照樣貼，三類都寫「無」。小變更的 PR 沒有〈偏離〉，所以 PR body 在 Summary 之後加一節 `## 沒有修的 findings`，裁決 (只取 `Ruling:` 那幾條，不取每次比較的那一行)、誤報與沒修的其他 Minor 都列在這裡，一條一行，指向那則 comment，沒有就寫「無」。
+
 SDD 規定 task 有未處理的 Critical 或 Important 就不進下一個 task。被分類成誤報、既有問題或很難發生又很難修的算處理過，要人決定的則等人回答之後才算。task 完成時 ledger 的那一行寫明這幾類共有幾條。
 
 review 點上還多一個 reviewer，是 Codex (OpenAI 的命令列工具，`codex`)，它和 subagent reviewer 同時看同一份改動，因為同一個模型家族的盲點會一起漏掉。task review、最終 review 與 code-review 每次都跑，re-review 視情況加入。規則寫在 `codex-review.md`，呼叫它的是同資料夾的 `codex-review.py`，只用 Python 3 的標準函式庫。Codex 不能用的時候，review 點照樣運作，只是少一個 reviewer。
@@ -60,11 +62,14 @@ review 點上還多一個 reviewer，是 Codex (OpenAI 的命令列工具，`cod
 - **task review**：範圍是這個 task 開始時的 commit (BASE) 起的改動。兩邊都回來才進第一輪 fix loop，所以一輪修正帶得齊所有 findings
 - **ticket 層的最終 review**：範圍是這張 ticket 的 plan 記的 base 起的改動，也就是整份 plan 做的事
 - **spec 層的 code-review**：範圍是長期主線起的改動，也就是整份 spec。Codex 的報告是第三份，不併進 Standards 或 Spec 任何一軸
+- **小變更的 code-review**：範圍是長期主線起的改動，也就是整個小變更。三份報告的呈現與 spec 層一樣，三份都回來才分類
 - **re-review**：修正之後的 scoped re-review，範圍是上一次 review 看到的 head (FIX_BASE) 起的改動。只在那一輪修的 finding 裡有 Codex 提的 (與 subagent 重複的也算) 才讓 Codex 加入，都是 subagent 提的時候 Codex 沒有東西要確認，所以不叫它。判斷靠 findings 清單裡每一條的 `(Codex)` 標記，Codex 提的就標，這樣壓縮之後只讀清單也知道。它對清單裡的每一條回報修好了沒有，沒修好的寫出還差什麼，也回報這一輪的修正有沒有弄壞新的東西。它加入 scoped re-review，不取代，也不單獨跑
 
 spec 只有一張 ticket 時，最終 review 與 code-review 併成一次，SDD 的最終 reviewer、Standards、Spec 與 Codex 四路平行，四路都回來才分類，之後一次 fix dispatch、一次 re-review。這樣 ticket 層與 spec 層不會各 review 一次同樣的改動。
 
 給 Codex 的是 spec 與 plan 的路徑 (spec 帶錨點)，不貼全文，腳本也會附上上面那三項回報欄位。re-review 時再加上 findings 清單的路徑，task 的 re-review 另外加上修正者拿到的任務說明。controller 先把交給修正者的清單原樣寫成檔案再派修正者，所以 Codex 讀的和修正者拿到的是同一份。
+
+小變更沒有 spec 也沒有 plan，它的需求寫在那張 issue 上，而 Codex 讀不到 issue tracker。所以小變更一進 code-review，controller 就把 issue 的本文與每一則 comment 原樣存成 worktree 裡的一份檔案，下面稱它 issue 檔 (`.superpowers/codex/issue-<n>-body.md`，`<n>` 是 issue 編號)，代替 spec 交給 Codex。comment 也要存，因為小變更的補充與暫停的回答都寫在 comment，本文不改。之後每次呼叫 Codex 之前都重寫一次，分類時暫停、在 comment 回答的內容，re-review 的 Codex 才看得到。
 
 這個指令在背景跑，撞到用量上限時要等重置，所以一次最久 50 分鐘，從呼叫開始算 (各步怎麼分配，見 `codex-review.md`〈用量上限與逾時〉)。上限定在 50 分鐘，是因為這樣等待不會碰到 prompt cache 的一小時，留 10 分鐘的餘裕，session 也不會閒置到 auto compact。要是等得比一小時還久，cache 就冷了。controller 在指令結束之前不會因為久就放棄。
 
@@ -77,7 +82,7 @@ sandbox 是 Codex 用來限制自己能讀寫什麼的隔離機制。腳本讓�
 
 第二種的理由見 [ADR 0002](../../adr/0002-bypass-codex-sandbox-that-cannot-start.md)。想讓 Codex 保持唯讀的話，讓 sandbox 起得來就好。bwrap 是 Codex 用來建出 sandbox 的工具，Ubuntu 24.04 以後預設不讓它建 user namespace (Linux 讓程式在自己的隔離範圍裡當管理者的功能)，所以要給 bwrap 一份 AppArmor profile (Linux 限制單一程式能做什麼的設定)，或在整台機器允許 unprivileged user namespaces。
 
-**怎麼知道有沒有不用 sandbox**：腳本的說明只寫在它的 stderr，controller 把背景指令的 stderr 一起導進輸出檔 (`<workspace>/codex-task-<N>.txt`、`codex-final.txt`、`compare-*.txt`、`.superpowers/codex/spec-<spec issue 編號>.txt` 與 `spec-<spec issue 編號>-*.txt`)，所以說明留在那些檔案裡，各占一行。中途不會通知你，結束一份 spec 或小變更的最後那份報告裡，controller 才說一次「Codex 在這台機器上沒有 sandbox」。每張 ticket 結案刪 workspace 之前與 spec 層貼出紀錄之前，它先檢查這些檔案，把這件事記進 resolution comment 或 spec 層的紀錄，最後的報告讀的是那些 comment，而小變更沒有 comment，就直接看它自己的輸出檔。想自己檢查這台機器，就跑 `codex sandbox -c 'sandbox_mode="read-only"' -- true`，結束碼不是 0 而且印出 `bwrap:` 開頭的行，就是 sandbox 起不來。不用 sandbox 時 Codex 以你的身分跑，沒有寫入限制，也不會要求核准。不想這樣跑的話，就讓 sandbox 起得來，或在開工檢查時選不用 Codex 繼續。container (含 LXC) 裡沒有這則說明，因為那裡本來就不期待 sandbox 能用。
+**怎麼知道有沒有不用 sandbox**：腳本的說明只寫在它的 stderr，controller 把背景指令的 stderr 一起導進輸出檔 (`<workspace>/codex-task-<N>.txt`、`codex-final.txt`、`compare-*.txt`、`.superpowers/codex/spec-<spec issue 編號>.txt` 與 `spec-<spec issue 編號>-*.txt`，小變更是 `.superpowers/codex/issue-<n>.txt` 與 `issue-<n>-*.txt`)，所以說明留在那些檔案裡，各占一行。中途不會通知你，結束一份 spec 或小變更的最後那份報告裡，controller 才說一次「Codex 在這台機器上沒有 sandbox」。每張 ticket 結案刪 workspace 之前，以及 spec 層與小變更貼出紀錄之前，它先檢查這些檔案，把這件事記進 resolution comment 或那則紀錄，最後的報告讀的是那些 comment，小變更讀的就是它的 `## 小變更 review 的紀錄`。想自己檢查這台機器，就跑 `codex sandbox -c 'sandbox_mode="read-only"' -- true`，結束碼不是 0 而且印出 `bwrap:` 開頭的行，就是 sandbox 起不來。不用 sandbox 時 Codex 以你的身分跑，沒有寫入限制，也不會要求核准。不想這樣跑的話，就讓 sandbox 起得來，或在開工檢查時選不用 Codex 繼續。container (含 LXC) 裡沒有這則說明，因為那裡本來就不期待 sandbox 能用。
 
 Codex 可能沒裝、沒登入，或這條流程本身就跑在 Codex 裡，所以每個 session 在這份 spec 上做第一件事之前先跑一次 `codex-review.py check` (新的 spec 是開 integration branch 之前，只有一張 ticket 時是第一張 ticket 開 worktree 之前，接手已經開工的 spec 的新 session 是做第一件事之前，小變更是開 worktree 之前)。它輸出的第一行是狀態，依第一個詞分成三種，各有處理：
 
@@ -90,13 +95,13 @@ Codex 可能沒裝、沒登入，或這條流程本身就跑在 Codex 裡，所�
 - **`rate-limited`**：review 或比較失敗而且輸出含 `usage limit` 時，腳本向 Codex 查用量上限什麼時候重置，等到重置後整個 50 分鐘還剩至少 10 分鐘 (時間比這少的重跑很少跑得完一次 review，為它等不值得)，就等並再跑一次，查不到、重置更晚或重跑還是撞到上限才略過。不在開跑前預查，因為「快用完」不好定義，跑到一半才撞到最多損失一次 review 或比較
 - **`timeout`**：一次 review 或比較的第一次跑超過 30 分鐘，或登入檢查超過 60 秒，或整個 50 分鐘用完。等過重置的那次重跑沒有自己的 30 分鐘，只有 50 分鐘剩下的時間
 
-使用者選了不用 Codex 繼續，這個 session 之後每個 review 點都不再呼叫也不再問，包括中途才變成 `unavailable` 的情況。這個選擇只管選了它的那個 session。它記在 spec issue 的 comment (小變更是它的 issue) 與手上那份 ledger 的 `Override:` 那一行，之後每份新 ledger 照最新那則 comment 抄，因為壓縮之後 controller 只讀得到寫下來的東西。下一個 session 的開工檢查回 `ok` 時，最新的 comment 如果寫不用，就補一則恢復使用的 comment，Codex 才不會悄悄停用到整份 spec 做完。
+使用者選了不用 Codex 繼續，這個 session 之後每個 review 點都不再呼叫也不再問，包括中途才變成 `unavailable` 的情況。這個選擇只管選了它的那個 session。它記在 spec issue 的 comment (小變更是它的 issue) 與手上那份 ledger 的 `Override:` 那一行，之後每份新 ledger 照最新那則 comment 抄，因為壓縮之後 controller 只讀得到寫下來的東西。spec 層與小變更沒有 ledger，所以 review、re-review 與比較之前都看那則最新的 comment。下一個 session 的開工檢查回 `ok` 時，最新的 comment 如果寫不用，就補一則恢復使用的 comment，Codex 才不會悄悄停用到整份 spec 做完。
 
-review 回來的 finding 有時提的不是缺陷，而是「換一種做法比較好」。controller 讀完 spec、ADR 與 manual 還是判斷不了實作者與 reviewer 誰對時，才讓 Codex 比較這兩種做法，三份文件已經分得出對錯的就直接分類，因為一次比較最久 50 分鐘，和一次 review 一樣。提這條 finding 的是 subagent reviewer 還是 Codex 都一樣，所以 task review、最終 review 與 spec 層的 code-review 都可能遇到。只比較這一輪會修的 finding，也就是 Critical、Important，以及最終 reviewer 挑進 fix wave 的 Minor。task review 的 Minor 先延後，最終 reviewer 挑了它才比較，spec 層只會列進紀錄的 Minor 不比較。
+review 回來的 finding 有時提的不是缺陷，而是「換一種做法比較好」。controller 讀完 spec、ADR 與 manual 還是判斷不了實作者與 reviewer 誰對時，才讓 Codex 比較這兩種做法，三份文件已經分得出對錯的就直接分類，因為一次比較最久 50 分鐘，和一次 review 一樣。提這條 finding 的是 subagent reviewer 還是 Codex 都一樣，所以 task review、最終 review、spec 層與小變更的 code-review 都可能遇到。只比較這一輪會修的 finding，也就是 Critical、Important，以及最終 reviewer 挑進 fix wave 的 Minor。task review 的 Minor 先延後，最終 reviewer 挑了它才比較，spec 層與小變更只會列進紀錄的 Minor 不比較。
 
-controller 先把這件事寫成一份說明檔，裡面有三節，分別是 finding 牽涉的 spec 段落、實作者的做法與 reviewer 的替代做法，再用 `codex-review.py compare` 交給 Codex。Codex 不能用的時候 (沒裝、沒登入、跑在 Codex 裡，或是跑失敗、撞到用量上限、逾時)，這一次改派一個 subagent 比較。比較是在判斷設計而不是機械地檢查，所以這個 subagent 一律用最強的模型。沒裝或沒登入時照上面問使用者，但這一次比較不等答案。使用者選了不用 Codex 繼續的 session，比較直接交給 subagent。
+controller 先把這件事寫成一份說明檔，裡面有三節，分別是 finding 牽涉的 spec 段落、實作者的做法與 reviewer 的替代做法，再用 `codex-review.py compare` 交給 Codex。小變更沒有 spec，所以第一節寫上面那份 issue 檔的路徑，寫說明檔之前先重寫它。這個 session 不用 Codex 時也一樣，因為比較改由 subagent 做，它一樣讀不到 tracker。Codex 不能用的時候 (沒裝、沒登入、跑在 Codex 裡，或是跑失敗、撞到用量上限、逾時)，這一次改派一個 subagent 比較。比較是在判斷設計而不是機械地檢查，所以這個 subagent 一律用最強的模型。沒裝或沒登入時照上面問使用者，但這一次比較不等答案。使用者選了不用 Codex 繼續的 session，比較直接交給 subagent。
 
-Codex 與 subagent 給的答案形狀一樣，包含實作者與 reviewer 各自的優缺點、推薦哪一邊 (`implementer`、`reviewer` 或 `undecided`)，以及理由。這份答案只是 controller 分類那條 finding 的參考，不會自動改任何程式碼，採不採用 reviewer 的做法仍由 controller 決定，採用的照上面九類處理，不採用的算處理過，另記一行 `Ruling:` (保留實作者的做法、reviewer 的替代做法與不選的理由、後續要注意的事)，這樣結案時收得到。`undecided` 不是答案，只表示兩邊都有道理。比較沒有結果之前不進 fix loop 或 fix dispatch，因為一次修正要帶齊分類之後的清單。每次比較的結論和採不採用的理由記進 ledger (spec 層沒有 ledger，記進那份紀錄)，壓縮之後靠說明檔與 ledger (spec 層是草稿) 判斷哪一次比較還沒做完。做法的細節在 `codex-review.md`〈比較做法〉。
+Codex 與 subagent 給的答案形狀一樣，包含實作者與 reviewer 各自的優缺點、推薦哪一邊 (`implementer`、`reviewer` 或 `undecided`)，以及理由。這份答案只是 controller 分類那條 finding 的參考，不會自動改任何程式碼，採不採用 reviewer 的做法仍由 controller 決定，採用的照上面九類處理，不採用的算處理過，另記一行 `Ruling:` (保留實作者的做法、reviewer 的替代做法與不選的理由、後續要注意的事)，這樣結案時收得到。`undecided` 不是答案，只表示兩邊都有道理。比較沒有結果之前不進 fix loop 或 fix dispatch，因為一次修正要帶齊分類之後的清單。每次比較的結論和採不採用的理由記進 ledger (spec 層與小變更沒有 ledger，記進各自的紀錄)，壓縮之後靠說明檔與 ledger (spec 層與小變更是草稿) 判斷哪一次比較還沒做完。做法的細節在 `codex-review.md`〈比較做法〉。
 
 `mattpocock-skills` 的 wayfinder、grill-with-docs、to-spec、to-tickets、implement 只有人能觸發，所以分流落在它們時，這支 skill 會說出要打哪一支的全名，然後等人執行。
 
@@ -122,6 +127,7 @@ Codex 與 subagent 給的答案形狀一樣，包含實作者與 reviewer 各自
 - `superpowers:writing-plans` 的 plan header 變了，因為 `ticket-layer.md` 會在原本的 `**Spec:**` 後面加錨點，另外多寫 `**Ticket:**`、`**Base:**`，`closing-a-plan` 也靠這三個欄位找東西
 - `superpowers:writing-plans` 對測試步驟的要求變了，因為 `ticket-layer.md` 把測試步驟從測試程式碼改成測試規格
 - `mattpocock-skills` 的 skill 改成模型也能觸發，或反過來，因為分流時要不要等人打指令取決於這點
+- `mattpocock-skills:implement` 不再在最後跑 `mattpocock-skills:code-review`，因為小變更的 review 點 (Codex、findings 的處理與 `## 小變更 review 的紀錄`) 都掛在那一次上
 - `superpowers:brainstorming` 搬動或改名了 `visual-companion.md`
 - `superpowers:subagent-driven-development` 的 `references/fix-loop.md` 或 `references/cannot-verify.md` 改了，或 `mattpocock-skills:code-review` 的 Standards、Spec sub-agent 換了做法，因為 `findings.md` 的分類加在這幾處之上，而且 reviewer 回報欄位的那一段要貼進它們的 prompt
 - `superpowers:subagent-driven-development` 改了「只有四種情況會停」的說法，或搬動了它的位置。SDD 在三處重申這件事，分別是 `SKILL.md` 〈Rulings, not stalls〉、`references/fix-loop.md` 〈The breaker〉與 `references/final-review.md`，而 `pausing.md` 逐處覆寫它們，所以措辭或位置一變，就要回頭檢查 `pausing.md` 的覆寫還對不對得上
