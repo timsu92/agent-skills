@@ -416,8 +416,16 @@ def review(args):
     # Flushed first: stdout to a pipe or file is block-buffered, stderr is not, and the
     # controller reads both as one stream.
     print(status, flush=True)
+    print_result(text, diagnostic)
+
+
+def print_result(text, diagnostic):
+    """Codex's text on stdout, then the diagnostic on stderr. Merged into one file (`> file 2>&1`),
+    the diagnostic must start its own line, so text without a trailing newline gets one."""
     print(text, end="", flush=True)
     if diagnostic:
+        if text and not text.endswith("\n"):
+            print(flush=True)
         print(diagnostic, file=sys.stderr)
 
 
@@ -488,9 +496,7 @@ def compare(args):
         status, text = "skipped error", ""
         diagnostic = joined("codex-review.py: codex gave no usable comparison: %s" % problem, diagnostic)
     print(status, flush=True)
-    print(text, end="", flush=True)
-    if diagnostic:
-        print(diagnostic, file=sys.stderr)
+    print_result(text, diagnostic)
 
 
 def non_empty(value):

@@ -521,7 +521,7 @@ class LimitCase(ReviewCase):
 class UsageLimitTests(LimitCase):
     def test_a_reset_within_50_minutes_is_waited_for_and_the_review_retried(self):
         result = self.run_limited(rate_limits=limits(window(49 * MINUTE)))
-        self.assertEqual(result.out, "ok\nthe review")
+        self.assertEqual(result.out, "ok\nthe review\n")
         self.assertStatus(result, "ok")
         self.assertEqual(self.sleeps, [49 * MINUTE + 30])
         self.assertEqual(len(self.reviews(result)), 2)
@@ -613,7 +613,7 @@ class UsageLimitTests(LimitCase):
             with self.subTest(name):
                 self.log.unlink(missing_ok=True)
                 result = self.run_limited(sequence=[step, {"text": "the review"}])
-                self.assertEqual(result.out, "ok\nthe review")
+                self.assertEqual(result.out, "ok\nthe review\n")
                 self.assertEqual(len(self.server_runs(result)), 1)
 
     def test_a_reset_in_the_past_or_right_now_retries_at_once_without_a_negative_sleep(self):
@@ -622,7 +622,7 @@ class UsageLimitTests(LimitCase):
                 self.log.unlink(missing_ok=True)
                 self.sleeps.clear()
                 result = self.run_limited(rate_limits=limits(window(reset_in)))
-                self.assertEqual(result.out, "ok\nthe review")
+                self.assertEqual(result.out, "ok\nthe review\n")
                 self.assertEqual([seconds for seconds in self.sleeps if seconds > 0], [])
                 self.assertIn("waited 0 s", result.err)
                 self.assertEqual(len(self.reviews(result)), 2)
@@ -726,7 +726,7 @@ class TimeoutTests(LimitCase):
         with mock.patch.object(codex_review, "REVIEW_TIMEOUT", 1.5):
             result = self.run_limited(sequence=[{"exit": 1, "stderr": LIMIT_MESSAGE, "sleep": 1},
                                                 {"exit": 0, "text": "the review", "sleep": 1}])
-        self.assertEqual(result.out, "ok\nthe review")
+        self.assertEqual(result.out, "ok\nthe review\n")
 
     def test_a_login_status_over_its_limit_is_skipped_timeout_for_check_and_review(self):
         for argv in (["check"], BASE_REVIEW):
@@ -1147,6 +1147,19 @@ class SandboxProbeTests(CompareCase):
                 self.assertEqual(self.probes(result), [PROBE])
                 self.assertWithoutSandbox(self.runs(result)[0])
                 self.assertEqual(len(self.runs(result)), 1)
+
+    def test_a_diagnostic_starts_its_own_line_when_codex_text_has_no_trailing_newline(self):
+        """With stderr merged into stdout (`> file 2>&1`) the diagnostic must not join Codex's last line."""
+        for name, text in (("review", "the review"), ("compare", ANSWER.rstrip("\n"))):
+            with self.subTest(name):
+                self.assertFalse(text.endswith("\n"))
+                result = self.run_command(name, probe=CANNOT_START, sequence=[{"text": text}])
+                merged = "".join(chunk for _, chunk in result.order).splitlines()
+                self.assertEqual(merged[0], "ok")
+                self.assertEqual("\n".join(merged[1:-1]), text)
+                self.assertTrue(merged[-1].startswith("codex-review.py: codex ran without its sandbox"),
+                                merged)
+                self.assertEqual(result.out, "ok\n" + text + "\n")
 
     def test_the_probe_runs_before_the_run_and_after_the_login_check(self):
         for name in self.COMMANDS:
