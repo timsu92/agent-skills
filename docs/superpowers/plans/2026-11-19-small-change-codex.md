@@ -108,3 +108,23 @@ Expected: OK, OK, no findings
 git add docs/manual
 git commit -m "docs(problem-router): describe Codex review in a small change"
 ```
+
+## 執行紀錄
+
+- **Task 1**：`b951221`，`codex-review.md`、SKILL.md〈小變更〉、`findings.md`、`pausing.md` 與 CHANGELOG。task review (opus) 抓到兩個 Important，第 1 輪在 `d2a6837` 修掉。第一個是不用 Codex 時沒有人寫 issue 檔，比較做法的 subagent 卻被指去讀它。第二個是 PR 的 `## 沒有修的 findings` 會把每次比較的那一行也列進去，現在只取 `Ruling:` 行
+- **Task 2**：`529a333`，manual。task review 沒有 Critical 或 Important。〈升級注意〉多了一條 brief 沒列的，說小變更的 review 點靠 `mattpocock-skills:implement` 最後會跑 code-review，controller 對過已安裝的 1.3.1，留著
+- **最終 review** (opus)：沒有 Critical 或 Important，四條 Minor 在 `c723dce` 一起修掉，scoped re-review 沒有新的 Critical 或 Important
+- **裁決**：
+  - issue 檔叫 `issue-<n>-body.md`，存 issue 的本文加上每一則 comment，因為小變更的補充與暫停的回答只寫在 comment。#35 的預設只存本文
+  - issue 檔在小變更進 code-review 時就寫，不論這個 session 用不用 Codex，之後每次呼叫 Codex、每寫一份說明檔之前都重寫。這取代上面 Global Constraints 的「Written once」，因為不用 Codex 時比較做法的 subagent 也要讀它，而分類時暫停、之後在 comment 回答的事，re-review 的 Codex 要看得到。後續要注意 Codex 每次都會讀到 Codex 開關那類 comment，被誤導時改成只留本文與已回答的問題 comment
+  - 小變更的紀錄標題是 `## 小變更 review 的紀錄`，PR 的 `## 沒有修的 findings` 放在 Summary 之後，裁決也列在這裡，因為小變更的 PR 沒有〈偏離〉。之後小變更的 PR 也加〈偏離〉時，裁決要搬過去
+  - SKILL.md〈小變更〉步驟 3 要求 code-review 之前先 commit，因為 Standards 與 Spec 看已 commit 的三點 diff，Codex 的 `--base` 與 re-review 的 `FIX_BASE` 也以 commit 為準。這改了上游 `mattpocock-skills:implement` 先 review 再 commit 的順序，上游改了 `implement` 時要回頭對步驟 3
+  - 最終 review 的四條 Minor 都修，因為其中兩條 (re-review 前沒提醒重寫 issue 檔、review 前沒 commit) 是照文字做的 agent 會撞到的缺口
+- **留著的 Minor**：
+  - SKILL.md〈小變更〉步驟 3 的「也就是同時派 Standards、Spec 與 Codex」改述了 `spec-layer.md`〈收尾〉，兩邊之後可能說法不一致。最終 review 判斷不帶規則數值，漂移風險低
+  - 換名字的清單沒寫「integration branch 換成這條 branch」。`codex-review.md` 已寫明小變更的 base 與資料夾
+  - manual 的三處措辭：「改由 subagent 做」出現在解釋之前、「每次比較的那一行」出現在〈比較〉之前、「它最後跑的那一次」的「它」
+  - CHANGELOG #35 那一行的「當作 `--spec` 交給 Codex」前面插了「讓暫停的回答也到得了 Codex」，可能被讀成交出去的是回答
+- **上游漂移**：spec〈review 點的整合〉寫「四個 review 點」，現在多了小變更的 code-review。這是使用者在 #35 決定的範圍擴充，不是只換做法。其餘 Implementation Decisions 與 Testing Decisions 都還成立，`codex-review.py` 沒有改
+- **下游**：#35 沒有擋住其他 ticket，沒有同時進行的 ticket，也沒有還沒執行的 plan。開著的 #36 只關於測試的暫存目錄，不受影響
+- **ADR**：沒有夠格的決定。issue 檔的內容與重寫時機改起來只是幾句文字，不難逆轉
