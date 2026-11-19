@@ -67,3 +67,20 @@
 git add plugins/problem-router/skills/problem-router/codex-review.py tests/problem-router/problem-router/test_codex_review.py CHANGELOG.md
 git commit -m "fix(problem-router): stop Codex when the wrapper is signalled as Codex starts"
 ```
+
+## 執行紀錄
+
+- **來源**：#34 merge 進 integration branch 之後，終止測試偶發失敗。在 #34 之前與之後的 commit 各重複跑 40 次，分別失敗 1 次與 3 次，原因是 #32 讓測試的階段數過期，加上 `run_bounded` 在 fork 與會停掉 Codex 的 `try` 之間有一個很窄的競態。實作照 spec 23 原本的意思 (wrapper 停下時 Codex 跟著停)，沒有偏離 spec
+- **與計畫不同的地方**：
+  - 做法選「記下訊號、進到 `try` 再丟出」，沒選「擋住訊號、在 child 裡解除」。後者要用 `preexec_fn`，會失去 subprocess 的快速啟動路徑，在多執行緒下也不安全，還可能留下一個不理 SIGTERM 的 Codex
+  - 故障注入測試以 `Popen` 物件判斷 Codex 停了沒有，不以 pidfile。訊號落下時 fake 還沒寫 pid，用 pidfile 的草稿在舊程式上也會過
+  - 終止測試的階段數由 `in_container()` 決定，host 上多一個 sandbox 探測階段，Docker 裡沒有
+  - review 之後多修了清理途中的第二個訊號：新增 `stop_group`，在停掉 Codex 與等它結束的期間也先記下訊號，結束後沒有別的例外在往外丟時才丟出
+- **裁決**：
+  - Ruling: 只有一個 task 的 plan，以 opus 的 merge 等級 task review 當作最終 review — branch 的 diff 就是那個 task 的 diff 加上 plan — 錯了的話是對一個 commit 再多一次 review
+  - Ruling: 逾時的 Codex 正在被停掉時收到訊號，停掉之後以 `128 + signum` 結束 — wrapper 被叫停了，之後還回報 `skipped timeout` 等於忽略那個訊號 — 改成丟掉那個訊號只是一個分支
+- **沒修的 Minor**：
+  - 第一個 `SystemExit` 丟出之後、`stop_group` 開始記下訊號之前約數十微秒內的第二個訊號，仍可能讓 Codex 沒被停掉。要完全關掉得讓 `exit_on_signal` 丟過一次之後就不再丟
+  - 停掉之後的 `process.wait()` 期間也記下 TERM/HUP，所以 child 卡在 D state 時 wrapper 要等它結束才理 TERM (SIGKILL 仍有效)
+  - 記下訊號靠 `start_in_own_session` 與 `release_held_signal` 成對呼叫，只有現在兩個呼叫端知道這條規則，改成 context manager 才能強制
+  - 故障注入測試在最後才清掉留下的 child，第一個階段已經失敗時，第二個階段的紀錄可能被它弄亂
