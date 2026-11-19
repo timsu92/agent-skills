@@ -26,15 +26,15 @@ first line:
 
 Codex runs read-only. Inside a container (Docker, Podman or an LXC) it runs without its sandbox, because
 the sandbox can't start there and the container is the isolation. Elsewhere `review` and `compare` first
-run `codex sandbox -c 'sandbox_mode="read-only"' -- true`, and when that fails with a `bwrap:` line, so the
-sandbox can't start on this machine either, they run without it and say so on stderr.
+run `codex sandbox -c 'sandbox_mode="read-only"' -- true`, and when that exits non-zero with a `bwrap:` line,
+so the sandbox can't start on this machine either, they run without it and say so on stderr.
 
 `review` and `compare` can take a long time, so the controller runs them in the background and waits:
 up to 30 minutes for the first run, then when Codex hit its usage limit and the limit resets
 within 50 minutes, a wait until then (plus 30 seconds) and a second run of up to 30 minutes.
-With the 60 second login check and the 60 second limits query that is under 115 minutes
-(60 s + 30 min + 60 s + 50 min 30 s + 30 min = 112.5 min), and a run that hit a limit
-resetting later than 50 minutes is skipped at once.
+With the 60 second login check, the 60 second sandbox probe and the 60 second limits query that is
+under 115 minutes (60 s + 60 s + 30 min + 60 s + 50 min 30 s + 30 min = 113.5 min), and a run
+that hit a limit resetting later than 50 minutes is skipped at once.
 """
 import argparse
 import contextlib
@@ -234,12 +234,12 @@ def sandbox_failed(stderr):
 
 
 def sandbox_cannot_start():
-    """True when `codex sandbox` fails (a non-zero exit) with a stderr line that starts with `bwrap:`
-    (see sandbox_failed), which is Codex's sandbox not starting here. Exit 0 means `true` ran inside
-    it, so a `bwrap:` line then is no failure, and the host stays read-only. It runs the read-only sandbox review and compare use,
-    around `true`, which costs no model run and needs no login. Anything else, a sandbox that
-    starts, another failure, a timeout, a `codex` that can't be run, is False, and the run itself
-    then decides as it always did."""
+    """True when `codex sandbox` fails (a non-zero exit) with a stderr line that starts with
+    `bwrap:` (see sandbox_failed), which is Codex's sandbox not starting here. Exit 0 means
+    `true` ran inside it, so a `bwrap:` line then is no failure, and the host stays read-only.
+    It runs the read-only sandbox review and compare use, around `true`, which costs no model
+    run and needs no login. Anything else, a sandbox that starts, another failure, a timeout,
+    a `codex` that can't be run, is False, and the run itself then decides as it always did."""
     try:
         done = run_bounded(SANDBOX_PROBE, SANDBOX_PROBE_TIMEOUT, stdin=subprocess.DEVNULL,
                            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, errors="replace")
