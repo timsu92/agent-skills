@@ -26,7 +26,7 @@ first line:
 
 Codex runs read-only. Inside a container (Docker, Podman or an LXC) it runs without its sandbox, because
 the sandbox can't start there and the container is the isolation. Elsewhere `review` and `compare` first
-run `codex sandbox -c 'sandbox_mode="read-only"' -- true`, and when that prints a `bwrap:` line, so the
+run `codex sandbox -c 'sandbox_mode="read-only"' -- true`, and when that fails with a `bwrap:` line, so the
 sandbox can't start on this machine either, they run without it and say so on stderr.
 
 `review` and `compare` can take a long time, so the controller runs them in the background and waits:
@@ -234,8 +234,9 @@ def sandbox_failed(stderr):
 
 
 def sandbox_cannot_start():
-    """True when `codex sandbox` says Codex's sandbox can't start here, which is a stderr line that
-    starts with `bwrap:` (see sandbox_failed). It runs the read-only sandbox review and compare use,
+    """True when `codex sandbox` fails (a non-zero exit) with a stderr line that starts with `bwrap:`
+    (see sandbox_failed), which is Codex's sandbox not starting here. Exit 0 means `true` ran inside
+    it, so a `bwrap:` line then is no failure, and the host stays read-only. It runs the read-only sandbox review and compare use,
     around `true`, which costs no model run and needs no login. Anything else, a sandbox that
     starts, another failure, a timeout, a `codex` that can't be run, is False, and the run itself
     then decides as it always did."""
@@ -244,7 +245,7 @@ def sandbox_cannot_start():
                            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, errors="replace")
     except (subprocess.TimeoutExpired, OSError):
         return False
-    return sandbox_failed(done.stderr)
+    return done.returncode != 0 and sandbox_failed(done.stderr)
 
 
 def choose_sandbox():

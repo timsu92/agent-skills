@@ -1159,6 +1159,7 @@ class SandboxProbeTests(CompareCase):
                                                  "FAKE_CODEX_SANDBOX_STDERR": "error: unexpected argument\n"}),
                  ("only mentions bwrap", {"FAKE_CODEX_SANDBOX_EXIT": "1",
                                           "FAKE_CODEX_SANDBOX_STDERR": "the bwrap: wrapper dropped a flag\n"}),
+                 ("bwrap line but exit 0", {"FAKE_CODEX_SANDBOX_EXIT": "0", "FAKE_CODEX_SANDBOX_STDERR": BWRAP}),
                  ("exit 127", {"FAKE_CODEX_SANDBOX_EXIT": "127"}))
         for name in self.COMMANDS:
             for case, probe in cases:
