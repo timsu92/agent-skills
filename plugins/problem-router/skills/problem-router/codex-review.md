@@ -144,7 +144,7 @@ ticket 層的最終 review、spec 層的 `mattpocock-skills:code-review`、只�
 mkdir -p .superpowers/codex && { [ -e .superpowers/codex/.gitignore ] || echo '*' > .superpowers/codex/.gitignore; }
 ```
 
-**小變更的 issue 檔**：Codex 與比較做法的 subagent 都讀不到 tracker，所以小變更一進 code-review，不論這個 session 用不用 Codex，controller 都照 `docs/agents/issue-tracker.md` 讀出小變更那張 issue 的本文與每一則 comment，原樣存成 `.superpowers/codex/issue-<n>-body.md`。comment 也要存，因為小變更的補充與暫停的回答都留在 comment，本文不改。之後每次用到它之前 (每次呼叫 Codex、每寫一份說明檔) 都重寫一次，因為分類時暫停的問題是在 issue 的 comment 回答的，re-review 與比較要看得到那個回答。
+**小變更的 issue 檔**：Codex 與比較做法的 subagent 都讀不到 tracker，所以小變更一進 code-review，不論這個 session 用不用 Codex，controller 都照 `docs/agents/issue-tracker.md` 讀出小變更那張 issue 的本文與每一則 comment，原樣存成 `.superpowers/codex/issue-<n>-body.md`。comment 也要存，因為小變更的補充與暫停的回答都留在 comment，補充與回答不寫進本文。之後每次用到它之前 (每次呼叫 Codex、每寫一份說明檔) 都重寫一次，因為分類時暫停的問題是在 issue 的 comment 回答的，re-review 與比較要看得到那個回答。
 
 1. 派 reviewer 的同一個回合，把 Codex 放到背景執行，輸出導到上表的檔案，檔名固定，壓縮之後靠它找回結果。spec 層與小變更先照上面建好 `.superpowers/codex/`，小變更也先寫好 issue 檔 (不用 Codex 時也寫)。這個指令一樣最久 50 分鐘 (見〈用量上限與逾時〉)，所以 reviewer 先回來也繼續等
 
@@ -170,7 +170,7 @@ mkdir -p .superpowers/codex && { [ -e .superpowers/codex/.gitignore ] || echo '*
 | spec 層 code-review 的 fix dispatch | `.superpowers/codex/spec-<spec issue 編號>-fixes.md` | 不給 | `.superpowers/codex/spec-<spec issue 編號>-fix.txt` |
 | 小變更 code-review 的 fix dispatch | `.superpowers/codex/issue-<n>-fixes.md` | 不給 | `.superpowers/codex/issue-<n>-fix.txt` |
 
-`--base` 是 `FIX_BASE`，也就是上一次 review 看到的那個 head，跟 scoped re-reviewer 看的範圍一樣。`--spec` 與 `--plan` 照它重新 review 的那個點：task review 照〈task review〉，另外三處照上一節的表。task 以外的修正者沒有另外的任務說明，findings 檔就是它唯一拿到的東西，所以不給 `--brief`。
+`--base` 是 `FIX_BASE`，也就是上一次 review 看到的那個 head，跟 scoped re-reviewer 看的範圍一樣。`--spec` 與 `--plan` 照它重新 review 的那個點：task review 照〈task review〉，另外三處照上一節的表，其中小變更先照上一節重寫 issue 檔再交給 `--spec`。task 以外的修正者沒有另外的任務說明，findings 檔就是它唯一拿到的東西，所以不給 `--brief`。
 
 1. fix dispatch 派出去之前，把要交給修正者的清單原樣寫進上表的 findings 檔，也就是分類之後的清單，不是 reviewer 的原始回報，Codex 提的與 subagent 提的都在裡面。每一條都寫出提它的 reviewer，Codex 提的 (包含 Codex 與 subagent 都提的) 標 `(Codex)`，上一次 re-review 時 Codex 回報的 (沒修好的或新弄壞的) 也標 `(Codex)`，因為壓縮之後 controller 只讀得到這份檔案。先寫檔再派，因為 Codex 讀的要跟修正者拿到的是同一份
 2. 修正者回報、controller 照該 review 點的做法備好 scoped re-review 之後，派 scoped re-reviewer 的同一個回合，把 Codex 放到背景執行

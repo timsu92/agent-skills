@@ -62,14 +62,14 @@ review 點上還多一個 reviewer，是 Codex (OpenAI 的命令列工具，`cod
 - **task review**：範圍是這個 task 開始時的 commit (BASE) 起的改動。兩邊都回來才進第一輪 fix loop，所以一輪修正帶得齊所有 findings
 - **ticket 層的最終 review**：範圍是這張 ticket 的 plan 記的 base 起的改動，也就是整份 plan 做的事
 - **spec 層的 code-review**：範圍是長期主線起的改動，也就是整份 spec。Codex 的報告是第三份，不併進 Standards 或 Spec 任何一軸
-- **小變更的 code-review**：範圍是長期主線起的改動，也就是整個小變更。三份報告的呈現與 spec 層一樣，三份都回來才分類
+- **小變更的 code-review**：範圍是長期主線起已 commit 的改動，也就是整個小變更，所以跑之前先 commit。三份報告的呈現與 spec 層一樣，三份都回來才分類
 - **re-review**：修正之後的 scoped re-review，範圍是上一次 review 看到的 head (FIX_BASE) 起的改動。只在那一輪修的 finding 裡有 Codex 提的 (與 subagent 重複的也算) 才讓 Codex 加入，都是 subagent 提的時候 Codex 沒有東西要確認，所以不叫它。判斷靠 findings 清單裡每一條的 `(Codex)` 標記，Codex 提的就標，這樣壓縮之後只讀清單也知道。它對清單裡的每一條回報修好了沒有，沒修好的寫出還差什麼，也回報這一輪的修正有沒有弄壞新的東西。它加入 scoped re-review，不取代，也不單獨跑
 
 spec 只有一張 ticket 時，最終 review 與 code-review 併成一次，SDD 的最終 reviewer、Standards、Spec 與 Codex 四路平行，四路都回來才分類，之後一次 fix dispatch、一次 re-review。這樣 ticket 層與 spec 層不會各 review 一次同樣的改動。
 
 給 Codex 的是 spec 與 plan 的路徑 (spec 帶錨點)，不貼全文，腳本也會附上上面那三項回報欄位。re-review 時再加上 findings 清單的路徑，task 的 re-review 另外加上修正者拿到的任務說明。controller 先把交給修正者的清單原樣寫成檔案再派修正者，所以 Codex 讀的和修正者拿到的是同一份。
 
-小變更沒有 spec 也沒有 plan，它的需求寫在那張 issue 上，而 Codex 讀不到 issue tracker。所以小變更一進 code-review，controller 就把 issue 的本文與每一則 comment 原樣存成 worktree 裡的一份檔案，下面稱它 issue 檔 (`.superpowers/codex/issue-<n>-body.md`，`<n>` 是 issue 編號)，代替 spec 交給 Codex。comment 也要存，因為小變更的補充與暫停的回答都寫在 comment，本文不改。之後每次呼叫 Codex 之前都重寫一次，分類時暫停、在 comment 回答的內容，re-review 的 Codex 才看得到。
+小變更沒有 spec 也沒有 plan，它的需求寫在那張 issue 上，而 Codex 讀不到 issue tracker。所以小變更一進 code-review，controller 就把 issue 的本文與每一則 comment 原樣存成 worktree 裡的一份檔案，下面稱它 issue 檔 (`.superpowers/codex/issue-<n>-body.md`，`<n>` 是 issue 編號)，代替 spec 交給 Codex。comment 也要存，因為小變更的補充與暫停的回答都寫在 comment，補充與回答不寫進本文。之後每次呼叫 Codex 之前都重寫一次，分類時暫停、在 comment 回答的內容，re-review 的 Codex 才看得到。
 
 這個指令在背景跑，撞到用量上限時要等重置，所以一次最久 50 分鐘，從呼叫開始算 (各步怎麼分配，見 `codex-review.md`〈用量上限與逾時〉)。上限定在 50 分鐘，是因為這樣等待不會碰到 prompt cache 的一小時，留 10 分鐘的餘裕，session 也不會閒置到 auto compact。要是等得比一小時還久，cache 就冷了。controller 在指令結束之前不會因為久就放棄。
 
