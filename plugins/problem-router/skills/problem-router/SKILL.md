@@ -49,10 +49,14 @@ description: Routes a task into the right skill and names the overrides that app
 ### 小變更
 
 1. 照 `docs/agents/issue-tracker.md` 開一張 issue，寫下對話裡核准的描述，照〈種類標籤〉貼 `ticket`。`mattpocock-skills:code-review` 的 Spec 軸靠它回溯
-2. 從長期主線開一個 worktree，做法見 [ticket-layer.md](ticket-layer.md)〈Worktree〉
-3. 請人打 `/mattpocock-skills:implement` 並帶上 issue 編號
+2. 先照 [codex-review.md](codex-review.md)〈開工檢查〉檢查 Codex，再從長期主線開一個 worktree，做法見 [ticket-layer.md](ticket-layer.md)〈Worktree〉
+3. 請人打 `/mattpocock-skills:implement` 並帶上 issue 編號。它最後的 `mattpocock-skills:code-review` 跑之前先把做完的改動 commit，因為 Standards 與 Spec 看的是已 commit 的三點 diff，Codex 的 `--base` 與 re-review 的 `FIX_BASE` 也都以 commit 為準。這次 review 照 [spec-layer.md](spec-layer.md)〈收尾〉第 1 步多張 ticket 時的做法跑，也就是同時派 Standards、Spec 與 Codex，分類之後照 `findings 一次處理`，再照 `spec 層 review 的紀錄` 記下沒修的東西，這則紀錄不論 review 報了什麼都要貼。Codex 用 [codex-review.md](codex-review.md)〈最終 review 與 code-review〉的小變更那一列。套用時 spec issue 換成這張 issue，`spec-<spec issue 編號>` 開頭的檔名換成 `issue-<n>` (`<n>` 是這張 issue 的編號)，標題換成 `## 小變更 review 的紀錄`
 4. 改到 manual 描述的行為時，在同一條 branch 更新那幾節 manual
-5. `superpowers:finishing-a-development-branch` 開 PR，body 帶 `Closes #N`。issue 照 [spec-layer.md](spec-layer.md)〈關 issue〉關掉
+5. `superpowers:finishing-a-development-branch` 開 PR，body 帶 `Closes #N`，Summary 之後加一節 `## 沒有修的 findings`，列紀錄裡的 `Ruling:` (不取每次比較的那一行)、誤報與沒修的其他 Minor，一條一行，指向 `## 小變更 review 的紀錄` 那則 comment，沒有就寫「無」。小變更沒有〈偏離〉，所以裁決也列在這裡。issue 照 [spec-layer.md](spec-layer.md)〈關 issue〉關掉
+
+結束小變更的報告照 [codex-review.md](codex-review.md)〈沒有 sandbox 時的通知〉，`## 小變更 review 的紀錄` 有那一句就說一次。
+
+做的過程中遇到要人決定的事，照 [pausing.md](pausing.md) 暫停，問題寫在步驟 1 開的那張 issue 上。新的 session 接手做到一半的小變更時，先照 [codex-review.md](codex-review.md)〈開工檢查〉檢查 Codex，再從上次停下的那一步接著做。
 
 ## 種類標籤
 
@@ -85,7 +89,9 @@ spec 層 ── 一份 spec 一條 integration branch，多份 spec 可同時進
 - **spec 層**：[spec-layer.md](spec-layer.md)。spec 的主體是檔案，測試位置在這裡定案並要人點頭，收尾的 PR 怎麼寫也在那裡
 - **ticket 層**：[ticket-layer.md](ticket-layer.md)。plan 只寫實作者自己做不了的決定，測試步驟寫測試規格
 
-**一張 ticket 時兩層疊成一層。** 不開 integration branch，ticket 分支直接從長期主線分出來。兩個檔案的步驟都照做，順序是 SDD、`mattpocock-skills:code-review`、`problem-router:closing-a-plan`、spec 層的測試、`superpowers:finishing-a-development-branch` 開 PR。`problem-router:closing-a-plan` 排在 code-review 之後，它看到的才是修完的程式碼，而 ticket 層與 spec 層的兩次 finishing 合成這一次。
+**spec 層與 ticket 層遇到要人決定的事**：讀 [pausing.md](pausing.md)。
+
+**一張 ticket 時兩層疊成一層。** 不開 integration branch，ticket 分支直接從長期主線分出來。兩個檔案的步驟都照做，順序是 SDD 的 task 迴圈、合成的 review、`problem-router:closing-a-plan`、spec 層的測試、`superpowers:finishing-a-development-branch` 開 PR。合成的 review 把 SDD 的最終 review 與 `mattpocock-skills:code-review` 併成一次，SDD 的最終 reviewer、Standards、Spec 與 Codex 四路平行，一次 fix dispatch、一次 re-review，做法見 [spec-layer.md](spec-layer.md)〈收尾〉。`problem-router:closing-a-plan` 排在它之後，看到的才是修完的程式碼，而 ticket 層與 spec 層的兩次 finishing 合成這一次。
 
 ## 文件之間的連結是單向的
 
@@ -98,7 +104,7 @@ ADR          ──→ ticket、spike（證據來源）
 
 spec、plan、ticket、ADR、spike 的內文都凍結，manual 持續修訂。凍結的指向活的，讀者跟過去看到的永遠是現況。manual 的連結只往 ADR 與規範走，這樣它不會累積一堆指向舊決策的線。
 
-ticket 的**狀態與依賴**是活的，因為 frontier 由「blocker 都已關閉」算出來。ticket 要補充時留 comment，內文不動。
+ticket 與 spec issue 的**狀態、依賴與〈待決問題〉節**是活的。frontier 由「blocker 都已關閉」算出來，而暫停的 ticket 靠〈待決問題〉裡還沒打勾的那一行辨認，見 [pausing.md](pausing.md)〈暫停的 ticket 在 tracker 上〉。ticket 要補充時留 comment，內文不動。
 
 ## manual 的原則
 

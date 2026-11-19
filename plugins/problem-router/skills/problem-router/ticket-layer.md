@@ -4,7 +4,9 @@ spec 層的 ticket 迴圈每取出一張 ticket，就照這裡走一遍。五步
 
 **完成判準**：ticket 已關閉並讀回確認，這張的 commit 已在 integration branch 上，integration branch 的完整測試套件是綠的，worktree 已清掉。
 
-只有一張 ticket 時，前三步照做，之後接 [spec-layer.md](spec-layer.md)〈收尾〉，順序見 SKILL.md〈一張 ticket 時兩層疊成一層〉。
+新的 session 接手一份已經開工的 plan 或 ledger (包括從暫停的 ticket 接著做) 時，先照 [codex-review.md](codex-review.md)〈開工檢查〉檢查 Codex，並照 spec issue (小變更是它的 issue) 上最新那則 Codex 的 comment 更新 ledger 的 `Override:` 那一行，因為上一個 session 選的「不用 Codex」不帶到這一個。
+
+只有一張 ticket 時，前三步照做，但 SDD 的最終 review 不單獨跑，之後接 [spec-layer.md](spec-layer.md)〈收尾〉，在那裡與 `mattpocock-skills:code-review` 合成一次 review。順序見 SKILL.md〈一張 ticket 時兩層疊成一層〉。
 
 ## Worktree
 
@@ -52,7 +54,7 @@ plan 也逐字帶一份 ticket 的 acceptance criteria。實作 subagent 只讀�
 
 四行分別擋掉一種廢測試：「行為」擋掉測 import，「測試位置」擋掉往內部細節鑽，「期望值來源」擋掉用同一支程式算出期望值的 tautological test，「必須抓到的破綻」是收尾的 mutation check 前移。
 
-測試位置不在 spec 的 Testing Decisions 上時，實作者回報 `NEEDS_CONTEXT`，由 controller 轉給人決定，決定後回填進 spec 的 Testing Decisions 再繼續。
+測試位置不在 spec 的 Testing Decisions 上時，實作者回報 `NEEDS_CONTEXT`，controller 照 [pausing.md](pausing.md) 暫停這張 ticket 問人，決定後回填進 spec 的 Testing Decisions 再繼續。
 
 ### 3. manual 的 task 只列主題與對照來源
 
@@ -77,13 +79,21 @@ task 內文需要 spec、manual、ADR 或前一個 task 的內容時，寫出錨
 
 ## `superpowers:subagent-driven-development`
 
-照單全收，一處覆寫，三處值得留意。
+照單全收，五處覆寫，三處值得留意。
 
 **implementer 一律用 sonnet。** 原文〈Model Selection〉依任務複雜度在三個等級之間挑，「需要設計判斷」的任務會用到最強的模型。這條 pipeline 的設計判斷在 spec 與 plan 就做完了，所以 implementer 一律派 sonnet，dispatch 時明寫。唯一的例外是原文的 fix round 4、5：那時 implementer 已經卡住，照原文升一級。reviewer 的模型照原文挑，最終的全 branch review 仍用最強的模型。
 
+**要人決定的事暫停這張 ticket，session 不停。** 原文三處「停下來問人」都照 [pausing.md](pausing.md) 改。SDD 開工時在 ledger 第一行的 plan 識別之後寫一行 `Override: SDD 說停下來問人的地方照 problem-router 的 pausing.md 暫停這張 ticket。Ruling 照 pausing.md〈不暫停的裁決〉三段。派 task reviewer 與最終 reviewer 時附上 problem-router 的 findings.md〈派 reviewer 時附上的回報欄位〉那一段，findings 回來照 findings.md〈分類與處理〉分類之後才處理。分類時有 finding 要比較做法的，照 problem-router 的 codex-review.md〈比較做法〉，進 fix round 1 與最終 review 的 fix wave (只有一張 ticket 時是合成的 review 的 fix dispatch) 之前也要等比較有結果。workspace 裡有 compare-<N>-<k>.md 而 ledger 沒有對應的 compare 那一行，就是比較還沒做完，接著做的方式見該節。ledger 裡標 外觀 的 minor 一律進最後那次 fix wave。task review 照 problem-router 的 codex-review.md 與 task reviewer 同時跑 Codex，輸出在 workspace 的 codex-task-<N>.txt，兩邊都回來 (或 Codex skipped) 才進 fix round 1，Codex 的 P0、P1 當 Critical，P2 當 Important，P3 當 Minor。最終 review 也照 codex-review.md 與最終 reviewer 同時跑 Codex，輸出在 workspace 的 codex-final.txt。修正之後的 re-review 只在那一輪修的 finding 有 Codex 提的才讓 Codex 加入，做法見 problem-router 的 codex-review.md〈re-review〉，清單裡 Codex 提的標 (Codex)，修正者拿到的清單先寫成 workspace 裡的檔案，兩邊都回來 (或 Codex skipped) 才往下。task 的 completion line 寫明被分類成誤報、既有問題、很難發生又很難修、要人決定或不採用的替代做法的條數`，因為壓縮之後 controller 只重讀 ledger，到修正迴圈的 breaker 與最終 review 時，最近的文字是 SDD 原文。這個 session 不用 Codex 時，這一行最後再加 `Codex off for this session`，壓縮之後 controller 才不會再問。spec 只有一張 ticket 時，這一行也再加 `只有一張 ticket，task 迴圈做完不跑 SDD 的最終 review，接 problem-router 的 spec-layer.md〈收尾〉合成的 review，一次 fix dispatch。`，因為壓縮之後 controller 只讀得到 ledger，會照 SDD 原文單獨跑最終 review 與 fix wave，〈收尾〉就多一次 fix dispatch。多張 ticket 時不加。新開的 ledger 照 spec issue (小變更是它的 issue) 上最新那則 Codex 的 comment 抄，已經開著的 ledger 在使用者選的當下補上，做法見 codex-review.md〈開工檢查〉。
+
+**task review 同時跑 Codex。** 派 task reviewer 的同一個回合，在背景啟動 Codex，兩邊都回來才進 fix round 1，做法見 [codex-review.md](codex-review.md)〈task review〉。
+
+**最終 review 與 re-review 同時跑 Codex。** 最終 review 在派最終 reviewer 的同一個回合啟動 Codex，每一輪修正之後的 scoped re-review 只在那一輪修了 Codex 提的 finding 時才讓 Codex 加入，做法見 [codex-review.md](codex-review.md)〈最終 review 與 code-review〉與〈re-review〉。只有一張 ticket 時最終 review 併進 [spec-layer.md](spec-layer.md)〈收尾〉。
+
+**review 回來的 findings 先分類再處理。** task review 與最終 review 的 findings，controller 照 [findings.md](findings.md) 確認並歸類，派這兩種 reviewer 時也附上它〈派 reviewer 時附上的回報欄位〉那一段。SDD 原文把 findings 直接交給修正者，所以 ledger 的 `Override:` 那行也寫了這條。
+
 **ledger 是跨 compaction 存活的東西。** 每個 task 完成、每一輪 fix、每一條裁決都寫進去，收尾要靠它回填。
 
-**task reviewer 對 plan 沒有豁免權。** 它的 calibration 明寫：就算是 plan 明文要求的東西，只要構成缺陷（空斷言的測試、整段重複的邏輯），照樣開單並標記 `plan-mandated`，交人裁決。plan 不替自己的產出打分數。
+**task reviewer 對 plan 沒有豁免權。** 它的 calibration 明寫：就算是 plan 明文要求的東西，只要構成缺陷（空斷言的測試、整段重複的邏輯），照樣開單並標記 `plan-mandated`，交 controller 裁決，符合 [pausing.md](pausing.md)〈什麼會暫停〉的才暫停。plan 不替自己的產出打分數。
 
 **workspace 留到 `problem-router:closing-a-plan` 做完才刪。** SDD 原文在最終 review 乾淨後就刪掉 plan 的 workspace，連同 ledger。ticket 迴圈不一定有人讀它最後那則訊息裡的〈Rulings I made〉，`problem-router:closing-a-plan` 要從 ledger 把裁決收進 plan 與 ticket，才算有人看得到。
 
@@ -99,7 +109,7 @@ task 內文需要 spec、manual、ADR 或前一個 task 的內容時，寫出錨
 
 ## `problem-router:closing-a-plan`
 
-SDD 的最終 review 乾淨之後呼叫它。它檢查這次執行有沒有讓上游失效，並回寫 tracker、關掉這張 ticket。
+SDD 的最終 review 乾淨之後呼叫它，只有一張 ticket 時是 [spec-layer.md](spec-layer.md)〈收尾〉合成的 review 乾淨之後。它檢查這次執行有沒有讓上游失效，並回寫 tracker、關掉這張 ticket。
 
 ## `superpowers:finishing-a-development-branch`
 

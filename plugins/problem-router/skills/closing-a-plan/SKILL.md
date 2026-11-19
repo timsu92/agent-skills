@@ -30,7 +30,7 @@ Review 問的是「程式碼有沒有做到說好的事」。這支問相反方�
 
 ### 1. 回填
 
-ledger 裡 parked 的 findings 與每一條裁決，哪些該寫回 plan 或 spec。plan 的敘述與最後真的做出來的東西不一致時，以做出來的為準，改 plan，寫在 plan 最後的執行紀錄一節。
+ledger 裡 parked 的 findings 與每一條裁決 (格式見 [pausing.md](../problem-router/pausing.md)〈不暫停的裁決〉，三段都讀)，哪些該寫回 plan 或 spec。plan 的敘述與最後真的做出來的東西不一致時，以做出來的為準，改 plan，寫在 plan 最後的執行紀錄一節。
 
 ledger 不進版控，workspace 一刪就沒了，所以這一步是裁決留下紀錄的唯一機會。
 
@@ -42,8 +42,8 @@ ledger 不進版控，workspace 一刪就沒了，所以這一步是裁決留下
 
 逐段掃 spec 的 Implementation Decisions 與 Testing Decisions，以及這次動到的 manual 小節，對照實際做出來的東西。每一處不一致先分類，分類決定誰來裁決：
 
-- **只換了做法**：功能與意思都跟 spec 寫的一樣，只是達成的方式不同。自己裁決，照 `superpowers:subagent-driven-development` 的格式寫一條 `Ruling: <決定> — <理由> — <錯了的代價>`，manual 照實作改，在 spec issue 留 comment，然後繼續
-- **功能或意思變了**：做出來的東西能做的事、或它代表的意思跟 spec 不同，或者偏離了規範、標準這類 domain knowledge。**當下停下來問人**：把「spec 這樣寫、實作那樣做」並列出來，說明哪一邊比較對以及為什麼。改 spec 還是改實作是人的決定，人回覆之前不進 `superpowers:finishing-a-development-branch`
+- **只換了做法**：功能與意思都跟 spec 寫的一樣，只是達成的方式不同。自己裁決，照 [pausing.md](../problem-router/pausing.md)〈不暫停的裁決〉的格式寫一條 `Ruling`，manual 照實作改，在 spec issue 留 comment，然後繼續
+- **功能或意思變了**：做出來的東西能做的事、或它代表的意思跟 spec 不同，或者偏離了規範、標準這類 domain knowledge。**暫停這張 ticket 問人**：照 [pausing.md](../problem-router/pausing.md) 寫問題 comment，把「spec 這樣寫、實作那樣做」並列出來，說明哪一邊比較對以及為什麼。改 spec 還是改實作是人的決定，人回覆之前不做第 3 到 5 項、不關 ticket、不進 `superpowers:finishing-a-development-branch`
 
 拿不準屬於哪一類時，當成第二類。
 
@@ -77,7 +77,8 @@ ledger 不進版控，workspace 一刪就沒了，所以這一步是裁決留下
 
 前四項的產出 commit 之後再做這一項，comment 裡的 commit 才指得到。
 
-- **resolution comment**：留在 `**Ticket:**` 那張 ticket。寫這張做到什麼程度、commit 範圍，以及第 2 項的每一處不一致，一條一行，標明是只換做法還是人裁決過的功能變更，指向第 1 項寫進 plan 的那一段與相關的 ADR、manual 章節。spec 層的 PR 從這裡彙總〈偏離〉
+- **resolution comment**：留在 `**Ticket:**` 那張 ticket。寫這張做到什麼程度、commit 範圍，以及第 2 項的每一處不一致，一條一行，標明是只換做法還是人裁決過的功能變更，指向第 1 項寫進 plan 的那一段與相關的 ADR、manual 章節。這張的每一條裁決也一條一行，照〈不暫停的裁決〉的格式，有 ADR 記錄的連到那份 ADR。review 的 findings 分類之後 (見 [findings.md](../problem-router/findings.md)〈分類與處理〉)，誤報也各列一行，寫 finding 與為什麼不成立。不修建議已經是一條 `Ruling:`，它那一行帶著觸發條件、可能性、修正成本三項，所以不另列。沒修的其他 Minor 也各列一行，因為 workspace 刪掉之後它們沒有別的去處。只有一張 ticket 時，合成的 review 來的誤報與 Minor 照 ledger 的樣子保留 `Task final:` 前綴，因為 spec 層的 PR 靠它找出哪些是 spec 層的。spec 層的 PR 從這裡彙總〈偏離〉
+- **Codex 沒有 sandbox**：刪 workspace 之前，檢查 workspace 的 `codex-*.txt` 與 `compare-*.txt` 有沒有不用 sandbox 的說明，有就在 resolution comment 加一句，〈回報〉不提，做法照 [codex-review.md](../problem-router/codex-review.md)〈沒有 sandbox 時的通知〉
 - **spec 的驗收改變時**：spec 是凍結的，在 spec issue 留 comment 說明
 - **關 ticket**：照 `docs/agents/issue-tracker.md` 的方式關，關完讀回狀態確認。`Closes #N` 只在 merge 進 default branch 時觸發，所以這裡要明確關。spec 只有一張 ticket 時，這張就是 spec issue，留 comment 但先不關，等 PR merge
 
@@ -89,4 +90,4 @@ spec 修訂、manual 修訂、新 ADR、plan 的回填與標記，全部 commit 
 
 ## 回報
 
-五項各一段，最前面放需要人裁決的事。沒有需要裁決的事就說沒有，然後刪掉 plan 的 workspace，接 `superpowers:finishing-a-development-branch`。
+五項各一段，最前面放需要人裁決的事。沒有需要裁決的事就說沒有，然後刪掉 plan 的 workspace，接 `superpowers:finishing-a-development-branch`。有待決問題還開著時，照 [pausing.md](../problem-router/pausing.md) 暫停這張 ticket，workspace 留著，回到 spec 層查 frontier。
