@@ -50,11 +50,11 @@ description: Routes a task into the right skill and names the overrides that app
 
 1. 照 `docs/agents/issue-tracker.md` 開一張 issue，寫下對話裡核准的描述，照〈種類標籤〉貼 `ticket`。`mattpocock-skills:code-review` 的 Spec 軸靠它回溯
 2. 先照 [codex-review.md](codex-review.md)〈開工檢查〉檢查 Codex，再從長期主線開一個 worktree，做法見 [ticket-layer.md](ticket-layer.md)〈Worktree〉
-3. 請人打 `/mattpocock-skills:implement` 並帶上 issue 編號
+3. 請人打 `/mattpocock-skills:implement` 並帶上 issue 編號。它最後的 `mattpocock-skills:code-review` 跑之前先把做完的改動 commit，因為 Standards 與 Spec 看的是已 commit 的三點 diff，Codex 的 `--base` 與 re-review 的 `FIX_BASE` 也都以 commit 為準。這次 review 照 [spec-layer.md](spec-layer.md)〈收尾〉第 1 步多張 ticket 時的做法跑，也就是同時派 Standards、Spec 與 Codex，分類之後照 `findings 一次處理`，再照 `spec 層 review 的紀錄` 記下沒修的東西，這則紀錄不論 review 報了什麼都要貼。Codex 用 [codex-review.md](codex-review.md)〈最終 review 與 code-review〉的小變更那一列。套用時 spec issue 換成這張 issue，`spec-<spec issue 編號>` 開頭的檔名換成 `issue-<n>` (`<n>` 是這張 issue 的編號)，標題換成 `## 小變更 review 的紀錄`
 4. 改到 manual 描述的行為時，在同一條 branch 更新那幾節 manual
-5. `superpowers:finishing-a-development-branch` 開 PR，body 帶 `Closes #N`。issue 照 [spec-layer.md](spec-layer.md)〈關 issue〉關掉
+5. `superpowers:finishing-a-development-branch` 開 PR，body 帶 `Closes #N`，Summary 之後加一節 `## 沒有修的 findings`，列紀錄裡的 `Ruling:` (不取每次比較的那一行)、誤報與沒修的其他 Minor，一條一行，指向 `## 小變更 review 的紀錄` 那則 comment，沒有就寫「無」。小變更沒有〈偏離〉，所以裁決也列在這裡。issue 照 [spec-layer.md](spec-layer.md)〈關 issue〉關掉
 
-小變更沒有 `problem-router:closing-a-plan`，所以結束時的報告自己檢查 Codex 的輸出檔有沒有不用 sandbox 的說明，做法見 [codex-review.md](codex-review.md)〈沒有 sandbox 時的通知〉。
+結束小變更的報告照 [codex-review.md](codex-review.md)〈沒有 sandbox 時的通知〉，`## 小變更 review 的紀錄` 有那一句就說一次。
 
 做的過程中遇到要人決定的事，照 [pausing.md](pausing.md) 暫停，問題寫在步驟 1 開的那張 issue 上。新的 session 接手做到一半的小變更時，先照 [codex-review.md](codex-review.md)〈開工檢查〉檢查 Codex，再從上次停下的那一步接著做。
 

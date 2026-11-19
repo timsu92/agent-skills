@@ -1,6 +1,6 @@
 # findings：review 回來之後，先確認、再分類、再處理
 
-每個 review 點 (task review、ticket 層的最終 review、spec 層的 `mattpocock-skills:code-review`) 回來的 findings，controller 都先讀過它指的程式碼，確認之後歸進下面九類的其中一類，一類一種處理。reviewer 多了，誤報、重複與這次改動以前就有的問題也跟著多，所以不經確認就交給修正者，會讓修正者去修一個不存在或不該在這裡修的問題。
+每個 review 點 (task review、ticket 層的最終 review、spec 層與小變更的 `mattpocock-skills:code-review`) 回來的 findings，controller 都先讀過它指的程式碼，確認之後歸進下面九類的其中一類，一類一種處理。reviewer 多了，誤報、重複與這次改動以前就有的問題也跟著多，所以不經確認就交給修正者，會讓修正者去修一個不存在或不該在這裡修的問題。
 
 這份檔案加在 `superpowers:subagent-driven-development` (下面簡稱 SDD) 的處理之上，沒有取代它：
 
@@ -34,7 +34,7 @@ Task <N>: Ruling: 保留實作者的做法 — <reviewer 的替代做法與不�
 
 各類在這條 pipeline 裡的細節：
 
-- **重複**：註明的是 reviewer 的名單，所以同一個問題只修一次，也看得出是哪幾個 reviewer 一起指到它。spec 層 Standards 與 Spec 的報告仍然分開呈現，合併只發生在交給修正者的清單上
+- **重複**：註明的是 reviewer 的名單，所以同一個問題只修一次，也看得出是哪幾個 reviewer 一起指到它。`mattpocock-skills:code-review` 的 Standards 與 Spec 報告仍然分開呈現，合併只發生在交給修正者的清單上
 - **誤報**：ledger 的一行照這個形狀寫
   ```
   Task <N>: 誤報：<finding> — <為什麼不成立>
@@ -43,9 +43,9 @@ Task <N>: Ruling: 保留實作者的做法 — <reviewer 的替代做法與不�
   「為什麼不成立」寫出讀到的程式碼或規範，使用者才看得出哪個 reviewer 常誤報。回報時把誤報一條一行列出來，`problem-router:closing-a-plan` 也把它們寫進 ticket 的 resolution comment
 - **確認不了**：連同 finding 一起交給修正者，要求先寫一條會紅的測試。紅了就照真的 finding 修，這條測試留下來。修正者重現不了就回報給 controller，不自己判成誤報。controller 重讀之後判成誤報，或照〈要人決定〉的判準交人
 - **既有問題**：開 issue 的做法照 `docs/agents/issue-tracker.md`，貼 `docs/agents/triage-labels.md` 裡 `needs-triage` 角色對應的 label，因為還沒有人 triage 過。這條 branch 不順手修，範圍會越修越大。唯一的例外是這次的新程式碼或測試碰到它就出錯，那種留在這條 branch 修，歸進〈直接修〉
-- **直接修**：修正者是那個 review 點原本的人。task review 的 finding 進 SDD 的 fix loop，交給原本的 implementer。ticket 層最終 review 與 spec 層 code-review 的 finding 都放進一次 fix dispatch，帶完整清單
-- **外觀 Minor**：放進該層最後那次 fix dispatch，ticket 層是 SDD 最終 review 的 fix wave，spec 層是 code-review 的 fix dispatch，只有一張 ticket 時兩者是同一次，見 [spec-layer.md](spec-layer.md)〈收尾〉。task review 回報的外觀 Minor 不進 fix loop，所以在 ledger 記成 `Task <N>: minor (deferred, 外觀): <一句話>`，讓最後那次 fix wave 領走。ledger 裡標 `外觀` 的 minor 一律進最後那次 fix wave，不等最終 reviewer 挑，最終 review 自己報的外觀 Minor 也直接進同一次。那一次本來不需要派時，因為有外觀 Minor 要修，所以照樣派。名稱出現在這次 branch 新增的 spec、manual、ADR 時一起改，已經凍結的文件不動
-- **其他 Minor**：task review 回報的記成 `Task <N>: minor (deferred): <一句話>`，最終 reviewer 照 SDD 的做法挑出哪些要在 merge 前修。挑出的放進最後那次 fix wave，不再延後。沒挑出的 ledger minor 與最終 review 自己新報的其他 Minor 沒有下一個 review 可以延後，所以一條一行列進給使用者的回報與 ticket 的 resolution comment (`problem-router:closing-a-plan` 第 5 項)，不然 workspace 一刪它們就無聲消失。spec 層 code-review 報的其他 Minor 列進 spec 層的紀錄 (見 [spec-layer.md](spec-layer.md)〈收尾〉)，給使用者的回報可以再提。只有一張 ticket 時 ledger 還在，合成的 review 報的其他 Minor 沒挑進 fix dispatch 的，記成 `Task final: minor (unfixed): <一句話>`，`problem-router:closing-a-plan` 第 5 項才收得到
+- **直接修**：修正者是那個 review 點原本的人。task review 的 finding 進 SDD 的 fix loop，交給原本的 implementer。ticket 層最終 review、spec 層與小變更 code-review 的 finding 都放進一次 fix dispatch，帶完整清單
+- **外觀 Minor**：放進該層最後那次 fix dispatch，ticket 層是 SDD 最終 review 的 fix wave，spec 層是 code-review 的 fix dispatch，只有一張 ticket 時兩者是同一次，見 [spec-layer.md](spec-layer.md)〈收尾〉。小變更是它的 code-review 的 fix dispatch。task review 回報的外觀 Minor 不進 fix loop，所以在 ledger 記成 `Task <N>: minor (deferred, 外觀): <一句話>`，讓最後那次 fix wave 領走。ledger 裡標 `外觀` 的 minor 一律進最後那次 fix wave，不等最終 reviewer 挑，最終 review 自己報的外觀 Minor 也直接進同一次。那一次本來不需要派時，因為有外觀 Minor 要修，所以照樣派。名稱出現在這次 branch 新增的 spec、manual、ADR 時一起改，已經凍結的文件不動
+- **其他 Minor**：task review 回報的記成 `Task <N>: minor (deferred): <一句話>`，最終 reviewer 照 SDD 的做法挑出哪些要在 merge 前修。挑出的放進最後那次 fix wave，不再延後。沒挑出的 ledger minor 與最終 review 自己新報的其他 Minor 沒有下一個 review 可以延後，所以一條一行列進給使用者的回報與 ticket 的 resolution comment (`problem-router:closing-a-plan` 第 5 項)，不然 workspace 一刪它們就無聲消失。spec 層與小變更 code-review 報的其他 Minor 列進各自的紀錄 (見 [spec-layer.md](spec-layer.md)〈收尾〉與 [SKILL.md](SKILL.md)〈小變更〉)，給使用者的回報可以再提。只有一張 ticket 時 ledger 還在，合成的 review 報的其他 Minor 沒挑進 fix dispatch 的，記成 `Task final: minor (unfixed): <一句話>`，`problem-router:closing-a-plan` 第 5 項才收得到
 - **很難發生又很難修**：只看回報欄位 (見下一節) 的可能性與修正成本，判斷這條是真的，但代價遠超過它造成的麻煩。判斷之後不暫停，也不先修，把不修的建議連同三個欄位寫進 ledger，用 [pausing.md](pausing.md)〈不暫停的裁決〉的三段：
   ```
   Task <N>: Ruling: 建議不修 <finding> — 現在修不選，因為修正成本 <小/中/大，要改什麼>，而它只在 <觸發條件> 發生，可能性 <高/中/低，理由> — 使用者決定要修時另派一次 fix dispatch
@@ -53,7 +53,7 @@ Task <N>: Ruling: 保留實作者的做法 — <reviewer 的替代做法與不�
   同一份建議帶進 ticket 的 resolution comment (`problem-router:closing-a-plan` 第 5 項)，也帶進給使用者的回報，由使用者決定要不要付那個代價。因為它是 `Ruling:` 行，所以 SDD 收尾的〈Rulings I made〉會自動收進去
 - **要人決定**：判準是 [pausing.md](pausing.md)〈什麼會暫停〉，暫停的做法也照那份檔案，這裡不重述
 
-spec 層沒有 SDD 的 ledger 可記時 (spec 有一張以上的 ticket 時，每張的 workspace 在 `problem-router:closing-a-plan` 之後就刪了)，誤報、不修建議、不採用的替代做法與沒修的其他 Minor 先記在紀錄的草稿，再貼成 spec issue 上標題為 `## spec 層 review 的紀錄` 的 comment，時機與形狀見 [spec-layer.md](spec-layer.md)〈收尾〉。給使用者的回報可以再提它們，但紀錄是那則 comment。
+spec 層沒有 SDD 的 ledger 可記時 (spec 有一張以上的 ticket 時，每張的 workspace 在 `problem-router:closing-a-plan` 之後就刪了)，誤報、不修建議、不採用的替代做法與沒修的其他 Minor 先記在紀錄的草稿，再貼成 spec issue 上標題為 `## spec 層 review 的紀錄` 的 comment，時機與形狀見 [spec-layer.md](spec-layer.md)〈收尾〉。小變更從來沒有 ledger，所以一律這樣記，comment 貼在它的 issue 上，標題是 `## 小變更 review 的紀錄`，見 [SKILL.md](SKILL.md)〈小變更〉。給使用者的回報可以再提它們，但紀錄是那則 comment。
 
 ## 派 reviewer 時附上的回報欄位
 
