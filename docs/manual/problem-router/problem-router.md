@@ -34,7 +34,7 @@ review 回來的 findings 也不原樣交給修正者。review 點有三個，�
 - **直接修**：真的、這次造成、沒有要人決定的部分，交給那個 review 點原本的修正者
 - **外觀 Minor**：改名、改檔名、修措辭，放進該層最後一次 fix dispatch。task review 回報的外觀 Minor 先記進 ledger 並標 `外觀`，標了的一律由那一次來領。名稱出現在這次 branch 新增的 spec、manual、ADR 時一起改，已經凍結的文件不動
 - **其他 Minor**：照 SDD 記進 ledger 延後，最終 review 挑出要在 merge 前修的進最後那次 fix dispatch。沒挑出的與最終 review 新報的，列進給使用者的回報與 ticket 的 resolution comment，不會隨 ledger 消失。spec 層 code-review 報的其他 Minor 沒有 ledger 可記，記在下面「spec 層沒修的 findings 記在哪」那一段說的紀錄
-- **很難發生又很難修**：不暫停也不先修，把不修的建議寫成 `Ruling:`，帶進 ticket 的 resolution comment 與給使用者的回報 (spec 層的帶進同一份紀錄)，由使用者決定要不要付修正的代價
+- **很難發生又很難修**：不暫停也不先修，把不修的建議寫成 `Ruling:`，帶進 ticket 的 resolution comment 與給使用者的回報 (spec 層的帶進 spec 層的紀錄，見「spec 層沒修的 findings 記在哪」那一段)，由使用者決定要不要付修正的代價
 - **要人決定**：符合上面暫停的判準時，暫停那張 ticket
 
 很難發生又很難修的判斷靠回報欄位。controller 派 task reviewer、ticket 層的最終 reviewer 與 `code-review` 的 Standards、Spec 兩個 sub-agent 時，會在 prompt 後面要它們為每條 Critical 與 Important finding 附上三項，每一項都要寫出理由，不能只寫等級：
@@ -45,7 +45,11 @@ review 回來的 findings 也不原樣交給修正者。review 點有三個，�
 
 分類只在 review 點的報告回來、進 fix loop 之前做一次。進了 fix loop 之後，re-review 的結果照 SDD 原本的規則，不重新分類，唯一的例外是修正者重現不了的〈確認不了〉，它回到 controller 重新判斷。
 
-**spec 層沒修的 findings 記在哪**：ticket 層有 ledger，ticket 結案時 `closing-a-plan` 把沒修的寫進 resolution comment。spec 層的 code-review 沒有 ledger，而 spec 有一張以上的 ticket 時，每張的 workspace 早就刪了，沒修的東西只留在聊天裡的話，之後沒有地方查得到。所以 controller 把這一層的裁決 (不修建議、不採用的替代做法、每次比較的結論)、誤報與沒修的其他 Minor，先記在本機的一份草稿，re-review 做完之後原樣貼成 spec issue 上標題為 `## spec 層 review 的紀錄` 的 comment，tracker 上只有這一則。草稿存在的原因是 re-review 要跑很久，壓縮可能發生在中間，controller 靠它找回自己做到哪。PR body 另有一節 `## 沒有修的 findings`，指向那則 comment，讓看 PR 的人讀得到 spec 層沒修什麼。ticket 層的誤報與 Minor 留在各張 ticket 的 resolution comment，PR 不重複列。給使用者的回報可以再提這些，但紀錄是那則 comment。spec 只有一張 ticket 時不另寫那則 comment，因為 ledger 一路留到合成的 review 之後，這些項目在 ledger 裡以 `Task final:` 開頭，由 `closing-a-plan` 寫進 resolution comment，PR 的那一節指向那些行。
+**spec 層沒修的 findings 記在哪**：ticket 層有 ledger，ticket 結案時 `closing-a-plan` 把沒修的寫進 resolution comment。spec 層的 code-review 沒有 ledger，而 spec 有一張以上的 ticket 時，每張的 workspace 早就刪了，沒修的東西只留在聊天裡的話，之後沒有地方查得到。所以 controller 把這一層的裁決 (不修建議、不採用的替代做法、每次比較的結論)、誤報與沒修的其他 Minor，先記在本機的一份草稿，再原樣貼成 spec issue 上標題為 `## spec 層 review 的紀錄` 的 comment，tracker 上只有這一則。草稿在 review 報告回來、分類之前就建好，所以 review 什麼都沒報時也不會漏貼，沒有要修的東西就在分類做完之後貼，有 fix dispatch 的在 re-review 做完之後貼。草稿存在的原因是 re-review 要跑很久，壓縮可能發生在中間，controller 靠它找回自己做到哪。給使用者的回報可以再提這些，但紀錄是那則 comment。
+
+PR body 用到那則 comment 的地方有兩處。這一層自己的裁決 (`Ruling:` 那幾條) 進〈偏離〉，誤報與沒修的其他 Minor 進另一節 `## 沒有修的 findings`，指向那則 comment，讓看 PR 的人讀得到 spec 層沒修什麼。ticket 層的誤報與 Minor 留在各張 ticket 的 resolution comment，PR 不重複列。
+
+spec 只有一張 ticket 時不另寫那則 comment，因為 ledger 一路留到合成的 review 之後，這些項目在 ledger 裡以 `Task final:` 開頭，由 `closing-a-plan` 寫進 resolution comment，PR 的兩處都改指向那些行。
 
 SDD 規定 task 有未處理的 Critical 或 Important 就不進下一個 task。被分類成誤報、既有問題或很難發生又很難修的算處理過，要人決定的則等人回答之後才算。task 完成時 ledger 的那一行寫明這幾類共有幾條。
 
@@ -73,7 +77,7 @@ sandbox 是 Codex 用來限制自己能讀寫什麼的隔離機制。腳本讓�
 
 第二種的理由見 [ADR 0002](../../adr/0002-bypass-codex-sandbox-that-cannot-start.md)。想讓 Codex 保持唯讀的話，讓 sandbox 起得來就好。bwrap 是 Codex 用來建出 sandbox 的工具，Ubuntu 24.04 以後預設不讓它建 user namespace (Linux 讓程式在自己的隔離範圍裡當管理者的功能)，所以要給 bwrap 一份 AppArmor profile (Linux 限制單一程式能做什麼的設定)，或在整台機器允許 unprivileged user namespaces。
 
-**怎麼知道有沒有不用 sandbox**：腳本的說明只寫在它的 stderr，controller 把背景指令的 stderr 一起導進輸出檔 (`<workspace>/codex-task-<N>.txt`、`codex-final.txt`、`.superpowers/codex/spec-*.txt`)，所以說明留在那些檔案裡，各占一行。中途不會通知你，結束一份 spec 或小變更的最後那份報告裡，controller 會說一次「Codex 在這台機器上沒有 sandbox」，中途的報告都不提。每張 ticket 結案刪 workspace 之前與 spec 層貼出紀錄之前，它先檢查這些檔案，把這件事記進 resolution comment 或 spec 層的紀錄，最後的報告讀的是那些 comment，小變更沒有 comment，就直接看它自己的輸出檔。想自己檢查這台機器，就跑 `codex sandbox -c 'sandbox_mode="read-only"' -- true`，結束碼不是 0 而且印出 `bwrap:` 開頭的行，就是 sandbox 起不來。不用 sandbox 時 Codex 以你的身分跑，沒有寫入限制，也不會要求核准。不想這樣跑的話，就讓 sandbox 起得來，或在開工檢查時選不用 Codex 繼續。container (含 LXC) 裡沒有這則說明，因為那裡本來就不期待 sandbox 能用。
+**怎麼知道有沒有不用 sandbox**：腳本的說明只寫在它的 stderr，controller 把背景指令的 stderr 一起導進輸出檔 (`<workspace>/codex-task-<N>.txt`、`codex-final.txt`、`compare-*.txt`、`.superpowers/codex/spec-<spec issue 編號>*.txt`)，所以說明留在那些檔案裡，各占一行。中途不會通知你，結束一份 spec 或小變更的最後那份報告裡，controller 才說一次「Codex 在這台機器上沒有 sandbox」。每張 ticket 結案刪 workspace 之前與 spec 層貼出紀錄之前，它先檢查這些檔案，把這件事記進 resolution comment 或 spec 層的紀錄，最後的報告讀的是那些 comment，而小變更沒有 comment，就直接看它自己的輸出檔。想自己檢查這台機器，就跑 `codex sandbox -c 'sandbox_mode="read-only"' -- true`，結束碼不是 0 而且印出 `bwrap:` 開頭的行，就是 sandbox 起不來。不用 sandbox 時 Codex 以你的身分跑，沒有寫入限制，也不會要求核准。不想這樣跑的話，就讓 sandbox 起得來，或在開工檢查時選不用 Codex 繼續。container (含 LXC) 裡沒有這則說明，因為那裡本來就不期待 sandbox 能用。
 
 Codex 可能沒裝、沒登入，或這條流程本身就跑在 Codex 裡，所以每個 session 在這份 spec 上做第一件事之前先跑一次 `codex-review.py check` (新的 spec 是開 integration branch 之前，只有一張 ticket 時是第一張 ticket 開 worktree 之前，接手已經開工的 spec 的新 session 是做第一件事之前，小變更是開 worktree 之前)。它輸出的第一行是狀態，依第一個詞分成三種，各有處理：
 
@@ -92,7 +96,7 @@ review 回來的 finding 有時提的不是缺陷，而是「換一種做法比�
 
 controller 先把這件事寫成一份說明檔，裡面有三節，分別是 finding 牽涉的 spec 段落、實作者的做法與 reviewer 的替代做法，再用 `codex-review.py compare` 交給 Codex。Codex 不能用的時候 (沒裝、沒登入、跑在 Codex 裡，或是跑失敗、撞到用量上限、逾時)，這一次改派一個 subagent 比較。比較是在判斷設計而不是機械地檢查，所以這個 subagent 一律用最強的模型。沒裝或沒登入時照上面問使用者，但這一次比較不等答案。使用者選了不用 Codex 繼續的 session，比較直接交給 subagent。
 
-Codex 與 subagent 給的答案形狀一樣，包含實作者與 reviewer 各自的優缺點、推薦哪一邊 (`implementer`、`reviewer` 或 `undecided`)，以及理由。這份答案只是 controller 分類那條 finding 的參考，不會自動改任何程式碼，採不採用 reviewer 的做法仍由 controller 決定，採用的照上面九類處理，不採用的算處理過，另記一行 `Ruling:` (保留實作者的做法、reviewer 的替代做法與不選的理由、後續要注意的事)，這樣結案時收得到。`undecided` 不是答案，只表示兩邊都有道理。比較沒有結果之前不進 fix loop 或 fix dispatch，因為一次修正要帶齊分類之後的清單。每次比較的結論和採不採用的理由記進 ledger (spec 層沒有 ledger，記進那份紀錄)，壓縮之後靠說明檔與 ledger 判斷哪一次比較還沒做完。做法的細節在 `codex-review.md`〈比較做法〉。
+Codex 與 subagent 給的答案形狀一樣，包含實作者與 reviewer 各自的優缺點、推薦哪一邊 (`implementer`、`reviewer` 或 `undecided`)，以及理由。這份答案只是 controller 分類那條 finding 的參考，不會自動改任何程式碼，採不採用 reviewer 的做法仍由 controller 決定，採用的照上面九類處理，不採用的算處理過，另記一行 `Ruling:` (保留實作者的做法、reviewer 的替代做法與不選的理由、後續要注意的事)，這樣結案時收得到。`undecided` 不是答案，只表示兩邊都有道理。比較沒有結果之前不進 fix loop 或 fix dispatch，因為一次修正要帶齊分類之後的清單。每次比較的結論和採不採用的理由記進 ledger (spec 層沒有 ledger，記進那份紀錄)，壓縮之後靠說明檔與 ledger (spec 層是草稿) 判斷哪一次比較還沒做完。做法的細節在 `codex-review.md`〈比較做法〉。
 
 `mattpocock-skills` 的 wayfinder、grill-with-docs、to-spec、to-tickets、implement 只有人能觸發，所以分流落在它們時，這支 skill 會說出要打哪一支的全名，然後等人執行。
 

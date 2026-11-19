@@ -20,7 +20,7 @@ python3 <這支 skill 的資料夾>/codex-review.py compare <說明檔>
 
 `--findings` 與 `--brief` 各只能給一次，而且都要是已經存在的檔案，不然腳本以結束碼 2 停下來，因為 Codex 讀不到清單的話，re-review 會悄悄變成一般的 review。
 
-輸出的第一行是狀態，`review` 與 `compare` 在後面接 Codex 的原文，腳本不解析 `review` 的原文，只檢查 `compare` 的原文是不是 JSON 物件而且有四個欄位。每一種狀態的結束碼都是 0，所以讀第一行，不看結束碼。結束碼不是 0 的時候不是狀態，而是呼叫錯了 (參數不對是 2，讀不到 `findings.md` 的回報欄位是 1)，照 stderr 的訊息改正呼叫。
+輸出的第一行是狀態，`review` 與 `compare` 在後面接 Codex 的原文，腳本不解析 `review` 的原文，只檢查 `compare` 的原文是不是 JSON 物件而且有四個欄位。每一種狀態的結束碼都是 0，所以讀第一行，不看結束碼。結束碼不是 0 的時候不是狀態，而是呼叫錯了 (參數不對是 2，讀不到 `findings.md` 的回報欄位是 1)，照 stderr (背景執行時在輸出檔裡) 的訊息改正呼叫。
 
 **背景執行的指令一律把 stderr 一起導進輸出檔** (`> <檔案> 2>&1`)，因為腳本把診斷寫在 stderr，只導 stdout 的話它們不會留在任何檔案裡，包括〈Codex 的 sandbox〉的那一行說明。腳本先送出狀態才寫 stderr，所以檔案的第一行仍是狀態，後面接 Codex 的原文，原文後面可能再接 `codex-review.py:` 開頭的診斷行。
 
@@ -60,7 +60,7 @@ sandbox 是 Codex 限制自己能讀寫什麼的隔離機制，腳本自己決�
 
 腳本不用 sandbox 時，在 stderr 寫一行 `codex-review.py: codex ran without its sandbox` 開頭的說明，背景指令的 `2>&1` 讓它落在輸出檔裡 Codex 的原文後面，自己占一行。這不是狀態，也不讓 session 停下來，controller 只做兩件事：
 
-- **留在 comment 裡**：workspace 在每張 ticket 的 `problem-router:closing-a-plan` 之後就刪了，所以在它的第 5 項、刪 workspace 之前，檢查 workspace 的 `codex-*.txt` 與 `compare-*.txt`，有一個有那一行，就在 ticket 的 resolution comment 加「Codex 在這台機器上沒有 sandbox」。spec 層檢查 `.superpowers/codex/*.txt`，有就在貼出之前加進紀錄的草稿 (見 [spec-layer.md](spec-layer.md)〈收尾〉)。這些 comment 是留得住的紀錄，結束的報告讀它們
+- **留在 comment 裡**：workspace 在每張 ticket 的 `problem-router:closing-a-plan` 之後就刪了，所以在它的第 5 項、刪 workspace 之前，檢查 workspace 的 `codex-*.txt` 與 `compare-*.txt`，有一個有那一行，就在 ticket 的 resolution comment 加「Codex 在這台機器上沒有 sandbox」。spec 層檢查 `.superpowers/codex/spec-<spec issue 編號>*.txt` (那個資料夾不清，別份 spec 留下的說明不算)，有就在貼出之前加進紀錄的草稿，放在三類之後的最後一行 (見 [spec-layer.md](spec-layer.md)〈收尾〉)。這些 comment 是留得住的紀錄，結束的報告讀它們
 - **只說一次**：只在結束這份 spec (或小變更) 的報告說「Codex 在這台機器上沒有 sandbox」，`problem-router:closing-a-plan` 的回報與中途的報告都不提。那些 comment 有那一句，結束的報告就說。小變更沒有那些 comment，直接看它自己的輸出檔
 
 檢查用 `grep -l '^codex-review.py: codex ran without its sandbox' <檔案>...`。

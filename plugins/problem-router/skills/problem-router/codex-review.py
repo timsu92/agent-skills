@@ -16,7 +16,8 @@ if any, by path with anchors), `## 實作者的做法` and `## reviewer 的替�
 and reads it and the paths in it itself, and the file's text never goes on the command line.
 
 Every command prints the status on the first line, and `review` and `compare` then print Codex's text
-as it came. The exit code is 0 for every status, so the controller reads the
+as it came, with a newline added before a diagnostic when the text lacks one, so with `2>&1` the
+wrapper's `codex-review.py:` diagnostics follow it. The exit code is 0 for every status, so the controller reads the
 first line:
 
     ok
