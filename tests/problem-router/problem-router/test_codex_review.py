@@ -35,6 +35,7 @@ class Result:
     out: str
     err: str
     calls: list  # argv of each fake `codex` call, program name left out
+    order: list = dataclasses.field(default_factory=list)  # ("out" | "err", text), in the order written
 
 
 class CliCase(unittest.TestCase):
@@ -59,7 +60,18 @@ class CliCase(unittest.TestCase):
             "FAKE_CODEX_LOG": str(self.log),
         }
         environ.update(env or {})
-        out, err = io.StringIO(), io.StringIO()
+        order = []
+
+        class Stream(io.StringIO):
+            def __init__(self, name):
+                super().__init__()
+                self.name = name
+
+            def write(self, text):
+                order.append((self.name, text))
+                return super().write(text)
+
+        out, err = Stream("out"), Stream("err")
         with mock.patch.dict(os.environ, environ, clear=True), \
                 mock.patch.object(codex_review, "in_container", return_value=container), \
                 contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
@@ -70,7 +82,7 @@ class CliCase(unittest.TestCase):
         calls = []
         if self.log.exists():
             calls = [json.loads(line) for line in self.log.read_text().splitlines()]
-        return Result(code, out.getvalue(), err.getvalue(), calls)
+        return Result(code, out.getvalue(), err.getvalue(), calls, order)
 
     def assertStatus(self, result, status):
         """The first line is `status` and the exit code is 0, as for every status."""
@@ -239,6 +251,7 @@ class ReviewStatusTests(ReviewCase):
                                         "FAKE_CODEX_REVIEW_TEXT": "the review"})
         self.assertEqual(streams.read_text().splitlines(), [
             "login status stdin_null=True stdout_null=False",
+            "sandbox -c stdin_null=True stdout_null=True",
             "exec review stdin_null=True stdout_null=True"])
 
     def test_the_review_leaves_no_output_file_behind(self):
@@ -477,7 +490,8 @@ class LimitCase(ReviewCase):
         self.server_log = Path(self.tmp.name) / "server.jsonl"
         self.pidfile = Path(self.tmp.name) / "pids"
 
-    def run_limited(self, sequence=OK_AFTER_LIMIT, rate_limits=None, env=None, now=NOW, args=BASE_REVIEW):
+    def run_limited(self, sequence=OK_AFTER_LIMIT, rate_limits=None, env=None, now=NOW, args=BASE_REVIEW,
+                    **options):
         environ = {"FAKE_CODEX_EXEC_SEQUENCE": json.dumps(sequence),
                    "FAKE_CODEX_RATE_LIMITS": rate_limits or limits(window(10 * MINUTE)),
                    "FAKE_CODEX_APP_SERVER_LOG": str(self.server_log),
@@ -490,7 +504,7 @@ class LimitCase(ReviewCase):
         # also catch the sleeps subprocess makes while it waits for a child, under CPU load.
         clock = types.SimpleNamespace(time=lambda: now, sleep=self.sleeps.append, monotonic=time.monotonic)
         with mock.patch.object(codex_review, "time", clock):
-            return self.run_cli(*args, env=environ)
+            return self.run_cli(*args, env=environ, **options)
 
     def reviews(self, result):
         return [call for call in result.calls if call[:2] == ["exec", "review"]]
@@ -1091,7 +1105,172 @@ class CompareSchemaTests(unittest.TestCase):
         self.assertIn(answer["recommendation"], self.schema["properties"]["recommendation"]["enum"])
 
 
+BWRAP = ("bwrap: No permissions to create a new namespace, likely because the kernel "
+         "does not allow non-privileged user namespaces. On e.g. debian this can be "
+         "enabled with 'sysctl kernel.unprivileged_userns_clone=1'.\n")  # as Codex 0.169.0 printed it
+CANNOT_START = {"FAKE_CODEX_SANDBOX_EXIT": "1", "FAKE_CODEX_SANDBOX_STDERR": BWRAP}
+PROBE = ["sandbox", "-c", 'sandbox_mode="read-only"', "--", "true"]
+
+
+class SandboxProbeTests(CompareCase):
+    """Outside a container, `review` and `compare` first ask Codex whether its sandbox starts, and
+    run without it when it doesn't. Each test runs through both commands."""
+
+    COMMANDS = ("review", "compare")
+
+    def run_command(self, name, sequence=None, probe=None, env=None, **options):
+        args, text = (BASE_REVIEW, "the review") if name == "review" else (self.compare_args(), ANSWER)
+        environ = dict(probe or {})
+        environ.update(env or {})
+        return self.run_limited(sequence=sequence or [{"text": text}], args=args, env=environ, **options)
+
+    def probes(self, result):
+        return [call for call in result.calls if call[:1] == ["sandbox"]]
+
+    def runs(self, result):
+        return [call for call in result.calls if call[:1] == ["exec"]]
+
+    def assertWithoutSandbox(self, call):
+        self.assertIn(BYPASS, call)
+        self.assertFalse([arg for arg in call if arg.startswith("sandbox_mode")], call)
+
+    def assertReadOnly(self, call):
+        self.assertNotIn(BYPASS, call)
+        self.assertEqual(self.config(call, "sandbox_mode"), "read-only")
+
+    def test_a_sandbox_that_cannot_start_runs_without_it_and_the_result_is_ok(self):
+        for name in self.COMMANDS:
+            with self.subTest(name):
+                result = self.run_command(name, probe=CANNOT_START)
+                self.assertStatus(result, "ok")
+                self.assertEqual(self.probes(result), [PROBE])
+                self.assertWithoutSandbox(self.runs(result)[0])
+                self.assertEqual(len(self.runs(result)), 1)
+
+    def test_the_probe_runs_before_the_run_and_after_the_login_check(self):
+        for name in self.COMMANDS:
+            with self.subTest(name):
+                result = self.run_command(name)
+                self.assertEqual([call[0] for call in result.calls], ["login", "sandbox", "exec"])
+
+    def test_a_sandbox_that_starts_or_cannot_be_judged_keeps_read_only(self):
+        cases = (("exit 0", {}),
+                 ("fails without a bwrap line", {"FAKE_CODEX_SANDBOX_EXIT": "1",
+                                                 "FAKE_CODEX_SANDBOX_STDERR": "error: unexpected argument\n"}),
+                 ("only mentions bwrap", {"FAKE_CODEX_SANDBOX_EXIT": "1",
+                                          "FAKE_CODEX_SANDBOX_STDERR": "the bwrap: wrapper dropped a flag\n"}),
+                 ("exit 127", {"FAKE_CODEX_SANDBOX_EXIT": "127"}))
+        for name in self.COMMANDS:
+            for case, probe in cases:
+                with self.subTest(name, case=case):
+                    result = self.run_command(name, probe=probe)
+                    self.assertEqual(result.out.splitlines()[:1], ["ok"])
+                    self.assertReadOnly(self.runs(result)[0])
+                    self.assertEqual(result.err, "")
+
+    def test_a_probe_that_runs_over_its_limit_is_killed_and_keeps_read_only(self):
+        for name in self.COMMANDS:
+            with self.subTest(name), mock.patch.object(codex_review, "SANDBOX_PROBE_TIMEOUT", 0.5):
+                result = self.run_command(name, probe=dict(CANNOT_START, FAKE_CODEX_SANDBOX_SLEEP="30"))
+                self.assertEqual(result.out.splitlines()[:1], ["ok"])
+                self.assertReadOnly(self.runs(result)[0])
+                self.assertEqual(result.err, "")
+                self.assertGone([int(pid) for pid in self.pidfile.read_text().split()])
+
+    def test_a_probe_that_cannot_be_run_keeps_read_only(self):
+        real = codex_review.run_bounded
+
+        def refuse_the_probe(argv, *args, **kwargs):
+            if argv[1:2] == ["sandbox"]:
+                raise PermissionError("not executable")
+            return real(argv, *args, **kwargs)
+
+        for name in self.COMMANDS:
+            with self.subTest(name), mock.patch.object(codex_review, "run_bounded", refuse_the_probe):
+                result = self.run_command(name)
+                self.assertEqual(result.out.splitlines()[:1], ["ok"])
+                self.assertReadOnly(self.runs(result)[0])
+                self.assertEqual(result.err, "")
+
+    def test_a_container_runs_without_the_sandbox_and_never_probes(self):
+        for name in self.COMMANDS:
+            with self.subTest(name):
+                result = self.run_command(name, probe=CANNOT_START, container=True)
+                self.assertStatus(result, "ok")
+                self.assertEqual(self.probes(result), [])
+                self.assertWithoutSandbox(self.runs(result)[0])
+                self.assertEqual(result.err, "")
+
+    def test_check_never_probes(self):
+        for container in (False, True):
+            with self.subTest(container=container):
+                self.log.unlink(missing_ok=True)
+                result = self.run_cli("check", container=container, env=CANNOT_START)
+                self.assertEqual(result.calls, [["login", "status"]])
+
+    def test_no_probe_when_the_check_already_stops_the_run(self):
+        for name in self.COMMANDS:
+            with self.subTest(name):
+                result = self.run_command(name, env={"FAKE_CODEX_LOGIN_EXIT": "1"})
+                self.assertEqual(self.probes(result), [])
+
+    def test_running_without_the_sandbox_is_explained_on_stderr_after_the_status_line(self):
+        for name in self.COMMANDS:
+            with self.subTest(name):
+                result = self.run_command(name, probe=CANNOT_START)
+                self.assertStatus(result, "ok")
+                for words in ("without its sandbox", "can't start", "AppArmor", "Ubuntu 24.04", "user namespaces"):
+                    self.assertIn(words, result.err)
+                # The whole status line is written before the first thing goes to stderr.
+                streams = [stream for stream, _ in result.order]
+                before = "".join(text for stream, text in result.order[:streams.index("err")])
+                self.assertTrue(before.startswith("ok\n"), before)
+
+    def test_the_explanation_stays_when_the_run_fails_anyway(self):
+        for name in self.COMMANDS:
+            with self.subTest(name):
+                result = self.run_command(name, probe=CANNOT_START, sequence=[{"exit": 1, "stderr": "network error\n"}])
+                self.assertStatus(result, "skipped error")
+                self.assertIn("without its sandbox", result.err)
+                self.assertIn("network error", result.err)
+
+    def test_a_bwrap_line_after_the_run_is_still_skipped_error(self):
+        # Only possible when the probe passed and the run's sandbox failed anyway.
+        for name in self.COMMANDS:
+            with self.subTest(name):
+                result = self.run_command(name, sequence=[{"exit": 0, "stderr": BWRAP, "text": "blocked"}])
+                self.assertStatus(result, "skipped error")
+                self.assertNotIn("without its sandbox", result.err)
+
+    def test_a_retry_after_the_usage_limit_keeps_the_choice_and_does_not_probe_again(self):
+        for name in self.COMMANDS:
+            text = "the review" if name == "review" else ANSWER
+            sequence = [{"exit": 1, "stderr": LIMIT_MESSAGE}, {"exit": 0, "text": text}]
+            for case, probe, check in (("without the sandbox", CANNOT_START, self.assertWithoutSandbox),
+                                       ("read-only", {}, self.assertReadOnly)):
+                with self.subTest(name, case=case):
+                    result = self.run_command(name, sequence=sequence, probe=probe)
+                    self.assertStatus(result, "ok")
+                    self.assertEqual(len(self.probes(result)), 1)
+                    self.assertEqual(len(self.runs(result)), 2)
+                    for call in self.runs(result):
+                        check(call)
+                    self.assertEqual(("without its sandbox" in result.err), probe is CANNOT_START)
+
+    def test_the_probe_has_the_same_60_second_limit_as_the_login_check(self):
+        self.assertEqual(codex_review.SANDBOX_PROBE_TIMEOUT, 60)
+
+
 class InContainerTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        # The file systemd leaves for a container manager's name, at a path the test controls.
+        self.systemd_file = Path(tmp.name) / "container"
+        patch = mock.patch.object(codex_review, "SYSTEMD_CONTAINER", str(self.systemd_file))
+        patch.start()
+        self.addCleanup(patch.stop)
+
     def only_existing(self, *paths):
         return lambda path: str(path) in paths
 
@@ -1108,6 +1287,24 @@ class InContainerTests(unittest.TestCase):
     def test_an_error_while_looking_means_not_a_container(self):
         with mock.patch.object(codex_review.os.path, "exists", side_effect=PermissionError):
             self.assertFalse(codex_review.in_container())
+
+    def test_a_systemd_container_file_with_a_name_in_it_means_container(self):
+        # systemd copies the manager's name here (`lxc` for an LXC), readable for everybody.
+        for content in ("lxc\n", "lxc", "docker\n"):
+            with self.subTest(content):
+                self.systemd_file.write_text(content)
+                self.assertTrue(codex_review.in_container())
+
+    def test_an_empty_or_missing_systemd_container_file_means_not_a_container(self):
+        self.assertFalse(codex_review.in_container())
+        for content in ("", "\n", "  \n"):
+            with self.subTest(repr(content)):
+                self.systemd_file.write_text(content)
+                self.assertFalse(codex_review.in_container())
+
+    def test_a_systemd_container_path_that_cannot_be_read_means_not_a_container(self):
+        self.systemd_file.mkdir()  # a directory, which can't be read as a file
+        self.assertFalse(codex_review.in_container())
 
 
 if __name__ == "__main__":

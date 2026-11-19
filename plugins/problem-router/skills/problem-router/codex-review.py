@@ -24,6 +24,11 @@ first line:
     skipped inside-codex | error                 carry on without Codex
     skipped rate-limited | timeout               carry on without Codex
 
+Codex runs read-only. Inside a container (Docker, Podman or an LXC) it runs without its sandbox, because
+the sandbox can't start there and the container is the isolation. Elsewhere `review` and `compare` first
+run `codex sandbox -c 'sandbox_mode="read-only"' -- true`, and when that prints a `bwrap:` line, so the
+sandbox can't start on this machine either, they run without it and say so on stderr.
+
 `review` and `compare` can take a long time, so the controller runs them in the background and waits:
 up to 30 minutes for the first run, then when Codex hit its usage limit and the limit resets
 within 50 minutes, a wait until then (plus 30 seconds) and a second run of up to 30 minutes.
@@ -48,6 +53,8 @@ from pathlib import Path
 INSIDE_CODEX_VARIABLES = ("CODEX_THREAD_ID", "CODEX_SESSION_ID")
 SHELL_CANNOT_RUN = (126, 127)  # exit codes for "found but not executable" and "not found"
 CONTAINER_MARKERS = ("/.dockerenv", "/run/.containerenv")
+# systemd copies the container manager's name here (`lxc` in an LXC), readable for everybody.
+SYSTEMD_CONTAINER = "/run/systemd/container"
 # The fields every reviewer reports are written once, in findings.md beside this script.
 FINDINGS = Path(__file__).resolve().with_name("findings.md")
 FIELDS_HEADING = "## 派 reviewer 時附上的回報欄位"
@@ -61,6 +68,11 @@ BYPASS_SANDBOX = "--dangerously-bypass-approvals-and-sandbox"
 READ_ONLY = 'sandbox_mode="read-only"'
 REVIEW_TIMEOUT = 30 * 60  # seconds a review may run, each time it is run
 LOGIN_TIMEOUT = 60  # seconds `codex login status` may take
+SANDBOX_PROBE_TIMEOUT = 60  # seconds `codex sandbox` may take
+SANDBOX_PROBE = ["codex", "sandbox", "-c", READ_ONLY, "--", "true"]
+SANDBOX_NOTE = ("codex-review.py: codex ran without its sandbox, because its sandbox can't start on this machine "
+                "(`codex sandbox` printed a bwrap error). To let it start, give bwrap an AppArmor profile "
+                "on Ubuntu 24.04, or allow unprivileged user namespaces.")
 APP_SERVER_TIMEOUT = 60  # seconds the whole limits query may take
 MAX_WAIT = 50 * 60  # the longest wait for a usage limit's reset that is worth it
 RETRY_MARGIN = 30  # seconds past the reset before the retry
@@ -126,10 +138,14 @@ def detect(env):
 
 
 def in_container():
-    """True when /.dockerenv or /run/.containerenv exists. Any error means False, so
-    that a failure here can never make the host run Codex without its sandbox."""
+    """True when /.dockerenv or /run/.containerenv exists, or /run/systemd/container has a name
+    in it (an LXC has no marker file of the first two). Any error means False, so that a failure
+    here can never make the host run Codex without its sandbox."""
     try:
-        return any(os.path.exists(marker) for marker in CONTAINER_MARKERS)
+        if any(os.path.exists(marker) for marker in CONTAINER_MARKERS):
+            return True
+        with open(SYSTEMD_CONTAINER, encoding="utf-8", errors="replace") as manager:
+            return bool(manager.read(256).strip())
     except Exception:
         return False
 
@@ -194,7 +210,7 @@ def developer_instructions(specs, plans, findings=None, brief=None):
     return "\n".join(lines)
 
 
-def build_review_args(scope, specs, plans, container, findings=None, brief=None):
+def build_review_args(scope, specs, plans, bypass, findings=None, brief=None):
     """The `codex` command line for a review, without the output file. `scope` is
     ["--base", REF] or ["--commit", SHA]. --base can't take a prompt, so the paths and
     the fields (and a re-review's paths) go in developer_instructions, quoted as the TOML string
@@ -204,8 +220,9 @@ def build_review_args(scope, specs, plans, container, findings=None, brief=None)
             "-c", FALLBACK_FILENAMES,
             "-c", "developer_instructions=" + json.dumps(instructions, ensure_ascii=False)]
     # Codex's sandbox can't start inside a container (seccomp), where the container is the
-    # isolation instead. Anywhere else the review stays read-only, never unsandboxed.
-    return argv + ([BYPASS_SANDBOX] if container else ["-c", READ_ONLY])
+    # isolation instead, nor where choose_sandbox found it can't start. Anywhere else the review
+    # stays read-only, never unsandboxed.
+    return argv + ([BYPASS_SANDBOX] if bypass else ["-c", READ_ONLY])
 
 
 def sandbox_failed(stderr):
@@ -214,6 +231,35 @@ def sandbox_failed(stderr):
     which is no review. It echoes bwrap's own line, `bwrap: No permissions to create a new
     namespace, ...`, to stderr, so only a line that starts with `bwrap:` counts."""
     return any(line.lstrip().startswith("bwrap:") for line in stderr.splitlines())
+
+
+def sandbox_cannot_start():
+    """True when `codex sandbox` says Codex's sandbox can't start here, which is a stderr line that
+    starts with `bwrap:` (see sandbox_failed). It runs the read-only sandbox review and compare use,
+    around `true`, which costs no model run and needs no login. Anything else, a sandbox that
+    starts, another failure, a timeout, a `codex` that can't be run, is False, and the run itself
+    then decides as it always did."""
+    try:
+        done = run_bounded(SANDBOX_PROBE, SANDBOX_PROBE_TIMEOUT, stdin=subprocess.DEVNULL,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, errors="replace")
+    except (subprocess.TimeoutExpired, OSError):
+        return False
+    return sandbox_failed(done.stderr)
+
+
+def choose_sandbox():
+    """(whether Codex runs without its sandbox, the note for stderr about it, or ""). Inside a
+    container it does, because the container is the isolation and no probe is needed. Elsewhere
+    it does only when the sandbox can't start, so that the run isn't wasted as `skipped error`."""
+    if in_container():
+        return True, ""
+    if sandbox_cannot_start():
+        return True, SANDBOX_NOTE
+    return False, ""
+
+
+def joined(*diagnostics):
+    return "\n".join(part for part in diagnostics if part)
 
 
 def hit_usage_limit(exit_code, stderr, text):
@@ -355,10 +401,12 @@ def review(args):
         print(status)
         return
     scope = ["--base", args.base] if args.base is not None else ["--commit", args.commit]
-    argv = build_review_args(scope, args.spec, args.plan, in_container(), args.findings, args.brief)
+    bypass, note = choose_sandbox()
+    argv = build_review_args(scope, args.spec, args.plan, bypass, args.findings, args.brief)
     status, text, diagnostic = run_review(argv)
     if status == RATE_LIMITED:
         status, text, diagnostic = wait_for_reset(argv, os.environ)
+    diagnostic = joined(note, diagnostic)
     # Flushed first: stdout to a pipe or file is block-buffered, stderr is not, and the
     # controller reads both as one stream.
     print(status, flush=True)
@@ -396,13 +444,13 @@ def description_problem(path):
     return None
 
 
-def build_compare_args(description, container):
+def build_compare_args(description, bypass):
     """The `codex` command line for a comparison, without the output file. The prompt names the
     description file by absolute path and never carries its text. Sandbox as for a review."""
     argv = ["codex", "exec", COMPARE_PROMPT % os.path.abspath(description),
             "--output-schema", str(COMPARE_SCHEMA),
             "-c", FALLBACK_FILENAMES]
-    return argv + ([BYPASS_SANDBOX] if container else ["-c", READ_ONLY])
+    return argv + ([BYPASS_SANDBOX] if bypass else ["-c", READ_ONLY])
 
 
 def answer_problem(text):
@@ -423,15 +471,16 @@ def compare(args):
     if status:
         print(status)
         return
-    argv = build_compare_args(args.file, in_container())
+    bypass, note = choose_sandbox()
+    argv = build_compare_args(args.file, bypass)
     status, text, diagnostic = run_review(argv)
     if status == RATE_LIMITED:
         status, text, diagnostic = wait_for_reset(argv, os.environ)
+    diagnostic = joined(note, diagnostic)
     problem = answer_problem(text) if status == "ok" else None
     if problem:
         status, text = "skipped error", ""
-        diagnostic = "codex-review.py: codex gave no usable comparison: %s" % problem + (
-            "\n" + diagnostic if diagnostic else "")
+        diagnostic = joined("codex-review.py: codex gave no usable comparison: %s" % problem, diagnostic)
     print(status, flush=True)
     print(text, end="", flush=True)
     if diagnostic:

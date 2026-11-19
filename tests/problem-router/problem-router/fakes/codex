@@ -20,6 +20,9 @@ Records every call's argv as one JSON line in $FAKE_CODEX_LOG. Answers:
                             $FAKE_CODEX_APP_SERVER_EXIT makes it exit with that code before
                             answering, $FAKE_CODEX_APP_SERVER_HANG makes it read and never answer.
                             Its pid goes to $FAKE_CODEX_PIDFILE when that is set.
+  codex sandbox ...         (pid to $FAKE_CODEX_PIDFILE when set) wait $FAKE_CODEX_SANDBOX_SLEEP seconds, print
+                            $FAKE_CODEX_SANDBOX_STDERR to stderr, exit $FAKE_CODEX_SANDBOX_EXIT (default 0).
+                            This is the probe: unset, a sandbox that starts.
 When $FAKE_CODEX_STREAMS is set, also appends a line "<command> stdin_null=<bool>
 stdout_null=<bool>" saying whether fds 0 and 1 are /dev/null.
 """
@@ -46,6 +49,14 @@ if argv[:2] == ["login", "status"]:
     code = int(os.environ.get("FAKE_CODEX_LOGIN_EXIT", "0"))
     print("Logged in using ChatGPT" if code == 0 else "Not logged in")
     sys.exit(code)
+
+if argv[:1] == ["sandbox"]:
+    if "FAKE_CODEX_PIDFILE" in os.environ:
+        with open(os.environ["FAKE_CODEX_PIDFILE"], "a") as pids:
+            pids.write("%d\n" % os.getpid())
+    time.sleep(float(os.environ.get("FAKE_CODEX_SANDBOX_SLEEP", "0")))
+    print(os.environ.get("FAKE_CODEX_SANDBOX_STDERR", ""), end="", file=sys.stderr)
+    sys.exit(int(os.environ.get("FAKE_CODEX_SANDBOX_EXIT", "0")))
 
 if argv[:1] == ["exec"]:
     reviewing = argv[:2] == ["exec", "review"]
