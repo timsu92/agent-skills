@@ -1,6 +1,6 @@
 # Codex review：第二個模型一起 review
 
-Codex (OpenAI 的 CLI) 在 review 點與 subagent reviewer 同時跑，當第二意見，因為同一個模型家族的盲點會一起漏掉。所有關於 Codex review 的規則只寫在這份檔案，`ticket-layer.md`、`spec-layer.md` 與 SKILL.md 在各自的位置用一行連過來。Codex 不能用的時候 review 點照樣運作，只是少一個 reviewer。
+Codex (OpenAI 的 CLI) 在 review 點與 subagent reviewer 同時跑，當第二意見，因為同一個模型家族的盲點會一起漏掉。所有關於 Codex review 的規則只寫在這份檔案，`ticket-layer.md`、`spec-layer.md` 與 SKILL.md 在各自的位置用一行連過來。唯一刻意的副本是 `ticket-layer.md` 裡 ledger 的 `Override:` 那一行，它抄了等級對應、`codex-task-<N>.txt` 與 `codex-final.txt` 的檔名、re-review 什麼時候讓 Codex 加入，以及 `Codex off for this session`，因為壓縮之後 controller 只讀 ledger。所以改這份檔案的檔名、等級對應或 re-review 規則時，也要一起改那一行。Codex 不能用的時候 review 點照樣運作，只是少一個 reviewer。
 
 ## 呼叫腳本
 
@@ -42,7 +42,7 @@ python3 <這支 skill 的資料夾>/codex-review.py compare <說明檔>
 
 `skipped` 靜默略過，因為暫時性的失敗不該打斷使用者。其中只有 `skipped inside-codex` 是整個 session 都不再呼叫 Codex，其他的 `skipped` 只管這一次，下一個 review 點照常呼叫。
 
-上表的「controller 做什麼」寫的是 `review`。`compare` 的 `unavailable` 與 `skipped` 不是少一個 reviewer，而是改派 subagent，見〈比較做法〉。`compare` 回 `unavailable` 時仍然照上表停下整個 session，只是這一次比較不等使用者的回答。
+上表的「controller 做什麼」寫的是 `review`。`compare` 的 `unavailable` 與 `skipped` 不是少一個 reviewer，而是改派 subagent，見〈比較做法〉。`compare` 回 `unavailable` 時仍然照上表停下整個 session，順序是先問使用者，同一個回合派〈比較做法〉步驟 4 的 subagent，不等使用者的回答。
 
 ## Codex 的 sandbox
 
@@ -54,7 +54,7 @@ sandbox 是 Codex 限制自己能讀寫什麼的隔離機制，腳本自己決�
 
 試通過而真正跑的時候 sandbox 還是起不來 (stderr 有 `bwrap:` 開頭的行) 時，仍然是 `skipped error`。
 
-起不來就不用 sandbox 是使用者決定的，理由見 agent-skills 的 ADR 0002 (`docs/adr/0002-bypass-codex-sandbox-that-cannot-start.md`)，不要改回唯讀。狀態照 Codex 這一次的結果給，成功就是 `ok`，所以狀態看不出有沒有用 sandbox，要看輸出檔裡有沒有那一行說明。
+起不來就不用 sandbox 是使用者決定的，理由見 agent-skills repo 的 ADR 0002，不要改回唯讀。狀態照 Codex 這一次的結果給，成功就是 `ok`，所以狀態看不出有沒有用 sandbox，要看輸出檔裡有沒有那一行說明。
 
 ### 沒有 sandbox 時的通知
 
@@ -85,7 +85,7 @@ sandbox 是 Codex 限制自己能讀寫什麼的隔離機制，腳本自己決�
 
 **每個 session 在這份 spec 上做第一件事之前跑一次**，因為「不用 Codex」只管選了它的那個 session。新開的 spec 在開 integration branch 之前跑，接手已經開工的 spec 或 ticket 迴圈的新 session (例如隔天接著做) 在做第一件事之前跑，小變更每個 session 也跑。同一個 session 已經跑過就不再跑，壓縮不算新 session，因為壓縮之後靠下面的 comment 與 ledger 接著做。
 
-`check` 回 `ok` 或 `skipped` 就開工。`ok` 代表這個 session 的 Codex 是開著的，所以 spec issue (小變更是它的 issue) 上最新那則 Codex 的 comment 如果寫的是「不用 Codex」，就補一則寫上日期與「Codex 恢復使用」的新 comment，ledger 照最新那則寫 (見下面)。`skipped` 不補，因為 `check` 沒有說 Codex 能用，而 `skipped inside-codex` 的 session 本來就不會呼叫 Codex。
+`check` 回 `ok` 或 `skipped` 就開工。回 `ok` 或 `skipped inside-codex` 以外的 `skipped` (例如登入檢查逾時的 `skipped timeout`) 時，這個 session 的 Codex 是開著的，所以 spec issue (小變更是它的 issue) 上最新那則 Codex 的 comment 如果寫的是「不用 Codex」，就補一則寫上日期與「Codex 恢復使用」的新 comment，ledger 照最新那則寫 (見下面)。這幾種 `skipped` 也補，因為這個 session 沒有選不用，之後每個 review 點照常呼叫，失敗就照〈狀態〉略過，不補的話 ledger 會照前一個 session 的「不用 Codex」關掉整個 session 的 Codex。只有 `skipped inside-codex` 不補，因為那種 session 本來就不呼叫 Codex。
 
 回 `unavailable` 時，停下整個 session，問使用者要哪一個：
 
@@ -98,7 +98,7 @@ sandbox 是 Codex 限制自己能讀寫什麼的隔離機制，腳本自己決�
 - spec 層：在 spec issue 留一則 comment，寫明日期與「這個 session 不用 Codex」，放在 [spec-layer.md](spec-layer.md)〈授權〉那則 comment 旁邊。開工檢查到第一份 ledger 之間隔著 `superpowers:writing-plans`，一張做完到下一張開始之間 `problem-router:closing-a-plan` 又刪掉前一張的 ledger，這兩段只有 spec issue 留得住。小變更沒有 spec issue，所以留在 SKILL.md〈小變更〉步驟 1 開的那張 issue 上
 - ledger：`Override:` 那一行結尾寫 `Codex off for this session`，見 [ticket-layer.md](ticket-layer.md)〈`superpowers:subagent-driven-development`〉。每份新的 ledger 開出來時，照 spec issue 上**最新**那則 Codex 的 comment 抄，它寫不用就寫，寫恢復使用就不寫。選的當下已經開著一份 ledger (中途才變成 `unavailable`) 時，馬上把這一句補在那份 ledger 的 `Override:` 那一行。接手一份前一個 session 留下的 ledger 時，開工檢查之後也照最新那則 comment 改它。並行時每張 ticket 的 controller 各自照做
 
-**完成判準**：`check` 的狀態已經讀到，回 `unavailable` 的話使用者已經回答，選了不用 Codex 的已經寫成 spec issue 或小變更 issue 上的 comment 與手上那份 ledger 的 `Override:`，`ok` 而最新的 comment 寫不用的已經補上恢復使用的 comment。
+**完成判準**：`check` 的狀態已經讀到，回 `unavailable` 的話使用者已經回答，選了不用 Codex 的已經寫成 spec issue 或小變更 issue 上的 comment 與手上那份 ledger 的 `Override:`，`ok` 或 `skipped inside-codex` 以外的 `skipped`，而最新的 comment 寫不用的，已經補上恢復使用的 comment。
 
 ## task review
 
@@ -129,7 +129,7 @@ Codex 的原文是一份 review 報告，沒有現成的 finding 清單，contro
 
 ## 最終 review 與 code-review
 
-ticket 層的最終 review、spec 層的 `mattpocock-skills:code-review`、只有一張 ticket 時兩者合成的那一次 review，以及小變更的 `mattpocock-skills:code-review` (`/mattpocock-skills:implement` 最後跑的那一次) 都跑 Codex，與派 subagent reviewer 同時開始，兩邊都回來才進修正。這個 session 不用 Codex 的話就不呼叫也不問，只等 subagent reviewer。ticket 層看 ledger 的 `Override:` 那一行有沒有 `Codex off for this session`，spec 層看 spec issue 上最新那則 Codex 的 comment 寫的是不是不用，小變更沒有 ledger，所以也看它自己的 issue 上最新那則。
+ticket 層的最終 review、spec 層的 `mattpocock-skills:code-review`、只有一張 ticket 時兩者合成的 review，以及小變更的 `mattpocock-skills:code-review` (`/mattpocock-skills:implement` 最後跑的那一次) 都跑 Codex，與派 subagent reviewer 同時開始，兩邊都回來才進修正。這個 session 不用 Codex 的話就不呼叫也不問，只等 subagent reviewer。ticket 層看 ledger 的 `Override:` 那一行有沒有 `Codex off for this session`，spec 層看 spec issue 上最新那則 Codex 的 comment 寫的是不是不用，小變更沒有 ledger，所以也看它自己的 issue 上最新那則。
 
 | review 點 | `--base` | `--spec` / `--plan` | 輸出檔 |
 |---|---|---|---|
@@ -161,7 +161,7 @@ mkdir -p .superpowers/codex && { [ -e .superpowers/codex/.gitignore ] || echo '*
 
 修正之後的 scoped re-review，只在**那一輪修的 finding 裡有 Codex 提的**時才讓 Codex 加入，Codex 與 subagent 都提的重複 finding 也算。判斷靠 findings 檔裡每一條的 `(Codex)` 標記 (見下面的步驟 1)。那一輪修的 finding 都沒有這個標記，也就是都是 subagent 提的時候，不呼叫 Codex，因為它沒有東西要確認。Codex 是加入 scoped re-review，不取代它，也不單獨跑。這個 session 不用 Codex 時一樣不呼叫。
 
-四處都適用：task review 的每一輪 fix round、最終 review 的 fix wave (只有一張 ticket 時是合成那次 review 的 fix dispatch)、spec 層 code-review 的 fix dispatch、小變更 code-review 的 fix dispatch。
+四處都適用：task review 的每一輪 fix round、最終 review 的 fix wave (只有一張 ticket 時是合成的 review 的 fix dispatch)、spec 層 code-review 的 fix dispatch、小變更 code-review 的 fix dispatch。
 
 | 修正的是 | findings 檔 | `--brief` | 輸出檔 |
 |---|---|---|---|
@@ -215,7 +215,7 @@ mkdir -p .superpowers/codex && { [ -e .superpowers/codex/.gitignore ] || echo '*
 
    這個指令與 `review` 一樣最久 50 分鐘 (見〈用量上限與逾時〉)，所以指令沒結束就繼續等。其他 finding 可以先照 [findings.md](findings.md) 分類，但是進 fix loop 或 fix dispatch 之前要等到這一條比較有結果，因為一次修正要帶齊分類之後的清單
 
-3. 指令結束之後讀答案檔的第一行。`ok` 就讀後面的 JSON，往下進步驟 5。JSON 後面可能接 `codex-review.py:` 開頭的診斷行，那些不是 JSON 的一部分，讀 JSON 時略過。`unavailable` 照〈狀態〉停下整個 session 問使用者，而這一次比較不等使用者的回答，馬上進步驟 4。`skipped` (任何一種原因，包括跑的時候 sandbox 還是起不來而回的 `skipped error`) 也進步驟 4，而且不告訴使用者
+3. 指令結束之後讀答案檔的第一行。`ok` 就讀後面的 JSON，往下進步驟 5。JSON 後面可能接 `codex-review.py:` 開頭的診斷行，那些不是 JSON 的一部分，讀 JSON 時略過。`unavailable` 時先照〈狀態〉停下整個 session 問使用者，同一個回合進步驟 4 派 subagent，不等使用者的回答。`skipped` (任何一種原因，包括跑的時候 sandbox 還是起不來而回的 `skipped error`) 也進步驟 4，而且不告訴使用者
 
 4. 改派一個 subagent 比較。給它同一份說明檔的路徑和 `compare-schema.json` 的路徑 (和 `codex-review.py` 在同一個資料夾)，要它讀說明檔、檔裡列的路徑與相關的程式碼，比較兩種做法，再照 `compare-schema.json` 的形狀只回一個 JSON 物件。模型一律用最強的，不論是哪個 review 點，因為這是在判斷設計而不是機械地檢查，降級的話比較就沒有價值。subagent 回來之後，把答案檔改寫成第一行 `ok`，後面接它的 JSON 原文，這樣步驟 5 以後不用管是誰回答的
 

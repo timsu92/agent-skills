@@ -104,7 +104,7 @@ spec 底下每張 ticket 都關閉了才進來。四步固定順序。spec issue
 
 **findings 一次處理**：一次 fix dispatch 帶完整清單、一次 scoped re-review、裁決殘留。那一輪修的 finding 有 Codex 提的，Codex 也加入 re-review，見 [codex-review.md](codex-review.md)〈re-review〉。逐條自己修會讓每個 fixer 各自重建 context、各自重跑測試。修的時候跟 spec 或 manual 不一致，照 `problem-router:closing-a-plan` 第 2 項的兩類處理：只換做法的自己裁決並更新 manual，功能或意思變了的照 [pausing.md](pausing.md) 暫停，問題寫在 spec issue 上。
 
-**只有一張 ticket 時，這一步合成四路 review。** 它同時是 SDD 的最終 review，所以 SDD 的最終 reviewer、Standards、Spec 與 Codex 四路平行：
+**只有一張 ticket 時，這一步是合成的 review。** 它同時是 SDD 的最終 review，所以 SDD 的最終 reviewer、Standards、Spec 與 Codex 四路平行：
 
 1. 四路在同一個回合派出去，SDD 的最終 reviewer 照 SDD 的做法派 (並附上 ledger 裡延後與停放的 minor)，Codex 這一路的範圍與檔案見 [codex-review.md](codex-review.md)〈只有一張 ticket 時〉。三個 subagent reviewer 都附上 [findings.md](findings.md)〈派 reviewer 時附上的回報欄位〉那一段
 2. 四路都回來 (或 Codex `skipped`) 才分類，四路合成一份清單，兩個以上 reviewer 指到同一處的照 [findings.md](findings.md)〈分類與處理〉合併

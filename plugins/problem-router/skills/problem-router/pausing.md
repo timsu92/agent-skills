@@ -35,7 +35,7 @@ SDD 在三處重申「只有四種情況會停」，controller 照最近的原�
 
 - **implementer**：照 SDD 回報 `NEEDS_CONTEXT` 或 `BLOCKED` 給 controller，不直接問人。只有 controller 判斷過的問題才會到人那裡
 - **controller**：判斷這是不是要人決定的事。是的話寫問題 comment、在本文的〈待決問題〉加一行、在 ledger 寫一行 `Task <N>: paused — Q<k> <comment 連結>`、暫停這張 ticket
-- **coordinator** (並行時)：收到暫停的回報，harness 有推播工具時發推播通知，然後派其他不受影響的 ticket。spec 層冒出的問題由它寫在 spec issue 上，因為那時沒有 ticket 可放
+- **coordinator** (並行時)：收到暫停的回報，harness 有推播工具時發推播通知，然後派其他不受影響的 ticket。spec 層冒出的問題由它寫在 spec issue 上，因為那時沒有 ticket 可放，寫的時候 harness 有推播工具也發推播通知
 - **一個 session 兼任**：一次一張、只有一張 ticket 或小變更時，同一個 session 同時是 controller 與 coordinator，兩邊的事都由它做，推播通知也由它發
 
 ## 暫停的 ticket 在 tracker 上

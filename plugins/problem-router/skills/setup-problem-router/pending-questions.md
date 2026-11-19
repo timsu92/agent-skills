@@ -2,7 +2,7 @@
 
 `problem-router:setup-problem-router` 的 Step 2 照這份檔案，把〈待決問題的操作〉一節補進 `docs/agents/issue-tracker.md`。下面每個 `# <tracker>` 標題底下，從 `## 待決問題的操作` 到下一個 `# ` 標題之前 (或檔案結尾，程式碼區塊裡的 `#` 不算) 是要寫進去的完整一節，原樣複製，不改寫，也不把 `# <tracker>` 那一行帶進去。
 
-三種 tracker 都做同樣四件事，也就是 `pausing.md` 〈tracker 操作〉的四個抽象操作：開問題 comment 並取得連結、在 comment 後面寫答案、在本文的〈待決問題〉節加一行、把那一行打勾。格式是固定的：
+三種 tracker 都做同樣四件事，也就是 `problem-router:problem-router` 的 `pausing.md` 〈tracker 操作〉的四個抽象操作：開問題 comment 並取得連結、在 comment 後面寫答案、在本文的〈待決問題〉節加一行、把那一行打勾。格式是固定的：
 
 - 〈待決問題〉節的每一行是 `- [ ] Q<k> [<問題標題>](<comment 連結>)`，放在 `## 待決問題` 標題底下
 - 答案寫在同一則 comment 的 `---` 分隔線下面，問題本身保留

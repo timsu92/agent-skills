@@ -2,7 +2,7 @@
 
 `problem-router:upgrade-problem-router` 的 Step 2 照這份偵測，Step 3 照這份修改。依版本由舊到新排。改法要寫成的樣子，`problem-router:setup-problem-router` 有定義的照那裡寫，這裡只寫怎麼找出舊寫法或缺少的新段落，以及遷移時才有的動作。
 
-## 0.3.0：到這一版為止的所有變更
+## 0.4.0：到這一版為止的所有變更
 
 每個部分各自偵測、各自修改。
 
@@ -20,10 +20,6 @@
 
 - **偵測**：列出 tracker 上的所有標籤，看有沒有 `spec`、`ticket`，再看 `docs/agents/triage-labels.md` 有沒有列出它們。缺的時候，從清單裡找出用來標記 spec 或 ticket 的舊標籤，例如用 `plan` 標記 ticket
 - **改法**：照 setup Step 3 建標籤 (有意思相同的舊標籤就改名) 並改好 `triage-labels.md`。還開著的 issue 要不要補貼種類標籤，問使用者
-
-## 0.4.0：待決問題的操作
-
-每個部分各自偵測、各自修改。
 
 ### `issue-tracker.md` 的〈待決問題的操作〉
 

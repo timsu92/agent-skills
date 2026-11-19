@@ -70,6 +70,15 @@ spec、plan、spike 合併進主線後就凍結，不再改寫，有變動就開
 - **內容**：在乾淨環境裡從 apt 裝套件開始,到安裝 Claude Code、加入 marketplace、安裝 plugins,把整條路徑完整跑過一次。加上 `--codex` 則改成裝進 Codex，確認 Codex 讀得到 Claude Code 格式的 marketplace 和 manifest (CI 也會跑)。這兩者都不問模型，所以確認 skill 真的被載入、行為正確時，還是要在 Docker 裡掛上 Codex 憑證、問它的 skill 清單，做法見 `docs/spikes/`
 - **跑的時機**：放在 spec 層的 `superpowers:finishing-a-development-branch`,平常 ticket 層不跑,而新增、刪除或改名 skill 時 ticket 層要跑,因為 `scripts/install_test.sh` 寫死了每個 plugin 應該裝出哪些 skill,要一起改那份清單。改動 marketplace manifest 這類重要檔案時也建議跑一次
 
+## Codex CLI 改版時的重測
+
+`problem-router` 的 `codex-review.py` 的測試用假的 `codex` 跑，所以 Codex CLI 改了參數或行為時測試不會紅，要照下面四份 spike 的做法在 Docker 裡重測。腳本靠的是哪幾項行為，見 manual 的 `docs/manual/problem-router/problem-router.md`〈升級注意〉。
+
+- **`docs/spikes/2026-11-18-codex-review-cli.md`**：`codex exec review` 的 `--base`、`--commit`，用 `-c developer_instructions=...` 傳指示，`project_doc_fallback_filenames` 讓 Codex 讀 `CLAUDE.md`，以及撞到用量上限時的訊息與 `codex app-server` 的 `account/rateLimits/read`
+- **`docs/spikes/2026-11-18-inside-codex-env.md`**：判斷跑在 Codex 裡的環境變數 (`CODEX_THREAD_ID`、`CODEX_SESSION_ID`)，以及 `codex login status` 的結束碼
+- **`docs/spikes/2026-11-18-codex-compare-cli.md`**：`compare` 用的 `codex exec` 帶位置參數、`--output-schema` 與 `-o`，以及 container 裡要關掉 sandbox 才讀得到說明檔
+- **`docs/spikes/2026-11-19-codex-sandbox-probe.md`**：開跑前用 `codex sandbox -c 'sandbox_mode="read-only"' -- true` 試 sandbox 起不起得來，以及 `codex exec` 的 stdout、stderr 與 `-o` 各寫什麼。只在 Docker 裡測過
+
 ## 會搶固定名稱外部資源的測試
 
 目前沒有,所以兩份 spec 可以平行進行。`docker_test.sh` 之後如果用了固定的 container 名稱或 port,要回來補在這裡並改成排隊執行
