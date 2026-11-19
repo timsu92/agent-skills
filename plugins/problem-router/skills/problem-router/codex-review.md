@@ -60,7 +60,7 @@ sandbox 是 Codex 限制自己能讀寫什麼的隔離機制，腳本自己決�
 
 腳本不用 sandbox 時，在 stderr 寫一行 `codex-review.py: codex ran without its sandbox` 開頭的說明，背景指令的 `2>&1` 讓它落在輸出檔裡 Codex 的原文後面，自己占一行。這不是狀態，也不讓 session 停下來，controller 只做兩件事：
 
-- **留在 comment 裡**：workspace 在每張 ticket 的 `problem-router:closing-a-plan` 之後就刪了，所以在它的第 5 項、刪 workspace 之前，檢查 workspace 的 `codex-*.txt` 與 `compare-*.txt`，有一個有那一行，就在 ticket 的 resolution comment 加「Codex 在這台機器上沒有 sandbox」。spec 層檢查 `.superpowers/codex/spec-<spec issue 編號>*.txt` (那個資料夾不清，別份 spec 留下的說明不算)，有就在貼出之前加進紀錄的草稿，放在三類之後的最後一行 (見 [spec-layer.md](spec-layer.md)〈收尾〉)。這些 comment 是留得住的紀錄，結束的報告讀它們
+- **留在 comment 裡**：workspace 在每張 ticket 的 `problem-router:closing-a-plan` 之後就刪了，所以在它的第 5 項、刪 workspace 之前，檢查 workspace 的 `codex-*.txt` 與 `compare-*.txt`，有一個有那一行，就在 ticket 的 resolution comment 加「Codex 在這台機器上沒有 sandbox」。spec 層檢查 `.superpowers/codex/spec-<spec issue 編號>.txt` 與 `spec-<spec issue 編號>-*.txt` (那個資料夾不清，別份 spec 留下的說明不算)，有就在貼出之前加進紀錄的草稿，放在三類之後的最後一行 (見 [spec-layer.md](spec-layer.md)〈收尾〉)。這些 comment 是留得住的紀錄，結束的報告讀它們
 - **只說一次**：只在結束這份 spec (或小變更) 的報告說「Codex 在這台機器上沒有 sandbox」，`problem-router:closing-a-plan` 的回報與中途的報告都不提。那些 comment 有那一句，結束的報告就說。小變更沒有那些 comment，直接看它自己的輸出檔
 
 檢查用 `grep -l '^codex-review.py: codex ran without its sandbox' <檔案>...`。

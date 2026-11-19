@@ -134,7 +134,7 @@ SDD 的最終 review 與它的 fix wave 不再單獨跑，因為這一次已經�
 無
 ```
 
-之後每分類出一條誤報或沒修的其他 Minor、每做一個裁決或比較，就在對應那一類加一行，原本的「無」換掉。分類之後、派 fix dispatch 之前先記一次，因為那時 controller 讀過程式碼的判斷最完整。殘留裁決與 re-review 之後的裁決做完就補。Codex 的輸出檔有沒有不用 sandbox 的說明，照 [codex-review.md](codex-review.md)〈沒有 sandbox 時的通知〉檢查 `.superpowers/codex/spec-<spec issue 編號>*.txt`，有就在貼出之前，在三類之後另起一行補上那一句，不放進任何一類，因為放在〈裁決〉底下會被帶進 PR 的〈偏離〉。
+之後每分類出一條誤報或沒修的其他 Minor、每做一個裁決或比較，就在對應那一類加一行，原本的「無」換掉。分類之後、派 fix dispatch 之前先記一次，因為那時 controller 讀過程式碼的判斷最完整。殘留裁決與 re-review 之後的裁決做完就補。Codex 的輸出檔有沒有不用 sandbox 的說明，照 [codex-review.md](codex-review.md)〈沒有 sandbox 時的通知〉檢查 `.superpowers/codex/spec-<spec issue 編號>.txt` 與 `spec-<spec issue 編號>-*.txt`，有就在貼出之前，在三類之後另起一行補上那一句，不放進任何一類，因為放在〈裁決〉底下會被帶進 PR 的〈偏離〉。
 
 re-review 做完、草稿補齊之後，把草稿原樣貼成 spec issue 上的那則 comment，tracker 上只有這一則。沒有要修的東西、不派 fix dispatch 的話，分類做完就貼，不等 re-review。給使用者的回報可以再提這些，但紀錄是那則 comment。壓縮之後靠這兩樣東西找到自己在哪，也就是草稿與 `.superpowers/codex/spec-<spec issue 編號>-fixes.md`。草稿存在而 spec issue 上還沒有這個標題的 comment，表示還在分類、修正或 re-review 之中，讀草稿接著做，已經記下的不重做，也不重新分類。草稿三類都還是「無」而且沒有 `fixes.md` 的話，分類還沒做完或沒有東西要記，從分類做起。`fixes.md` 有沒有存在告訴你 fix dispatch 派了沒有。comment 已經在，草稿就不再改，直接往下一步。
 
