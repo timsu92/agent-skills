@@ -102,3 +102,29 @@ Expected: OK, OK, no findings
 git add docs/manual
 git commit -m "docs(problem-router): describe where the spec layer's review record lives"
 ```
+
+## 執行紀錄
+
+- **來源**：使用者在 #33 的內文與 2026-11-19 的 comment 決定兩件事。第一件是 spec 層 code-review 沒修的 findings 寫成 spec issue 上的一則 comment，PR body 也彙總。第二件是 Codex 不用 sandbox 時，controller 在結束這份 spec 的回報裡提一句，不附讓 sandbox 起得來的做法。spec 23 原本 (與 #23 上 #30 的說明 comment) 寫的是「多張 ticket 時，spec 層的誤報與不修建議寫進給使用者的回報」，這次改成 spec issue 上的 `## spec 層 review 的紀錄`，是人裁決過的功能變更
+- **Task 1 與計畫不同的地方**：
+  - 一張 ticket 時，那些項目在 ledger 裡保留 `Task final:` 前綴 (`findings.md` 新增 `Task final: minor (unfixed): <一句話>`)，`problem-router:closing-a-plan` 第 5 項照樣帶進 resolution comment，PR 的那一節靠這個前綴找出 spec 層的項目
+  - `codex-review.py` 印 Codex 的原文時，原文最後沒有換行而後面還有診斷，就先補一個換行 (`print_result`)。否則 `2>&1` 會讓診斷接在原文最後一行，`compare` 的 JSON 讀不乾淨
+  - spec 層多了一份本機草稿 `.superpowers/codex/spec-<spec issue 編號>-record.md`，當作這一層的 ledger，貼出時原樣變成那則 comment。理由是 re-review 可能跑很久，壓縮之後分類與裁決不能只放在 context 裡
+- **最終 review 之後的修正** (3f70d46、c894ada)：
+  - review 什麼都沒報的話，原本的寫法可能永遠不建草稿也不貼 comment。現在報告一回來就先建全部是「無」的草稿，不派 fix dispatch 的話分類完就貼
+  - spec 層檢查 bypass 說明的範圍原本是 `.superpowers/codex/*.txt`，會讀到別份 spec 的輸出檔，現在縮成 `spec-<n>.txt` 與 `spec-<n>-*.txt`
+  - 〈偏離〉只取紀錄裡的 `Ruling:` 行，不取比較的那一行。bypass 那一句放在三類之後，不放進〈裁決〉
+- **裁決**：
+  - Ruling: 背景指令一律 `> <檔案> 2>&1` — 另一種是每個輸出另開 `.err` 檔，但 #32 的 manual 已經說說明在輸出檔裡，而且狀態先行的契約在合併的串流下已有測試 — 之後新增的診斷都要以 `codex-review.py:` 開頭，`compare` 才讀得出 JSON
+  - Ruling: bypass 那一句在刪 workspace 之前帶進每張 ticket 的 resolution comment 與 spec 層的紀錄 — 只在最後的報告查輸出檔的話，workspace 早就刪了 — 有些 resolution comment 會多一行
+  - Ruling: 一張 ticket 時保留 `Task final:` 前綴 — 不加標記的話寫 PR 的人得猜哪些行是 spec 層的 — 兩個檔案各一條前綴規則
+  - Ruling: 修掉 wrapper 的 `end=""` 接行問題，而不是在文件裡繞過它 — 那是 `2>&1` 暴露出的 wrapper 缺陷 — 一個 print 與兩條測試
+  - Ruling: spec 層用本機草稿當 ledger — 只放在 context 裡的話壓縮就丟了 — 多一個本機檔案，tracker 仍只有一則 comment
+  - Ruling: Task 2 的兩行修正由 controller 做 scoped re-review — 派 subagent 也只是跑同一個 grep — 最終 review 讀過整條 branch
+  - Ruling: 最終修正的 glob 由 controller 改 — 修正者指出 n=1 會配到 spec 12 的檔案，那個值是我給的，另派一次修正比 scoped re-review 一起看還貴 — 三個檔案各一個 glob
+- **沒修的 Minor**：
+  - grep `^codex-review.py: codex ran without its sandbox` 在 Codex 的原文剛好在行首引用那一行時也會配到，機率低
+  - 草稿那一段沒有明寫只適用多張 ticket，前後文已經限定
+  - 一張 ticket 時 `Task final: compare <k>` 不會進 resolution comment，不採用的比較由它的 `Ruling:` 那一行帶進去
+  - `compare` 步驟 4 用 subagent 的 JSON 覆寫答案檔時會蓋掉 bypass 說明，同一個 review 點的 review 輸出檔仍保有它
+- **既有問題**：#35 (小變更沒有讓 Codex 加入的 review 點，所以 SKILL.md〈小變更〉那一句目前查不到檔案)、#36 (`test_the_leftover_files_are_not_kept` 平行跑時會失敗)
