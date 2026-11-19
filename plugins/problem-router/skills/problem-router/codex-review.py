@@ -81,14 +81,15 @@ SANDBOX_NOTE = ("codex-review.py: codex ran without its sandbox, because its san
 APP_SERVER_TIMEOUT = 60  # seconds the whole limits query may take
 RETRY_MARGIN = 30  # seconds past the reset before the retry
 RATE_LIMITED = "skipped rate-limited"
-# While start_in_own_session starts a child: the signals exit_on_signal held back meanwhile, else None.
+# The signals exit_on_signal held back, from start_in_own_session until the caller's release_held_signal()
+# and while stop_group cleans up after a child, else None.
 held_signals = None
 
 
 def exit_on_signal(signum, frame):
     """Turn a SIGTERM or SIGHUP into SystemExit, so the cleanup in run_bounded, read_reset_time
     and run_review runs. Codex has a session of its own and would otherwise outlive the wrapper.
-    While a child starts, the signal is only recorded, and release_held_signal raises it."""
+    While a child starts or is being stopped, the signal is only recorded (see held_signals)."""
     if held_signals is not None:
         held_signals.append(signum)
         return
@@ -138,6 +139,23 @@ def kill_group(process):
         process.kill()
 
 
+def stop_group(process):
+    """kill_group(process) and wait for it, from the cleanup after it. SIGTERM and SIGHUP are held
+    back meanwhile, so a second one can't cut the cleanup short and leave Codex running. A signal
+    held then ends the wrapper as exit_on_signal would, unless the exception being handled already
+    does: one that isn't an Exception (SystemExit, KeyboardInterrupt)."""
+    global held_signals
+    held_signals = []
+    try:
+        kill_group(process)
+        process.wait()
+    finally:
+        held, held_signals = held_signals, None
+    ending = sys.exc_info()[1]
+    if held and (ending is None or isinstance(ending, Exception)):
+        raise SystemExit(128 + held[0])
+
+
 def run_bounded(argv, timeout, **options):
     """subprocess.run that, over `timeout` seconds, kills the whole process group and raises
     TimeoutExpired. Codex starts children of its own, which would keep a pipe open and
@@ -148,7 +166,7 @@ def run_bounded(argv, timeout, **options):
             release_held_signal()
             stdout, stderr = process.communicate(timeout=timeout)
         except BaseException:
-            kill_group(process)
+            stop_group(process)
             raise
         return subprocess.CompletedProcess(argv, process.returncode, stdout, stderr)
 
@@ -417,10 +435,11 @@ def read_reset_time(codex_path, env, timeout):
     except OSError:
         return None
     finally:
-        kill_group(process)
-        process.wait()
-        process.stdin.close()
-        process.stdout.close()
+        try:
+            stop_group(process)
+        finally:
+            process.stdin.close()
+            process.stdout.close()
 
 
 def wait_for_reset(argv, env, deadline):
