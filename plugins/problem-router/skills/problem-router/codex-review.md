@@ -36,7 +36,7 @@ python3 <這支 skill 的資料夾>/codex-review.py compare <說明檔>
 | `skipped inside-codex` | 這條 pipeline 本身跑在 Codex 裡 | 整個 session 都不再呼叫 Codex，也不問，不告訴使用者 |
 | `skipped error` | Codex 跑失敗 (網路、當掉、沒有輸出，或 sandbox 在這一次跑裡起不來，見〈Codex 的 sandbox〉) | 略過這一次，這個 review 點只用 subagent reviewer，不告訴使用者 |
 | `skipped rate-limited` | Codex 撞到用量上限，而且重置太晚、查不到重置時間，或等過之後重跑還是撞到 | 同 `skipped error`，詳見〈用量上限與逾時〉 |
-| `skipped timeout` | Codex 太久沒回，`review` 或 `compare` 跑超過 30 分鐘，或登入檢查超過 60 秒 | 同 `skipped error`，詳見〈用量上限與逾時〉 |
+| `skipped timeout` | Codex 太久沒回，`review` 或 `compare` 的第一次跑超過 30 分鐘、整個 50 分鐘用完，或登入檢查超過 60 秒 | 同 `skipped error`，詳見〈用量上限與逾時〉 |
 
 `unavailable` 開工時與中途都一樣處理，因為中途才登入過期或被移除，使用者也要知道之後的 review 少了 Codex。停下來的是整個 session，不是 [pausing.md](pausing.md) 的暫停那張 ticket，所以不寫問題 comment。使用者回答之後，手上已經回來的 reviewer 報告照常往下處理。
 
@@ -69,19 +69,16 @@ sandbox 是 Codex 限制自己能讀寫什麼的隔離機制，腳本自己決�
 
 這兩件事腳本自己處理，controller 不查用量也不自己計時，只讀第一行的狀態：
 
-- **用量上限**：Codex 的 review 或比較失敗，而且 stderr 或 Codex 寫進 `-o` 的文字含 `usage limit` (不分大小寫)，腳本就向 Codex 查用量什麼時候重置。重置在 50 分鐘之內時，等到重置時間再加 30 秒 (重置時間已經過了就馬上)，把同一個 review 或比較再跑一次。重置在 50 分鐘之後、查不到或查超過 60 秒，或再跑一次還是撞到上限，狀態是 `skipped rate-limited`。腳本不在開跑前預查用量，所以撞到上限最多損失一次 review 或比較
-- **逾時**：一次 review 或比較跑超過 30 分鐘就被停掉，登入檢查 (`check` 和 `review` 開頭都有) 超過 60 秒，狀態都是 `skipped timeout`。等過重置時間再跑的那一次有自己的 30 分鐘，它逾時回的是 `skipped timeout`，不是 `skipped rate-limited`。sandbox 試跑 (見〈Codex 的 sandbox〉) 超過 60 秒不是逾時，腳本當作 sandbox 沒問題而照常跑
+- **用量上限**：Codex 的 review 或比較失敗，而且 stderr 或 Codex 寫進 `-o` 的文字含 `usage limit` (不分大小寫)，腳本就向 Codex 查用量什麼時候重置。等到重置時間再加 30 秒 (重置時間已經過了就馬上) 之後，整個 50 分鐘還剩至少 10 分鐘給重跑時，才等，然後把同一個 review 或比較再跑一次。剩不到 10 分鐘、查不到或查超過 60 秒，或再跑一次還是撞到上限，狀態是 `skipped rate-limited`，剩不到的不等，馬上回。腳本不在開跑前預查用量，所以撞到上限最多損失一次 review 或比較
+- **逾時**：第一次跑超過 30 分鐘就被停掉，登入檢查 (`check` 和 `review` 開頭都有) 超過 60 秒，或整個 50 分鐘用完，狀態都是 `skipped timeout`。重跑沒有自己的 30 分鐘，它的上限是 50 分鐘剩下的時間，逾時回的是 `skipped timeout`，不是 `skipped rate-limited`。sandbox 試跑 (見〈Codex 的 sandbox〉) 超過 60 秒不是逾時，腳本當作 sandbox 沒問題而照常跑
 
-**一次 `review` 或 `compare` 最久約 115 分鐘**，也就是下面幾段相加再進位：
+**一次 `review` 或 `compare` 最久 50 分鐘**，從呼叫開始算，登入檢查、sandbox 試跑 (只有 container 外的 `review` 與 `compare`)、第一次跑、查用量重置時間、等重置與重跑都在裡面。`check` 沒有這個總上限，它只有 60 秒的登入檢查。這 50 分鐘的用法是：
 
-- 登入檢查最多 60 秒
-- sandbox 試跑最多 60 秒 (只有 container 外的 `review` 與 `compare`)
-- 第一次跑最多 30 分鐘
-- 查用量重置時間最多 60 秒
-- 等重置最多 50 分鐘，加 30 秒的緩衝
-- 重跑最多 30 分鐘
+- 每一步的上限是它自己的上限與 50 分鐘剩下的時間裡比較小的那個，自己的上限是登入檢查 60 秒、sandbox 試跑 60 秒、第一次跑 30 分鐘、查用量重置時間 60 秒
+- 重跑拿到等完重置之後剩下的全部時間，不是 30 分鐘
+- 等重置只在等完之後還剩至少 10 分鐘時才做，不然就是 `skipped rate-limited`
 
-沒撞到上限的話最久約 32 分鐘。`review` 與 `compare` 在背景執行，所以這段時間指令沒結束就繼續等，不要因為超過 30 分鐘就當作卡住而放棄，也不要停掉它。腳本每一種狀態都會在上面的時間內結束，結束時檔案的第一行就是狀態。
+沒撞到上限的話最久約 32 分鐘 (登入檢查 60 秒、sandbox 試跑 60 秒，加上 30 分鐘的第一次跑)。`review` 與 `compare` 在背景執行，所以這段時間指令沒結束就繼續等，不要因為超過 30 分鐘就當作卡住而放棄，也不要停掉它，最久等到 50 分鐘。腳本每一種狀態都會在 50 分鐘內結束，結束時檔案的第一行就是狀態。
 
 ## 開工檢查
 
@@ -117,7 +114,7 @@ sandbox 是 Codex 限制自己能讀寫什麼的隔離機制，腳本自己決�
    python3 <這支 skill 的資料夾>/codex-review.py review --base <這個 task 的 BASE> --spec <plan 的 **Spec:** 那一行的第一個路徑，帶錨點> [--spec <其他的>]... --plan <這份 plan 的檔案> > <workspace>/codex-task-<N>.txt 2>&1
    ```
 
-   這個指令最久約 115 分鐘 (見〈用量上限與逾時〉)，所以 task reviewer 先回來也繼續等，不要中途放棄
+   這個指令最久 50 分鐘 (見〈用量上限與逾時〉)，所以 task reviewer 先回來也繼續等，不要中途放棄
 
 2. 等 task reviewer 與 Codex 都回來。Codex 回來的意思是背景指令結束了，讀檔案的第一行，`ok` 就讀後面的原文，`unavailable` 照〈狀態〉，`skipped` 就只等 task reviewer
 3. 兩邊的 findings 合在一起，照〈Codex 的等級〉與 [findings.md](findings.md)〈分類與處理〉分類，才進 fix round 1。Codex 先回來也不先修，因為一輪修正要帶齊所有 findings，不要多一輪
@@ -150,7 +147,7 @@ ticket 層的最終 review、spec 層的 `mattpocock-skills:code-review`，以�
 mkdir -p .superpowers/codex && { [ -e .superpowers/codex/.gitignore ] || echo '*' > .superpowers/codex/.gitignore; }
 ```
 
-1. 派 reviewer 的同一個回合，把 Codex 放到背景執行，輸出導到上表的檔案，檔名固定，壓縮之後靠它找回結果。spec 層先照上面建好 `.superpowers/codex/`。這個指令一樣最久約 115 分鐘 (見〈用量上限與逾時〉)，所以 reviewer 先回來也繼續等
+1. 派 reviewer 的同一個回合，把 Codex 放到背景執行，輸出導到上表的檔案，檔名固定，壓縮之後靠它找回結果。spec 層先照上面建好 `.superpowers/codex/`。這個指令一樣最久 50 分鐘 (見〈用量上限與逾時〉)，所以 reviewer 先回來也繼續等
 
    ```bash
    python3 <這支 skill 的資料夾>/codex-review.py review --base <上表> --spec <上表> [--spec <其他的>]... [--plan <上表>]... > <上表的輸出檔> 2>&1
@@ -189,7 +186,7 @@ mkdir -p .superpowers/codex && { [ -e .superpowers/codex/.gitignore ] || echo '*
 
 ## 比較做法
 
-一條 finding 提的不是缺陷，而是「換一種做法比較好」，而且 controller 讀完 spec、ADR 與 manual 還是判斷不了誰對時，才跑比較。這三份文件已經分得出對錯的，直接照它們分類，不比較，因為一次比較最久約 115 分鐘。提這條 finding 的是 subagent reviewer 還是 Codex 都一樣。比較發生在 [findings.md](findings.md)〈分類與處理〉的時候，所以 task review、最終 review 與 spec 層的 code-review 都用得到。只比較這一輪會修的 finding，也就是 Critical、Important，以及最終 reviewer 挑進 fix wave 的 Minor。task review 的 Minor 先照 [findings.md](findings.md) 記成其他 Minor 延後，到最終 review 時最終 reviewer 挑了它才比較。spec 層 code-review 報的、只會列進 spec 層紀錄 (見 [spec-layer.md](spec-layer.md)〈收尾〉) 的 Minor 不比較，因為不管比較的結果是什麼，它這一輪都不修。
+一條 finding 提的不是缺陷，而是「換一種做法比較好」，而且 controller 讀完 spec、ADR 與 manual 還是判斷不了誰對時，才跑比較。這三份文件已經分得出對錯的，直接照它們分類，不比較，因為一次比較最久 50 分鐘。提這條 finding 的是 subagent reviewer 還是 Codex 都一樣。比較發生在 [findings.md](findings.md)〈分類與處理〉的時候，所以 task review、最終 review 與 spec 層的 code-review 都用得到。只比較這一輪會修的 finding，也就是 Critical、Important，以及最終 reviewer 挑進 fix wave 的 Minor。task review 的 Minor 先照 [findings.md](findings.md) 記成其他 Minor 延後，到最終 review 時最終 reviewer 挑了它才比較。spec 層 code-review 報的、只會列進 spec 層紀錄 (見 [spec-layer.md](spec-layer.md)〈收尾〉) 的 Minor 不比較，因為不管比較的結果是什麼，它這一輪都不修。
 
 比較的結果只是 controller 分類這一條 finding 時的參考。它不改程式碼，要不要改仍照 [findings.md](findings.md) 分類之後的處理。
 
@@ -215,7 +212,7 @@ mkdir -p .superpowers/codex && { [ -e .superpowers/codex/.gitignore ] || echo '*
    python3 <這支 skill 的資料夾>/codex-review.py compare <說明檔> > <答案檔> 2>&1
    ```
 
-   這個指令與 `review` 一樣最久約 115 分鐘 (見〈用量上限與逾時〉)，所以指令沒結束就繼續等。其他 finding 可以先照 [findings.md](findings.md) 分類，但是進 fix loop 或 fix dispatch 之前要等到這一條比較有結果，因為一次修正要帶齊分類之後的清單
+   這個指令與 `review` 一樣最久 50 分鐘 (見〈用量上限與逾時〉)，所以指令沒結束就繼續等。其他 finding 可以先照 [findings.md](findings.md) 分類，但是進 fix loop 或 fix dispatch 之前要等到這一條比較有結果，因為一次修正要帶齊分類之後的清單
 
 3. 指令結束之後讀答案檔的第一行。`ok` 就讀後面的 JSON，往下進步驟 5。JSON 後面可能接 `codex-review.py:` 開頭的診斷行，那些不是 JSON 的一部分，讀 JSON 時略過。`unavailable` 照〈狀態〉停下整個 session 問使用者，而這一次比較不等使用者的回答，馬上進步驟 4。`skipped` (任何一種原因，包括跑的時候 sandbox 還是起不來而回的 `skipped error`) 也進步驟 4，而且不告訴使用者
 
