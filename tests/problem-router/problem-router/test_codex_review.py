@@ -227,7 +227,7 @@ class ReviewStatusTests(ReviewCase):
     def test_run_review_returns_its_diagnostic_and_prints_nothing_itself(self):
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
-            status, text, diagnostic = codex_review.run_review(["/nonexistent/codex", "exec", "review"])
+            status, text, diagnostic = codex_review.run_review(["/nonexistent/codex", "exec", "review"], 60)
         self.assertEqual((status, text), ("skipped error", ""))
         self.assertIn("/nonexistent/codex", diagnostic)
         self.assertEqual(err.getvalue(), "")
@@ -482,7 +482,8 @@ def limits(primary=None, secondary=None):
 
 class LimitCase(ReviewCase):
     """A review whose first run hits the usage limit. The clock and the sleep are replaced, so
-    nothing here ever waits: `sleeps` is what the script asked to sleep."""
+    nothing here ever waits: `sleeps` is what the script asked to sleep, and each one moves the
+    script's `monotonic` clock on by as much."""
 
     def setUp(self):
         super().setUp()
@@ -502,7 +503,15 @@ class LimitCase(ReviewCase):
             leftover.unlink(missing_ok=True)
         # Only the script's own reference to `time` is replaced. Patching the real module would
         # also catch the sleeps subprocess makes while it waits for a child, under CPU load.
-        clock = types.SimpleNamespace(time=lambda: now, sleep=self.sleeps.append, monotonic=time.monotonic)
+        # A sleep also moves `monotonic` on by what was slept, so a mocked wait uses up the total as
+        # a real one would. `time` stays at `now`.
+        slept = [0.0]
+
+        def sleep(seconds):
+            self.sleeps.append(seconds)
+            slept[0] += seconds
+
+        clock = types.SimpleNamespace(time=lambda: now, sleep=sleep, monotonic=lambda: time.monotonic() + slept[0])
         with mock.patch.object(codex_review, "time", clock):
             return self.run_cli(*args, env=environ, **options)
 
@@ -519,30 +528,44 @@ class LimitCase(ReviewCase):
 
 
 class UsageLimitTests(LimitCase):
-    def test_a_reset_within_50_minutes_is_waited_for_and_the_review_retried(self):
-        result = self.run_limited(rate_limits=limits(window(49 * MINUTE)))
+    def test_a_reset_that_leaves_room_for_a_retry_is_waited_for_and_the_review_retried(self):
+        result = self.run_limited(rate_limits=limits(window(29 * MINUTE)))
         self.assertEqual(result.out, "ok\nthe review\n")
         self.assertStatus(result, "ok")
-        self.assertEqual(self.sleeps, [49 * MINUTE + 30])
+        self.assertEqual(self.sleeps, [29 * MINUTE + 30])
         self.assertEqual(len(self.reviews(result)), 2)
         first, second = (call[:call.index("-o")] for call in self.reviews(result))
         self.assertEqual(first, second)
 
-    def test_a_reset_after_50_minutes_is_skipped_without_waiting(self):
-        result = self.run_limited(rate_limits=limits(window(51 * MINUTE)))
+    def test_a_reset_too_late_for_a_retry_is_skipped_without_waiting(self):
+        result = self.run_limited(rate_limits=limits(window(41 * MINUTE)))
         self.assertEqual(result.out, "skipped rate-limited\n")
         self.assertStatus(result, "skipped rate-limited")
         self.assertEqual(self.sleeps, [])
         self.assertEqual(len(self.reviews(result)), 1)
+        self.assertTrue(result.err.startswith("codex-review.py: "), result.err)
 
-    def test_exactly_50_minutes_waits_and_one_second_more_does_not(self):
-        for seconds, status, sleeps in ((3000, "ok", [3030]), (3001, "skipped rate-limited", [])):
-            with self.subTest(seconds):
-                self.log.unlink(missing_ok=True)
+    def test_a_reset_that_leaves_10_minutes_is_waited_for_and_two_seconds_later_is_not(self):
+        # The run itself takes a fraction of a second, so each side of the boundary has a second of slack.
+        for reset_in, status, sleeps, reviews in ((39 * MINUTE + 29, "ok", [39 * MINUTE + 59], 2),
+                                                  (39 * MINUTE + 31, "skipped rate-limited", [], 1)):
+            with self.subTest(reset_in):
                 self.sleeps.clear()
-                result = self.run_limited(rate_limits=limits(window(seconds)))
+                result = self.run_limited(rate_limits=limits(window(reset_in)))
                 self.assertStatus(result, status)
                 self.assertEqual(self.sleeps, sleeps)
+                self.assertEqual(len(self.reviews(result)), reviews)
+                if status != "ok":
+                    self.assertTrue(result.err.startswith("codex-review.py: "), result.err)
+
+    def test_the_first_runs_time_counts_against_the_wait(self):
+        # 10 min 1 s would be left after the wait, less the 1.5 s the first run took.
+        result = self.run_limited(rate_limits=limits(window(39 * MINUTE + 29)),
+                                  sequence=[{"exit": 1, "stderr": LIMIT_MESSAGE, "sleep": 1.5},
+                                            {"exit": 0, "text": "the review"}])
+        self.assertStatus(result, "skipped rate-limited")
+        self.assertEqual(self.sleeps, [])
+        self.assertEqual(len(self.reviews(result)), 1)
 
     def test_a_retry_that_hits_the_limit_again_is_skipped_after_one_retry_and_one_query(self):
         sequence = [{"exit": 1, "stderr": LIMIT_MESSAGE}, {"exit": 1, "stderr": LIMIT_MESSAGE},
@@ -581,6 +604,15 @@ class UsageLimitTests(LimitCase):
             result = self.run_limited(env={"FAKE_CODEX_APP_SERVER_HANG": "1"})
         self.assertEqual(result.out, "skipped rate-limited\n")
         self.assertEqual(self.sleeps, [])
+
+    def test_a_hanging_limits_query_ends_with_the_total(self):
+        started = time.monotonic()
+        with mock.patch.object(codex_review, "TOTAL_LIMIT", 2.0):
+            result = self.run_limited(env={"FAKE_CODEX_APP_SERVER_HANG": "1"})
+        self.assertLess(time.monotonic() - started, 10)
+        self.assertEqual(result.out, "skipped rate-limited\n")
+        self.assertEqual(self.sleeps, [])
+        self.assertGone([int(pid) for pid in self.pidfile.read_text().split()])
 
     def test_the_app_server_is_killed_whether_it_answers_fails_or_hangs(self):
         for name, env in (("answers", {}), ("hangs", {"FAKE_CODEX_APP_SERVER_HANG": "1"}),
@@ -628,7 +660,7 @@ class UsageLimitTests(LimitCase):
                 self.assertEqual(len(self.reviews(result)), 2)
 
     def test_the_full_window_is_the_one_waited_for_else_the_earliest(self):
-        cases = (("only the full one counts", limits(window(10 * MINUTE, used=40), window(40 * MINUTE)), 40 * MINUTE),
+        cases = (("only the full one counts", limits(window(10 * MINUTE, used=40), window(30 * MINUTE)), 30 * MINUTE),
                  ("a full one past the cap skips though another resets sooner",
                   limits(window(10 * MINUTE, used=40), window(80 * MINUTE)), None),
                  ("two full ones, both must reset", limits(window(10 * MINUTE), window(30 * MINUTE)), 30 * MINUTE),
@@ -715,18 +747,46 @@ class TimeoutTests(LimitCase):
         self.assertGone([int(pid) for pid in self.pidfile.read_text().split()])
 
     def test_a_retry_that_times_out_after_a_wait_is_skipped_timeout_not_rate_limited(self):
-        with mock.patch.object(codex_review, "REVIEW_TIMEOUT", 0.5):
+        # The default reset is 10 minutes away, so the wait is 630 s and 2 s of the total are left after it.
+        with mock.patch.object(codex_review, "TOTAL_LIMIT", 10 * MINUTE + 30 + 2.0), \
+                mock.patch.object(codex_review, "MIN_RETRY_TIME", 0.5):
             result = self.run_limited(sequence=[{"exit": 1, "stderr": LIMIT_MESSAGE},
                                                 {"exit": 1, "stderr": LIMIT_MESSAGE, "sleep": 30}])
         self.assertEqual(result.out, "skipped timeout\n")
         self.assertEqual(len(self.sleeps), 1)
 
-    def test_the_retry_gets_a_limit_of_its_own(self):
-        # Together the two runs outlast the limit, and neither does alone.
-        with mock.patch.object(codex_review, "REVIEW_TIMEOUT", 1.5):
-            result = self.run_limited(sequence=[{"exit": 1, "stderr": LIMIT_MESSAGE, "sleep": 1},
-                                                {"exit": 0, "text": "the review", "sleep": 1}])
+    def test_the_retry_is_bounded_by_what_is_left_and_not_by_the_review_limit(self):
+        # The first run limits at once. The retry takes longer than REVIEW_TIMEOUT and still fits in what is left.
+        with mock.patch.object(codex_review, "REVIEW_TIMEOUT", 2.0):
+            result = self.run_limited(sequence=[{"exit": 1, "stderr": LIMIT_MESSAGE},
+                                                {"exit": 0, "text": "the review", "sleep": 3}])
         self.assertEqual(result.out, "ok\nthe review\n")
+
+    def test_the_first_run_gets_only_what_is_left_of_the_total(self):
+        with mock.patch.object(codex_review, "TOTAL_LIMIT", 2.0):
+            result = self.run_limited(sequence=[{"exit": 0, "text": "late", "sleep": 30}])
+        self.assertEqual(result.out, "skipped timeout\n")
+        self.assertStatus(result, "skipped timeout")
+        self.assertEqual(self.server_runs(result), [])
+        self.assertGone([int(pid) for pid in self.pidfile.read_text().split()])
+
+    def test_the_login_check_counts_against_the_total(self):
+        with mock.patch.object(codex_review, "TOTAL_LIMIT", 4.0):
+            result = self.run_limited(sequence=[{"exit": 0, "text": "the review", "sleep": 3.0}],
+                                      env={"FAKE_CODEX_LOGIN_SLEEP": "2.5"})
+        self.assertEqual(result.out, "skipped timeout\n")
+        self.assertStatus(result, "skipped timeout")
+
+    def test_the_retry_gets_only_what_is_left_of_the_total(self):
+        for retry_sleep, status in ((30, "skipped timeout"), (0, "ok")):
+            with self.subTest(retry_sleep), mock.patch.object(codex_review, "TOTAL_LIMIT", 40 * MINUTE + 3.0), \
+                    mock.patch.object(codex_review, "MIN_RETRY_TIME", 1.5):
+                self.sleeps.clear()
+                result = self.run_limited(rate_limits=limits(window(39 * MINUTE + 30)),
+                                          sequence=[{"exit": 1, "stderr": LIMIT_MESSAGE},
+                                                    {"exit": 0, "text": "the review", "sleep": retry_sleep}])
+                self.assertStatus(result, status)
+                self.assertEqual(self.sleeps, [40 * MINUTE])
 
     def test_a_login_status_over_its_limit_is_skipped_timeout_for_check_and_review(self):
         for argv in (["check"], BASE_REVIEW):
@@ -737,11 +797,15 @@ class TimeoutTests(LimitCase):
                 self.assertStatus(result, "skipped timeout")
                 self.assertFalse([call for call in result.calls if call[:1] == ["exec"]])
 
-    def test_the_limits_are_30_minutes_for_a_review_and_60_seconds_for_the_rest(self):
+    def test_the_limits_are_30_minutes_for_a_review_and_60_seconds_for_the_rest_and_50_minutes_in_all(self):
         self.assertEqual(codex_review.REVIEW_TIMEOUT, 30 * 60)
         self.assertEqual(codex_review.LOGIN_TIMEOUT, 60)
+        self.assertEqual(codex_review.SANDBOX_PROBE_TIMEOUT, 60)
         self.assertEqual(codex_review.APP_SERVER_TIMEOUT, 60)
-        self.assertEqual(codex_review.MAX_WAIT, 50 * 60)
+        self.assertEqual(codex_review.TOTAL_LIMIT, 50 * 60)
+        self.assertEqual(codex_review.MIN_RETRY_TIME, 10 * 60)
+        self.assertEqual(codex_review.RETRY_MARGIN, 30)
+        self.assertFalse(hasattr(codex_review, "MAX_WAIT"))
 
 
 class TerminationTests(LimitCase):
@@ -986,8 +1050,8 @@ class CompareReuseTests(CompareCase):
         self.assertEqual(first, second)
         self.assertEqual(len(self.server_runs(result)), 1)
 
-    def test_a_reset_after_50_minutes_is_skipped_rate_limited_without_waiting(self):
-        result = self.run_compare_limited(rate_limits=limits(window(51 * MINUTE)))
+    def test_a_reset_too_late_for_a_retry_is_skipped_rate_limited_without_waiting(self):
+        result = self.run_compare_limited(rate_limits=limits(window(41 * MINUTE)))
         self.assertEqual(result.out, "skipped rate-limited\n")
         self.assertEqual(self.sleeps, [])
 
@@ -995,6 +1059,14 @@ class CompareReuseTests(CompareCase):
         with mock.patch.object(codex_review, "REVIEW_TIMEOUT", 0.5):
             result = self.run_compare_limited(sequence=[{"exit": 0, "text": ANSWER, "sleep": 30}])
         self.assertEqual(result.out, "skipped timeout\n")
+        self.assertGone([int(pid) for pid in self.pidfile.read_text().split()])
+
+    def test_the_first_run_gets_only_what_is_left_of_the_total(self):
+        with mock.patch.object(codex_review, "TOTAL_LIMIT", 2.0):
+            result = self.run_compare_limited(sequence=[{"exit": 0, "text": ANSWER, "sleep": 30}])
+        self.assertEqual(result.out, "skipped timeout\n")
+        self.assertStatus(result, "skipped timeout")
+        self.assertEqual(self.server_runs(result), [])
         self.assertGone([int(pid) for pid in self.pidfile.read_text().split()])
 
     def test_the_diagnostics_do_not_call_it_a_review(self):

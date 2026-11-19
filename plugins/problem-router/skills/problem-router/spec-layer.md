@@ -119,7 +119,7 @@ SDD 的最終 review 與它的 fix wave 不再單獨跑，因為這一次已經�
 - **誤報**：finding 與為什麼不成立，形狀照 [findings.md](findings.md)〈分類與處理〉的誤報，不寫 `Task <N>: `
 - **沒修的其他 Minor**：一條一行，一句話
 
-**草稿是這一層的 ledger。** 有 fix dispatch 時，那則 comment 要等 re-review 做完才貼，而 re-review 最久約 115 分鐘，壓縮可能發生在這段時間，所以分類與裁決不能只放在 context 裡。兩份報告與 Codex 都回來 (或 Codex `skipped`) 的時候，在分類之前就建立 `.superpowers/codex/spec-<spec issue 編號>-record.md` (資料夾與它的 `.gitignore` 照 [codex-review.md](codex-review.md)〈最終 review 與 code-review〉建)。review 什麼都沒報的話，它不用再改就是最後要貼的樣子，所以先建好才不會漏貼。內容就是最後要貼的樣子，三類各一個標題，空的寫「無」：
+**草稿是這一層的 ledger。** 有 fix dispatch 時，那則 comment 要等 re-review 做完才貼，而 re-review 最久 50 分鐘，壓縮可能發生在這段時間，所以分類與裁決不能只放在 context 裡。兩份報告與 Codex 都回來 (或 Codex `skipped`) 的時候，在分類之前就建立 `.superpowers/codex/spec-<spec issue 編號>-record.md` (資料夾與它的 `.gitignore` 照 [codex-review.md](codex-review.md)〈最終 review 與 code-review〉建)。review 什麼都沒報的話，它不用再改就是最後要貼的樣子，所以先建好才不會漏貼。內容就是最後要貼的樣子，三類各一個標題，空的寫「無」：
 
 ```markdown
 ## spec 層 review 的紀錄

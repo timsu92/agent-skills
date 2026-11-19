@@ -66,7 +66,7 @@ spec 只有一張 ticket 時，最終 review 與 code-review 併成一次，SDD 
 
 給 Codex 的是 spec 與 plan 的路徑 (spec 帶錨點)，不貼全文，腳本也會附上上面那三項回報欄位。re-review 時再加上 findings 清單的路徑，task 的 re-review 另外加上修正者拿到的任務說明。controller 先把交給修正者的清單原樣寫成檔案再派修正者，所以 Codex 讀的和修正者拿到的是同一份。
 
-這個指令在背景跑，撞到用量上限時要等重置，所以最久約 115 分鐘 (怎麼算出來的，見 `codex-review.md`〈用量上限與逾時〉)，controller 不會因為久就放棄。
+這個指令在背景跑，撞到用量上限時要等重置，所以一次最久 50 分鐘，從呼叫開始算 (各步怎麼分配，見 `codex-review.md`〈用量上限與逾時〉)。上限定在 50 分鐘，是因為這樣等待不會碰到 prompt cache 的一小時，留 10 分鐘的餘裕，session 也不會閒置到 auto compact。要是等得比一小時還久，cache 就冷了。controller 在指令結束之前不會因為久就放棄。
 
 Codex 的 P0、P1 當 Critical，P2 當 Important，P3 當 Minor，再和 subagent reviewer 的 findings 一起照上面的九類分類，兩邊指到同一處的算重複。
 
@@ -87,12 +87,12 @@ Codex 可能沒裝、沒登入，或這條流程本身就跑在 Codex 裡，所�
 
 `skipped` 的原因寫在狀態的第二個詞，除了 `inside-codex` 與 `error`，另外兩種是腳本自己處理的：
 
-- **`rate-limited`**：review 或比較失敗而且輸出含 `usage limit` 時，腳本向 Codex 查用量上限什麼時候重置，50 分鐘之內就等到重置後再跑一次，查不到、重置更晚或重跑還是撞到上限才略過。不在開跑前預查，因為「快用完」不好定義，跑到一半才撞到最多損失一次 review 或比較
-- **`timeout`**：一次 review 或比較超過 30 分鐘，或登入檢查超過 60 秒。等過重置的那次重跑有自己的 30 分鐘
+- **`rate-limited`**：review 或比較失敗而且輸出含 `usage limit` 時，腳本向 Codex 查用量上限什麼時候重置，等到重置後整個 50 分鐘還剩至少 10 分鐘 (時間比這少的重跑很少跑得完一次 review，為它等不值得)，就等並再跑一次，查不到、重置更晚或重跑還是撞到上限才略過。不在開跑前預查，因為「快用完」不好定義，跑到一半才撞到最多損失一次 review 或比較
+- **`timeout`**：一次 review 或比較的第一次跑超過 30 分鐘，或登入檢查超過 60 秒，或整個 50 分鐘用完。等過重置的那次重跑沒有自己的 30 分鐘，只有 50 分鐘剩下的時間
 
 使用者選了不用 Codex 繼續，這個 session 之後每個 review 點都不再呼叫也不再問，包括中途才變成 `unavailable` 的情況。這個選擇只管選了它的那個 session。它記在 spec issue 的 comment (小變更是它的 issue) 與手上那份 ledger 的 `Override:` 那一行，之後每份新 ledger 照最新那則 comment 抄，因為壓縮之後 controller 只讀得到寫下來的東西。下一個 session 的開工檢查回 `ok` 時，最新的 comment 如果寫不用，就補一則恢復使用的 comment，Codex 才不會悄悄停用到整份 spec 做完。
 
-review 回來的 finding 有時提的不是缺陷，而是「換一種做法比較好」。controller 讀完 spec、ADR 與 manual 還是判斷不了實作者與 reviewer 誰對時，才讓 Codex 比較這兩種做法，三份文件已經分得出對錯的就直接分類，因為一次比較最久約 115 分鐘，和一次 review 一樣。提這條 finding 的是 subagent reviewer 還是 Codex 都一樣，所以 task review、最終 review 與 spec 層的 code-review 都可能遇到。只比較這一輪會修的 finding，也就是 Critical、Important，以及最終 reviewer 挑進 fix wave 的 Minor。task review 的 Minor 先延後，最終 reviewer 挑了它才比較，spec 層只會列進紀錄的 Minor 不比較。
+review 回來的 finding 有時提的不是缺陷，而是「換一種做法比較好」。controller 讀完 spec、ADR 與 manual 還是判斷不了實作者與 reviewer 誰對時，才讓 Codex 比較這兩種做法，三份文件已經分得出對錯的就直接分類，因為一次比較最久 50 分鐘，和一次 review 一樣。提這條 finding 的是 subagent reviewer 還是 Codex 都一樣，所以 task review、最終 review 與 spec 層的 code-review 都可能遇到。只比較這一輪會修的 finding，也就是 Critical、Important，以及最終 reviewer 挑進 fix wave 的 Minor。task review 的 Minor 先延後，最終 reviewer 挑了它才比較，spec 層只會列進紀錄的 Minor 不比較。
 
 controller 先把這件事寫成一份說明檔，裡面有三節，分別是 finding 牽涉的 spec 段落、實作者的做法與 reviewer 的替代做法，再用 `codex-review.py compare` 交給 Codex。Codex 不能用的時候 (沒裝、沒登入、跑在 Codex 裡，或是跑失敗、撞到用量上限、逾時)，這一次改派一個 subagent 比較。比較是在判斷設計而不是機械地檢查，所以這個 subagent 一律用最強的模型。沒裝或沒登入時照上面問使用者，但這一次比較不等答案。使用者選了不用 Codex 繼續的 session，比較直接交給 subagent。
 
