@@ -81,12 +81,41 @@ SANDBOX_NOTE = ("codex-review.py: codex ran without its sandbox, because its san
 APP_SERVER_TIMEOUT = 60  # seconds the whole limits query may take
 RETRY_MARGIN = 30  # seconds past the reset before the retry
 RATE_LIMITED = "skipped rate-limited"
+# While start_in_own_session starts a child: the signals exit_on_signal held back meanwhile, else None.
+held_signals = None
 
 
 def exit_on_signal(signum, frame):
     """Turn a SIGTERM or SIGHUP into SystemExit, so the cleanup in run_bounded, read_reset_time
-    and run_review runs. Codex has a session of its own and would otherwise outlive the wrapper."""
+    and run_review runs. Codex has a session of its own and would otherwise outlive the wrapper.
+    While a child starts, the signal is only recorded, and release_held_signal raises it."""
+    if held_signals is not None:
+        held_signals.append(signum)
+        return
     raise SystemExit(128 + signum)
+
+
+def start_in_own_session(argv, **options):
+    """subprocess.Popen(argv) in a session of its own. A SIGTERM or SIGHUP that arrives before the
+    caller has the child is held back: the caller calls release_held_signal() first thing inside
+    the try that kills the child's group. Raised any earlier, the signal would leave the child
+    running with nobody to stop it. The child's own signal mask and handlers stay as they were."""
+    global held_signals
+    held_signals = []
+    try:
+        return subprocess.Popen(argv, start_new_session=True, **options)
+    except BaseException:
+        release_held_signal()
+        raise
+
+
+def release_held_signal():
+    """Stop holding signals back, and end the wrapper as exit_on_signal would for the first one
+    held, if any."""
+    global held_signals
+    held, held_signals = held_signals, None
+    if held:
+        raise SystemExit(128 + held[0])
 
 
 @contextlib.contextmanager
@@ -113,8 +142,10 @@ def run_bounded(argv, timeout, **options):
     """subprocess.run that, over `timeout` seconds, kills the whole process group and raises
     TimeoutExpired. Codex starts children of its own, which would keep a pipe open and
     outlive a plain kill of Codex alone."""
-    with subprocess.Popen(argv, start_new_session=True, **options) as process:
+    process = start_in_own_session(argv, **options)
+    with process:
         try:
+            release_held_signal()
             stdout, stderr = process.communicate(timeout=timeout)
         except BaseException:
             kill_group(process)
@@ -375,12 +406,13 @@ def read_reset_time(codex_path, env, timeout):
     can't be told: the app-server won't start, fails, says nothing within `timeout` seconds, or has no
     `resetsAt`. The app-server never outlives this call."""
     try:
-        process = subprocess.Popen([codex_path, "app-server"], env=dict(env), bufsize=0,
-                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                   stderr=subprocess.DEVNULL, start_new_session=True)
+        process = start_in_own_session([codex_path, "app-server"], env=dict(env), bufsize=0,
+                                       stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                       stderr=subprocess.DEVNULL)
     except OSError:
         return None
     try:
+        release_held_signal()
         return choose_reset_time(ask_limits(process, timeout))
     except OSError:
         return None
