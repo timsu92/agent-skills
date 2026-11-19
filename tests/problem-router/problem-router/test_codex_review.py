@@ -840,11 +840,15 @@ class TerminationTests(LimitCase):
 
     def test_stopping_the_wrapper_stops_codex(self):
         # Each stage is one fake codex process the wrapper is waiting for, and how many pids
-        # have been recorded by the time it is the one running.
-        stages = (("login status", {"FAKE_CODEX_LOGIN_SLEEP": "60"}, 1),
-                  ("review", {"FAKE_CODEX_EXEC_SLEEP": "60"}, 2),
-                  ("limits query", {"FAKE_CODEX_EXEC_SEQUENCE": json.dumps(OK_AFTER_LIMIT),
-                                    "FAKE_CODEX_APP_SERVER_HANG": "1"}, 3))
+        # have been recorded by the time it is the one running. The script runs here for real, so
+        # it probes the sandbox only outside a container, as in_container() tells in this process too.
+        probed = not codex_review.in_container()
+        stages = [("login status", {"FAKE_CODEX_LOGIN_SLEEP": "60"}, 1)]
+        if probed:
+            stages.append(("sandbox probe", {"FAKE_CODEX_SANDBOX_SLEEP": "60"}, 2))
+        stages += [("review", {"FAKE_CODEX_EXEC_SLEEP": "60"}, 2 + probed),
+                   ("limits query", {"FAKE_CODEX_EXEC_SEQUENCE": json.dumps(OK_AFTER_LIMIT),
+                                     "FAKE_CODEX_APP_SERVER_HANG": "1"}, 3 + probed)]
         for stage, stage_env, recorded in stages:
             for signum in (signal.SIGTERM, signal.SIGHUP):
                 with self.subTest(stage=stage, signal=signum.name):
@@ -865,6 +869,100 @@ class TerminationTests(LimitCase):
                     self.assertTrue(self.wait_until(lambda: not any(map(self.alive, self.pids()))),
                                     "codex is still running after the wrapper exited")
                     self.assertEqual(code, 128 + signum)
+
+    def signal_as_codex_starts(self, command, stage_env, second=None):
+        """Run main() with the fake, sending this process SIGTERM right after the real Popen has started
+        the child whose argv begins with `command` and before Popen returns it to the wrapper. With
+        `second`, the first kill_group also gets that signal sent just before it runs. Returns main()'s
+        result and every child started, whose pipes are kept open as the wrapper's own would be until
+        it exits. The children are killed when the test ends."""
+        real_popen, real_kill_group = subprocess.Popen, codex_review.kill_group
+        started, seconds_sent = [], []
+
+        def popen(argv, *args, **kwargs):
+            process = real_popen(argv, *args, **kwargs)
+            started.append(process)
+            if list(argv[1:1 + len(command)]) == command:
+                os.kill(os.getpid(), signal.SIGTERM)
+            return process
+
+        def kill_group(process):
+            if second is not None and not seconds_sent:
+                seconds_sent.append(second)
+                os.kill(os.getpid(), second)
+            real_kill_group(process)
+
+        def stop_leftovers():
+            for process in started:
+                with process:
+                    if process.poll() is None:
+                        process.kill()
+
+        self.addCleanup(stop_leftovers)
+        try:
+            with mock.patch.object(codex_review.subprocess, "Popen", popen), \
+                    mock.patch.object(codex_review, "kill_group", kill_group):
+                result = self.run_limited(env=stage_env)
+        except BaseException:
+            stop_leftovers()
+            raise
+        self.assertIn(command, [list(process.args[1:1 + len(command)]) for process in started])
+        if second is not None:
+            self.assertEqual(seconds_sent, [second])
+        return result, started
+
+    def assertCodexStopped(self, result, started):
+        self.assertEqual(result.code, 128 + signal.SIGTERM)
+        # The child may be stopped before it gets to record its pid, so its Popen tells.
+        self.assertTrue(self.wait_until(lambda: all(process.poll() is not None for process in started), seconds=5),
+                        "codex is still running after the wrapper exited")
+        self.assertIsNone(codex_review.held_signals, "the wrapper still holds signals back")
+
+    def test_a_signal_as_codex_starts_still_stops_it(self):
+        # The signal lands after the child exists but before Popen has returned it to the wrapper,
+        # the moment the wrapper can least see the child it has to stop.
+        stages = (("review", ["exec", "review"], {"FAKE_CODEX_EXEC_SLEEP": "60"}),
+                  ("limits query", ["app-server"], {"FAKE_CODEX_APP_SERVER_HANG": "1"}))
+        for stage, command, stage_env in stages:
+            with self.subTest(stage=stage):
+                self.assertCodexStopped(*self.signal_as_codex_starts(command, stage_env))
+
+    def test_a_second_signal_during_the_cleanup_still_stops_codex(self):
+        # The second signal lands as the wrapper is about to kill the group. The first one decides
+        # the exit code, and Codex must have been killed rather than left to finish: the review's
+        # fake sleeps only 10 s, so a wrapper that skips the kill and waits for it still ends.
+        stages = (("review", ["exec", "review"], {"FAKE_CODEX_EXEC_SLEEP": "10"}),
+                  ("limits query", ["app-server"], {"FAKE_CODEX_APP_SERVER_HANG": "1"}))
+        for stage, command, stage_env in stages:
+            with self.subTest(stage=stage):
+                result, started = self.signal_as_codex_starts(command, stage_env, second=signal.SIGHUP)
+                self.assertCodexStopped(result, started)
+                child = next(process for process in started if list(process.args[1:1 + len(command)]) == command)
+                self.assertEqual(child.returncode, -signal.SIGKILL)
+
+    def test_a_signal_during_a_timeout_cleanup_ends_the_wrapper(self):
+        # Codex ran over its time and is being killed when the signal comes: Codex is still killed,
+        # and the wrapper then ends on the signal instead of going on with `skipped timeout`.
+        real_kill_group = codex_review.kill_group
+        started = []
+
+        def kill_group(process):
+            started.append(process)
+            os.kill(os.getpid(), signal.SIGTERM)
+            real_kill_group(process)
+
+        env = {"PATH": self.path_with_fake, "FAKE_CODEX_LOG": str(self.log), "FAKE_CODEX_EXEC_SLEEP": "10"}
+        with mock.patch.dict(os.environ, env, clear=True), \
+                mock.patch.object(codex_review, "kill_group", kill_group), \
+                codex_review.stopping_codex_on_termination():
+            with self.assertRaises(SystemExit) as stopped:
+                codex_review.run_bounded([str(FAKES / "codex"), "exec", "review"], 0.5,
+                                         stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        self.assertEqual(stopped.exception.code, 128 + signal.SIGTERM)
+        self.assertIsInstance(stopped.exception.__context__, subprocess.TimeoutExpired)
+        self.assertEqual(len(started), 1)
+        self.assertEqual(started[0].returncode, -signal.SIGKILL)
+        self.assertIsNone(codex_review.held_signals)
 
 
 PROMPT_LEAD = "請比較兩種做法，"
