@@ -4,7 +4,7 @@
 
 ## 2026-11-19
 
-- **problem-router 0.4.0**：`codex-review.py` 在 Codex 的 sandbox 起不來時不用 sandbox 跑，不再讓那一次 review 白跑成 `skipped error`。判斷是不是 container 時也認 `/run/systemd/container`，所以 LXC 算 container。container 外的 `review` 與 `compare` 開跑前先用 `codex sandbox` 試一次 (最多 60 秒，`check` 不試)，結束碼不是 0 而且 stderr 有 `bwrap:` 開頭的行時，改用 `--dangerously-bypass-approvals-and-sandbox` 並在 stderr 說明原因與讓 sandbox 起得來的做法，其他結果仍是唯讀。取捨是寧可沒有 sandbox，也不要整份 spec 安靜地少了 Codex 的第二意見。一次 `review` 或 `compare` 最久仍在 115 分鐘內 (約 113.5 分鐘)。已經設定過的 repo 不用改什麼 (#32)
+- **problem-router 0.4.0**：`codex-review.py` 在 Codex 的 sandbox 起不來時不用 sandbox 跑，不再讓那一次 review 白跑成 `skipped error`。判斷是不是 container 時也認 `/run/systemd/container`，所以 LXC 算 container。container 外的 `review` 與 `compare` 開跑前先用 `codex sandbox` 試一次 (最多 60 秒，`check` 不試)，結束碼不是 0 而且 stderr 有 `bwrap:` 開頭的行時，改用 `--dangerously-bypass-approvals-and-sandbox` 並在 stderr 說明原因與讓 sandbox 起得來的做法，其他結果仍是唯讀。理由見 ADR 0002 (`docs/adr/0002-bypass-codex-sandbox-that-cannot-start.md`)。一次 `review` 或 `compare` 最久仍在 115 分鐘內 (約 113.5 分鐘)。已經設定過的 repo 不用改什麼 (#32)
 
 ## 2026-11-18
 
