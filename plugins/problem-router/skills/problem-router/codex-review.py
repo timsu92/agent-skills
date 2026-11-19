@@ -31,12 +31,12 @@ Elsewhere `review` and `compare` first run `codex sandbox -c 'sandbox_mode="read
 when that exits non-zero with a `bwrap:` line, so the sandbox can't start on this machine either, they
 run without it and say so on stderr.
 
-`review` and `compare` can take a long time, so the controller runs them in the background and waits:
-up to 30 minutes for the first run, then when Codex hit its usage limit and the limit resets
-within 50 minutes, a wait until then (plus 30 seconds) and a second run of up to 30 minutes.
-With the 60 second login check, the 60 second sandbox probe and the 60 second limits query that is
-under 115 minutes (60 s + 60 s + 30 min + 60 s + 50 min 30 s + 30 min = 113.5 min), and a run
-that hit a limit resetting later than 50 minutes is skipped at once.
+`review` and `compare` can take a long time, so the controller runs them in the background and waits,
+up to 50 minutes in all, counted from the start, so the login check, the sandbox probe, the limits
+query and any wait are part of it. The first run gets up to 30 of them. When Codex hit its usage limit,
+the wrapper waits for the reset (plus 30 seconds) only when at least 10 minutes of the 50 would be left
+after that for the second run, which gets whatever is left. A limit that resets later than that is
+skipped at once as `skipped rate-limited`.
 """
 import argparse
 import contextlib
@@ -68,7 +68,9 @@ COMPARE_PROMPT = ("請比較兩種做法，說明檔是 %s。請先讀它，再�
 FALLBACK_FILENAMES = 'project_doc_fallback_filenames=["CLAUDE.md"]'
 BYPASS_SANDBOX = "--dangerously-bypass-approvals-and-sandbox"
 READ_ONLY = 'sandbox_mode="read-only"'
-REVIEW_TIMEOUT = 30 * 60  # seconds a review may run, each time it is run
+TOTAL_LIMIT = 50 * 60  # seconds one `review` or `compare` may take in all, from its start
+MIN_RETRY_TIME = 10 * 60  # seconds that must be left for the retry, after the wait for a usage limit's reset
+REVIEW_TIMEOUT = 30 * 60  # seconds the first run of a review may take
 LOGIN_TIMEOUT = 60  # seconds `codex login status` may take
 SANDBOX_PROBE_TIMEOUT = 60  # seconds `codex sandbox` may take
 SANDBOX_PROBE = ["codex", "sandbox", "-c", READ_ONLY, "--", "true"]
@@ -77,7 +79,6 @@ SANDBOX_NOTE = ("codex-review.py: codex ran without its sandbox, because its san
                 "AppArmor profile (Ubuntu 24.04 and later), or allow unprivileged user namespaces "
                 "system-wide.")
 APP_SERVER_TIMEOUT = 60  # seconds the whole limits query may take
-MAX_WAIT = 50 * 60  # the longest wait for a usage limit's reset that is worth it
 RETRY_MARGIN = 30  # seconds past the reset before the retry
 RATE_LIMITED = "skipped rate-limited"
 
@@ -121,15 +122,21 @@ def run_bounded(argv, timeout, **options):
         return subprocess.CompletedProcess(argv, process.returncode, stdout, stderr)
 
 
-def detect(env):
-    """The status when Codex can't be used, or None when it can."""
+def time_left(deadline):
+    """Seconds until `deadline` (a time.monotonic() value), never negative."""
+    return max(0.0, deadline - time.monotonic())
+
+
+def detect(env, timeout=None):
+    """The status when Codex can't be used, or None when it can. `codex login status` may take
+    `timeout` seconds, LOGIN_TIMEOUT by default."""
     if any(env.get(name) for name in INSIDE_CODEX_VARIABLES):
         return "skipped inside-codex"
     codex = shutil.which("codex", path=env.get("PATH", ""))
     if codex is None:
         return "unavailable not-installed"
     try:
-        code = run_bounded([codex, "login", "status"], LOGIN_TIMEOUT, env=dict(env),
+        code = run_bounded([codex, "login", "status"], LOGIN_TIMEOUT if timeout is None else timeout, env=dict(env),
                            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE).returncode
     except subprocess.TimeoutExpired:
         return "skipped timeout"
@@ -236,28 +243,30 @@ def sandbox_failed(stderr):
     return any(line.lstrip().startswith("bwrap:") for line in stderr.splitlines())
 
 
-def sandbox_cannot_start():
+def sandbox_cannot_start(timeout):
     """True when `codex sandbox` fails (a non-zero exit) with a stderr line that starts with
     `bwrap:` (see sandbox_failed), which is Codex's sandbox not starting here. Exit 0 means
     `true` ran inside it, so a `bwrap:` line then is no failure, and the host stays read-only.
     It runs the read-only sandbox review and compare use, around `true`, which costs no model
     run and needs no login. Anything else, a sandbox that starts, another failure, a timeout,
-    a `codex` that can't be run, is False, and the run itself then decides as it always did."""
+    a `codex` that can't be run, is False, and the run itself then decides as it always did. The
+    probe may take `timeout` seconds."""
     try:
-        done = run_bounded(SANDBOX_PROBE, SANDBOX_PROBE_TIMEOUT, stdin=subprocess.DEVNULL,
+        done = run_bounded(SANDBOX_PROBE, timeout, stdin=subprocess.DEVNULL,
                            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, errors="replace")
     except (subprocess.TimeoutExpired, OSError):
         return False
     return done.returncode != 0 and sandbox_failed(done.stderr)
 
 
-def choose_sandbox():
+def choose_sandbox(deadline):
     """(whether Codex runs without its sandbox, the note for stderr about it, or ""). Inside a
     container it does, because the container is the isolation and no probe is needed. Elsewhere
-    it does only when the sandbox can't start, so that the run isn't wasted as `skipped error`."""
+    it does only when the sandbox can't start, so that the run isn't wasted as `skipped error`. The
+    probe has SANDBOX_PROBE_TIMEOUT seconds, or what is left until `deadline`."""
     if in_container():
         return True, ""
-    if sandbox_cannot_start():
+    if sandbox_cannot_start(min(SANDBOX_PROBE_TIMEOUT, time_left(deadline))):
         return True, SANDBOX_NOTE
     return False, ""
 
@@ -270,16 +279,17 @@ def hit_usage_limit(exit_code, stderr, text):
     """A failed run whose stderr or -o text says `usage limit`, in any case. The match is
     loose on purpose, because the exit code and the exact words of a real limit were never
     seen. A review of code that handles usage limits can match too, and then the worst case is
-    one limits query, then at most a wait under 50 minutes and one retry, never a wrong `ok`."""
+    one limits query, then a wait that leaves MIN_RETRY_TIME of TOTAL_LIMIT and one retry, never a wrong `ok`."""
     return exit_code != 0 and "usage limit" in (stderr + "\n" + text).lower()
 
 
-def run_review(argv):
-    """Run the Codex command of `review` or `compare` and return (status, Codex's text, a diagnostic for stderr).
+def run_review(argv, timeout):
+    """Run the Codex command of `review` or `compare` for up to `timeout` seconds and return (status,
+    Codex's text, a diagnostic for stderr).
     Codex's text is what it wrote to the -o file. Its stdout holds only that same final message,
     and its progress and errors go to stderr. A failure, a sandbox that didn't start or an empty
     answer is `skipped error` whatever the cause, so a transient fault never stops the session.
-    A run over REVIEW_TIMEOUT is killed and is `skipped timeout`, and a failed run that hit the
+    A run over `timeout` is killed and is `skipped timeout`, and a failed run that hit the
     usage limit is `skipped rate-limited` here and is the caller's to wait out (see
     wait_for_reset). Printing is the caller's, because the status line must reach stdout before
     anything reaches stderr."""
@@ -290,11 +300,11 @@ def run_review(argv):
             # again. Left unpiped (DEVNULL), stdout can't fill up and block a background run.
             # Progress and errors go to stderr, so only its tail and the -o file matter, and
             # a background Codex must not wait on an open stdin.
-            done = run_bounded([*argv, "-o", str(out)], REVIEW_TIMEOUT, stdin=subprocess.DEVNULL,
+            done = run_bounded([*argv, "-o", str(out)], timeout, stdin=subprocess.DEVNULL,
                                stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
                                errors="replace")
         except subprocess.TimeoutExpired:
-            return "skipped timeout", "", "codex-review.py: codex ran over %d s and was stopped" % REVIEW_TIMEOUT
+            return "skipped timeout", "", "codex-review.py: codex ran over %d s and was stopped" % timeout
         except OSError as error:
             return "skipped error", "", "codex-review.py: could not run %s: %s" % (argv[0], error)
         text = out.read_text(encoding="utf-8", errors="replace") if out.exists() else ""
@@ -331,12 +341,12 @@ def choose_reset_time(result):
     return float(min(w["resetsAt"] for w in readable)) if readable else None
 
 
-def ask_limits(process):
+def ask_limits(process, timeout):
     """Send `initialize`, `initialized` and `account/rateLimits/read` to a running
     `codex app-server` and return the `result` of the answer to the last, or None when it
-    errors, closes or says nothing within APP_SERVER_TIMEOUT. The server also sends
+    errors, closes or says nothing within `timeout` seconds. The server also sends
     notifications of its own, which are skipped."""
-    deadline = time.monotonic() + APP_SERVER_TIMEOUT
+    deadline = time.monotonic() + timeout
     for message in ({"id": 1, "method": "initialize", "params": {"clientInfo": {"name": "codex-review", "version": "0"}}},
                     {"method": "initialized"},
                     {"id": 2, "method": "account/rateLimits/read"}):
@@ -360,9 +370,9 @@ def ask_limits(process):
                 return answer.get("result")
 
 
-def read_reset_time(codex_path, env):
+def read_reset_time(codex_path, env, timeout):
     """When the usage limit resets, as epoch seconds (it can be in the past), or None when it
-    can't be told: the app-server won't start, fails, says nothing in time, or has no
+    can't be told: the app-server won't start, fails, says nothing within `timeout` seconds, or has no
     `resetsAt`. The app-server never outlives this call."""
     try:
         process = subprocess.Popen([codex_path, "app-server"], env=dict(env), bufsize=0,
@@ -371,7 +381,7 @@ def read_reset_time(codex_path, env):
     except OSError:
         return None
     try:
-        return choose_reset_time(ask_limits(process))
+        return choose_reset_time(ask_limits(process, timeout))
     except OSError:
         return None
     finally:
@@ -381,38 +391,42 @@ def read_reset_time(codex_path, env):
         process.stdout.close()
 
 
-def wait_for_reset(argv, env):
-    """The review or comparison hit the usage limit: read when it resets, wait for that when it is
-    within MAX_WAIT, and run the same command once more. Returns what run_review does, with `skipped
-    rate-limited` when the reset can't be read or is too far or the retry hits the limit too.
-    The retry has a REVIEW_TIMEOUT of its own, and its `skipped timeout` stays as it is."""
+def wait_for_reset(argv, env, deadline):
+    """The review or comparison hit the usage limit: read when it resets (within APP_SERVER_TIMEOUT, or
+    what is left until `deadline`, a time.monotonic() value), wait for that when at least MIN_RETRY_TIME
+    would be left after the wait, and run the same command once more with all that is left. Returns what
+    run_review does, with `skipped rate-limited` when the reset can't be read or leaves too little time
+    or the retry hits the limit too. The retry's `skipped timeout` stays as it is."""
     codex = shutil.which("codex", path=env.get("PATH", "")) or argv[0]
-    reset = read_reset_time(codex, env)
+    reset = read_reset_time(codex, env, min(APP_SERVER_TIMEOUT, time_left(deadline)))
     if reset is None:
         return RATE_LIMITED, "", "codex-review.py: codex hit its usage limit and when it resets is unknown"
     wait = reset - time.time()
-    if wait > MAX_WAIT:
-        return RATE_LIMITED, "", "codex-review.py: codex hit its usage limit, which resets in %d s, over the %d s it would wait for" % (
-            wait, MAX_WAIT)
     slept = wait + RETRY_MARGIN if wait > 0 else 0
+    left = time_left(deadline) - slept
+    if left < MIN_RETRY_TIME:
+        return RATE_LIMITED, "", ("codex-review.py: codex hit its usage limit, which resets in %d s, and %d s would be "
+                                  "left for a retry after that, under the %d s it needs") % (
+            max(wait, 0), max(left, 0), MIN_RETRY_TIME)
     if slept:
         time.sleep(slept)
-    status, text, diagnostic = run_review(argv)
+    status, text, diagnostic = run_review(argv, time_left(deadline))
     note = "codex-review.py: codex hit its usage limit, waited %d s and ran it again" % slept
     return status, text, note + ("\n" + diagnostic if diagnostic else "")
 
 
 def review(args):
-    status = detect(os.environ)
+    deadline = time.monotonic() + TOTAL_LIMIT
+    status = detect(os.environ, min(LOGIN_TIMEOUT, time_left(deadline)))
     if status:
         print(status)
         return
     scope = ["--base", args.base] if args.base is not None else ["--commit", args.commit]
-    bypass, note = choose_sandbox()
+    bypass, note = choose_sandbox(deadline)
     argv = build_review_args(scope, args.spec, args.plan, bypass, args.findings, args.brief)
-    status, text, diagnostic = run_review(argv)
+    status, text, diagnostic = run_review(argv, min(REVIEW_TIMEOUT, time_left(deadline)))
     if status == RATE_LIMITED:
-        status, text, diagnostic = wait_for_reset(argv, os.environ)
+        status, text, diagnostic = wait_for_reset(argv, os.environ, deadline)
     diagnostic = joined(note, diagnostic)
     # Flushed first: stdout to a pipe or file is block-buffered, stderr is not, and the
     # controller reads both as one stream.
@@ -482,15 +496,16 @@ def answer_problem(text):
 
 
 def compare(args):
-    status = detect(os.environ)
+    deadline = time.monotonic() + TOTAL_LIMIT
+    status = detect(os.environ, min(LOGIN_TIMEOUT, time_left(deadline)))
     if status:
         print(status)
         return
-    bypass, note = choose_sandbox()
+    bypass, note = choose_sandbox(deadline)
     argv = build_compare_args(args.file, bypass)
-    status, text, diagnostic = run_review(argv)
+    status, text, diagnostic = run_review(argv, min(REVIEW_TIMEOUT, time_left(deadline)))
     if status == RATE_LIMITED:
-        status, text, diagnostic = wait_for_reset(argv, os.environ)
+        status, text, diagnostic = wait_for_reset(argv, os.environ, deadline)
     diagnostic = joined(note, diagnostic)
     problem = answer_problem(text) if status == "ok" else None
     if problem:
