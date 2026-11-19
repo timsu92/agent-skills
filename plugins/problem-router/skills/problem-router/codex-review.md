@@ -32,7 +32,7 @@ python3 <這支 skill 的資料夾>/codex-review.py compare <說明檔>
 | `unavailable not-installed` | 沒有裝 Codex | 停下整個 session，照〈開工檢查〉問使用者 |
 | `unavailable not-logged-in` | 沒有登入 Codex | 停下整個 session，照〈開工檢查〉問使用者 |
 | `skipped inside-codex` | 這條 pipeline 本身跑在 Codex 裡 | 整個 session 都不再呼叫 Codex，也不問，不告訴使用者 |
-| `skipped error` | Codex 跑失敗 (網路、當掉、沒有輸出，或 sandbox 在這一次跑裡起不來而 stderr 有 `bwrap:` 開頭的行) | 略過這一次，這個 review 點只用 subagent reviewer，不告訴使用者 |
+| `skipped error` | Codex 跑失敗 (網路、當掉、沒有輸出，或 sandbox 在這一次跑裡起不來，見〈Codex 的 sandbox〉) | 略過這一次，這個 review 點只用 subagent reviewer，不告訴使用者 |
 | `skipped rate-limited` | Codex 撞到用量上限，而且重置太晚、查不到重置時間，或等過之後重跑還是撞到 | 同 `skipped error`，詳見〈用量上限與逾時〉 |
 | `skipped timeout` | Codex 太久沒回，`review` 或 `compare` 跑超過 30 分鐘，或登入檢查超過 60 秒 | 同 `skipped error`，詳見〈用量上限與逾時〉 |
 
@@ -40,19 +40,19 @@ python3 <這支 skill 的資料夾>/codex-review.py compare <說明檔>
 
 `skipped` 靜默略過，因為暫時性的失敗不該打斷使用者。其中只有 `skipped inside-codex` 是整個 session 都不再呼叫 Codex，其他的 `skipped` 只管這一次，下一個 review 點照常呼叫。
 
+上表的「controller 做什麼」寫的是 `review`。`compare` 的 `unavailable` 與 `skipped` 不是少一個 reviewer，而是改派 subagent，見〈比較做法〉。`compare` 回 `unavailable` 時仍然照上表停下整個 session，只是這一次比較不等使用者的回答。
+
 ## Codex 的 sandbox
 
 sandbox 是 Codex 限制自己能讀寫什麼的隔離機制，腳本自己決定要不要用它，controller 不傳參數，也不處理結果。
 
-- **container (含 Docker、Podman、LXC)**：不用 sandbox。sandbox 在 container 裡起不來，而 container 本身就是隔離，所以不試
-- **其他環境的 `review` 與 `compare`**：開跑前先用 `codex sandbox -c 'sandbox_mode="read-only"' -- true` 試一次，最多 60 秒，不跑模型也不花用量。結束碼不是 0 而且 stderr 有 `bwrap:` 開頭的行，就是 sandbox 在這台機器上起不來，腳本改成不用 sandbox 跑，並在 stderr 說明原因與讓它起得來的做法 (Ubuntu 24.04 給 bwrap 一份 AppArmor profile，或開放 unprivileged user namespaces)。其他結果都維持唯讀，照常執行，包括結束碼 0 (就算有 `bwrap:` 的行)、別種失敗、試超過 60 秒、`codex` 跑不起來。每次呼叫只試一次，用量上限之後的重跑沿用同一組參數
+- **container (含 Docker、Podman、LXC)**：不用 sandbox。sandbox 在 container 裡通常起不來，而 container 本身就是隔離，所以不依賴它，也不試
+- **其他環境的 `review` 與 `compare`**：開跑前先用 `codex sandbox -c 'sandbox_mode="read-only"' -- true` 試一次，最多 60 秒，不跑模型也不花用量。結束碼不是 0 而且 stderr 有 `bwrap:` 開頭的行，就是 sandbox 在這台機器上起不來，腳本改成不用 sandbox 跑，並在 stderr 說明原因與讓它起得來的做法 (給 bwrap 一份 AppArmor profile，Ubuntu 24.04 以後適用，或在整台機器開放 unprivileged user namespaces)。其他結果都維持唯讀，照常執行，包括結束碼 0 (就算有 `bwrap:` 的行)、別種失敗、試超過 60 秒、`codex` 跑不起來。每次呼叫只試一次，用量上限之後的重跑沿用同一組參數
 - **`check`**：不試
 
 試通過而真正跑的時候 sandbox 還是起不來 (stderr 有 `bwrap:` 開頭的行) 時，仍然是 `skipped error`。
 
-起不來就不用 sandbox 是使用者決定的，理由見 `docs/adr/0002-bypass-codex-sandbox-that-cannot-start.md`，不要改回唯讀。狀態照 Codex 這一次的結果給，成功就是 `ok`，所以 controller 不需要知道有沒有用 sandbox。
-
-上表的「controller 做什麼」寫的是 `review`。`compare` 的 `unavailable` 與 `skipped` 不是少一個 reviewer，而是改派 subagent，見〈比較做法〉。`compare` 回 `unavailable` 時仍然照上表停下整個 session，只是這一次比較不等使用者的回答。
+起不來就不用 sandbox 是使用者決定的，理由見 agent-skills 的 ADR 0002 (`docs/adr/0002-bypass-codex-sandbox-that-cannot-start.md`)，不要改回唯讀。狀態照 Codex 這一次的結果給，成功就是 `ok`，所以 controller 不需要知道有沒有用 sandbox。
 
 ## 用量上限與逾時
 

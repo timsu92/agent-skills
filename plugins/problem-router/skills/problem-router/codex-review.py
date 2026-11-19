@@ -25,9 +25,10 @@ first line:
     skipped rate-limited | timeout               carry on without Codex
 
 Codex runs read-only. Inside a container (Docker, Podman or an LXC) it runs without its sandbox, because
-the sandbox can't start there and the container is the isolation. Elsewhere `review` and `compare` first
-run `codex sandbox -c 'sandbox_mode="read-only"' -- true`, and when that exits non-zero with a `bwrap:` line,
-so the sandbox can't start on this machine either, they run without it and say so on stderr.
+the sandbox usually can't start there and the container is the isolation, so nothing relies on it.
+Elsewhere `review` and `compare` first run `codex sandbox -c 'sandbox_mode="read-only"' -- true`, and
+when that exits non-zero with a `bwrap:` line, so the sandbox can't start on this machine either, they
+run without it and say so on stderr.
 
 `review` and `compare` can take a long time, so the controller runs them in the background and waits:
 up to 30 minutes for the first run, then when Codex hit its usage limit and the limit resets
@@ -70,9 +71,10 @@ REVIEW_TIMEOUT = 30 * 60  # seconds a review may run, each time it is run
 LOGIN_TIMEOUT = 60  # seconds `codex login status` may take
 SANDBOX_PROBE_TIMEOUT = 60  # seconds `codex sandbox` may take
 SANDBOX_PROBE = ["codex", "sandbox", "-c", READ_ONLY, "--", "true"]
-SANDBOX_NOTE = ("codex-review.py: codex ran without its sandbox, because its sandbox can't start on this machine "
-                "(`codex sandbox` printed a bwrap error). To let it start, give bwrap an AppArmor profile "
-                "on Ubuntu 24.04, or allow unprivileged user namespaces.")
+SANDBOX_NOTE = ("codex-review.py: codex ran without its sandbox, because its sandbox can't start on this "
+                "machine (`codex sandbox` printed a bwrap error). To let it start, give bwrap an "
+                "AppArmor profile (Ubuntu 24.04 and later), or allow unprivileged user namespaces "
+                "system-wide.")
 APP_SERVER_TIMEOUT = 60  # seconds the whole limits query may take
 MAX_WAIT = 50 * 60  # the longest wait for a usage limit's reset that is worth it
 RETRY_MARGIN = 30  # seconds past the reset before the retry
@@ -219,7 +221,7 @@ def build_review_args(scope, specs, plans, bypass, findings=None, brief=None):
     argv = ["codex", "exec", "review", *scope,
             "-c", FALLBACK_FILENAMES,
             "-c", "developer_instructions=" + json.dumps(instructions, ensure_ascii=False)]
-    # Codex's sandbox can't start inside a container (seccomp), where the container is the
+    # Codex's sandbox usually can't start inside a container (seccomp), where the container is the
     # isolation instead, nor where choose_sandbox found it can't start. Anywhere else the review
     # stays read-only, never unsandboxed.
     return argv + ([BYPASS_SANDBOX] if bypass else ["-c", READ_ONLY])
@@ -227,9 +229,9 @@ def build_review_args(scope, specs, plans, bypass, findings=None, brief=None):
 
 def sandbox_failed(stderr):
     """Codex's sandbox (bwrap) couldn't start, as on Ubuntu 24.04 without an AppArmor profile
-    for it, or in an LXC. Codex then exits 0 with prose saying its `git diff` was blocked,
-    which is no review. It echoes bwrap's own line, `bwrap: No permissions to create a new
-    namespace, ...`, to stderr, so only a line that starts with `bwrap:` counts."""
+    for it, or in a Docker container. Codex then exits 0 with prose saying its `git diff` was
+    blocked, which is no review. It echoes bwrap's own line, `bwrap: No permissions to create a
+    new namespace, ...`, to stderr, so only a line that starts with `bwrap:` counts."""
     return any(line.lstrip().startswith("bwrap:") for line in stderr.splitlines())
 
 
@@ -273,17 +275,20 @@ def hit_usage_limit(exit_code, stderr, text):
 
 def run_review(argv):
     """Run the Codex command of `review` or `compare` and return (status, Codex's text, a diagnostic for stderr).
-    Codex's text is what it wrote to the -o file, not its stdout, which is progress. A
-    failure, a sandbox that didn't start or an empty answer is `skipped error` whatever the
-    cause, so a transient fault never stops the session. A run over REVIEW_TIMEOUT is killed
-    and is `skipped timeout`, and a failed run that hit the usage limit is `skipped rate-limited`
-    here and is the caller's to wait out (see wait_for_reset). Printing is the caller's, because
-    the status line must reach stdout before anything reaches stderr."""
+    Codex's text is what it wrote to the -o file. Its stdout holds only that same final message,
+    and its progress and errors go to stderr. A failure, a sandbox that didn't start or an empty
+    answer is `skipped error` whatever the cause, so a transient fault never stops the session.
+    A run over REVIEW_TIMEOUT is killed and is `skipped timeout`, and a failed run that hit the
+    usage limit is `skipped rate-limited` here and is the caller's to wait out (see
+    wait_for_reset). Printing is the caller's, because the status line must reach stdout before
+    anything reaches stderr."""
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "last-message.txt"
         try:
-            # Stdout is Codex's progress and is never used, and a background Codex must not
-            # wait on an open stdin. Only stderr's tail and the -o file matter.
+            # The -o file holds only the final message, and stdout would carry the same text
+            # again. Left unpiped (DEVNULL), stdout can't fill up and block a background run.
+            # Progress and errors go to stderr, so only its tail and the -o file matter, and
+            # a background Codex must not wait on an open stdin.
             done = run_bounded([*argv, "-o", str(out)], REVIEW_TIMEOUT, stdin=subprocess.DEVNULL,
                                stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
                                errors="replace")
