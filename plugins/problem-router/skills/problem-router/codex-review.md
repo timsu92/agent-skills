@@ -144,9 +144,9 @@ ticket 層的最終 review、spec 層的 `mattpocock-skills:code-review`、只�
 mkdir -p .superpowers/codex && { [ -e .superpowers/codex/.gitignore ] || echo '*' > .superpowers/codex/.gitignore; }
 ```
 
-**小變更的 issue 檔**：Codex 讀不到 tracker，所以第一次呼叫 Codex 之前，controller 照 `docs/agents/issue-tracker.md` 讀出小變更那張 issue 的本文與每一則 comment，原樣存成 `.superpowers/codex/issue-<n>-body.md`。comment 也要存，因為小變更的補充與暫停的回答都留在 comment，本文不改。這個檔只寫一次，re-review 與比較做法沿用它。
+**小變更的 issue 檔**：Codex 與比較做法的 subagent 都讀不到 tracker，所以小變更一進 code-review，不論這個 session 用不用 Codex，controller 都照 `docs/agents/issue-tracker.md` 讀出小變更那張 issue 的本文與每一則 comment，原樣存成 `.superpowers/codex/issue-<n>-body.md`。comment 也要存，因為小變更的補充與暫停的回答都留在 comment，本文不改。之後每次用到它之前 (每次呼叫 Codex、每寫一份說明檔) 都重寫一次，因為分類時暫停的問題是在 issue 的 comment 回答的，re-review 與比較要看得到那個回答。
 
-1. 派 reviewer 的同一個回合，把 Codex 放到背景執行，輸出導到上表的檔案，檔名固定，壓縮之後靠它找回結果。spec 層與小變更先照上面建好 `.superpowers/codex/`，小變更也先寫好 issue 檔。這個指令一樣最久 50 分鐘 (見〈用量上限與逾時〉)，所以 reviewer 先回來也繼續等
+1. 派 reviewer 的同一個回合，把 Codex 放到背景執行，輸出導到上表的檔案，檔名固定，壓縮之後靠它找回結果。spec 層與小變更先照上面建好 `.superpowers/codex/`，小變更也先寫好 issue 檔 (不用 Codex 時也寫)。這個指令一樣最久 50 分鐘 (見〈用量上限與逾時〉)，所以 reviewer 先回來也繼續等
 
    ```bash
    python3 <這支 skill 的資料夾>/codex-review.py review --base <上表> --spec <上表> [--spec <其他的>]... [--plan <上表>]... > <上表的輸出檔> 2>&1
@@ -201,7 +201,7 @@ mkdir -p .superpowers/codex && { [ -e .superpowers/codex/.gitignore ] || echo '*
 
    spec 層與小變更的資料夾與它的 `.gitignore` 照〈最終 review 與 code-review〉建。說明檔是 Markdown，正好這三個二級標題，每個標題底下都要有內容
 
-   - `## spec`：這條 finding 牽涉的 spec 段落，寫路徑加錨點，有相關的 ADR 或 manual 也寫路徑。小變更沒有 spec，寫它的 issue 檔 `.superpowers/codex/issue-<n>-body.md` (見〈最終 review 與 code-review〉)
+   - `## spec`：這條 finding 牽涉的 spec 段落，寫路徑加錨點，有相關的 ADR 或 manual 也寫路徑。小變更沒有 spec，寫它的 issue 檔 `.superpowers/codex/issue-<n>-body.md`，寫說明檔之前先照〈最終 review 與 code-review〉重寫它
    - `## 實作者的做法`：實作者怎麼做，以及為什麼
    - `## reviewer 的替代做法`：reviewer 提的替代做法，以及為什麼
 
