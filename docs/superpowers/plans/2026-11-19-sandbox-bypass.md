@@ -117,3 +117,24 @@ Expected: OK, OK, no findings
 git add plugins CHANGELOG.md docs/manual
 git commit -m "docs(problem-router): say when Codex runs without its sandbox"
 ```
+
+## 執行紀錄
+
+- **來源**：使用者在 #23 Q1 決定 LXC 當成 container，host 上 sandbox 起不來時也改用 bypass。這推翻 spec 23 的使用者故事 11、12 與 Implementation Decisions、Testing Decisions 裡「host 上永遠不加」的寫法，是人裁決過的功能變更，理由與取捨記在 `docs/adr/0002-bypass-codex-sandbox-that-cannot-start.md`
+- **實測**：`docs/spikes/2026-11-19-codex-sandbox-probe.md`。`codex sandbox -c 'sandbox_mode="read-only"' -- true` 不用登入、不跑模型，起不來時約 18 毫秒、結束碼 1、stderr 有 `bwrap:` 開頭的行，起得來時約 35 毫秒、結束碼 0，而且唯讀真的擋住寫入。同一份 spike 也記了 `codex exec` 的 stdout 只有最後那則回答 (與 `-o` 相同)，進度在 stderr，推翻 #28 以來「stdout 是進度」的說法
+- **Task 1**：`8752ad0`，LXC 判斷與開跑前的探測，16 支測試。task review (opus) 抓到一個 Important，第 1 輪在 `1993e2f` 修掉：探測結束碼 0 卻有 `bwrap:` 行時也會改用 bypass。plan 的 Global Constraints 寫的是「有 `bwrap:` 行就算起不來」，實作照裁決改成結束碼不是 0 而且有 `bwrap:` 行才算
+- **Task 2**：`df7a8d6`，`codex-review.md`、manual 與 CHANGELOG。task review 抓到一個 Important：取捨的理由寫在 manual 與 `codex-review.md`，而 repo 規定理由寫在 ADR。第 1 輪 (`23e6a08`) 新增 ADR 0002，第 2 輪 (`775c7ed`) 把 CHANGELOG 裡同一句理由換成指向 ADR
+- **最終 review** (opus)：2 個 Important，在 `47c2ea5`、`86dd0cd` 修掉。新的 LXC 測試在 Docker 或 devcontainer 裡會失敗 (沒排除真的 `/.dockerenv`)，以及使用者看不出 Codex 沒用 sandbox 跑 (manual 補上說明在哪、怎麼自己檢查、bypass 允許什麼)。同一次也更正了「stdout 是進度」與所有外觀 Minor
+- **裁決**：
+  - 開跑前先探測，而不是 review 失敗再重跑。失敗的 review 要花一次完整的模型執行，探測只要幾十毫秒而且不花用量
+  - 除了探測，LXC 另外用 `/run/systemd/container` 判斷。使用者明確選了「LXC 也關 sandbox」，只靠探測的話，sandbox 起得來的 LXC 會維持唯讀
+  - 探測要結束碼不是 0 而且有 `bwrap:` 行才算起不來。這樣錯的時候是退回今天的 `skipped error`，不會在 sandbox 好好的 host 上不用 sandbox 跑
+  - Task 2 第 2 輪的修正 (兩行) 由 controller 讀 diff 並搜尋理由字句確認，沒有另派 re-review
+- **後續 ticket**：使用者另外決定 controller 在回報裡提一句「Codex 在這台機器上沒有 sandbox」，記在 #33 的補充 comment
+- **留著的 Minor**：
+  - 探測逾時的測試證明不了被殺的是探測本身 (最終 reviewer 判斷不會誤判)
+  - 有一支測試只釘住 60 秒的常數
+  - ADR 0002 的標題與第 3 行仍說 container 裡 sandbox 起不來，其他地方都改成「通常起不來」
+  - spike 的開頭說「最後一列的 `codex exec`」，指令其實在〈做法〉
+  - manual 說 container 裡不期待 sandbox 所以沒有說明，LXC 實際上沒有測過
+  - WSL 有沒有 `/run/systemd/container` 沒驗證，有的話 WSL 會不經探測直接 bypass 而且沒有說明
