@@ -4,6 +4,7 @@
 
 ## 2026-11-19
 
+- **problem-router 0.4.0**：spec 層最後的 `mattpocock-skills:code-review` 沒修的東西 (裁決、誤報、沒修的其他 Minor) 不再只留在聊天裡，多張 ticket 時在 spec issue 留一則標題為 `## spec 層 review 的紀錄` 的 comment，PR body 在〈偏離〉之後多一節 `## 沒有修的 findings` 指向它。`codex-review.md` 的背景指令改成 `> <檔案> 2>&1`，所以腳本寫在 stderr 的診斷與不用 sandbox 的說明會落在輸出檔裡，controller 結束一份 spec 或小變更的報告時說一次「Codex 在這台機器上沒有 sandbox」，每張 ticket 的 resolution comment 與那則紀錄則留著那一句當作紀錄。紀錄貼出之前先寫在本機的草稿 `.superpowers/codex/spec-<n>-record.md`，壓縮之後靠它找回進度。腳本也改成診斷一律另起一行，不會接在 Codex 的原文後面。已經設定過的 repo 不用改什麼 (#33)
 - **problem-router 0.4.0**：`codex-review.py` 在 Codex 的 sandbox 起不來時不用 sandbox 跑，不再讓那一次 review 白跑成 `skipped error`。判斷是不是 container 時也認 `/run/systemd/container`，所以 LXC 算 container。container 外的 `review` 與 `compare` 開跑前先用 `codex sandbox` 試一次 (最多 60 秒，`check` 不試)，結束碼不是 0 而且 stderr 有 `bwrap:` 開頭的行時，改用 `--dangerously-bypass-approvals-and-sandbox` 並在 stderr 說明原因與讓 sandbox 起得來的做法，其他結果仍是唯讀。理由見 ADR 0002 (`docs/adr/0002-bypass-codex-sandbox-that-cannot-start.md`)。一次 `review` 或 `compare` 最久仍在 115 分鐘內 (約 113.5 分鐘)。已經設定過的 repo 不用改什麼 (#32)
 
 ## 2026-11-18

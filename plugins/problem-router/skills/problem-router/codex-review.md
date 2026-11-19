@@ -20,7 +20,9 @@ python3 <這支 skill 的資料夾>/codex-review.py compare <說明檔>
 
 `--findings` 與 `--brief` 各只能給一次，而且都要是已經存在的檔案，不然腳本以結束碼 2 停下來，因為 Codex 讀不到清單的話，re-review 會悄悄變成一般的 review。
 
-輸出的第一行是狀態，`review` 與 `compare` 在後面接 Codex 的原文，腳本不解析 `review` 的原文，只檢查 `compare` 的原文是不是 JSON 物件而且有四個欄位。每一種狀態的結束碼都是 0，所以讀第一行，不看結束碼。結束碼不是 0 的時候不是狀態，而是呼叫錯了 (參數不對是 2，讀不到 `findings.md` 的回報欄位是 1)，照 stderr 的訊息改正呼叫。
+輸出的第一行是狀態，`review` 與 `compare` 在後面接 Codex 的原文，腳本不解析 `review` 的原文，只檢查 `compare` 的原文是不是 JSON 物件而且有四個欄位。每一種狀態的結束碼都是 0，所以讀第一行，不看結束碼。結束碼不是 0 的時候不是狀態，而是呼叫錯了 (參數不對是 2，讀不到 `findings.md` 的回報欄位是 1)，照 stderr (背景執行時在輸出檔裡) 的訊息改正呼叫。
+
+**背景執行的指令一律把 stderr 一起導進輸出檔** (`> <檔案> 2>&1`)，因為腳本把診斷寫在 stderr，只導 stdout 的話它們不會留在任何檔案裡，包括〈Codex 的 sandbox〉的那一行說明。腳本先送出狀態才寫 stderr，所以檔案的第一行仍是狀態，後面接 Codex 的原文，原文後面可能再接 `codex-review.py:` 開頭的診斷行。
 
 給 Codex 的是 spec、plan、findings 與 brief 的**路徑** (spec 帶錨點)，不貼全文。plan 的 **Spec:** 那一行常常有好幾個路徑與錨點，有幾個就重複幾次 `--spec`，只給一個的話其他的 Codex 看不到。回報欄位、`CLAUDE.md` 與 sandbox 腳本自己處理，所以 controller 不另外加參數，也不在別處貼回報欄位。
 
@@ -44,7 +46,7 @@ python3 <這支 skill 的資料夾>/codex-review.py compare <說明檔>
 
 ## Codex 的 sandbox
 
-sandbox 是 Codex 限制自己能讀寫什麼的隔離機制，腳本自己決定要不要用它，controller 不傳參數，也不處理結果。
+sandbox 是 Codex 限制自己能讀寫什麼的隔離機制，腳本自己決定要不要用它，controller 不傳參數，也不處理結果，只在報告裡轉述一件事，見〈沒有 sandbox 時的通知〉。
 
 - **container (含 Docker、Podman、LXC)**：不用 sandbox。sandbox 在 container 裡通常起不來，而 container 本身就是隔離，所以不依賴它，也不試
 - **其他環境的 `review` 與 `compare`**：開跑前先用 `codex sandbox -c 'sandbox_mode="read-only"' -- true` 試一次，最多 60 秒，不跑模型也不花用量。結束碼不是 0 而且 stderr 有 `bwrap:` 開頭的行，就是 sandbox 在這台機器上起不來，腳本改成不用 sandbox 跑，並在 stderr 說明原因與讓它起得來的做法 (給 bwrap 一份 AppArmor profile，Ubuntu 24.04 以後適用，或在整台機器開放 unprivileged user namespaces)。其他結果都維持唯讀，照常執行，包括結束碼 0 (就算有 `bwrap:` 的行)、別種失敗、試超過 60 秒、`codex` 跑不起來。每次呼叫只試一次，用量上限之後的重跑沿用同一組參數
@@ -52,7 +54,16 @@ sandbox 是 Codex 限制自己能讀寫什麼的隔離機制，腳本自己決�
 
 試通過而真正跑的時候 sandbox 還是起不來 (stderr 有 `bwrap:` 開頭的行) 時，仍然是 `skipped error`。
 
-起不來就不用 sandbox 是使用者決定的，理由見 agent-skills 的 ADR 0002 (`docs/adr/0002-bypass-codex-sandbox-that-cannot-start.md`)，不要改回唯讀。狀態照 Codex 這一次的結果給，成功就是 `ok`，所以 controller 不需要知道有沒有用 sandbox。
+起不來就不用 sandbox 是使用者決定的，理由見 agent-skills 的 ADR 0002 (`docs/adr/0002-bypass-codex-sandbox-that-cannot-start.md`)，不要改回唯讀。狀態照 Codex 這一次的結果給，成功就是 `ok`，所以狀態看不出有沒有用 sandbox，要看輸出檔裡有沒有那一行說明。
+
+### 沒有 sandbox 時的通知
+
+腳本不用 sandbox 時，在 stderr 寫一行 `codex-review.py: codex ran without its sandbox` 開頭的說明，背景指令的 `2>&1` 讓它落在輸出檔裡 Codex 的原文後面，自己占一行。這不是狀態，也不讓 session 停下來，controller 只做兩件事：
+
+- **留在 comment 裡**：workspace 在每張 ticket 的 `problem-router:closing-a-plan` 之後就刪了，所以在它的第 5 項、刪 workspace 之前，檢查 workspace 的 `codex-*.txt` 與 `compare-*.txt`，有一個有那一行，就在 ticket 的 resolution comment 加「Codex 在這台機器上沒有 sandbox」。spec 層檢查 `.superpowers/codex/spec-<spec issue 編號>.txt` 與 `spec-<spec issue 編號>-*.txt` (那個資料夾不清，別份 spec 留下的說明不算)，有就在貼出之前加進紀錄的草稿，放在三類之後的最後一行 (見 [spec-layer.md](spec-layer.md)〈收尾〉)。這些 comment 是留得住的紀錄，結束的報告讀它們
+- **只說一次**：只在結束這份 spec (或小變更) 的報告說「Codex 在這台機器上沒有 sandbox」，`problem-router:closing-a-plan` 的回報與中途的報告都不提。那些 comment 有那一句，結束的報告就說。小變更沒有那些 comment，直接看它自己的輸出檔
+
+檢查用 `grep -l '^codex-review.py: codex ran without its sandbox' <檔案>...`。
 
 ## 用量上限與逾時
 
@@ -103,7 +114,7 @@ sandbox 是 Codex 限制自己能讀寫什麼的隔離機制，腳本自己決�
 1. 派 task reviewer 的同一個回合，把 Codex 放到背景執行，輸出導到這張 plan 的 workspace 裡的 `codex-task-<N>.txt`，檔名固定，壓縮之後靠它找回結果。背景的做法用 harness 提供的，指令結束時 harness 會通知，那時檔案才寫完整
 
    ```bash
-   python3 <這支 skill 的資料夾>/codex-review.py review --base <這個 task 的 BASE> --spec <plan 的 **Spec:** 那一行的第一個路徑，帶錨點> [--spec <其他的>]... --plan <這份 plan 的檔案> > <workspace>/codex-task-<N>.txt
+   python3 <這支 skill 的資料夾>/codex-review.py review --base <這個 task 的 BASE> --spec <plan 的 **Spec:** 那一行的第一個路徑，帶錨點> [--spec <其他的>]... --plan <這份 plan 的檔案> > <workspace>/codex-task-<N>.txt 2>&1
    ```
 
    這個指令最久約 115 分鐘 (見〈用量上限與逾時〉)，所以 task reviewer 先回來也繼續等，不要中途放棄
@@ -142,7 +153,7 @@ mkdir -p .superpowers/codex && { [ -e .superpowers/codex/.gitignore ] || echo '*
 1. 派 reviewer 的同一個回合，把 Codex 放到背景執行，輸出導到上表的檔案，檔名固定，壓縮之後靠它找回結果。spec 層先照上面建好 `.superpowers/codex/`。這個指令一樣最久約 115 分鐘 (見〈用量上限與逾時〉)，所以 reviewer 先回來也繼續等
 
    ```bash
-   python3 <這支 skill 的資料夾>/codex-review.py review --base <上表> --spec <上表> [--spec <其他的>]... [--plan <上表>]... > <上表的輸出檔>
+   python3 <這支 skill 的資料夾>/codex-review.py review --base <上表> --spec <上表> [--spec <其他的>]... [--plan <上表>]... > <上表的輸出檔> 2>&1
    ```
 
 2. 等每一個 reviewer 與 Codex 都回來。Codex 回來的意思是背景指令結束了，讀檔案的第一行，`ok` 就讀後面的原文，`unavailable` 照〈狀態〉，`skipped` 就只等 subagent reviewer
@@ -168,7 +179,7 @@ mkdir -p .superpowers/codex && { [ -e .superpowers/codex/.gitignore ] || echo '*
 2. 修正者回報、controller 照該 review 點的做法備好 scoped re-review 之後，派 scoped re-reviewer 的同一個回合，把 Codex 放到背景執行
 
    ```bash
-   python3 <這支 skill 的資料夾>/codex-review.py review --base <FIX_BASE> --spec <同這個點的 review> [--spec <其他的>]... [--plan <同這個點的 review>]... --findings <上表的 findings 檔> [--brief <上表的 brief>] > <上表的輸出檔>
+   python3 <這支 skill 的資料夾>/codex-review.py review --base <FIX_BASE> --spec <同這個點的 review> [--spec <其他的>]... [--plan <同這個點的 review>]... --findings <上表的 findings 檔> [--brief <上表的 brief>] > <上表的輸出檔> 2>&1
    ```
 
 3. 等 scoped re-reviewer 與 Codex 都回來，讀法同上一節的步驟 2。Codex 的原文有兩部分，findings 檔裡每一條修好了沒有 (沒修好的寫出還差什麼)，以及這一輪的修正新弄壞了什麼。沒修好的與新弄壞的，跟 scoped re-reviewer 的 NOT ADDRESSED 與 fix diff 裡的新問題一起帶進後續處理，task 的 fix round 照 SDD 的 fix loop，最終 review 與 code-review 裁決殘留，都不重新分類，等級照〈Codex 的等級〉
@@ -178,7 +189,7 @@ mkdir -p .superpowers/codex && { [ -e .superpowers/codex/.gitignore ] || echo '*
 
 ## 比較做法
 
-一條 finding 提的不是缺陷，而是「換一種做法比較好」，而且 controller 讀完 spec、ADR 與 manual 還是判斷不了誰對時，才跑比較。這三份文件已經分得出對錯的，直接照它們分類，不比較，因為一次比較最久約 115 分鐘。提這條 finding 的是 subagent reviewer 還是 Codex 都一樣。比較發生在 [findings.md](findings.md)〈分類與處理〉的時候，所以 task review、最終 review 與 spec 層的 code-review 都用得到。只比較這一輪會修的 finding，也就是 Critical、Important，以及最終 reviewer 挑進 fix wave 的 Minor。task review 的 Minor 先照 [findings.md](findings.md) 記成其他 Minor 延後，到最終 review 時最終 reviewer 挑了它才比較。spec 層 code-review 報的、只會列進給使用者回報的 Minor 不比較，因為不管比較的結果是什麼，它這一輪都不修。
+一條 finding 提的不是缺陷，而是「換一種做法比較好」，而且 controller 讀完 spec、ADR 與 manual 還是判斷不了誰對時，才跑比較。這三份文件已經分得出對錯的，直接照它們分類，不比較，因為一次比較最久約 115 分鐘。提這條 finding 的是 subagent reviewer 還是 Codex 都一樣。比較發生在 [findings.md](findings.md)〈分類與處理〉的時候，所以 task review、最終 review 與 spec 層的 code-review 都用得到。只比較這一輪會修的 finding，也就是 Critical、Important，以及最終 reviewer 挑進 fix wave 的 Minor。task review 的 Minor 先照 [findings.md](findings.md) 記成其他 Minor 延後，到最終 review 時最終 reviewer 挑了它才比較。spec 層 code-review 報的、只會列進 spec 層紀錄 (見 [spec-layer.md](spec-layer.md)〈收尾〉) 的 Minor 不比較，因為不管比較的結果是什麼，它這一輪都不修。
 
 比較的結果只是 controller 分類這一條 finding 時的參考。它不改程式碼，要不要改仍照 [findings.md](findings.md) 分類之後的處理。
 
@@ -201,12 +212,12 @@ mkdir -p .superpowers/codex && { [ -e .superpowers/codex/.gitignore ] || echo '*
 2. 判斷這一次交給誰。ledger 的 `Override:` 那一行帶 `Codex off for this session` (spec 層看 spec issue 上最新那則 Codex 的 comment 寫的是不是不用) 就不呼叫 Codex，直接進步驟 4。否則把 Codex 放到背景執行，輸出導到答案檔
 
    ```bash
-   python3 <這支 skill 的資料夾>/codex-review.py compare <說明檔> > <答案檔>
+   python3 <這支 skill 的資料夾>/codex-review.py compare <說明檔> > <答案檔> 2>&1
    ```
 
    這個指令與 `review` 一樣最久約 115 分鐘 (見〈用量上限與逾時〉)，所以指令沒結束就繼續等。其他 finding 可以先照 [findings.md](findings.md) 分類，但是進 fix loop 或 fix dispatch 之前要等到這一條比較有結果，因為一次修正要帶齊分類之後的清單
 
-3. 指令結束之後讀答案檔的第一行。`ok` 就讀後面的 JSON，往下進步驟 5。`unavailable` 照〈狀態〉停下整個 session 問使用者，而這一次比較不等使用者的回答，馬上進步驟 4。`skipped` (任何一種原因，包括跑的時候 sandbox 還是起不來而回的 `skipped error`) 也進步驟 4，而且不告訴使用者
+3. 指令結束之後讀答案檔的第一行。`ok` 就讀後面的 JSON，往下進步驟 5。JSON 後面可能接 `codex-review.py:` 開頭的診斷行，那些不是 JSON 的一部分，讀 JSON 時略過。`unavailable` 照〈狀態〉停下整個 session 問使用者，而這一次比較不等使用者的回答，馬上進步驟 4。`skipped` (任何一種原因，包括跑的時候 sandbox 還是起不來而回的 `skipped error`) 也進步驟 4，而且不告訴使用者
 
 4. 改派一個 subagent 比較。給它同一份說明檔的路徑和 `compare-schema.json` 的路徑 (和 `codex-review.py` 在同一個資料夾)，要它讀說明檔、檔裡列的路徑與相關的程式碼，比較兩種做法，再照 `compare-schema.json` 的形狀只回一個 JSON 物件。模型一律用最強的，不論是哪個 review 點，因為這是在判斷設計而不是機械地檢查，降級的話比較就沒有價值。subagent 回來之後，把答案檔改寫成第一行 `ok`，後面接它的 JSON 原文，這樣步驟 5 以後不用管是誰回答的
 
@@ -218,7 +229,7 @@ mkdir -p .superpowers/codex && { [ -e .superpowers/codex/.gitignore ] || echo '*
    Task <N>: compare <k> — <finding> — <recommendation> — <採用或不採用，為什麼>
    ```
 
-   spec 層沒有 ledger，所以寫進給使用者的回報，一次比較一行，形狀照上面但是不寫 `Task <N>: `，不採用的 `Ruling:` 行也一樣寫進回報
+   spec 層沒有 ledger，所以寫進紀錄的草稿 `.superpowers/codex/spec-<spec issue 編號>-record.md`，一次比較一行，形狀照上面但是不寫 `Task <N>: `，不採用的 `Ruling:` 行也一樣。草稿之後原樣貼成 spec issue 上標題為 `## spec 層 review 的紀錄` 的 comment，做法見 [spec-layer.md](spec-layer.md)〈收尾〉。給使用者的回報可以再提它們，但紀錄是那則 comment
 
 **壓縮之後**：比較要跑很久，壓縮可能發生在 Codex 還在背景跑或 subagent 還沒回來的時候，而答案檔直到步驟 3 或 4 才有內容，ledger 也到步驟 6 才有那一行。所以 workspace 裡有 `compare-<N>-<k>.md` (最終 review 是 `compare-final-<k>.md`)，而 ledger 沒有對應的 `Task <N>: compare <k>` 那一行，就是這次比較還沒做完，不要重開一次 (k 加一會留下沒用的檔案，同一個 k 會讓兩邊寫同一個答案檔)，也不要不等它就進 fix round 1 或 fix wave。照答案檔接著做：
 
@@ -227,7 +238,7 @@ mkdir -p .superpowers/codex && { [ -e .superpowers/codex/.gitignore ] || echo '*
 - 第一行是 `ok`，從步驟 5 接著做
 - 第一行是 `skipped` 或 `unavailable`，或背景指令已經結束而答案檔不存在、是空的，而且沒有 subagent 在跑，從步驟 4 接著做
 
-spec 層沒有 ledger，記錄只在最後給使用者的回報。`.superpowers/codex/spec-<spec issue 編號>-fixes.md` 已經存在，表示在它之前的比較都已經用掉了，fix dispatch 帶著分類之後的清單派出去了。這份檔案還不存在的時候，壓縮之後 `.superpowers/codex/` 裡每一份 `spec-<spec issue 編號>-compare-<k>.md` 都當作還沒做完，照同一張清單判斷從哪一步接著做，已經記進回報的就不再做。
+spec 層沒有 ledger，紀錄的草稿 `.superpowers/codex/spec-<spec issue 編號>-record.md` 是它的替身 (見 [spec-layer.md](spec-layer.md)〈收尾〉)。草稿裡的 `compare <k>` 那一行，就是 ledger 的 `Task <N>: compare <k>` 那一行。`.superpowers/codex/` 裡有 `spec-<spec issue 編號>-compare-<k>.md`，而草稿沒有對應的 `compare <k>` 那一行，就是這次比較還沒做完，照上面同一張清單判斷從哪一步接著做。`.superpowers/codex/spec-<spec issue 編號>-fixes.md` 已經存在，表示在它之前的比較都已經用掉了，fix dispatch 帶著分類之後的清單派出去了。草稿已經貼成 `## spec 層 review 的紀錄` 那則 comment 的話，每一次比較都做完了，不再做任何一次。
 
 **完成判準**：答案檔的第一行是 `ok` 而且 JSON 讀過，不論是 Codex 還是 subagent 答的，並且上面那一行已經記下來。`unavailable` 的使用者回答不影響這次比較，只影響之後的 review 點。
 
