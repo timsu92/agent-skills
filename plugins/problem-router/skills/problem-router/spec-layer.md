@@ -113,6 +113,16 @@ spec 底下每張 ticket 都關閉了才進來。四步固定順序。spec issue
 
 SDD 的最終 review 與它的 fix wave 不再單獨跑，因為這一次已經涵蓋它們。
 
+**spec 層 review 的紀錄**：這一層沒有 ledger，而每張 ticket 的 workspace 早已刪了，所以 `findings 一次處理` 做完後沒修的東西只留在聊天裡的話，之後沒有地方查得到。多張 ticket 時，`findings 一次處理` 做完 (fix dispatch、scoped re-review、殘留裁決都完成) 之後、第 3 步開 PR 之前，在 spec issue 留一則 comment，標題是 `## spec 層 review 的紀錄`，內容一項一行，分三類：
+
+- **裁決**：`建議不修` 與 `保留實作者的做法`，照 [pausing.md](pausing.md)〈不暫停的裁決〉的三段，加上每次比較的那一行，形狀見 [codex-review.md](codex-review.md)〈比較做法〉步驟 6，不寫 `Task <N>: `
+- **誤報**：finding 與為什麼不成立，形狀照 [findings.md](findings.md)〈分類與處理〉的誤報，不寫 `Task <N>: `
+- **沒修的其他 Minor**：一條一行，一句話
+
+某一類是空的就寫「無」。Codex 的輸出檔有沒有不用 sandbox 的說明，也照 [codex-review.md](codex-review.md)〈沒有 sandbox 時的通知〉檢查 `.superpowers/codex/*.txt`，有就加在這則 comment 裡。給使用者的回報可以再提這些，但紀錄是這則 comment。它只寫一次，所以壓縮之後先在 spec issue 找這個標題，找到了就不重寫，直接往下一步。
+
+只有一張 ticket 時不另寫這則 comment。ledger 一路留到合成的 review 之後，所以這些項目是 ledger 裡 `Task final:` 開頭的行，由 `problem-router:closing-a-plan` 第 5 項寫進 spec issue 上的 resolution comment (spec issue 就是那張 ticket)。
+
 ### 2. spec 層的測試
 
 跑 `docs/agents/workflow.md` 標明「整份 spec 只跑一次」的那些測試。
@@ -124,7 +134,8 @@ base 是長期主線，選「Push and create a Pull Request」。PR body 照 `ma
 整份 spec 的 commit 常常超過 50 個，人不會去讀程式碼。人讀過 spec 與 plan，所以 PR 要告訴他兩件事：每張 ticket 做得如何，以及過程中偏離了什麼、該對照 manual 的哪裡讀。
 
 - **Summary**：ticket 清單，一張一行，寫成 `#N：<一句話說做到什麼程度>`。標題不用寫出來，GitHub 會自動展開
-- **偏離**：模板沒有這一節，加在 Summary 之後。彙總每張 ticket 的 resolution comment 裡跟 spec 不一致的地方，只換做法的與人裁決過的功能變更分開列，一條一行：偏離了什麼、指向記錄它的地方（plan 的執行紀錄、ADR）、對照閱讀的 manual 章節。每張 ticket 的裁決也列進來，一條一行，照 [pausing.md](pausing.md)〈不暫停的裁決〉的三段，有 ADR 記錄的連到那份 ADR。沒有偏離與裁決就寫「無」
+- **偏離**：模板沒有這一節，加在 Summary 之後。彙總每張 ticket 的 resolution comment 裡跟 spec 不一致的地方，只換做法的與人裁決過的功能變更分開列，一條一行：偏離了什麼、指向記錄它的地方（plan 的執行紀錄、ADR）、對照閱讀的 manual 章節。每張 ticket 的裁決也列進來，一條一行，照 [pausing.md](pausing.md)〈不暫停的裁決〉的三段，有 ADR 記錄的連到那份 ADR。spec 層自己的裁決從 `## spec 層 review 的紀錄` 那則 comment 取 (只有一張 ticket 時從 resolution comment)。沒有偏離與裁決就寫「無」
+- **沒有修的 findings**：模板沒有這一節，標題是 `## 沒有修的 findings`，加在〈偏離〉之後。列 spec 層的誤報與沒修的其他 Minor，一條一行，指向 `## spec 層 review 的紀錄` 那則 comment (只有一張 ticket 時指向 resolution comment 裡 `Task final:` 開頭的行)，沒有就寫「無」。ticket 層的誤報與 Minor 留在各張 ticket 的 resolution comment，不重複列
 - **Evidence**：測試與 spec 層測試的結果
 - **Closes**：`Closes #<spec issue>`
 
@@ -132,7 +143,9 @@ base 是長期主線，選「Push and create a Pull Request」。PR body 照 `ma
 
 PR merge 的時候 agent 在場的話，照〈關 issue〉關掉 spec issue。不在場的由下一份 spec 的〈開工對帳〉補。
 
-**收尾的完成判準**：code-review 與 Codex 的每條 finding 都有裁決，spec 層的測試綠，PR 已開，PR body 的 ticket 清單涵蓋 spec 底下每一張 ticket。
+**收尾的完成判準**：code-review 與 Codex 的每條 finding 都有裁決，多張 ticket 時 `## spec 層 review 的紀錄` 那則 comment 已留下，spec 層的測試綠，PR 已開，PR body 的 ticket 清單涵蓋 spec 底下每一張 ticket，也有 `## 沒有修的 findings` 一節。
+
+結束這份 spec 的報告，照 [codex-review.md](codex-review.md)〈沒有 sandbox 時的通知〉，有那一句就說一次。
 
 ## 關 issue
 
