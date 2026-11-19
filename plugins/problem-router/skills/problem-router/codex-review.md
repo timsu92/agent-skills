@@ -189,7 +189,7 @@ mkdir -p .superpowers/codex && { [ -e .superpowers/codex/.gitignore ] || echo '*
 
 ## 比較做法
 
-一條 finding 提的不是缺陷，而是「換一種做法比較好」，而且 controller 讀完 spec、ADR 與 manual 還是判斷不了誰對時，才跑比較。這三份文件已經分得出對錯的，直接照它們分類，不比較，因為一次比較最久約 115 分鐘。提這條 finding 的是 subagent reviewer 還是 Codex 都一樣。比較發生在 [findings.md](findings.md)〈分類與處理〉的時候，所以 task review、最終 review 與 spec 層的 code-review 都用得到。只比較這一輪會修的 finding，也就是 Critical、Important，以及最終 reviewer 挑進 fix wave 的 Minor。task review 的 Minor 先照 [findings.md](findings.md) 記成其他 Minor 延後，到最終 review 時最終 reviewer 挑了它才比較。spec 層 code-review 報的、只會列進給使用者回報的 Minor 不比較，因為不管比較的結果是什麼，它這一輪都不修。
+一條 finding 提的不是缺陷，而是「換一種做法比較好」，而且 controller 讀完 spec、ADR 與 manual 還是判斷不了誰對時，才跑比較。這三份文件已經分得出對錯的，直接照它們分類，不比較，因為一次比較最久約 115 分鐘。提這條 finding 的是 subagent reviewer 還是 Codex 都一樣。比較發生在 [findings.md](findings.md)〈分類與處理〉的時候，所以 task review、最終 review 與 spec 層的 code-review 都用得到。只比較這一輪會修的 finding，也就是 Critical、Important，以及最終 reviewer 挑進 fix wave 的 Minor。task review 的 Minor 先照 [findings.md](findings.md) 記成其他 Minor 延後，到最終 review 時最終 reviewer 挑了它才比較。spec 層 code-review 報的、只會列進 spec 層紀錄 (見 [spec-layer.md](spec-layer.md)〈收尾〉) 的 Minor 不比較，因為不管比較的結果是什麼，它這一輪都不修。
 
 比較的結果只是 controller 分類這一條 finding 時的參考。它不改程式碼，要不要改仍照 [findings.md](findings.md) 分類之後的處理。
 
