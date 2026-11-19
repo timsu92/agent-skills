@@ -1487,6 +1487,14 @@ class InContainerTests(unittest.TestCase):
                 self.systemd_file.write_text(content)
                 self.assertTrue(codex_review.in_container())
 
+    def test_wsl_in_the_systemd_container_file_means_not_a_container(self):
+        # systemd writes `wsl` there on WSL 2 (seen on a real WSL 2 Ubuntu). WSL 2 is a whole VM,
+        # so the script probes its sandbox like on any other host instead of skipping it.
+        for content in ("wsl\n", "wsl", "WSL\n"):
+            with self.subTest(content):
+                self.systemd_file.write_text(content)
+                self.assertFalse(codex_review.in_container())
+
     def test_an_empty_or_missing_systemd_container_file_means_not_a_container(self):
         self.assertFalse(codex_review.in_container())
         for content in ("", "\n", "  \n"):

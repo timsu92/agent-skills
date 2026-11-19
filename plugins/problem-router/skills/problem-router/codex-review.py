@@ -198,13 +198,15 @@ def detect(env, timeout):
 
 def in_container():
     """True when /.dockerenv or /run/.containerenv exists, or /run/systemd/container has a name
-    in it (an LXC has no marker file of the first two). Any error means False, so that a failure
-    here can never make the host run Codex without its sandbox."""
+    in it (an LXC has no marker file of the first two) other than `wsl`, which systemd writes on
+    WSL 2, a whole VM whose sandbox is probed like any host's. Any error means False, so that a
+    failure here can never make the host run Codex without its sandbox."""
     try:
         if any(os.path.exists(marker) for marker in CONTAINER_MARKERS):
             return True
         with open(SYSTEMD_CONTAINER, encoding="utf-8", errors="replace") as manager:
-            return bool(manager.read(256).strip())
+            name = manager.read(256).strip()
+        return bool(name) and name.lower() != "wsl"
     except Exception:
         return False
 
