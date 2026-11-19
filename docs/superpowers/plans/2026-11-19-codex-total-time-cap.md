@@ -106,3 +106,15 @@ The sum list in 〈用量上限與逾時〉 becomes the rule: one call at most 5
 git add plugins/problem-router/skills/problem-router docs/manual CHANGELOG.md
 git commit -m "docs(problem-router): describe the 50-minute cap on a Codex call"
 ```
+
+## 執行紀錄
+
+- **來源**：使用者在 #34 決定以整次呼叫為單位設總時間上限。這縮窄了 spec 23 的使用者故事 21 (重置在 50 分鐘內就等)、故事 23 與 Implementation Decisions (每次跑 30 分鐘、重跑有自己的 30 分鐘)，是人裁決過的功能變更。現在一次 `review` 或 `compare` 從開始算最多 50 分鐘，重置要等完之後還剩至少 10 分鐘才等 (第一次跑立刻失敗時，最多約等 39.5 分鐘)，重跑拿剩下的全部時間。故事 22 的目標 (不為了 Codex 空等到 cache 冷掉) 是這個上限要守的
+- **與計畫不同的地方**：
+  - 邊界測試的數字改成兩邊各留一秒 (重置在 39 分 29 秒會等，39 分 31 秒不等)，因為測試本身的執行時間大於 0，計畫原本寫的 39 分 30 秒會落在錯的一邊。計畫內文已在開工前改好
+  - 最終 review 之後，幾條只留 0.5 秒餘量的測試放寬到 1.5 到 3 秒。48 路平行壓測時失敗過 1 次 (#36 的同一類問題)，放寬後每條測試仍然分得出它守的那個錯
+  - compare 補一條「第一次跑只拿總時間剩下的部分」的測試，而且先確認了把 compare 改回只用 30 分鐘上限時，它會紅
+- **裁決**：
+  - Ruling: 拿掉 `MAX_WAIT`，不和總上限並存 — 總上限 50 分鐘、重跑至少 10 分鐘時，它永遠決定不了任何事，留著等於留第二條規則 — 改回來是一個常數與一個比較
+  - Ruling: 測試裡 mock 的 `sleep` 同時推進 mock 的 `monotonic` — 不推進的話，mock 的 40 分鐘等待不吃總時間，重跑上限的測試證明不了任何事 — 只影響測試的 harness
+- **沒修的 Minor**：`test_..._10_minutes...` 一類的測試仍留約 1.5 秒給等待之前的步驟，重負載下理論上可能不穩，與 #36 同屬平行跑的問題
