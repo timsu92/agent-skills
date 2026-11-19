@@ -69,7 +69,7 @@ sandbox 是 Codex 用來限制自己能讀寫什麼的隔離機制。腳本讓�
 - **container (Docker、Podman、LXC)**：sandbox 在裡面起不來，而 container 本身就是隔離
 - **sandbox 起不來的 host (直接跑在你自己機器上的環境)**：`review` 與 `compare` 開跑前，腳本先用 `codex sandbox` 試一次 (不跑模型，不花用量)，試不起來就不用 sandbox 跑，並在 stderr 說明
 
-第二種是取捨。這支 skill 會被裝在各種機器上，其中有些沒設定過 sandbox，例如沒有給 bwrap 一份 AppArmor profile 的 Ubuntu 24.04。那種機器上唯讀的 sandbox 起不來，Codex 連 `git diff` 都跑不了，那一次 review 沒有內容，整份 spec 就安靜地少了 Codex 的第二意見。所以寧可讓 Codex 在沒有 sandbox 的情況下跑，也不要少了它，代價是那幾次 Codex 不受讀寫限制。想保持唯讀的話，讓 sandbox 起得來就好，做法是在 Ubuntu 24.04 給 bwrap 一份 AppArmor profile，或允許 unprivileged user namespaces。
+第二種的理由見 [ADR 0002](../../adr/0002-bypass-codex-sandbox-that-cannot-start.md)。想讓 Codex 保持唯讀的話，讓 sandbox 起得來就好，做法是在 Ubuntu 24.04 給 bwrap 一份 AppArmor profile，或允許 unprivileged user namespaces。
 
 Codex 可能沒裝、沒登入，或這條流程本身就跑在 Codex 裡，所以每個 session 在這份 spec 上做第一件事之前先跑一次 `codex-review.py check` (新的 spec 是開 integration branch 之前，只有一張 ticket 時是第一張 ticket 開 worktree 之前，接手已經開工的 spec 的新 session 是做第一件事之前，小變更是開 worktree 之前)。它輸出的第一行是狀態，依第一個詞分成三種，各有處理：
 

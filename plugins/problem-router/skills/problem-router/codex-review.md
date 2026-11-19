@@ -50,7 +50,7 @@ sandbox 是 Codex 限制自己能讀寫什麼的隔離機制，腳本自己決�
 
 試通過而真正跑的時候 sandbox 還是起不來 (stderr 有 `bwrap:` 開頭的行) 時，仍然是 `skipped error`。
 
-起不來就不用 sandbox 是一個取捨，也就是寧可 Codex 沒有 sandbox，也不要整份 spec 因為 sandbox 起不來而安靜地少了 Codex 的第二意見。狀態照 Codex 這一次的結果給，成功就是 `ok`，所以 controller 不需要知道有沒有用 sandbox。
+起不來就不用 sandbox 是使用者決定的，理由見 `docs/adr/0002-bypass-codex-sandbox-that-cannot-start.md`，不要改回唯讀。狀態照 Codex 這一次的結果給，成功就是 `ok`，所以 controller 不需要知道有沒有用 sandbox。
 
 上表的「controller 做什麼」寫的是 `review`。`compare` 的 `unavailable` 與 `skipped` 不是少一個 reviewer，而是改派 subagent，見〈比較做法〉。`compare` 回 `unavailable` 時仍然照上表停下整個 session，只是這一次比較不等使用者的回答。
 
