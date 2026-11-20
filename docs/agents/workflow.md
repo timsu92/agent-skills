@@ -1,8 +1,8 @@
 # Workflow
 
-**初始化或升級 docs/agents/ 時的 problem-router 版本**：0.4.0
+**初始化或升級 docs/agents/ 時的 problem-router 版本**：0.4.1
 
-這份檔案只記錄 repo 專屬的事實,流程本身留在 `problem-router`。
+這份檔案只記錄 repo 專屬的事實,流程本身留在 `problem-router:problem-router`。
 
 ## 測試指令
 
@@ -32,7 +32,7 @@
 
 ## 檔名慣例
 
-spec 由 `to-spec` 寫入,`problem-router` 會要它照這份檔案的路徑,所以用自訂路徑。plan 則沿用 superpowers 的預設路徑,不另外覆寫,因為 `superpowers:writing-plans` 原文寫死 `docs/superpowers/plans/`,而 `problem-router` 沒有覆寫位置。plan 檔名不帶 issue 編號,與 issue 的對應靠 plan header 的 `**Ticket:**`
+spec 由 `to-spec` 寫入,`problem-router:problem-router` 會要它照這份檔案的路徑,所以用自訂路徑。plan 則沿用 superpowers 的預設路徑,不另外覆寫,因為 `superpowers:writing-plans` 原文寫死 `docs/superpowers/plans/`,而 `problem-router:problem-router` 沒有覆寫位置。plan 檔名不帶 issue 編號,與 issue 的對應靠 plan header 的 `**Ticket:**`
 
 | 文件 | 路徑 | 帶日期 | 帶序號 |
 | ---- | ---- | ------ | ------ |
@@ -72,7 +72,7 @@ spec、plan、spike 合併進主線後就凍結，不再改寫，有變動就開
 
 ## Codex CLI 改版時的重測
 
-`problem-router` 的 `codex-review.py` 的測試用假的 `codex` 跑，所以 Codex CLI 改了參數或行為時測試不會紅，要照下面四份 spike 的做法在 Docker 裡重測。腳本靠的是哪幾項行為，見 manual 的 `docs/manual/problem-router/problem-router.md`〈升級注意〉。
+`problem-router:problem-router` 的 `codex-review.py` 的測試用假的 `codex` 跑，所以 Codex CLI 改了參數或行為時測試不會紅，要照下面四份 spike 的做法在 Docker 裡重測。腳本靠的是哪幾項行為，見 manual 的 `docs/manual/problem-router/problem-router.md`〈升級注意〉。
 
 - **`docs/spikes/2026-11-18-codex-review-cli.md`**：`codex exec review` 的 `--base`、`--commit`，用 `-c developer_instructions=...` 傳指示，`project_doc_fallback_filenames` 讓 Codex 讀 `CLAUDE.md`，以及撞到用量上限時的訊息與 `codex app-server` 的 `account/rateLimits/read`
 - **`docs/spikes/2026-11-18-inside-codex-env.md`**：判斷跑在 Codex 裡的環境變數 (`CODEX_THREAD_ID`、`CODEX_SESSION_ID`)，以及 `codex login status` 的結束碼
@@ -85,4 +85,4 @@ spec、plan、spike 合併進主線後就凍結，不再改寫，有變動就開
 
 ## skill 可用性
 
-`problem-router` 點名的 skill 在這台機器上都裝得到,所以不需要替代方案
+`problem-router:problem-router` 點名的 skill 在這台機器上都裝得到,所以不需要替代方案

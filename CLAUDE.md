@@ -14,7 +14,7 @@ single-context (根目錄一份 `GLOSSARY.md` 加 `docs/adr/`)。See `docs/agent
 
 ### Workflow
 
-Repo-specific facts that override the `problem-router` skill: test commands,
+Repo-specific facts that override the `problem-router:problem-router` skill: test commands,
 mainline branch, redaction list, file-naming, existing-document policy.
 See `docs/agents/workflow.md`.
 
