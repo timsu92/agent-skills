@@ -2,6 +2,10 @@
 
 已經設定過的 repo 在 problem-router 更新之後要配合做的事，不論原本照哪一版設定，都見 [upgrade-problem-router 的遷移項目](plugins/problem-router/skills/upgrade-problem-router/migrations.md)。
 
+## 2026-11-20
+
+- **problem-router 0.4.1**：在 agf 與 acal 實際跑 `upgrade-problem-router` 之後修正的寫法。偵測表先用一般訊息輸出，連同 tracker 上的寫入，再請使用者確認整張表，沒列在表上的改動不做。`manual.md` 的重複改成逐句對照 `page-rules.md` 與 `readability.md`，只有說得一樣的才刪，比通用規則更嚴、更具體或刻意放寬的是 repo 的規則，留著，一句裡有 repo 的值又有通用子句時只刪子句。tracker 分在好幾個 repo 時逐一偵測與建標籤，repo 以 `issue-tracker.md` 為準，不從 git remote 推，連 triage 標籤都沒有的 repo 跳過。標籤的 description 用 `triage-labels.md` 表格的 Meaning。`manual.md` 的 lint 只寫旗標的值，不寫整條指令，由 `linting-a-manual` 自己組，值由指令算出來時寫那條指令。`pending-questions.md` 的 GitHub 版每個指令都帶 `-R <owner>/<repo>`。已經設定過的 repo 跑 `/problem-router:upgrade-problem-router`，0.4.1 的遷移項目會把 lint 指令換成旗標值、在列出標籤集合的地方補上 `spec` 與 `ticket`、把〈Workflow〉換成現在的範本、把 problem-router 的 skill 短名改成全名、在 `workflow.md` 把長期主線叫成整合分支時問要不要改名並補上 spec 與 ticket 分支的命名，並替〈待決問題的操作〉的 GitHub 指令補上 `-R`。改完照 repo 自己的格式規則排 (#39)
+
 ## 2026-11-19
 
 - **problem-router 0.4.0**：小變更的 `mattpocock-skills:code-review` (`/mattpocock-skills:implement` 最後跑的那一次) 也讓 Codex 與 Standards、Spec 一起跑，findings 照 spec 層的做法處理，也就是分類之後一次 fix dispatch、一次 scoped re-review (那一輪修了 Codex 提的 finding 時 Codex 也加入)，需要時比較做法。Codex 讀不到 tracker，所以小變更一進 code-review (不論用不用 Codex，比較做法的 subagent 也讀它)，controller 就把 issue 的本文與 comment 原樣存成 `.superpowers/codex/issue-<n>-body.md`，每次用到之前重寫一次，讓暫停的回答也到得了 Codex，當作 `--spec` 交給 Codex。review 跑之前先把做完的改動 commit，因為 Standards、Spec 與 Codex 看的都是已 commit 的改動。沒修的東西 (裁決、誤報、沒修的其他 Minor) 留在小變更的 issue 上標題為 `## 小變更 review 的紀錄` 的 comment，PR body 在 Summary 之後多一節 `## 沒有修的 findings` 指向它，Codex 沒有 sandbox 的那一句也記在這則紀錄裡。`codex-review.py` 沒有改。已經設定過的 repo 不用改什麼 (#35)

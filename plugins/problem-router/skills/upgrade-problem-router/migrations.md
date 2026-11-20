@@ -9,19 +9,58 @@
 ### skill 檔案的路徑
 
 - **偵測**：`docs/agents/*.md`、`CLAUDE.md`、`AGENTS.md` 裡有指向 skill 檔案的路徑，也就是家目錄底下的 `.claude/skills/<skill>/`、`.claude/plugins/cache/`、`.codex/plugins/cache/`，用 `~`、`$HOME` 開頭或展開成絕對路徑的都算
-- **改法**：照 setup Step 5 改成用 skill 稱呼檔案，旗標與參數照舊保留
+- **改法**：照 setup Step 5 改成用 skill 稱呼檔案，旗標與參數照舊保留。路徑出現在 `check-links.py` 的整條指令裡時，整條指令照 0.4.1 的〈lint 指令只寫旗標的值〉處理
 
 ### `manual.md` 只寫 repo 專屬的值
 
-- **偵測**：`docs/agents/manual.md` 裡有跟 `problem-router:linting-a-manual` 的 `page-rules.md` 重複的通用規則，例如層級的判準 (「把下一層換掉還成立嗎」)、未完成標記為什麼不放 frontmatter、規範性的說法要附來源，或是沒有引用單頁規則與可讀性規則的那一句
-- **改法**：照 setup Step 5 把通用規則換成那一句引用。repo 專屬的值留著，例如行數上限、frontmatter 欄位、未完成標記的字串、manual 不該指向的目錄，因為單頁規則就是靠這些值運作
+- **偵測**：逐節讀 `problem-router:linting-a-manual` 的 `page-rules.md` 與 `readability.md`，每一節都拿去對照 `docs/agents/manual.md` 的每一段，不用關鍵字搜尋代替，因為換了說法的重複搜不到，而比通用規則更嚴的 repo 規則會被誤當成重複。對到的內容逐句分類，不以整條清單項目為單位，因為一條裡常常一半是通用規則、一半是 repo 的值。每一句分成三種：
+  - **重複**：跟通用規則說得一樣。判斷方法是問：刪掉這一句，只照通用規則寫，寫出來的東西還一樣嗎？這一句只要多了一個通用規則沒有的條件 (寫在哪裡、什麼時候、用什麼格式)，答案就是不一樣，它就不是重複，例如通用規則說單一來源的說法要寫清楚，repo 說要在內文註明
+  - **repo 的規則**：跟通用規則說得不一樣，不論更嚴、範圍更廣、更具體 (例如規定寫在哪裡、用什麼格式) 還是刻意放寬。例如通用規則只要求規範性的說法附來源，repo 要求每一句都追得到來源，或是通用規則要求必要章節都在，repo 允許某一段的角色由其他段落涵蓋時不另開一節
+  - **repo 專屬的值**：通用規則要用的值，例如行數上限、frontmatter 欄位、未完成標記的字串、manual 不該指向的目錄
+
+  只在解釋某條通用規則為什麼這樣定的句子，跟著那條規則歸類，即使舉的是這個 repo 自己的事例 (例如某個 tag 當初為什麼被拿掉)。另外看檔案裡有沒有 setup Step 5 那一句引用單頁規則與可讀性規則的話
+- **改法**：刪掉重複的句子。一條整條都是重複時整條刪，不另寫替代的說明，只有一部分重複時只刪那一部分。同一句裡既有 repo 專屬的值、又有跟通用規則說得一樣的子句時 (例如「`type`：上表四種之一，與所在位置一致」)，刪掉那個子句，留下值。repo 的規則與 repo 專屬的值留著，因為單頁規則就是靠這些值運作。補上 setup Step 5 那一句引用，照原文寫，不加字。表上逐句列出分類結果，刪掉的寫它跟哪一份的哪一節說得一樣，留著的寫它是 repo 的規則還是值
 
 ### issue 的種類標籤
 
-- **偵測**：列出 tracker 上的所有標籤，看有沒有 `spec`、`ticket`，再看 `docs/agents/triage-labels.md` 有沒有列出它們。缺的時候，從清單裡找出用來標記 spec 或 ticket 的舊標籤，例如用 `plan` 標記 ticket
+- **偵測**：tracker 是哪些 repo 照 `docs/agents/issue-tracker.md`，不從 git remote 推，分在好幾個 repo 時逐一偵測。某個 repo 上連 `triage-labels.md` 列的 triage 標籤都沒有時，代表它沒採用這套流程，在表上註明並跳過。其他 repo 列出所有標籤，看有沒有 `spec`、`ticket`，再看 `triage-labels.md` 有沒有列出它們。缺的時候，從清單裡找出用來標記 spec 或 ticket 的舊標籤，例如用 `plan` 標記 ticket
 - **改法**：照 setup Step 3 建標籤 (有意思相同的舊標籤就改名) 並改好 `triage-labels.md`。還開著的 issue 要不要補貼種類標籤，問使用者
 
 ### `issue-tracker.md` 的〈待決問題的操作〉
 
 - **偵測**：`docs/agents/issue-tracker.md` 裡沒有標題為 `## 待決問題的操作` 的一節。已經有的就沒命中，不論是手寫的還是先前補的，也不看內容寫了什麼。`issue-tracker.md` 本身不存在時，先照 setup Step 2 讓 stock 三份補齊
 - **改法**：照 setup Step 2 補上，用 `issue-tracker.md` 第一行的 tracker 種類選 [pending-questions.md](../setup-problem-router/pending-questions.md) 的那一版，附在檔案最後
+
+## 0.4.1：多 repo 的 tracker、lint 指令、skill 的稱呼
+
+每個部分各自偵測、各自修改。
+
+### lint 指令只寫旗標的值
+
+- **偵測**：`docs/agents/manual.md` 裡有呼叫 `check-links.py` 的整條指令，不論腳本的路徑怎麼寫，也包括只寫檔名的
+- **改法**：照 setup Step 5 把整條指令換成旗標值的清單，每個旗標的值照原本指令裡的寫，一個都不漏。原本的值是由指令算出來的 (例如用迴圈從 `.gitmodules` 取每個 submodule 的 path)，就把產生值的那條指令原樣寫進清單，不改寫成文字描述
+
+### 列出標籤集合的地方
+
+- **偵測**：`docs/agents/*.md`、`CLAUDE.md`、`AGENTS.md` 裡列出 tracker 上該有哪些標籤、或寫出標籤總數的句子 (例如「建十個標籤」「十個標籤齊全」)，而沒有算進 `spec`、`ticket`。只講五個 triage 角色的句子不算，因為 `spec`、`ticket` 不是 triage 狀態
+- **改法**：把 `spec`、`ticket` 加進那份列舉，數字跟著改
+
+### 〈Workflow〉那一節
+
+- **偵測**：`CLAUDE.md` 或 `AGENTS.md` 的 `### Workflow` 一節跟 setup Step 6 的範本不同，例如 skill 的名字沒有 `problem-router:` 前綴，或還寫著 integration branch
+- **改法**：換成 setup Step 6 的範本。範本沒有、這個 repo 自己加的句子保留在範本後面。範本的句子裡被這個 repo 改過的字詞 (例如在 `mainline branch` 前面加了分支的名字)，在表上逐一列出，由使用者決定保留還是換回範本
+
+### skill 用短名稱呼
+
+- **偵測**：`docs/agents/*.md`、`CLAUDE.md`、`AGENTS.md` 裡指 problem-router 這個 plugin 的 skill 時，沒寫 `problem-router:` 前綴，例如只寫 closing-a-plan，或寫成 the problem-router skill。指 plugin 本身的不算，例如「problem-router 的版本」。上一部分〈Workflow〉換掉的那一節不重複列
+- **改法**：改成全名 `problem-router:<skill>`，因為好幾支外掛有同名的 skill，短名會叫錯。表上逐條列出每一處，使用者可以排除個別幾處
+
+### 長期主線被叫成整合分支
+
+- **偵測**：`docs/agents/workflow.md` 裡有一節或一條定義把整個 repo 的長期分支 (worktree 從哪裡分出來、做完 merge 回哪裡) 叫做「整合分支」或 integration branch，而檔案裡沒有另外寫長期主線。跟某一份 spec 綁在一起的用法不算，例如「每份 spec 的整合分支」「從長期主線分出來的整合分支」，因為那是 `problem-router:problem-router`〈名稱〉說的 integration branch 本來的意思
+- **改法**：不自動改寫。表上列出那一節，問使用者要不要把它改叫長期主線。改名只換標題與內文裡的稱呼，不另寫長期主線的定義，偵測條件裡的描述也不寫進檔案。同時照 setup Step 4 的第 2 題問 spec 的 integration branch 與 ticket 分支怎麼命名，檔案裡還沒寫的話另外寫成一條
+
+### 〈待決問題的操作〉的指令帶上 repo
+
+- **偵測**：`issue-tracker.md` 第一行是 `# Issue tracker: GitHub`，而〈待決問題的操作〉一節裡有沒帶 `-R` 的 `gh issue comment`、`gh issue view`、`gh issue edit`，或有 `repos/{owner}/{repo}/`
+- **改法**：照 [pending-questions.md](../setup-problem-router/pending-questions.md) 現在的 GitHub 版，那幾行指令補上 `-R <owner>/<repo>`、`{owner}/{repo}` 換成 `<owner>/<repo>`，並補上說明 `<owner>/<repo>` 的那一句。這一節其他的文字不動
