@@ -4,7 +4,7 @@
 
 ## 2026-11-20
 
-- **problem-router 0.4.1**：在 agf 與 acal 實際跑 `upgrade-problem-router` 之後修正的寫法。偵測表先用一般訊息輸出，連同 tracker 上的寫入，再請使用者確認整張表，沒列在表上的改動不做。`manual.md` 的重複改成逐句對照 `page-rules.md` 與 `readability.md`，只有說得一樣的才刪，比通用規則更嚴、更具體或刻意放寬的是 repo 的規則，留著，一句裡有 repo 的值又有通用子句時只刪子句。tracker 分在好幾個 repo 時逐一偵測與建標籤，repo 以 `issue-tracker.md` 為準，不從 git remote 推，連 triage 標籤都沒有的 repo 跳過。標籤的 description 用 `triage-labels.md` 表格的 Meaning。`manual.md` 的 lint 只寫旗標的值，不寫整條指令，由 `linting-a-manual` 自己組，值由指令算出來時寫那條指令。`pending-questions.md` 的 GitHub 版每個指令都帶 `-R <owner>/<repo>`。已經設定過的 repo 跑 `/problem-router:upgrade-problem-router`，0.4.1 的遷移項目會把 lint 指令換成旗標值、在列出標籤集合的地方補上 `spec` 與 `ticket`、把〈Workflow〉換成現在的範本、把 problem-router 的 skill 短名改成全名、在 `workflow.md` 把長期主線叫成整合分支時問要不要改名並補上 spec 與 ticket 分支的命名，並替〈待決問題的操作〉的 GitHub 指令補上 `-R`。改完照 repo 自己的格式規則排 (#39)
+- **problem-router 0.4.1**：實際在兩個 repo 跑過 `upgrade-problem-router` 之後修正的寫法。偵測表先用一般訊息輸出，連同 tracker 上的寫入，再請使用者確認整張表，而沒列在表上的改動不做。`manual.md` 的重複改成逐句對照 `page-rules.md` 與 `readability.md`，只有說得一樣的才刪，也就是比通用規則更嚴、更具體或刻意放寬的都算 repo 的規則，留著。一句裡有 repo 的值又有通用子句時，只刪子句。tracker 分在好幾個 repo 時逐一偵測與建標籤，repo 以 `issue-tracker.md` 為準而不從 git remote 推，連 triage 標籤都沒有的 repo 則跳過。`spec`、`ticket` 的 description 用 Additional labels 表格的 Meaning。`manual.md` 的 lint 只寫旗標的值，由 `linting-a-manual` 自己組指令，而值由指令算出來時寫那條指令。`pending-questions.md` 的 GitHub 版每個指令都帶 `-R <owner>/<repo>`。改完照 repo 自己的格式規則排。已經設定過的 repo 跑 `/problem-router:upgrade-problem-router`，0.4.1 的遷移項目會把 lint 指令換成旗標值、在列出標籤集合的地方補上 `spec` 與 `ticket`、把〈Workflow〉換成現在的範本、把 problem-router 的 skill 短名改成全名、在 `workflow.md` 把長期主線叫成整合分支時問要不要改名並補上分支的命名，並替〈待決問題的操作〉的 GitHub 指令補上 `-R`。已經升到 0.4.0 的 repo 還會用新的做法重查 `manual.md` 與種類標籤。這個 repo 的版本記錄更新到 0.4.1 (#39)
 
 ## 2026-11-19
 

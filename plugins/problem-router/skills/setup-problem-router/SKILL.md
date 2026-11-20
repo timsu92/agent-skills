@@ -12,7 +12,7 @@ description: 在一個新 repo 上把 problem-router 需要的檔案、標籤與
 
 ## Step 1：盤點
 
-逐項確認，把結果列成一張表給使用者看：**有 / 缺 / 不適用**。
+逐項確認，把結果列成一張表給使用者看：**有 / 缺 / 不適用**。tracker 分在好幾個 repo 時，標籤逐個 repo 列。
 
 ### repo 檔案
 
@@ -61,7 +61,7 @@ stock 三份都有之後，`issue-tracker.md` 沒有〈待決問題的操作〉�
 
 依 `docs/agents/triage-labels.md` 的字串建立缺少的標籤。已經存在而語意相同的沿用，不重建。
 
-另外建兩個種類標籤 `spec` 與 `ticket`，什麼 issue 貼哪一個見 `problem-router:problem-router`〈種類標籤〉。tracker 上已經有意思相同、名字不同的標籤時 (例如用 `plan` 標記 ticket)，改名而不是另建一個，GitHub 用 `gh label edit <舊名> --name <新名>`，已經貼了舊標籤的 issue 會跟著換。新建或改名時，標籤的 description 用下面表格的 Meaning，顏色不限。
+另外建兩個種類標籤 `spec` 與 `ticket`，什麼 issue 貼哪一個見 `problem-router:problem-router`〈種類標籤〉。tracker 上已經有意思相同、名字不同的標籤時 (例如用 `plan` 標記 ticket)，改名而不是另建一個，GitHub 用 `gh label edit <舊名> --name <新名>`，已經貼了舊標籤的 issue 會跟著換。新建或改名時，`spec`、`ticket` 的 description 用下面表格的 Meaning，顏色不限。
 
 tracker 分在好幾個 repo 時 (`issue-tracker.md` 寫明每個 repo 各自開 issue)，每個 repo 都照這一步建。repo 是哪一個以 `issue-tracker.md` 寫的為準，不從 git remote 推，因為 submodule 沒初始化或有好幾個 remote 時，推出來的會是別的 repo。
 
@@ -80,7 +80,7 @@ tracker 分在好幾個 repo 時 (`issue-tracker.md` 寫明每個 repo 各自開
 
 已經有這一節時，只補上或改掉那兩列，不另加一節。
 
-**Step 3 完成的判準**：`triage-labels.md` 列的每個標籤 (包含 `spec`、`ticket`) 與五個 `wayfinder:*` 標籤，在 tracker 上都存在。
+**Step 3 完成的判準**：`triage-labels.md` 列的每個標籤 (包含 `spec`、`ticket`) 與五個 `wayfinder:*` 標籤，在 tracker 的每個 repo 上都存在。
 
 ## Step 4：寫 `docs/agents/workflow.md`
 

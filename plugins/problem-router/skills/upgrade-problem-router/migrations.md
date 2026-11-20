@@ -14,7 +14,7 @@
 ### `manual.md` 只寫 repo 專屬的值
 
 - **偵測**：逐節讀 `problem-router:linting-a-manual` 的 `page-rules.md` 與 `readability.md`，每一節都拿去對照 `docs/agents/manual.md` 的每一段，不用關鍵字搜尋代替，因為換了說法的重複搜不到，而比通用規則更嚴的 repo 規則會被誤當成重複。對到的內容逐句分類，不以整條清單項目為單位，因為一條裡常常一半是通用規則、一半是 repo 的值。每一句分成三種：
-  - **重複**：跟通用規則說得一樣。判斷方法是問：刪掉這一句，只照通用規則寫，寫出來的東西還一樣嗎？這一句只要多了一個通用規則沒有的條件 (寫在哪裡、什麼時候、用什麼格式)，答案就是不一樣，它就不是重複，例如通用規則說單一來源的說法要寫清楚，repo 說要在內文註明
+  - **重複**：跟通用規則說得一樣。判斷方法是問刪掉這一句、只照通用規則寫，寫出來的東西還一不一樣。這一句只要多了一個通用規則沒有的條件 (寫在哪裡、什麼時候、用什麼格式)，答案就是不一樣，它就不是重複，例如通用規則說單一來源的說法要寫清楚，repo 說要在內文註明
   - **repo 的規則**：跟通用規則說得不一樣，不論更嚴、範圍更廣、更具體 (例如規定寫在哪裡、用什麼格式) 還是刻意放寬。例如通用規則只要求規範性的說法附來源，repo 要求每一句都追得到來源，或是通用規則要求必要章節都在，repo 允許某一段的角色由其他段落涵蓋時不另開一節
   - **repo 專屬的值**：通用規則要用的值，例如行數上限、frontmatter 欄位、未完成標記的字串、manual 不該指向的目錄
 
@@ -23,7 +23,7 @@
 
 ### issue 的種類標籤
 
-- **偵測**：tracker 是哪些 repo 照 `docs/agents/issue-tracker.md`，不從 git remote 推，分在好幾個 repo 時逐一偵測。某個 repo 上連 `triage-labels.md` 列的 triage 標籤都沒有時，代表它沒採用這套流程，在表上註明並跳過。其他 repo 列出所有標籤，看有沒有 `spec`、`ticket`，再看 `triage-labels.md` 有沒有列出它們。缺的時候，從清單裡找出用來標記 spec 或 ticket 的舊標籤，例如用 `plan` 標記 ticket
+- **偵測**：tracker 是哪些 repo 照 setup Step 3 的判定，分在好幾個 repo 時逐一偵測。某個 repo 上連 `triage-labels.md` 列的 triage 標籤都沒有時，代表它沒採用這套流程，在表上註明並跳過。其他 repo 列出所有標籤，看有沒有 `spec`、`ticket`，再看 `triage-labels.md` 有沒有列出它們。缺的時候，從清單裡找出用來標記 spec 或 ticket 的舊標籤，例如用 `plan` 標記 ticket
 - **改法**：照 setup Step 3 建標籤 (有意思相同的舊標籤就改名) 並改好 `triage-labels.md`。還開著的 issue 要不要補貼種類標籤，問使用者
 
 ### `issue-tracker.md` 的〈待決問題的操作〉
@@ -35,10 +35,15 @@
 
 每個部分各自偵測、各自修改。
 
+### 用 0.4.1 的做法重查兩個 0.4.0 的部分
+
+- **偵測**：repo 的版本記錄是 0.4.0 時，照 0.4.0〈`manual.md` 只寫 repo 專屬的值〉與〈issue 的種類標籤〉現在的偵測各做一次。0.4.0 當時的做法用關鍵字找重複，會漏掉換了說法的重複，也會把 repo 的規則誤當成重複，而且只看一個 tracker repo。這次本來就要跑 0.4.0 那兩部分時 (版本記錄比 0.4.0 舊或沒有)，這一部分併進它們，不另外列
+- **改法**：照 0.4.0 那兩部分的改法
+
 ### lint 指令只寫旗標的值
 
 - **偵測**：`docs/agents/manual.md` 裡有呼叫 `check-links.py` 的整條指令，不論腳本的路徑怎麼寫，也包括只寫檔名的
-- **改法**：照 setup Step 5 把整條指令換成旗標值的清單，每個旗標的值照原本指令裡的寫，一個都不漏。原本的值是由指令算出來的 (例如用迴圈從 `.gitmodules` 取每個 submodule 的 path)，就把產生值的那條指令原樣寫進清單，不改寫成文字描述
+- **改法**：照 setup Step 5 把整條指令換成旗標值的清單。每個旗標的值照原本指令裡的寫，一個都不漏，原本用指令算出來的值 (例如用迴圈從 `.gitmodules` 取每個 submodule 的 path)，把那條指令原樣搬過來
 
 ### 列出標籤集合的地方
 
@@ -53,12 +58,12 @@
 ### skill 用短名稱呼
 
 - **偵測**：`docs/agents/*.md`、`CLAUDE.md`、`AGENTS.md` 裡指 problem-router 這個 plugin 的 skill 時，沒寫 `problem-router:` 前綴，例如只寫 closing-a-plan，或寫成 the problem-router skill。指 plugin 本身的不算，例如「problem-router 的版本」。上一部分〈Workflow〉換掉的那一節不重複列
-- **改法**：改成全名 `problem-router:<skill>`，因為好幾支外掛有同名的 skill，短名會叫錯。表上逐條列出每一處，使用者可以排除個別幾處
+- **改法**：改成全名 `problem-router:<skill>`，因為好幾個 plugin 有同名的 skill，短名會叫錯。表上逐條列出每一處，使用者可以排除個別幾處
 
 ### 長期主線被叫成整合分支
 
 - **偵測**：`docs/agents/workflow.md` 裡有一節或一條定義把整個 repo 的長期分支 (worktree 從哪裡分出來、做完 merge 回哪裡) 叫做「整合分支」或 integration branch，而檔案裡沒有另外寫長期主線。跟某一份 spec 綁在一起的用法不算，例如「每份 spec 的整合分支」「從長期主線分出來的整合分支」，因為那是 `problem-router:problem-router`〈名稱〉說的 integration branch 本來的意思
-- **改法**：不自動改寫。表上列出那一節，問使用者要不要把它改叫長期主線。改名只換標題與內文裡的稱呼，不另寫長期主線的定義，偵測條件裡的描述也不寫進檔案。同時照 setup Step 4 的第 2 題問 spec 的 integration branch 與 ticket 分支怎麼命名，檔案裡還沒寫的話另外寫成一條
+- **改法**：表上列出那一節，由使用者決定要不要改叫長期主線。改名時只換標題與內文裡的稱呼，其餘文字維持原樣。同時照 setup Step 4 的第 2 題問 spec 的 integration branch 與 ticket 分支怎麼命名，檔案裡還沒寫的話另外寫成一條
 
 ### 〈待決問題的操作〉的指令帶上 repo
 
