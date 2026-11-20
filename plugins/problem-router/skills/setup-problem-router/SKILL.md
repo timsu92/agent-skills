@@ -12,7 +12,7 @@ description: 在一個新 repo 上把 problem-router 需要的檔案、標籤與
 
 ## Step 1：盤點
 
-逐項確認，把結果列成一張表給使用者看：**有 / 缺 / 不適用**。
+逐項確認，把結果列成一張表給使用者看：**有 / 缺 / 不適用**。tracker 分在好幾個 repo 時，標籤逐個 repo 列。
 
 ### repo 檔案
 
@@ -61,7 +61,9 @@ stock 三份都有之後，`issue-tracker.md` 沒有〈待決問題的操作〉�
 
 依 `docs/agents/triage-labels.md` 的字串建立缺少的標籤。已經存在而語意相同的沿用，不重建。
 
-另外建兩個種類標籤 `spec` 與 `ticket`，什麼 issue 貼哪一個見 `problem-router:problem-router`〈種類標籤〉。tracker 上已經有意思相同、名字不同的標籤時 (例如用 `plan` 標記 ticket)，改名而不是另建一個，GitHub 用 `gh label edit <舊名> --name <新名>`，已經貼了舊標籤的 issue 會跟著換。
+另外建兩個種類標籤 `spec` 與 `ticket`，什麼 issue 貼哪一個見 `problem-router:problem-router`〈種類標籤〉。tracker 上已經有意思相同、名字不同的標籤時 (例如用 `plan` 標記 ticket)，改名而不是另建一個，GitHub 用 `gh label edit <舊名> --name <新名>`，已經貼了舊標籤的 issue 會跟著換。新建或改名時，`spec`、`ticket` 的 description 用下面表格的 Meaning，顏色不限。
+
+tracker 分在好幾個 repo 時 (`issue-tracker.md` 寫明每個 repo 各自開 issue)，每個 repo 都照這一步建。repo 是哪一個以 `issue-tracker.md` 寫的為準，不從 git remote 推，因為 submodule 沒初始化或有好幾個 remote 時，推出來的會是別的 repo。
 
 `triage-labels.md` 也要列出它們。檔案裡還沒有 `## Additional labels` 一節時，在最後加上：
 
@@ -78,7 +80,7 @@ stock 三份都有之後，`issue-tracker.md` 沒有〈待決問題的操作〉�
 
 已經有這一節時，只補上或改掉那兩列，不另加一節。
 
-**Step 3 完成的判準**：`triage-labels.md` 列的每個標籤 (包含 `spec`、`ticket`) 與五個 `wayfinder:*` 標籤，在 tracker 上都存在。
+**Step 3 完成的判準**：`triage-labels.md` 列的每個標籤 (包含 `spec`、`ticket`) 與五個 `wayfinder:*` 標籤，在 tracker 的每個 repo 上都存在。
 
 ## Step 4：寫 `docs/agents/workflow.md`
 
@@ -111,7 +113,7 @@ repo 有 manual 才做，沒有就跳過並在盤點表標「不適用」。
 5. **「還沒寫完」怎麼標？** 一個內文標記（`<!-- TODO -->` 之類），理由見 `problem-router:linting-a-manual` 的 `page-rules.md`〈未完成的地方標在內文〉。定出確切的字串，`problem-router:linting-a-manual` 會把殘留的標記撈出來。
 6. **manual 不該指向什麼？哪幾頁允許沒有 inbound link？** 前者通常是凍結的文件（spec、plan、spike），後者通常是入口頁與暫存區。`problem-router:linting-a-manual` 的連結檢查要這兩個值，才跑得動孤兒頁與反向連結那兩項。
 
-寫進專案文件的是這些旗標的值。需要寫出整條 lint 指令時，用「`problem-router:linting-a-manual` 的 `check-links.py`」稱呼腳本，不寫它的安裝路徑，因為 plugin 的安裝路徑帶版本號，升版之後就失效，換成 Codex 也不在同一個位置。
+寫進專案文件的是這些旗標的值，列成清單，旗標名稱與值各寫一次，不寫成整條指令。值要每次跑的時候才算得出來時 (例如每個 submodule 的路徑)，清單裡寫產生它的那條指令。指令由 `problem-router:linting-a-manual` 照它自己的〈連結〉一節組，因為只有它知道 `check-links.py` 裝在哪裡，plugin 的安裝路徑又帶版本號，升版之後就失效，換成 Codex 也不在同一個位置。提到腳本時用「`problem-router:linting-a-manual` 的 `check-links.py`」稱呼。
 
 `docs/agents/manual.md` 只寫這個 repo 專屬的值與規則。通用的寫法在 `problem-router:linting-a-manual` 的 `page-rules.md` 與 `readability.md`，在檔案裡寫這一句引用它們：「通用的寫法見 `problem-router:linting-a-manual` 的單頁規則與可讀性規則」。
 

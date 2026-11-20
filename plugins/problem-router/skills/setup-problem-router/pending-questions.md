@@ -13,7 +13,7 @@
 
 ## 待決問題的操作
 
-`problem-router:problem-router` 的 `pausing.md` 把待決問題寫在 tracker 上，這一節是它在 GitHub 上的做法。「本文」是 ticket 的本文，或 spec issue 的本文，`<n>` 是問題所在的那張 issue 的編號。
+`problem-router:problem-router` 的 `pausing.md` 把待決問題寫在 tracker 上，這一節是它在 GitHub 上的做法。「本文」是 ticket 的本文，或 spec issue 的本文，`<n>` 是問題所在的那張 issue 的編號，`<owner>/<repo>` 是那張 issue 所在的 repo。每個指令都明確帶上 repo，不讓 `gh` 從目前所在的目錄推，因為 tracker 分在好幾個 repo、或在 submodule 外面執行時，推出來的是別的 repo。
 
 comment 的連結是 `https://github.com/<owner>/<repo>/issues/<n>#issuecomment-<id>`，最後的 `<id>` 就是 comment id。
 
@@ -22,7 +22,7 @@ comment 的連結是 `https://github.com/<owner>/<repo>/issues/<n>#issuecomment-
 **開問題 comment 並取得連結**：
 
 ```bash
-gh issue comment <n> --body-file $d/question.md
+gh issue comment <n> -R <owner>/<repo> --body-file $d/question.md
 ```
 
 指令會印出新 comment 的連結，就是〈待決問題〉那一行要用的連結。
@@ -30,9 +30,9 @@ gh issue comment <n> --body-file $d/question.md
 **在本文的〈待決問題〉節加一行**：
 
 ```bash
-gh issue view <n> --json body --jq .body > $d/body.md
+gh issue view <n> -R <owner>/<repo> --json body --jq .body > $d/body.md
 # 編輯 $d/body.md，見下面的規則
-gh issue edit <n> --body-file $d/body.md
+gh issue edit <n> -R <owner>/<repo> --body-file $d/body.md
 ```
 
 - `<k>` 是這張 issue 的〈待決問題〉裡最大的編號加一，還沒有任何一行時是 1
@@ -43,14 +43,14 @@ gh issue edit <n> --body-file $d/body.md
 
 ```bash
 id=<comment id>
-gh api repos/{owner}/{repo}/issues/comments/$id --jq .body > $d/comment.md
+gh api repos/<owner>/<repo>/issues/comments/$id --jq .body > $d/comment.md
 cat >> $d/comment.md <<'EOF'
 
 ---
 
 <決定與理由>
 EOF
-gh api --method PATCH repos/{owner}/{repo}/issues/comments/$id -F body=@$d/comment.md
+gh api --method PATCH repos/<owner>/<repo>/issues/comments/$id -F body=@$d/comment.md
 ```
 
 `---` 前面要留一個空行，不然上一行文字會被當成標題。寫完讀回 `.body`，確認開頭還是原本的問題。
@@ -58,9 +58,9 @@ gh api --method PATCH repos/{owner}/{repo}/issues/comments/$id -F body=@$d/comme
 **把那一行打勾**：只換 `## 待決問題` 這一節裡那一個 `Q<k>` 的那一行，本文其他沒打勾的行維持原樣，包括程式碼區塊裡拿來示範格式的 `- [ ] Q<k> ` 行。
 
 ```bash
-gh issue view <n> --json body --jq .body > $d/body.md
+gh issue view <n> -R <owner>/<repo> --json body --jq .body > $d/body.md
 awk '/^```/{f=!f} !f && /^## /{s=($0 ~ /^## 待決問題\r?$/)} s && !f && index($0,"- [ ] Q<k> ")==1{sub(/^- \[ \] /,"- [x] ")} 1' $d/body.md > $d/body.new
-gh issue edit <n> --body-file $d/body.new
+gh issue edit <n> -R <owner>/<repo> --body-file $d/body.new
 ```
 
 由新的一題接手時，同一行還要註明，把大括號裡的 `sub(...)` 換成 `{sub(/^- \[ \] /,"- [x] "); sub(/\r?$/," (由 Q<m> 接手)&")}`。送出前用 `diff $d/body.md $d/body.new` 確認恰好差那一行，沒有差異代表沒找到那一行，不要送出。

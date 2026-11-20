@@ -1,6 +1,6 @@
 # Manual
 
-這份檔案只記錄這個 repo 專屬的 manual 規則,通用原則留在 `problem-router`。這個 repo 是 plugin marketplace,所以 manual 的讀者想知道的是各 plugin 與 skill 做什麼、彼此怎麼依賴、被依賴的對象升級時要注意什麼,而不是研究報告的四段式。
+這份檔案只記錄這個 repo 專屬的 manual 規則,通用原則留在 `problem-router:problem-router`。這個 repo 是 plugin marketplace,所以 manual 的讀者想知道的是各 plugin 與 skill 做什麼、彼此怎麼依賴、被依賴的對象升級時要注意什麼,而不是研究報告的四段式。
 
 通用的寫法見 `problem-router:linting-a-manual` 的單頁規則與可讀性規則。
 
@@ -60,9 +60,9 @@ docs/manual/
 
 ## 還沒寫完的標記
 
-內文放 `<!-- TODO -->`,需要時附說明,例如 `<!-- TODO: 補升級注意 -->`。不使用 frontmatter 的狀態欄位。
+內文放 `<!-- TODO -->`,需要時附說明,例如 `<!-- TODO: 補升級注意 -->`。
 
-給 `linting-a-manual` 的比對字串:`<!-- TODO`
+給 `problem-router:linting-a-manual` 的比對字串:`<!-- TODO`
 
 ## 連結限制
 
