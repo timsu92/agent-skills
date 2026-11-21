@@ -14,6 +14,7 @@ skill 本身放在 `plugins/`,寫給執行它的 agent 看。manual 的讀者是
 docs/manual/
 ├── index.md                 入口頁,給維護者
 ├── dependencies.md          依賴圖與升級矩陣
+├── testing-skills.md        實際開 Claude Code session 驗收 skill
 └── <plugin>/
     ├── index.md             plugin 頁
     └── <skill>.md           skill 頁,每個 skill 一頁
@@ -27,6 +28,7 @@ docs/manual/
 1. 各 plugin 的頁:只放連結,每個 plugin 做什麼寫在 README 的表
 2. 發佈與驗證
 3. 依賴圖與升級矩陣 (連到 `dependencies.md`)
+4. 測試 skill 的行為 (連到 `testing-skills.md`)
 
 **plugin 頁 `docs/manual/<plugin>/index.md`**
 1. 用途:什麼情況用哪一支 skill

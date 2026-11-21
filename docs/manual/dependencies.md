@@ -8,6 +8,7 @@
 
 - **`problem-router`**：依賴官方 marketplace `claude-plugins-official` 的 `superpowers` 與 `mattpocock-skills`
 - **`doc-formats`**：沒有依賴
+- **`tools`**：沒有依賴
 - **`anatomy`**：沒有依賴，也還沒有 plugin 依賴它 <!-- TODO: winlab-addons 加入後補上它對 anatomy 的依賴 -->
 
 依賴沒有寫版本範圍，因為版本範圍只認 `<plugin>--v<version>` 格式的 git tag，而 `superpowers` 與 `mattpocock-skills` 沒有發佈這種 tag。所以新版本會透過官方 marketplace 自動送到使用者的機器上，這個 repo 擋不住，只能事後檢查，做法見[依賴出新版時](#依賴出新版時)。

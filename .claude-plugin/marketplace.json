@@ -21,6 +21,11 @@
       "description": "Techniques for document formats: Obsidian-flavoured markdown, checking draw.io diagrams without seeing them, and generating PDFs programmatically."
     },
     {
+      "name": "tools",
+      "source": "./plugins/tools",
+      "description": "Techniques for driving other programs: operating an interactive terminal program through a private tmux server."
+    },
+    {
       "name": "anatomy",
       "description": "Isometric illustrations of real-world machines and systems (third-party, wheresryan22/anatomy)",
       "source": {
