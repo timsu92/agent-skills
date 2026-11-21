@@ -20,4 +20,4 @@ See `docs/agents/workflow.md`.
 
 ### Manual
 
-Manual 放在 `docs/manual/`,依 plugin 切分,章節結構與連結規則見 `docs/agents/manual.md`。變更紀錄獨立寫在根目錄 `CHANGELOG.md`。
+改 `plugins/<plugin>/skills/<skill>/` 之前,先讀 `docs/manual/<plugin>/<skill>.md` 的〈維護注意〉,那裡記著改它時要一起改的地方與上游變了要看什麼。Manual 只寫讀 skill 讀不到的事,章節結構與連結規則見 `docs/agents/manual.md`。變更紀錄獨立寫在根目錄 `CHANGELOG.md`。

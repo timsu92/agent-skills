@@ -290,8 +290,8 @@ class DependencyMatrixTests(RepoTestCase):
         "\n"
         "| `dep` 的 skill | 我們用到它的 skill |\n"
         "|---|---|\n"
-        "| `dep:build` | [`p:a`](p/a.md#升級注意) |\n"
-        "| `dep:test` | [`p:a`](p/a.md#升級注意)、`p:b` |\n"
+        "| `dep:build` | [`p:a`](p/a.md#維護注意) |\n"
+        "| `dep:test` | [`p:a`](p/a.md#維護注意)、`p:b` |\n"
     )
 
     def setUp(self):
@@ -300,7 +300,7 @@ class DependencyMatrixTests(RepoTestCase):
         write(self.plugin / "skills/a/SKILL.md",
               skill_md("a", "Use `dep:test`, then dep:build.\n"))
         write(self.plugin / "skills/b/SKILL.md", skill_md("b", "Run dep:test.\n"))
-        write(self.root / "docs/manual/p/a.md", "# a\n\n## 升級注意\n")  # b has no page yet
+        write(self.root / "docs/manual/p/a.md", "# a\n\n## 維護注意\n")  # b has no page yet
 
     def set_dependencies(self, deps) -> None:
         self.edit_json(self.plugin / ".claude-plugin/plugin.json", lambda m: m.update(dependencies=deps))
@@ -346,9 +346,9 @@ class DependencyMatrixTests(RepoTestCase):
 
     def test_a_plugin_level_file_links_the_plugin_page(self):
         write(self.plugin / "README.md", "Needs dep:build.\n")
-        write(self.root / "docs/manual/p/index.md", "# p\n\n## 升級注意\n")
-        self.write_page(self.TABLES.replace("| [`p:a`](p/a.md#升級注意) |\n",
-                                            "| [`p`](p/index.md#升級注意)、[`p:a`](p/a.md#升級注意) |\n"))
+        write(self.root / "docs/manual/p/index.md", "# p\n\n## 維護注意\n")
+        self.write_page(self.TABLES.replace("| [`p:a`](p/a.md#維護注意) |\n",
+                                            "| [`p`](p/index.md#維護注意)、[`p:a`](p/a.md#維護注意) |\n"))
         self.assertNoErrors()
 
     def test_malformed_dependencies_are_reported(self):

@@ -2,7 +2,7 @@
 
 給 Claude Code 和 Codex 用的個人 skill marketplace。skill 依「會一起用」分組成 plugin，所以只要裝需要的那幾組。第三方 skill 只指向對方 repo 的某個 release 或 commit，不複製進來。
 
-各 plugin 的用途、依賴和升級注意寫在 [manual](docs/manual/index.md)。
+維護時要注意的事，例如改某支 skill 要一起改哪裡、上游變了要回頭看什麼，寫在 [manual](docs/manual/index.md)。
 
 ## 安裝
 
@@ -44,7 +44,7 @@ Codex 直接讀這個 repo 給 Claude Code 用的 marketplace 和 plugin manifes
 
 `anatomy` 的 symlink 指向 Codex 的 plugin 快取。這個路徑不含版本號，marketplace 換了釘選的版本之後重新執行 `codex plugin add anatomy@timsu92`，內容會換新，symlink 不用重建。
 
-這些行為的實測紀錄在 [docs/spikes/2026-11-16-codex-plugin-format.md](docs/spikes/2026-11-16-codex-plugin-format.md) 、[docs/spikes/2026-11-17-codex-anatomy-symlink.md](docs/spikes/2026-11-17-codex-anatomy-symlink.md) 和 [docs/spikes/2026-11-17-single-source-manifests.md](docs/spikes/2026-11-17-single-source-manifests.md)。
+這些行為的實測紀錄在 [docs/spikes/2026-11-16-codex-plugin-format.md](docs/spikes/2026-11-16-codex-plugin-format.md)、[docs/spikes/2026-11-17-codex-anatomy-symlink.md](docs/spikes/2026-11-17-codex-anatomy-symlink.md) 和 [docs/spikes/2026-11-17-single-source-manifests.md](docs/spikes/2026-11-17-single-source-manifests.md)。
 
 ## Plugin
 
