@@ -88,6 +88,79 @@ class ServerIsolation(TmuxCase):
         path.unlink()
 
 
+class Startup(TmuxCase):
+    def test_new_session_c_starts_the_pane_in_that_directory(self):
+        folder = (self.tmp / "work").resolve()
+        folder.mkdir()
+        self.tmux("new-session", "-d", "-s", "s", "-c", str(folder), "sleep 30")
+        self.sockets[self.socket] = Path(self.tmux("display-message", "-p", "#{socket_path}").stdout.strip())
+        path = self.tmux("display-message", "-p", "-t", "s:0.0", "#{pane_current_path}").stdout.strip()
+        self.assertEqual(Path(path).resolve(), folder)
+
+    def test_a_program_that_exits_at_once_takes_the_session_and_server_with_it(self):
+        # the server exits with the session, so the socket file cannot be read from it afterwards
+        leftover = Path(os.environ.get("TMUX_TMPDIR", "/tmp")) / f"tmux-{os.getuid()}" / self.socket
+        self.addCleanup(leftover.unlink, missing_ok=True)
+        self.tmux("new-session", "-d", "-s", "s", "exit 3")
+        time.sleep(0.5)
+        result = self.tmux("has-session", "-t", "s", check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("no server running", result.stderr)
+
+    def start_keeping_the_screen(self, command):
+        """The form tools:tmux step 1 uses, so that a quick exit leaves the screen readable."""
+        self.tmux("start-server", ";", "set-option", "-g", "remain-on-exit", "on", ";",
+                  "new-session", "-d", "-s", "s", "-x", "80", "-y", "24", command)
+        self.sockets[self.socket] = Path(self.tmux("display-message", "-p", "#{socket_path}").stdout.strip())
+
+    def wait_dead(self, timeout=5.0):
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if self.tmux("display-message", "-p", "-t", "s:0.0", "#{pane_dead}").stdout.strip() == "1":
+                return
+            time.sleep(0.05)
+        self.fail("pane never became dead")
+
+    def dead_status(self, timeout=1.0):
+        """pane_dead_status, or "" when tmux never reports it. In tmux 3.4 about one run in seven leaves the
+        exited shell unreaped, so the pane is dead (pane_dead is 1) but no exit code is ever available."""
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            status = self.tmux("display-message", "-p", "-t", "s:0.0", "#{pane_dead_status}").stdout.strip()
+            if status:
+                return status
+            time.sleep(0.05)
+        return ""
+
+    def test_remain_on_exit_set_before_new_session_keeps_server_and_screen(self):
+        self.start_keeping_the_screen("echo goodbye; exit 3")
+        self.wait_dead()
+        self.assertEqual(self.tmux("has-session", "-t", "s", check=False).returncode, 0)
+        # tmux usually draws a "Pane is dead" line that scrolls the output into the history, so read the history
+        self.assertIn("goodbye", self.tmux("capture-pane", "-p", "-J", "-S", "-100", "-t", "s:0.0").stdout)
+        path = Path(self.tmux("display-message", "-p", "#{socket_path}").stdout.strip())
+        self.assertEqual(path, self.sockets[self.socket])
+        self.assertTrue(path.exists())
+
+    def test_pane_dead_is_0_while_running_and_1_after_exit(self):
+        self.start_keeping_the_screen("sleep 1; true")
+        self.assertEqual(self.tmux("display-message", "-p", "-t", "s:0.0", "#{pane_dead}").stdout.strip(), "0")
+        self.wait_dead()
+
+    def test_pane_dead_status_is_the_exit_code_when_tmux_reports_it(self):
+        # see dead_status(): a run that never reports a status is retried on a fresh server
+        for command, code in (("true", "0"), ("exit 7", "7")):
+            with self.subTest(command=command):
+                for _ in range(10):
+                    self.kill(self.socket)
+                    self.start_keeping_the_screen(f"sleep 0.3; {command}")
+                    self.wait_dead()
+                    status = self.dead_status()
+                    if status:
+                        break
+                self.assertEqual(status, code)
+
+
 class Targeting(TmuxCase):
     def test_keys_sent_to_session_window_pane_reach_only_that_pane(self):
         self.start(self.recorder("pane0"))
@@ -126,7 +199,8 @@ class Keys(TmuxCase):
 
     def test_named_keys_send_their_terminal_bytes(self):
         cases = {"Enter": b"\r", "Escape": b"\x1b", "C-c": b"\x03", "BSpace": b"\x7f",
-                 "Up": b"\x1b[A", "Tab": b"\t"}
+                 "Up": b"\x1b[A", "Down": b"\x1b[B", "Left": b"\x1b[D", "Right": b"\x1b[C",
+                 "Tab": b"\t"}
         for key, expected in cases.items():
             with self.subTest(key=key):
                 before = len(self.received("keys", 0, timeout=0.1))

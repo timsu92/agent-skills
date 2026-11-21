@@ -7,22 +7,22 @@ description: Drives an interactive terminal program through a private tmux serve
 
 用 tmux 給互動式的程式一個終端機，agent 從外面送文字與按鍵、讀畫面、等它跑完。使用者自己可能也在用 tmux，所以整個過程只碰**自己開的 server**，從開到關都一樣。
 
-下面每個按鍵與參數的行為，都由 repo 的 `tests/tools/tmux/test_tmux.py` 用真的 tmux 驗證過。
-
 ## 1. 開自己的 server
 
-每次都取一個新的 server 名字，再用它開 session，並記下 socket 檔的路徑：
+每次都取一個新的 server 名字，先讓 server 設好程式結束後留住畫面，再用它開 session，並記下 socket 檔的路徑：
 
 ```bash
 sock=agent-$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')
 t() { env -u TMUX tmux -L "$sock" -f /dev/null "$@"; }
-t new-session -d -s main -x 200 -y 50 -c <工作目錄> '<要跑的指令>'
+t start-server \; set-option -g remain-on-exit on \; \
+  new-session -d -s main -x 200 -y 50 -c <工作目錄> '<要跑的指令>'
 sock_path=$(t display-message -p '#{socket_path}')
 ```
 
 - **`-L <名字>`**：另開一個 server，之後的指令包括 `kill-server` 都只作用在它上面
 - **`-f /dev/null`**：不讀使用者的 `~/.tmux.conf`，按鍵綁定與 escape-time 這類設定才不會改變送出去的東西
-- **`env -u TMUX`**：在使用者的 tmux 裡下指令時，`$TMUX` 指著使用者的 server，拿掉它讓指令只認 `-L`
+- **`env -u TMUX`**：在使用者的 tmux 裡下指令時 `$TMUX` 有值，拿掉它，讓這些指令跟在 tmux 外面下的一樣
+- **`remain-on-exit on`**：程式結束後 pane 與畫面留著。不設的話，程式一啟動就結束時 session 馬上消失，最後一個 session 沒了 server 也跟著結束，畫面與 `sock_path` 都拿不到。這個選項要在 `new-session` 之前設好，所以用 `\;` 把 `start-server`、`set-option` 與 `new-session` 串在同一次 tmux 呼叫裡
 - **`-x`、`-y`**：畫面夠寬，程式的輸出比較少被折行，讀起來比較準
 - **`sock_path`**：`kill-server` 之後 socket 檔還會留著，第 6 步要靠這個路徑刪掉
 
@@ -66,13 +66,21 @@ t capture-pane -p -J -t main:0.0
 等的是一個**訊號**，也就是某個條件成立，而且一定要設上限：
 
 ```bash
+ok=
 for _ in $(seq 600); do
-  t capture-pane -p -J -t main:0.0 | grep -q '<出現就代表跑完的字>' && break
+  if <條件>; then ok=1; break; fi
   sleep 1
 done
+[ -n "$ok" ] || { echo '等到上限仍未成立' >&2; exit 1; }
 ```
 
+`<條件>` 有兩種寫法，檔案與畫面：
+
+- **檔案**：`[ -s <檔案> ]`，或行數比開始等之前多，例如 `[ "$(wc -l < <檔案>)" -gt <原本的行數> ]`
+- **畫面**：`t capture-pane -p -J -t main:0.0 | grep -q '<出現就代表跑完的字>'`
+
 - **訊號優先用檔案**：程式自己寫的檔案、它的 hook 寫的檔案，比畫面上的字可靠，因為畫面會被重畫
+- **程式自己結束也是一種結束**：用 `t display-message -p -t main:0.0 '#{pane_dead}'` 判斷，是 `1` 就是程式已經結束。結束碼看 `#{pane_dead_status}`，而 tmux 偶爾不回報，這時它會一直是空的，所以空的時候當成不知道，改看程式的輸出或它寫的檔案。結束後 tmux 通常會在畫面最後一行畫出 `Pane is dead`，結束前的輸出因此被推進歷史，要用 `-S -<行數>` 讀 (第 4 步)
 - **停下來等人也是一種結束**：程式顯示選單或問題、在等輸入時不會再有輸出，條件要把這種畫面一起算進去，不然會一直等到上限
 - **交給 harness 等**：harness 有背景等待或監看工具 (例如 Claude Code 的 Monitor) 時，把整個迴圈交給它，條件成立才回來。定時自己去讀一次畫面會晚好幾分鐘才發現程式早就停了
 

@@ -26,4 +26,4 @@
 
 ## 測試 skill 的行為
 
-`tests/` 只測 skill 附的腳本。要知道 agent 照著 skill 做會不會做對，見[測試 skill 的行為](testing-skills.md)，它寫怎麼開一個 Claude Code session 載入分支上的 skill 來驗收。
+`tests/` 測的是 skill 附的腳本與它依賴的外部工具行為。要知道 agent 照著 skill 做會不會做對，見[測試 skill 的行為](testing-skills.md)，它寫怎麼開一個 Claude Code session 載入分支上的 skill 來驗收。
