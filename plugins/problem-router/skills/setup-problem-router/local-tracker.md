@@ -1,6 +1,6 @@
 # 本地 markdown tracker 的範本
 
-`problem-router:setup-problem-router` 的 Step 2 照這份檔案，把 tracker 是本地 markdown 的 repo 的 `docs/agents/issue-tracker.md` 換成下面的內容。從 `# Issue tracker: Local Markdown` 那一行到檔案結尾原樣複製，只有〈欄位〉一節依使用者選的寫法，保留〈一般 markdown〉或〈Obsidian〉其中一小節，另一小節拿掉。
+`problem-router:setup-problem-router` 的 Step 2 照這份檔案，把 tracker 是本地 markdown 的 repo 的 `docs/agents/issue-tracker.md` 換成下面的內容。從 `# Issue tracker: Local Markdown` 那一行到檔案結尾原樣複製，只有〈欄位〉一節依使用者選的寫法，保留〈一般 markdown〉或〈Obsidian〉其中一小節，另一小節拿掉，〈每個欄位的意思〉兩種都適用，保留。
 
 這份取代 `/mattpocock-skills:setup-matt-pocock-skills` 寫的本地版。那一版一個 feature 一個資料夾 (`.scratch/<feature-slug>/`)，編號在資料夾裡各自從 01 起算，狀態寫在 `Status:`、`Type:` 行。problem-router 的流程是照 GitHub 寫的，所以這裡改成跟 GitHub 同形：全 repo 一套編號，種類與狀態都是欄位。
 
@@ -22,7 +22,7 @@ tracker 檔是所有 worktree 共用的狀態，所以一律直接 commit 在長
 
 - 在長期主線所在的那個 worktree 改，沒有的話先為它開一個
 - 只 `git add` 這次改的 tracker 檔，那個 worktree 裡其他還沒 commit 的東西不碰
-- 開新的 issue 或 PR 之前先 pull，編號取 `docs/issues/` 與 `docs/PR/` 裡最大的加一。建檔、commit、push 一起做，push 之後再 pull 一次，確認沒有別的檔案用了同一個編號。撞號時不用問人，直接改：比較兩個檔案的建立時間，先建的保留編號，後建的改成下一個沒用過的編號，並改掉指向它的連結。建立時間取加入那個檔案的 commit 的時間 (`git log --diff-filter=A --format=%cI -- <檔案>`)，不看檔案系統的時間，因為 clone 或 checkout 下來的檔案，檔案系統的時間是寫到磁碟的那一刻
+- 開新的 issue 或 PR 之前先 pull，編號取 `docs/issues/` 與 `docs/PR/` 裡最大的加一。建檔、commit、push 一起做，push 之後再 pull 一次，確認沒有別的檔案用了同一個編號。撞號時不用問人，直接改：比較兩個檔案的建立時間，先建的保留編號，後建的改成下一個沒用過的編號 (用 `git mv`)，並改掉指向它的連結。建立時間取加入那個檔案的 commit 的 author date (`git log --follow --diff-filter=A --format=%aI -- <檔案>`)。不用 committer date，因為 `pull --rebase` 會把它改成 rebase 的時間，先建的反而變成後建的。也不看檔案系統的時間，因為 clone 或 checkout 下來的檔案，檔案系統的時間是寫到磁碟的那一刻。時間相同時，檔名排序在前的保留
 - repo 沒有 remote 時跳過 pull 與 push
 
 ## 欄位
@@ -51,7 +51,7 @@ Reviewer: <名字>
 
 ### Obsidian
 
-用 frontmatter。標籤放 `tags`，Obsidian 的 tag 不能有 `:`，所以 `wayfinder:map` 寫成 `wayfinder/map`。屬性裡只認得加了引號的 wikilink，所以連結寫成 `"[[<檔名>|#<編號>]]"`：
+用 frontmatter。標籤放 `tags`，Obsidian 的 tag 不能有 `:`，所以 `wayfinder:` 開頭的標籤都把 `:` 換成 `/`，例如 `wayfinder:map` 寫成 `wayfinder/map`。屬性裡只認得加了引號的 wikilink，所以連結寫成 `"[[<檔名>|#<編號>]]"`：
 
 ```markdown
 ---
@@ -79,7 +79,7 @@ PR 檔另外有 `branch`、`base`、`reviewer` 三個屬性。
 
 ## 連結
 
-- **檔案之間**：連結文字寫 `#<編號>`，目標是檔案。寫法照〈欄位〉選的那一種，一般 markdown 是 `[#12](../issues/0012-<標題>.md)` 這種相對路徑，Obsidian 是 `[[0012-<標題>|#12]]`
+- **檔案之間**：連結文字寫 `#<編號>`，目標是檔案。寫法照〈欄位〉選的那一種，一般 markdown 是相對於所在檔案的路徑，issue 之間寫 `[#12](0012-<標題>.md)`，從 PR 檔連到 issue 寫 `[#12](../issues/0012-<標題>.md)`，Obsidian 是 `[[0012-<標題>|#12]]`
 - **commit 訊息**：寫檔案路徑，例如 `Closes docs/issues/0012-<標題>.md`。不寫 `#12`，因為 repo 有 GitHub 或 GitLab 的 remote 時，那邊會把它連到同號的另一張 issue
 
 ## 操作
@@ -90,7 +90,7 @@ PR 檔另外有 `branch`、`base`、`reviewer` 三個屬性。
 - **留 comment**：在檔案最後的 `## Comments` 底下加一個小節 `### <YYYY-MM-DD> <作者>`，還沒有 `## Comments` 時先加這個標題。待決問題的小節是另一種寫法，見〈待決問題的操作〉
 - **貼或拿掉標籤**：改 Labels
 - **關閉**：需要說明時先留 comment，再把 State 改成 `closed`。重新開啟就改回 `open`
-- **開 PR** (skill 說開 pull request)：PR 也是本地檔，不開在 GitHub 或 GitLab 上。在 `docs/PR/` 建檔，本文就是 PR body，欄位有 `State: open`、Branch、Base，Assignee 與 Reviewer 非必填。merge 之後把 State 改成 `merged`，不 merge 就改成 `closed`
+- **開 PR** (skill 說開 pull request)：PR 也是本地檔，不開在 GitHub 或 GitLab 上。在 `docs/PR/` 建檔，本文就是 PR body，欄位有 `State: open`、Branch、Base，Assignee 與 Reviewer 非必填。merge 之後把 State 改成 `merged`，不 merge 就改成 `closed`。`superpowers:finishing-a-development-branch` 的選單裡沒有這個選項，所以在那裡選「Keep the branch as-is」，再照這裡建 PR 檔，merge 由人做
 
 ## Wayfinding operations
 
@@ -100,5 +100,5 @@ PR 檔另外有 `branch`、`base`、`reviewer` 三個屬性。
 - **子票**：Parent 指向 map，Labels 有 `wayfinder:<type>` (`research`、`prototype`、`grilling`、`task`)，本文寫問題
 - **Blocking**：寫在 Blocked by。列出的 issue 都是 `closed` 時就不再被擋
 - **Frontier**：`docs/issues/` 裡 Parent 是這張 map、State 是 `open`、沒有還開著的 blocker、也沒有 Assignee 的檔案，編號最小的先
-- **認領**：填上 Assignee，照〈寫在哪條 branch〉commit，這是那個 session 第一個寫入
+- **認領**：Assignee 填 `git config user.name` 的值，照〈寫在哪條 branch〉commit，這是那個 session 第一個寫入
 - **解決**：答案寫成一則 comment，State 改成 `closed`，再在 map 的 Decisions-so-far 加一行指向它的摘要與連結

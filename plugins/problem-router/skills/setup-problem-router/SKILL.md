@@ -54,7 +54,7 @@ description: 在一個新 repo 上把 problem-router 需要的檔案、標籤與
 
 `docs/agents/issue-tracker.md`、`triage-labels.md`、`domain.md` 缺任何一份，請使用者跑 `/mattpocock-skills:setup-matt-pocock-skills`，等它跑完再回來。那支 skill 會問 issue tracker 在哪、標籤怎麼命名、domain 文件是單一還是多 context。
 
-stock 三份都有之後，`issue-tracker.md` 第一行是 `# Issue tracker: Local Markdown`、而且還沒有 `## 檔案的位置與編號` 一節時，先問使用者用哪一種編輯器看這些 issue 檔：一般 markdown，或是 Obsidian。再把 [local-tracker.md](local-tracker.md) 從 `# Issue tracker: Local Markdown` 到結尾原樣蓋掉整份 `issue-tracker.md`，〈欄位〉一節只留選的那一種寫法。已經有 `## 檔案的位置與編號` 的不重寫，理由跟下面的〈待決問題的操作〉一樣。`.scratch/` 底下已經有 mattpocock 格式的 issue 時，問使用者要不要照新的位置、編號與欄位搬過去，搬的話一併改掉指向它們的連結。
+stock 三份都有之後，`issue-tracker.md` 第一行是 `# Issue tracker: Local Markdown`、而且還沒有 `## 檔案的位置與編號` 一節時，先問使用者用哪一種編輯器看這些 issue 檔：一般 markdown，或是 Obsidian。再把 [local-tracker.md](local-tracker.md) 從 `# Issue tracker: Local Markdown` 到結尾原樣蓋掉 `issue-tracker.md`，〈欄位〉一節只留選的那一種寫法。檔案裡有 mattpocock 本地版沒有的小節時，蓋掉之前先問使用者要不要保留，保留的接在新內容的後面。已經有 `## 檔案的位置與編號` 的不重寫，理由跟下面的〈待決問題的操作〉一樣。`.scratch/` 底下已經有 mattpocock 格式的 issue 時，問使用者要不要照新的位置、編號與欄位搬過去，搬的話一併改掉指向它們的連結。
 
 接著，`issue-tracker.md` 沒有〈待決問題的操作〉一節 (標題 `## 待決問題的操作`) 時，把這個 repo 的 tracker 對應的那一版從 [pending-questions.md](pending-questions.md) 原樣附在檔案最後。tracker 的種類看 `issue-tracker.md` 第一行的 `# Issue tracker: <種類>`。`setup-matt-pocock-skills` 不是這個 plugin 的，所以這一節由這支補上，重跑這支或跑 `problem-router:upgrade-problem-router` 時，缺了才補。已經有這一節的不重寫，不論是手寫的還是先前補的，因為重寫會蓋掉使用者改過的內容。
 

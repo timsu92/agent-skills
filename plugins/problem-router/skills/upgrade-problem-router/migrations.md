@@ -82,4 +82,4 @@
 ### 本地 tracker 換成 problem-router 的本地版
 
 - **偵測**：`issue-tracker.md` 第一行是 `# Issue tracker: Local Markdown`，而檔案裡沒有 `## 檔案的位置與編號` 一節。`.scratch/` 底下已經有的 issue 檔列在表上
-- **改法**：照 setup Step 2 問用哪一種編輯器，再用 [local-tracker.md](../setup-problem-router/local-tracker.md) 蓋掉整份 `issue-tracker.md`。原本的〈待決問題的操作〉一節是舊的寫法，一併換成 [pending-questions.md](../setup-problem-router/pending-questions.md) 現在的本地版。`.scratch/` 底下的 issue 要不要搬到新的位置，跟確認表一起問使用者，搬的話照新的編號與欄位改寫，並改掉指向它們的連結
+- **改法**：照 setup Step 2 問用哪一種編輯器，再用 [local-tracker.md](../setup-problem-router/local-tracker.md) 蓋掉 `issue-tracker.md`。蓋掉之前，把 mattpocock 本地版沒有的小節 (使用者自己加的，以及〈待決問題的操作〉) 列在表上。〈待決問題的操作〉跟先前 setup 補的本地版一樣時，換成 [pending-questions.md](../setup-problem-router/pending-questions.md) 現在的本地版，被改過的就問使用者要換新版還是保留。其他使用者加的小節問要不要保留，保留的接在新內容的後面。`.scratch/` 底下的 issue 要不要搬到新的位置，跟確認表一起問使用者，搬的話照新的編號與欄位改寫，並改掉指向它們的連結

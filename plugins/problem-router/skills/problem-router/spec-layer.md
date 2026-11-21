@@ -146,7 +146,7 @@ re-review 做完、草稿補齊之後，把草稿原樣貼成 spec issue 上的�
 
 ### 3. `superpowers:finishing-a-development-branch`
 
-base 是長期主線，選「Push and create a Pull Request」。PR body 照 `mattpocock-skills:pr` 的模板，下面幾處覆寫。
+base 是長期主線，選「Push and create a Pull Request」。tracker 是本地 markdown 時，PR 是 `docs/PR/` 底下的檔案，不開在 GitHub 或 GitLab 上，所以改選「Keep the branch as-is」，再照 `docs/agents/issue-tracker.md` 的〈操作〉建 PR 檔，PR 檔的本文就是下面的 PR body。PR body 照 `mattpocock-skills:pr` 的模板，下面幾處覆寫。
 
 整份 spec 的 commit 常常超過 50 個，人不會去讀程式碼。人讀過 spec 與 plan，所以 PR 要告訴他兩件事：每張 ticket 做得如何，以及過程中偏離了什麼、該對照 manual 的哪裡讀。
 
@@ -154,7 +154,7 @@ base 是長期主線，選「Push and create a Pull Request」。PR body 照 `ma
 - **偏離**：模板沒有這一節，加在 Summary 之後。彙總每張 ticket 的 resolution comment 裡跟 spec 不一致的地方，只換做法的與人裁決過的功能變更分開列，一條一行：偏離了什麼、指向記錄它的地方（plan 的執行紀錄、ADR）、對照閱讀的 manual 章節。每張 ticket 的裁決也列進來，一條一行，照 [pausing.md](pausing.md)〈不暫停的裁決〉的三段，有 ADR 記錄的連到那份 ADR。spec 層自己的裁決從 `## spec 層 review 的紀錄` 那則 comment 取 (只有一張 ticket 時從 resolution comment)，只取 `Ruling:` 的那幾條，不取每次比較的那一行，不然不採用的替代做法會出現兩次。沒有偏離與裁決就寫「無」
 - **沒有修的 findings**：模板沒有這一節，標題是 `## 沒有修的 findings`，加在〈偏離〉之後。列 spec 層的誤報與沒修的其他 Minor，一條一行，指向 `## spec 層 review 的紀錄` 那則 comment (只有一張 ticket 時指向 resolution comment 裡 `Task final:` 開頭的行)，沒有就寫「無」。ticket 層的誤報與 Minor 留在各張 ticket 的 resolution comment，不重複列
 - **Evidence**：測試與 spec 層測試的結果
-- **Closes**：`Closes #<spec issue>`，spec issue 不在同一個 repo 時照〈引用 issue〉
+- **Closes**：`Closes #<spec issue>`，spec issue 不在同一個 repo、或 tracker 是本地 markdown 時照〈引用 issue〉
 
 ### 4. 關 spec issue
 
