@@ -4,7 +4,7 @@
 
 ## 0.4.0：到這一版為止的所有變更
 
-每個部分各自偵測、各自修改。
+每個遷移項目各自偵測、各自修改。
 
 ### skill 檔案的路徑
 
@@ -23,7 +23,7 @@
 
 ### issue 的種類標籤
 
-- **偵測**：tracker 是哪些 repo 照 setup Step 3 的判定，分在好幾個 repo 時逐一偵測。某個 repo 上連 `triage-labels.md` 列的 triage 標籤都沒有時，代表它沒採用這套流程，在表上註明並跳過。其他 repo 列出所有標籤，看有沒有 `spec`、`ticket`，再看 `triage-labels.md` 有沒有列出它們。缺的時候，從清單裡找出用來標記 spec 或 ticket 的舊標籤，例如用 `plan` 標記 ticket
+- **偵測**：tracker 是哪些 repo 照 setup Step 3 的判定，分在好幾個 repo 時逐一偵測。某個 repo 上連 `triage-labels.md` 列的 triage 標籤都沒有時，代表它沒採用這套流程，跳過它，並在 Step 4 回報時註明。其他 repo 列出所有標籤，看有沒有 `spec`、`ticket`，再看 `triage-labels.md` 有沒有列出它們。缺的時候，從清單裡找出用來標記 spec 或 ticket 的舊標籤，例如用 `plan` 標記 ticket
 - **改法**：照 setup Step 3 建標籤 (有意思相同的舊標籤就改名) 並改好 `triage-labels.md`。還開著的 issue 要不要補貼種類標籤，問使用者
 
 ### `issue-tracker.md` 的〈待決問題的操作〉
@@ -33,12 +33,12 @@
 
 ## 0.4.1：多 repo 的 tracker、lint 指令、skill 的稱呼
 
-每個部分各自偵測、各自修改。
+每個遷移項目各自偵測、各自修改。
 
-### 用 0.4.1 的做法重查兩個 0.4.0 的部分
+### 用 0.4.1 的做法重查兩個 0.4.0 的遷移項目
 
-- **偵測**：repo 的版本記錄是 0.4.0 時，照 0.4.0〈`manual.md` 只寫 repo 專屬的值〉與〈issue 的種類標籤〉現在的偵測各做一次。0.4.0 當時的做法用關鍵字找重複，會漏掉換了說法的重複，也會把 repo 的規則誤當成重複，而且只看一個 tracker repo。這次本來就要跑 0.4.0 那兩部分時 (版本記錄比 0.4.0 舊或沒有)，這一部分併進它們，不另外列
-- **改法**：照 0.4.0 那兩部分的改法
+- **偵測**：repo 的版本記錄是 0.4.0 時，照 0.4.0〈`manual.md` 只寫 repo 專屬的值〉與〈issue 的種類標籤〉現在的偵測各做一次。0.4.0 當時的做法用關鍵字找重複，會漏掉換了說法的重複，也會把 repo 的規則誤當成重複，而且只看一個 tracker repo。這次本來就要跑 0.4.0 那兩項時 (版本記錄比 0.4.0 舊或沒有)，這一項併進它們，不另外列
+- **改法**：照 0.4.0 那兩項的改法
 
 ### lint 指令只寫旗標的值
 
@@ -57,7 +57,7 @@
 
 ### skill 用短名稱呼
 
-- **偵測**：`docs/agents/*.md`、`CLAUDE.md`、`AGENTS.md` 裡指 problem-router 這個 plugin 的 skill 時，沒寫 `problem-router:` 前綴，例如只寫 closing-a-plan，或寫成 the problem-router skill。指 plugin 本身的不算，例如「problem-router 的版本」。上一部分〈Workflow〉換掉的那一節不重複列
+- **偵測**：`docs/agents/*.md`、`CLAUDE.md`、`AGENTS.md` 裡指 problem-router 這個 plugin 的 skill 時，沒寫 `problem-router:` 前綴，例如只寫 closing-a-plan，或寫成 the problem-router skill。指 plugin 本身的不算，例如「problem-router 的版本」。上一項〈Workflow〉換掉的那一節不重複列
 - **改法**：改成全名 `problem-router:<skill>`，因為好幾個 plugin 有同名的 skill，短名會叫錯。表上逐條列出每一處，使用者可以排除個別幾處
 
 ### 長期主線被叫成整合分支
