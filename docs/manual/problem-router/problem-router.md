@@ -6,7 +6,7 @@
 
 ## 做什麼
 
-這支 skill 只講流程，repo 專屬的事實寫在各 repo 的 `docs/agents/`。流程照下面的順序走，第 1 到第 4 步各有一節，第 5 步依尺寸分成四節：
+這支 skill 只講流程，repo 專屬的事實寫在各 repo 的 `docs/agents/`。流程照下面的順序走，第 1 到第 4 步各有一節，第 5 步依尺寸分成三節：
 
 1. **讀 repo 的事實**：先讀 `docs/agents/` 的設定檔，缺了或舊了就提醒使用者
 2. **分岔**：依這件事的形狀，送去除錯、manual 健檢、`mattpocock-skills:wayfinder` 或 `mattpocock-skills:grill-with-docs`
@@ -59,9 +59,9 @@
 
 小變更不寫 spec，描述住在對話裡，做法是一張 issue、一個 worktree、一個 PR，依序五步：
 
-1. 照 `issue-tracker.md` 開一張 issue，寫下對話裡核准的描述，貼 `ticket` (見〈種類標籤〉)。之後的 code-review 靠這張 issue 比對有沒有照描述做
+1. 照 `issue-tracker.md` 開一張 issue，寫下對話裡核准的描述，貼 `ticket` (見〈種類標籤〉)。之後的 `mattpocock-skills:code-review` 靠這張 issue 比對有沒有照描述做
 2. 照〈開工時檢查 Codex〉檢查 Codex，再從長期主線開一個 worktree
-3. 請人打 `/mattpocock-skills:implement` 並帶上 issue 編號。它最後跑的 `mattpocock-skills:code-review` 是小變更的 review 點，跑之前先把改動 commit，因為它的兩個 sub-agent 看的是已 commit 的 diff，Codex 的範圍也以 commit 為準。這次 review 同時派看寫法標準的 Standards、看有沒有照 issue 做的 Spec，以及 Codex，findings 照〈findings 先確認再分類〉處理，沒修的照〈沒修的 findings 記在哪〉記成 issue 上的 `## 小變更 review 的紀錄`
+3. 請人打 `/mattpocock-skills:implement` 並帶上 issue 編號。它最後會跑 `mattpocock-skills:code-review`，跑之前先把改動 commit，因為它的兩個 subagent 看的是已 commit 的 diff，Codex 的範圍也以 commit 為準。這次 review 同時派看寫法標準的 Standards、看有沒有照 issue 做的 Spec，以及 Codex，findings 照〈findings 先確認再分類〉處理，沒修的照〈沒修的 findings 記在哪〉記成 issue 上的 `## 小變更 review 的紀錄`
 4. 改到 manual 描述的行為時，在同一條 branch 更新那幾節 manual
 5. `superpowers:finishing-a-development-branch` 開 PR，body 帶 `Closes #N`，Summary 之後加 `## 沒有修的 findings`，然後照〈spec 層的收尾〉第 4 步明確關掉 issue
 
@@ -69,7 +69,7 @@
 
 ### spec 層
 
-spec 層一份 spec 一條 integration branch，也就是這份 spec 的整合分支，從長期主線分出來，spec 底下的每張 ticket 做完 merge 回它。好幾份 spec 可以同時各走各的。從寫 spec 到開 PR 依序經過下面八步，規則寫在 `spec-layer.md`：
+spec 層一份 spec 一條 integration branch，也就是這份 spec 的整合分支，從長期主線分出來，spec 底下的每張 ticket 做完 merge 回它。從寫 spec 到開 PR 依序經過下面八步，規則寫在 `spec-layer.md`：
 
 1. **開工對帳**：開新的 spec 之前，關掉 PR 已經 merge、issue 卻還開著的 spec issue，因為 PR merge 時 agent 常常不在場
 2. **寫 spec**：`/mattpocock-skills:to-spec`。spec 的主體是檔案，完整七段寫在 `workflow.md` 規定的位置，issue 只放 Problem Statement 與 Solution 兩段加上指向檔案的連結，貼 `ready-for-agent` 與 `spec`。設計的來由引用 manual，決策的理由引用 ADR，不重述
@@ -84,20 +84,11 @@ spec 層一份 spec 一條 integration branch，也就是這份 spec 的整合�
 
 每張 ticket 照〈ticket 層〉走完，每關掉或暫停一張就重算一次 frontier，也就是這份 spec 底下還開著、每個 blocker 都已關閉、而且沒有還沒回答的待決問題 (見〈暫停那張 ticket〉) 的 ticket。新的 session 接手 ticket 迴圈時先檢查 Codex，因為上一個 session 選的不用 Codex 不帶到這一個。
 
-frontier 上有好幾張票，而且它們的測試不搶固定名稱的外部資源 (network namespace、port、資料庫這類)、結果不影響彼此、實作不互相依賴時，並行，其他情況一次一張，取 spec 檔 ticket 清單裡排最前面的那張。並行時每張票一個 controller，也就是負責派工與裁決的 session，各自在自己的 worktree 跑完 ticket 層。開這份 spec 的那個 session 當 coordinator，負責派票、查 frontier 與 spec 層的收尾，自己不跑 ticket 層。merge 回 integration branch 一次一張，先把 integration branch 最新的 tip merge 進自己的分支、重跑測試，綠了才 merge 回去。
+frontier 上有好幾張票時可以並行，好幾份 spec 也可以同時進行，條件見 `spec-layer.md`。
 
 frontier 空了而還有開著的 ticket 時，剩下的如果都是暫停的 ticket 或被它們擋住的 ticket，就照〈暫停那張 ticket〉停下來列出待決問題。不是的話代表依賴圖有環或 blocker 在別份 spec，問題寫在 spec issue 上。
 
-#### spec 層的收尾
-
-spec 底下每張 ticket 都關閉了才進來，四步固定順序。spec issue 本文的〈待決問題〉有一行沒打勾時，不往下一步走：
-
-1. **`mattpocock-skills:code-review`**：審 integration branch 從長期主線分出來之後的全部改動。Standards 看程式碼合不合 repo 的寫法標準與具名的 code smell，Spec 從 commit 與 PR 的 `#N` 回溯到 spec 檔，比對整份 spec，所以只能在這一層跑。兩軸的報告分開呈現，同一個回合在背景跑 Codex。findings 照〈findings 先確認再分類〉一次處理，也就是一次派修正者修完整份清單、只 review 修正的部分一次、剩下的由 controller 裁決，沒修的照〈沒修的 findings 記在哪〉記成 spec issue 上的 `## spec 層 review 的紀錄`
-2. **spec 層的測試**：跑 `workflow.md` 標明整份 spec 只跑一次的測試
-3. **開 PR**：`superpowers:finishing-a-development-branch` 選開 PR，body 照 `mattpocock-skills:pr` 的模板，下面幾處不同。人讀過 spec 與 plan，不會去讀幾十個 commit，所以 Summary 改成 ticket 清單，一張一行寫做到什麼程度。之後加〈偏離〉，彙總每張 ticket 與 spec 層跟 spec 不一致的地方與裁決，再加 `## 沒有修的 findings`。tracker 是本地 markdown 時，PR 是 `docs/PR/` 底下的檔案
-4. **關 spec issue**：PR merge 時 agent 在場就關，不在場就由下一份 spec 的開工對帳補。`Closes #N` 只在 PR merge 進 default branch 時自動關 issue，base 是長期主線或 integration branch 時不會觸發，所以這條流程上的 issue 一律照 `issue-tracker.md` 明確關掉，再讀回狀態確認。`Closes #N` 留著，讓 Spec 軸回溯
-
-### ticket 層
+#### ticket 層
 
 ticket 層一張 ticket 一份 plan，spec 層的 ticket 迴圈每取出一張就走一遍，規則寫在 `ticket-layer.md`。五步固定順序：
 
@@ -108,19 +99,28 @@ ticket 層一張 ticket 一份 plan，spec 層的 ticket 迴圈每取出一張�
    - manual 的 task 只列主題與對照來源，實作者看著 HEAD 照〈manual 的寫法〉寫
    - 對外界的斷言附證據，拿不出證據的標成假設，在用到它的 task 裡先驗證
    - 用錨點或 commit 指向 spec、manual、ADR，不把內容抄進 plan
-3. **執行**：`superpowers:subagent-driven-development` (下面簡稱 SDD)。implementer 一律用 sonnet，因為設計判斷在 spec 與 plan 就做完了。要人決定的事照〈暫停那張 ticket〉暫停這張 ticket，task review 與最終 review 同時跑 Codex，findings 先照〈findings 先確認再分類〉分類再處理，plan 的 workspace 留到 `closing-a-plan` 做完才刪。這些覆寫寫進 ledger (SDD 逐 task 記進度與裁決的檔案) 第一行之後的 `Override:` 那一行，因為壓縮 (對話太長時 harness 把前文換成摘要) 之後 controller 只重讀 ledger。實作者照 `superpowers:test-driven-development` 寫測試，`mattpocock-skills:tdd` 的三個反模式寫進測試規格當檢查項
+3. **執行**：`superpowers:subagent-driven-development` (下面簡稱 SDD)。實作者一律用 sonnet，因為設計判斷在 spec 與 plan 就做完了，唯一的例外是修正迴圈的第 4、5 輪，那時實作者已經卡住，照 SDD 原文升一級。要人決定的事照〈暫停那張 ticket〉暫停這張 ticket，task review 與最終 review 同時跑 Codex，findings 先照〈findings 先確認再分類〉分類再處理，plan 的 workspace 留到 `closing-a-plan` 做完才刪。這些覆寫寫進 ledger (SDD 逐 task 記進度與裁決的檔案) 第一行之後的 `Override:` 那一行，因為壓縮之後 controller (負責派工與裁決的 session) 只重讀 ledger。實作者照 `superpowers:test-driven-development` 寫測試，`mattpocock-skills:tdd` 的三個反模式寫進測試規格當檢查項
 4. **收尾檢查**：[`closing-a-plan`](closing-a-plan.md) 檢查這次執行有沒有讓 spec、manual 或之後的 ticket 失真，回寫 tracker 並關掉 ticket
 5. **merge**：`superpowers:finishing-a-development-branch`，先把 integration branch 最新的 tip merge 進來、跑完整測試套件，再依授權直接 merge 回 integration branch，清掉 worktree，回到 spec 層查下一個 frontier
 
+#### spec 層的收尾
+
+spec 底下每張 ticket 都關閉了才進來。spec issue 本文的〈待決問題〉有一行沒打勾時，不往下一步走。四步固定順序：
+
+1. **`mattpocock-skills:code-review`**：審 integration branch 從長期主線分出來之後的全部改動。Standards 看程式碼合不合 repo 的寫法標準與具名的 code smell，Spec 從 commit 與 PR 的 `#N` 回溯到 spec 檔，比對整份 spec，所以只能在這一層跑。兩軸的報告分開呈現，同一個回合在背景跑 Codex。findings 照〈findings 先確認再分類〉一次處理，也就是一次派修正者修完整份清單、只 review 修正的部分一次、剩下的由 controller 裁決，沒修的照〈沒修的 findings 記在哪〉記成 spec issue 上的 `## spec 層 review 的紀錄`
+2. **spec 層的測試**：跑 `workflow.md` 標明整份 spec 只跑一次的測試
+3. **開 PR**：`superpowers:finishing-a-development-branch` 選開 PR，body 照 `mattpocock-skills:pr` 的模板，下面幾處不同。人讀過 spec 與 plan，不會去讀幾十個 commit，所以 Summary 改成 ticket 清單，一張一行寫做到什麼程度。之後加〈偏離〉，彙總每張 ticket 與 spec 層跟 spec 不一致的地方與裁決，再加 `## 沒有修的 findings`。tracker 是本地 markdown 時，PR 是 `docs/PR/` 底下的檔案
+4. **關 spec issue**：PR merge 時 agent 在場就關，不在場就由下一份 spec 的開工對帳補。`Closes #N` 只在 PR merge 進 default branch 時自動關 issue，base 是長期主線或 integration branch 時不會觸發，所以這條流程上的 issue 一律照 `issue-tracker.md` 明確關掉，再讀回狀態確認。`Closes #N` 留著，讓 Spec 軸回溯
+
 ### 一張 ticket 時兩層疊成一層
 
-spec 只有一張 ticket 時不開 integration branch，ticket 分支直接從長期主線分出來，也跳過 `to-tickets` 與授權，因為收尾是開 PR，不是 merge。兩層的步驟都照做，順序是 SDD 的 task 迴圈、合成的 review、`closing-a-plan`、spec 層的測試、開 PR。
+spec 只有一張 ticket 時不開 integration branch，ticket 分支直接從長期主線分出來，也跳過 `mattpocock-skills:to-tickets` 與授權，因為收尾是開 PR，不是 merge。兩層的步驟都照做，順序是 SDD 的 task 迴圈、合成的 review、`closing-a-plan`、spec 層的測試、開 PR。
 
 合成的 review 把 SDD 的最終 review 與 `mattpocock-skills:code-review` 併成一次，SDD 的最終 reviewer、Standards、Spec 與 Codex 四路平行，四路都回來才分類，之後一次修正、只 review 修正的部分一次，這樣兩層不會各 review 一次同樣的改動。`closing-a-plan` 排在它之後，看到的才是修完的程式碼，而兩層的兩次 finishing 合成開 PR 這一次。spec issue 本身就是那張 ticket，所以 `spec` 與 `ticket` 兩個標籤都貼，留到 PR merge 才關。
 
 ### 各階段共用的規則
 
-下面這幾條在好幾個階段都用到：種類標籤用在每個開 issue 的地方，暫停用在小變更、spec 層與 ticket 層，findings 的分類、沒修的 findings 與 Codex 的四節用在每個 review 點，引用 issue 與 manual 的寫法用在寫 commit、PR 與 manual 的時候。
+下面這幾條在好幾個階段都用到：種類標籤用在每個開 issue 的地方，暫停用在小變更、spec 層與 ticket 層，findings 的分類與 Codex review、比較兩種做法用在每個 review 點，沒修的 findings 只用在 spec 層與小變更的 `mattpocock-skills:code-review`，開工時檢查 Codex 用在開 worktree 或 integration branch 之前，引用 issue 與 manual 的寫法用在寫 commit、PR 與 manual 的時候。
 
 #### 種類標籤
 
@@ -133,7 +133,7 @@ spec 只有一張 ticket 時不開 integration branch，ticket 分支直接從�
 1. 問題寫成 issue tracker 上的一則 comment
 2. ticket 本文的〈待決問題〉節加一行 checklist，連到那則 comment
 3. harness 有推播工具時發推播通知，讓人不在電腦前也知道有事要決定
-4. session 繼續做不受影響的 ticket (並行時由 coordinator 派別張)，直到沒有任何工作可做，才一次列出所有還沒回答的問題並停下來
+4. session 繼續做不受影響的 ticket，直到沒有任何工作可做，才一次列出所有還沒回答的問題並停下來
 
 暫停的 ticket 靠〈待決問題〉裡還沒打勾的那一行辨認，所以壓縮之後或換一個 session，只讀 tracker 就知道哪張暫停了。人在對話裡貼上 comment 連結回答，有了結論才把答案與理由寫進那則 comment，並把那一行打勾。這套規則寫在 `pausing.md`，ticket 層、spec 層與 `closing-a-plan` 遇到要人決定的事時都指向它。
 
@@ -141,7 +141,7 @@ spec 只有一張 ticket 時不開 integration branch，ticket 分支直接從�
 
 review 回來的 findings 不原樣交給修正者。review 點有四個，分別是 SDD 的 task review、ticket 層的最終 review、spec 層的 `mattpocock-skills:code-review` (spec 只有一張 ticket 時，最終 review 與它併成一次 review)，以及小變更的 `mattpocock-skills:code-review`，也就是小變更交給 `/mattpocock-skills:implement` 做完時，它最後跑的那一次。它們回來的 findings 先由 controller 讀過 finding 指的程式碼，確認之後歸進九類的其中一類。reviewer 多了，誤報、重複與這次改動以前就有的問題也跟著多，所以不經確認就修，會讓修正者去修一個不存在或不該在這裡修的問題。規則寫在 `findings.md`，ticket 層、spec 層與小變更都指向它，而它加在 SDD 的處理之上，沒有取代它。
 
-下面用到 SDD 的幾個詞。**fix dispatch** 是派一個修正者去修一份 findings 清單。**fix loop** 是 task review 回報 Critical 或 Important 時，「修、再 review 一次」的迴圈，最多五輪。**re-review** 是修完之後只看修正內容的那次縮小範圍的 review。`code-review` 會派兩個 sub-agent，**Standards** 看程式碼合不合 repo 的寫法標準，**Spec** 看有沒有照 spec (小變更是它的 issue) 做。「該層最後一次 fix dispatch」在 ticket 層是 SDD 最終 review 之後的那一次 (SDD 稱它 fix wave)，在 spec 層是 code-review 之後的那一次，只有一張 ticket 時兩者是同一次，小變更則是它的 code-review 之後的那一次。九類各有一種處理：
+下面用到 SDD 的幾個詞。**fix dispatch** 是派一個修正者去修一份 findings 清單。**fix loop** 是 task review 回報 Critical 或 Important 時，「修、再 review 一次」的迴圈，最多五輪。**re-review** 是修完之後只看修正內容的那次縮小範圍的 review。`mattpocock-skills:code-review` 會派兩個 subagent，**Standards** 看程式碼合不合 repo 的寫法標準，**Spec** 看有沒有照 spec (小變更是它的 issue) 做。「該層最後一次 fix dispatch」在 ticket 層是 SDD 最終 review 之後的那一次 (SDD 稱它 fix wave)，在 spec 層是 `mattpocock-skills:code-review` 之後的那一次，只有一張 ticket 時兩者是同一次，小變更則是它的 `mattpocock-skills:code-review` 之後的那一次。九類各有一種處理：
 
 - **重複**：兩個以上 reviewer 指到同一個問題時合併成一條，註明哪些 reviewer 都提了，所以只修一次
 - **誤報**：讀過程式碼確認不成立就不修，ledger 記 `Task <N>: 誤報：<finding> — <為什麼不成立>`，回報時列出來
@@ -149,11 +149,11 @@ review 回來的 findings 不原樣交給修正者。review 點有四個，分�
 - **既有問題**：真的，但不是這次改動造成，照 repo 的 `docs/agents/issue-tracker.md` 另開 issue，並貼 `docs/agents/triage-labels.md` 裡 `needs-triage` 角色的 label。會讓這次改動本身出錯的除外，那種直接修
 - **直接修**：真的、這次造成、沒有要人決定的部分，交給那個 review 點原本的修正者
 - **外觀 Minor**：改名、改檔名、修措辭，放進該層最後一次 fix dispatch。task review 回報的外觀 Minor 先記進 ledger 並標 `外觀`，標了的一律由那一次來領。名稱出現在這次 branch 新增的 spec、manual、ADR 時一起改，已經凍結的文件不動
-- **其他 Minor**：照 SDD 記進 ledger 延後，最終 review 挑出要在 merge 前修的進最後那次 fix dispatch。沒挑出的與最終 review 新報的，列進給使用者的回報與 ticket 的 resolution comment，不會隨 ledger 消失。spec 層與小變更 code-review 報的其他 Minor 沒有 ledger 可記，記在〈沒修的 findings 記在哪〉說的紀錄
+- **其他 Minor**：照 SDD 記進 ledger 延後，最終 review 挑出要在 merge 前修的進最後那次 fix dispatch。沒挑出的與最終 review 新報的，列進給使用者的回報與 ticket 的 resolution comment，不會隨 ledger 消失。spec 層與小變更 `mattpocock-skills:code-review` 報的其他 Minor 沒有 ledger 可記，記在〈沒修的 findings 記在哪〉說的紀錄
 - **很難發生又很難修**：不暫停也不先修，把不修的建議寫成 `Ruling:`，帶進 ticket 的 resolution comment 與給使用者的回報 (spec 層與小變更的帶進各自的紀錄，見〈沒修的 findings 記在哪〉)，由使用者決定要不要付修正的代價
 - **要人決定**：符合〈暫停那張 ticket〉的判準時，暫停那張 ticket
 
-很難發生又很難修的判斷靠回報欄位。controller 派 task reviewer、ticket 層的最終 reviewer 與 `code-review` 的 Standards、Spec 兩個 sub-agent 時，會在 prompt 後面要它們為每條 Critical 與 Important finding 附上三項，每一項都要寫出理由，不能只寫等級：
+很難發生又很難修的判斷靠回報欄位。controller 派 task reviewer、ticket 層的最終 reviewer 與 `mattpocock-skills:code-review` 的 Standards、Spec 兩個 subagent 時，會在 prompt 後面要它們為每條 Critical 與 Important finding 附上三項，每一項都要寫出理由，不能只寫等級：
 
 - **觸發條件**：什麼輸入、環境或操作順序會讓它發生
 - **可能性**：高/中/低，加上為什麼是這個等級
@@ -165,7 +165,7 @@ SDD 規定 task 有未處理的 Critical 或 Important 就不進下一個 task�
 
 #### 沒修的 findings 記在哪
 
-**spec 層**：ticket 層有 ledger，ticket 結案時 `closing-a-plan` 把沒修的寫進 resolution comment。spec 層的 code-review 沒有 ledger，而 spec 有一張以上的 ticket 時，每張的 workspace 早就刪了，沒修的東西只留在聊天裡的話，之後沒有地方查得到。所以 controller 把這一層的裁決 (不修建議、不採用的替代做法、每次比較的結論)、誤報與沒修的其他 Minor，先記在本機的一份草稿，再原樣貼成 spec issue 上標題為 `## spec 層 review 的紀錄` 的 comment，tracker 上只有這一則。草稿在 review 報告回來、分類之前就建好，所以 review 什麼都沒報時也不會漏貼，沒有要修的東西就在分類做完之後貼，有 fix dispatch 的在 re-review 做完之後貼。草稿存在的原因是 re-review 要跑很久，壓縮可能發生在中間，controller 靠它找回自己做到哪。給使用者的回報可以再提這些，但紀錄是那則 comment。
+**spec 層**：ticket 層有 ledger，ticket 結案時 `closing-a-plan` 把沒修的寫進 resolution comment。spec 層的 `mattpocock-skills:code-review` 沒有 ledger，而 spec 有一張以上的 ticket 時，每張的 workspace 早就刪了，沒修的東西只留在聊天裡的話，之後沒有地方查得到。所以 controller 把這一層的裁決 (不修建議、不採用的替代做法、每次比較的結論)、誤報與沒修的其他 Minor，先記在本機的一份草稿，再原樣貼成 spec issue 上標題為 `## spec 層 review 的紀錄` 的 comment，tracker 上只有這一則。草稿在 review 報告回來、分類之前就建好，所以 review 什麼都沒報時也不會漏貼，沒有要修的東西就在分類做完之後貼，有 fix dispatch 的在 re-review 做完之後貼。草稿存在的原因是 re-review 要跑很久，壓縮可能發生在中間，controller 靠它找回自己做到哪。給使用者的回報可以再提這些，但紀錄是那則 comment。
 
 PR body 用到那則 comment 的地方有兩處。這一層自己的裁決 (`Ruling:` 那幾條) 進〈偏離〉，誤報與沒修的其他 Minor 進另一節 `## 沒有修的 findings`，指向那則 comment，讓看 PR 的人讀得到 spec 層沒修什麼。ticket 層的誤報與 Minor 留在各張 ticket 的 resolution comment，PR 不重複列。
 
@@ -173,25 +173,25 @@ PR 開了之後才修掉 `## 沒有修的 findings` 裡的某一條時，那一�
 
 spec 只有一張 ticket 時不另寫那則 comment，因為 ledger 一路留到合成的 review 之後，這些項目在 ledger 裡以 `Task final:` 開頭，由 `closing-a-plan` 寫進 resolution comment，PR 的兩處都改指向那些行。
 
-**小變更**：小變更的 code-review 照 spec 層有多張 ticket 時的做法處理 findings，也就是分類之後一次 fix dispatch、一次 re-review，再裁決殘留。小變更從來沒有 ledger，所以沒修的東西一律照上面 spec 層的做法記，草稿建立與貼出的時機都一樣，只是 comment 貼在小變更自己的 issue 上，標題是 `## 小變更 review 的紀錄`。review 什麼都沒報時也照樣貼，三類都寫「無」。小變更的 PR 沒有〈偏離〉，所以 PR body 在 Summary 之後加一節 `## 沒有修的 findings`，裁決 (只取 `Ruling:` 那幾條，不取每次比較的那一行)、誤報與沒修的其他 Minor 都列在這裡，一條一行，指向那則 comment，沒有就寫「無」。
+**小變更**：小變更的 `mattpocock-skills:code-review` 照 spec 層有多張 ticket 時的做法處理 findings，也就是分類之後一次 fix dispatch、一次 re-review，再裁決殘留。小變更從來沒有 ledger，所以沒修的東西一律照上面 spec 層的做法記，草稿建立與貼出的時機都一樣，只是 comment 貼在小變更自己的 issue 上，標題是 `## 小變更 review 的紀錄`。review 什麼都沒報時也照樣貼，三類都寫「無」。小變更的 PR 沒有〈偏離〉，所以 PR body 在 Summary 之後加一節 `## 沒有修的 findings`，裁決 (只取 `Ruling:` 那幾條，不取每次比較的那一行)、誤報與沒修的其他 Minor 都列在這裡，一條一行，指向那則 comment，沒有就寫「無」。
 
 #### Codex 一起 review
 
-review 點上還多一個 reviewer，是 Codex (OpenAI 的命令列工具，`codex`)，它和 subagent reviewer 同時看同一份改動，因為同一個模型家族的盲點會一起漏掉。task review、最終 review 與 code-review 每次都跑，re-review 視情況加入。規則寫在 `codex-review.md`，呼叫它的是同資料夾的 `codex-review.py`，只用 Python 3 的標準函式庫。Codex 不能用的時候，review 點照樣運作，只是少一個 reviewer。
+review 點上還多一個 reviewer，是 Codex，它和 subagent reviewer 同時看同一份改動，因為同一個模型家族的盲點會一起漏掉。task review、最終 review 與 `mattpocock-skills:code-review` 每次都跑，re-review 視情況加入。規則寫在 `codex-review.md`，呼叫它的是同資料夾的 `codex-review.py`，只用 Python 3 的標準函式庫。Codex 不能用的時候，review 點照樣運作，只是少一個 reviewer。
 
 各個點給 Codex 看的範圍不同，而且都在派 subagent reviewer 的同一個回合啟動，所以兩邊一起跑：
 
 - **task review**：範圍是這個 task 開始時的 commit (BASE) 起的改動。兩邊都回來才進第一輪 fix loop，所以一輪修正帶得齊所有 findings
 - **ticket 層的最終 review**：範圍是這張 ticket 的 plan 記的 base 起的改動，也就是整份 plan 做的事
-- **spec 層的 code-review**：範圍是長期主線起的改動，也就是整份 spec。Codex 的報告是第三份，不併進 Standards 或 Spec 任何一軸
-- **小變更的 code-review**：範圍是長期主線起已 commit 的改動，也就是整個小變更，所以跑之前先 commit。三份報告的呈現與 spec 層一樣，三份都回來才分類
+- **spec 層的 `mattpocock-skills:code-review`**：範圍是長期主線起的改動，也就是整份 spec。Codex 的報告是第三份，不併進 Standards 或 Spec 任何一軸
+- **小變更的 `mattpocock-skills:code-review`**：範圍是長期主線起已 commit 的改動，也就是整個小變更，所以跑之前先 commit。三份報告的呈現與 spec 層一樣，三份都回來才分類
 - **re-review**：修正之後的 scoped re-review，範圍是上一次 review 看到的 head (FIX_BASE) 起的改動。只在那一輪修的 finding 裡有 Codex 提的 (與 subagent 重複的也算) 才讓 Codex 加入，都是 subagent 提的時候 Codex 沒有東西要確認，所以不叫它。判斷靠 findings 清單裡每一條的 `(Codex)` 標記，Codex 提的就標，這樣壓縮之後只讀清單也知道。它對清單裡的每一條回報修好了沒有，沒修好的寫出還差什麼，也回報這一輪的修正有沒有弄壞新的東西。它加入 scoped re-review，不取代，也不單獨跑
 
-spec 只有一張 ticket 時，最終 review 與 code-review 併成一次，SDD 的最終 reviewer、Standards、Spec 與 Codex 四路平行，四路都回來才分類，之後一次 fix dispatch、一次 re-review。這樣 ticket 層與 spec 層不會各 review 一次同樣的改動。
+spec 只有一張 ticket 時，Codex 是〈一張 ticket 時兩層疊成一層〉那次合成的 review 的四路之一，與另外三路一起回來才分類。
 
 給 Codex 的是 spec 與 plan 的路徑 (spec 帶錨點)，不貼全文，腳本也會附上上面那三項回報欄位。re-review 時再加上 findings 清單的路徑，task 的 re-review 另外加上修正者拿到的任務說明。controller 先把交給修正者的清單原樣寫成檔案再派修正者，所以 Codex 讀的和修正者拿到的是同一份。
 
-小變更沒有 spec 也沒有 plan，它的需求寫在那張 issue 上，而 Codex 讀不到 issue tracker。所以小變更一進 code-review，controller 就把 issue 的本文與每一則 comment 原樣存成 worktree 裡的一份檔案，下面稱它 issue 檔 (`.superpowers/codex/issue-<n>-body.md`，`<n>` 是 issue 編號)，代替 spec 交給 Codex。comment 也要存，因為小變更的補充與暫停的回答都寫在 comment，補充與回答不寫進本文。之後每次呼叫 Codex 之前都重寫一次，分類時暫停、在 comment 回答的內容，re-review 的 Codex 才看得到。
+小變更沒有 spec 也沒有 plan，它的需求寫在那張 issue 上，而 Codex 讀不到 issue tracker。所以小變更一進 `mattpocock-skills:code-review`，controller 就把 issue 的本文與每一則 comment 原樣存成 worktree 裡的一份檔案，下面稱它 issue 檔 (`.superpowers/codex/issue-<n>-body.md`，`<n>` 是 issue 編號)，代替 spec 交給 Codex。comment 也要存，因為小變更的補充與暫停的回答都寫在 comment，補充與回答不寫進本文。之後每次呼叫 Codex 之前都重寫一次，分類時暫停、在 comment 回答的內容，re-review 的 Codex 才看得到。
 
 這個指令在背景跑，撞到用量上限時要等重置，所以一次最久 50 分鐘，從呼叫開始算 (各步怎麼分配，見 `codex-review.md`〈用量上限與逾時〉)。上限定在 50 分鐘，是因為這樣等待不會碰到 prompt cache 的一小時，留 10 分鐘的餘裕，session 也不會閒置到 auto compact。要是等得比一小時還久，cache 就冷了。controller 在指令結束之前不會因為久就放棄。
 
@@ -225,7 +225,7 @@ Codex 可能沒裝、沒登入，或這條流程本身就跑在 Codex 裡，所�
 
 #### 比較兩種做法
 
-review 回來的 finding 有時提的不是缺陷，而是「換一種做法比較好」。controller 讀完 spec、ADR 與 manual 還是判斷不了實作者與 reviewer 誰對時，才讓 Codex 比較這兩種做法，三份文件已經分得出對錯的就直接分類，因為一次比較最久 50 分鐘，和一次 review 一樣。提這條 finding 的是 subagent reviewer 還是 Codex 都一樣，所以 task review、最終 review、spec 層與小變更的 code-review 都可能遇到。只比較這一輪會修的 finding，也就是 Critical、Important，以及最終 reviewer 挑進 fix wave 的 Minor。task review 的 Minor 先延後，最終 reviewer 挑了它才比較，spec 層與小變更只會列進紀錄的 Minor 不比較。
+review 回來的 finding 有時提的不是缺陷，而是「換一種做法比較好」。controller 讀完 spec、ADR 與 manual 還是判斷不了實作者與 reviewer 誰對時，才讓 Codex 比較這兩種做法，三份文件已經分得出對錯的就直接分類，因為一次比較最久 50 分鐘，和一次 review 一樣。提這條 finding 的是 subagent reviewer 還是 Codex 都一樣，所以 task review、最終 review、spec 層與小變更的 `mattpocock-skills:code-review` 都可能遇到。只比較這一輪會修的 finding，也就是 Critical、Important，以及最終 reviewer 挑進 fix wave 的 Minor。task review 的 Minor 先延後，最終 reviewer 挑了它才比較，spec 層與小變更只會列進紀錄的 Minor 不比較。
 
 controller 先把這件事寫成一份說明檔，裡面有三節，分別是 finding 牽涉的 spec 段落、實作者的做法與 reviewer 的替代做法，再用 `codex-review.py compare` 交給 Codex。小變更沒有 spec，所以第一節寫上面那份 issue 檔的路徑，寫說明檔之前先重寫它。這個 session 不用 Codex 時也一樣，因為比較改由 subagent 做，它一樣讀不到 tracker。Codex 不能用的時候 (沒裝、沒登入、跑在 Codex 裡，或是跑失敗、撞到用量上限、逾時)，這一次改派一個 subagent 比較。比較是在判斷設計而不是機械地檢查，所以這個 subagent 一律用最強的模型。沒裝或沒登入時先照上面問使用者，同時派這個 subagent，不等答案。使用者選了不用 Codex 繼續的 session，比較直接交給 subagent。
 
@@ -259,7 +259,7 @@ commit 訊息、PR body 與 comment 裡的 `#N` 只在 issue 跟它在同一個 
 - `mattpocock-skills` 的 skill 改成模型也能觸發，或反過來，因為分流時要不要等人打指令取決於這點
 - `mattpocock-skills:implement` 不再在最後跑 `mattpocock-skills:code-review`，因為小變更的 review 點 (Codex、findings 的處理與 `## 小變更 review 的紀錄`) 都掛在那一次上
 - `superpowers:brainstorming` 搬動或改名了 `visual-companion.md`
-- `superpowers:subagent-driven-development` 的 `references/fix-loop.md` 或 `references/cannot-verify.md` 改了，或 `mattpocock-skills:code-review` 的 Standards、Spec sub-agent 換了做法，因為 `findings.md` 的分類加在這幾處之上，而且 reviewer 回報欄位的那一段要貼進它們的 prompt
+- `superpowers:subagent-driven-development` 的 `references/fix-loop.md` 或 `references/cannot-verify.md` 改了，或 `mattpocock-skills:code-review` 的 Standards、Spec subagent 換了做法，因為 `findings.md` 的分類加在這幾處之上，而且 reviewer 回報欄位的那一段要貼進它們的 prompt
 - `superpowers:subagent-driven-development` 改了「只有四種情況會停」的說法，或搬動了它的位置。SDD 在三處重申這件事，分別是 `SKILL.md` 〈Rulings, not stalls〉、`references/fix-loop.md` 〈The breaker〉與 `references/final-review.md`，而 `pausing.md` 逐處覆寫它們，所以措辭或位置一變，就要回頭檢查 `pausing.md` 的覆寫還對不對得上
 - Codex CLI 改了 `codex exec review` 或 `codex exec` 的參數或行為。它不在每週檢查裡，要自己留意，而且 `codex-review.py` 的測試用假的 `codex` 跑，真的 CLI 變了測試不會紅，所以要在 Docker 裡重測，哪一份實測紀錄測了什麼，見 [`docs/agents/workflow.md`〈Codex CLI 改版時的重測〉](../../agents/workflow.md#Codex%20CLI%20改版時的重測)。腳本靠的是下面幾項：
   - `--base`、`--commit` 選範圍。`--base` 不能同時帶 prompt，所以 spec 與 plan 的路徑、回報欄位，以及 re-review 的 findings 與 brief 路徑都走 `-c developer_instructions=...`
