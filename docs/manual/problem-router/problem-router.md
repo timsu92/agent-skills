@@ -53,6 +53,8 @@ review 回來的 findings 也不原樣交給修正者。review 點有四個，�
 
 PR body 用到那則 comment 的地方有兩處。這一層自己的裁決 (`Ruling:` 那幾條) 進〈偏離〉，誤報與沒修的其他 Minor 進另一節 `## 沒有修的 findings`，指向那則 comment，讓看 PR 的人讀得到 spec 層沒修什麼。ticket 層的誤報與 Minor 留在各張 ticket 的 resolution comment，PR 不重複列。
 
+PR 開了之後才修掉 `## 沒有修的 findings` 裡的某一條時，那一條不刪，而是加上刪除線，連到一則說明怎麼修的新 comment。整條刪掉或改寫的話，PR 上就看不出它曾經沒修，reviewer 讀到的會是一份從頭就沒有這條的 PR，而那則 comment 讓人不用翻 commit 就讀得到修法。小變更的 PR 也照這個做法。
+
 spec 只有一張 ticket 時不另寫那則 comment，因為 ledger 一路留到合成的 review 之後，這些項目在 ledger 裡以 `Task final:` 開頭，由 `closing-a-plan` 寫進 resolution comment，PR 的兩處都改指向那些行。
 
 **小變更沒修的 findings 記在哪**：小變更的 code-review 照 spec 層有多張 ticket 時的做法處理 findings，也就是分類之後一次 fix dispatch、一次 re-review，再裁決殘留。小變更從來沒有 ledger，所以沒修的東西一律照上面 spec 層的做法記，草稿建立與貼出的時機都一樣，只是 comment 貼在小變更自己的 issue 上，標題是 `## 小變更 review 的紀錄`。review 什麼都沒報時也照樣貼，三類都寫「無」。小變更的 PR 沒有〈偏離〉，所以 PR body 在 Summary 之後加一節 `## 沒有修的 findings`，裁決 (只取 `Ruling:` 那幾條，不取每次比較的那一行)、誤報與沒修的其他 Minor 都列在這裡，一條一行，指向那則 comment，沒有就寫「無」。
