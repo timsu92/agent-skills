@@ -115,6 +115,10 @@ controller 先把這件事寫成一份說明檔，裡面有三節，分別是 fi
 
 Codex 與 subagent 給的答案形狀一樣，包含實作者與 reviewer 各自的優缺點、推薦哪一邊 (`implementer`、`reviewer` 或 `undecided`)，以及理由。這份答案只是 controller 分類那條 finding 的參考，不會自動改任何程式碼，採不採用 reviewer 的做法仍由 controller 決定，採用的照上面九類處理，不採用的算處理過，另記一行 `Ruling:` (保留實作者的做法、reviewer 的替代做法與不選的理由、後續要注意的事)，這樣結案時收得到。`undecided` 不是答案，只表示兩邊都有道理。比較沒有結果之前不進 fix loop 或 fix dispatch，因為一次修正要帶齊分類之後的清單。每次比較的結論和採不採用的理由記進 ledger (spec 層與小變更沒有 ledger，記進各自的紀錄)，壓縮之後靠說明檔與 ledger (spec 層與小變更是草稿) 判斷哪一次比較還沒做完。做法的細節在 `codex-review.md`〈比較做法〉。
 
+### 引用別的 repo 的 issue
+
+commit 訊息、PR body 與 comment 裡的 `#N` 只在 issue 跟它在同一個 repo 時連得到。tracker 跟程式碼不在同一個 repo、或 tracker 分在好幾個 repo 時，`#N` 會連到所在 repo 的同號 issue，也就是死連結或一張無關的 issue。所以這時改用 tracker 自己的跨 repo 寫法，GitHub 是 `<owner>/<repo>#N`，GitLab 是 `<project>#N` 或 `<namespace>/<project>#N`，`Closes` 這類關鍵字接在這些寫法前面照樣會關 issue ([GitHub](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue)、[GitLab](https://docs.gitlab.com/user/project/issues/managing_issues/))。issue 在另一個平台或另一台主機時只有完整網址連得到，關鍵字也不會關掉那一邊的 issue。repo 有自己的寫法時寫在 `docs/agents/workflow.md`，例如 PR 同時開在兩個平台、其中一邊不要任何指回 tracker 的文字。
+
 ### 只有人能觸發的 skill
 
 `mattpocock-skills` 的 wayfinder、grill-with-docs、to-spec、to-tickets、implement 只有人能觸發，所以分流落在它們時，這支 skill 會說出要打哪一支的全名，然後等人執行。

@@ -16,7 +16,7 @@
 6. **接上指向**：在 `CLAUDE.md` 或 `AGENTS.md` 加一節指向 `workflow.md`，沒有這一行那份檔案沒人讀得到
 7. **回報**：列出盤點表的最終狀態，說明哪些是這次補的
 
-〈待決問題的操作〉是 [`problem-router`](problem-router.md) 暫停 ticket 時要用的四個動作，也就是開問題 comment 並取得連結、在 comment 後面寫答案、在本文的〈待決問題〉節加一行、把那一行打勾。這四個動作在 GitHub、GitLab 與本地 markdown 上的指令各不相同，所以 setup 看 `issue-tracker.md` 第一行的 tracker 種類，把 `pending-questions.md` 裡對應的那一版原樣附在檔案最後，不改寫。GitHub 版的每個指令都明確帶上 `-R <owner>/<repo>`，因為 tracker 分在好幾個 repo 時，讓 `gh` 從所在目錄推會寫到別的 repo。這一節不是 `setup-matt-pocock-skills` 產的，所以由 setup 補上，重跑 setup 或跑 `upgrade-problem-router` 時缺了才補。已經有這一節的不重寫，不論是手寫的還是先前補的，因為重寫會蓋掉使用者改過的內容。這三種以外的 tracker，setup 會問使用者四個動作各怎麼做，再照同樣的結構寫成一節。
+〈待決問題的操作〉是 [`problem-router`](problem-router.md) 暫停 ticket 時要用的四個動作，也就是開問題 comment 並取得連結、在 comment 後面寫答案、在本文的〈待決問題〉節加一行、把那一行打勾。這四個動作在 GitHub、GitLab 與本地 markdown 上的指令各不相同，所以 setup 看 `issue-tracker.md` 第一行的 tracker 種類，把 `pending-questions.md` 裡對應的那一版原樣附在檔案最後，不改寫。GitHub 版的每個指令都明確帶上 `-R <owner>/<repo>`，GitLab 版的 `glab issue` 帶上 `-R <project 網址>`、`glab api` 帶上 `--hostname` 與指定 project 的 `--placeholder`，因為 tracker 分在好幾個 repo 時，讓 CLI 從所在目錄推會寫到別的 repo，而 `glab api` 在 git 目錄外面還會預設打 `gitlab.com`。有些自架的 GitLab 用路徑查 project 會回 404，那時 `--placeholder` 改用 project 的數字 id。這一節不是 `setup-matt-pocock-skills` 產的，所以由 setup 補上，重跑 setup 或跑 `upgrade-problem-router` 時缺了才補。已經有這一節的不重寫，不論是手寫的還是先前補的，因為重寫會蓋掉使用者改過的內容。這三種以外的 tracker，setup 會問使用者四個動作各怎麼做，再照同樣的結構寫成一節。
 
 ## 依賴
 
