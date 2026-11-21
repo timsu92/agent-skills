@@ -22,7 +22,7 @@ tracker 檔是所有 worktree 共用的狀態，所以一律直接 commit 在長
 
 - 在長期主線所在的那個 worktree 改，沒有的話先為它開一個
 - 只 `git add` 這次改的 tracker 檔，那個 worktree 裡其他還沒 commit 的東西不碰
-- 開新的 issue 或 PR 之前先 pull，編號取 `docs/issues/` 與 `docs/PR/` 裡最大的加一。建檔、commit、push 一起做，push 之後再 pull 一次，確認沒有別的檔案用了同一個編號。撞號時把自己這一張改成下一個沒用過的編號，並改掉指向它的連結
+- 開新的 issue 或 PR 之前先 pull，編號取 `docs/issues/` 與 `docs/PR/` 裡最大的加一。建檔、commit、push 一起做，push 之後再 pull 一次，確認沒有別的檔案用了同一個編號。撞號時不用問人，直接改：比較兩個檔案的建立時間，先建的保留編號，後建的改成下一個沒用過的編號，並改掉指向它的連結。建立時間取加入那個檔案的 commit 的時間 (`git log --diff-filter=A --format=%cI -- <檔案>`)，不看檔案系統的時間，因為 clone 或 checkout 下來的檔案，檔案系統的時間是寫到磁碟的那一刻
 - repo 沒有 remote 時跳過 pull 與 push
 
 ## 欄位
