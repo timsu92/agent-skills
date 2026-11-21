@@ -30,7 +30,7 @@ description: 在一個新 repo 上把 problem-router 需要的檔案、標籤與
 
 `CLAUDE.md` 或 `AGENTS.md`（用已經存在的那一個）要有一行指向 `docs/agents/workflow.md`。沒有這一行，那份檔案沒人讀得到。
 
-tracker 是本地 markdown 時，同一個檔案裡 `## Agent skills` 區塊對 tracker 的摘要，也要照 problem-router 的本地版寫，見 Step 2。mattpocock 的 skill 多半不寫出 tracker 檔的檔名，靠這個區塊找到它，所以摘要寫錯，agent 最先讀到的就是錯的位置。
+tracker 是本地 markdown 時，同一個檔案裡 `## Agent skills` 區塊對 tracker 的摘要，也要照 problem-router 的本地版寫，怎麼檢查與為什麼見 Step 2。
 
 ### tracker 標籤
 
@@ -58,7 +58,7 @@ tracker 是本地 markdown 時，同一個檔案裡 `## Agent skills` 區塊對 
 
 stock 三份都有之後，`issue-tracker.md` 第一行是 `# Issue tracker: Local Markdown`、而且還沒有 `## 檔案的位置與編號` 一節時，先問使用者用哪一種編輯器看這些 issue 檔：一般 markdown，或是 Obsidian。再把 [local-tracker.md](local-tracker.md) 從 `# Issue tracker: Local Markdown` 到結尾原樣蓋掉 `issue-tracker.md`，〈欄位〉一節只留選的那一種寫法。檔案裡有 mattpocock 本地版沒有的小節時，蓋掉之前先問使用者要不要保留，保留的接在新內容的後面。已經有 `## 檔案的位置與編號` 的不重寫，理由跟下面的〈待決問題的操作〉一樣。`.scratch/` 底下已經有 mattpocock 格式的 issue 時，問使用者要不要照新的位置、編號與欄位搬過去，搬的話一併改掉指向它們的連結。
 
-tracker 是本地 markdown 時，接著檢查 `setup-matt-pocock-skills` 寫進 repo 的其他地方，也就是 `CLAUDE.md` 或 `AGENTS.md` 的 `## Agent skills` 區塊，以及 `docs/agents/` 底下除了 `issue-tracker.md` 以外的檔案。照 mattpocock 本地版描述 tracker 的句子，例如 issue 放在 `.scratch/`、一個 feature 一個資料夾、狀態寫在 `Status:` 行，改成 problem-router 本地版的說法：issue 在 `docs/issues/`、PR 在 `docs/PR/`、種類與狀態是欄位，細節見 `docs/agents/issue-tracker.md`。判斷看意思，不比對固定的字串，因為 `setup-matt-pocock-skills` 改版後寫法會變。只改說明 tracker 在哪、檔案怎麼排、狀態寫在哪的句子，其他提到 `.scratch/` 或 `Status:` 的句子不動，例如記錄 issue 從 `.scratch/` 搬過來的歷史，或與 tracker 無關的 `Status:`。這一項不論 `issue-tracker.md` 是不是剛換過都要檢查，因為重跑 `setup-matt-pocock-skills` 會原地更新 `## Agent skills` 區塊，錯的摘要會回來。skill 本文寫死的 `.scratch/` 不用管，`issue-tracker.md` 開頭已經說明一律改照它。
+tracker 是本地 markdown 時，接著檢查 `setup-matt-pocock-skills` 寫進 repo 的其他地方，也就是 `CLAUDE.md` 或 `AGENTS.md` 的 `## Agent skills` 區塊，以及 `docs/agents/` 底下除了 `issue-tracker.md` 以外的檔案。照 mattpocock 本地版描述 tracker 的句子，例如 issue 放在 `.scratch/`、一個 feature 一個資料夾、狀態寫在 `Status:` 行，改成 problem-router 本地版的說法：issue 在 `docs/issues/`、PR 在 `docs/PR/`、種類與狀態是欄位，細節見 `docs/agents/issue-tracker.md`。判斷看意思，不比對固定的字串，因為 `setup-matt-pocock-skills` 改版後寫法會變。只改說明 tracker 在哪、檔案怎麼排、狀態寫在哪的句子，其他提到 `.scratch/` 或 `Status:` 的句子不動，例如記錄 issue 從 `.scratch/` 搬過來的歷史，或與 tracker 無關的 `Status:`。mattpocock 的 skill 多半不寫出 tracker 檔的檔名，靠這個區塊找到它，所以摘要寫錯，agent 最先讀到的就是錯的位置。這一項不論 `issue-tracker.md` 是不是剛換過都要檢查，因為重跑 `setup-matt-pocock-skills` 會原地更新 `## Agent skills` 區塊，錯的摘要會回來。skill 本文寫死的 `.scratch/` 不用管，`issue-tracker.md` 開頭已經說明一律改照它。
 
 接著，`issue-tracker.md` 沒有〈待決問題的操作〉一節 (標題 `## 待決問題的操作`) 時，把這個 repo 的 tracker 對應的那一版從 [pending-questions.md](pending-questions.md) 原樣附在檔案最後。tracker 的種類看 `issue-tracker.md` 第一行的 `# Issue tracker: <種類>`。`setup-matt-pocock-skills` 不是這個 plugin 的，所以這一節由這支補上，重跑這支或跑 `problem-router:upgrade-problem-router` 時，缺了才補。已經有這一節的不重寫，不論是手寫的還是先前補的，因為重寫會蓋掉使用者改過的內容。
 
