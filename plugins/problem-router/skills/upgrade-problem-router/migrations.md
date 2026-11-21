@@ -74,5 +74,5 @@
 
 ### 〈待決問題的操作〉的 GitLab 指令帶上 project
 
-- **偵測**：`issue-tracker.md` 第一行是 `# Issue tracker: GitLab`，而〈待決問題的操作〉一節裡有沒帶 `-R` 的 `glab issue note`、`glab issue view`、`glab issue update`，或有 `projects/:id/`
+- **偵測**：`issue-tracker.md` 第一行是 `# Issue tracker: GitLab`，而〈待決問題的操作〉一節的程式碼區塊裡有沒帶 `-R` 的 `glab issue note`、`glab issue view`、`glab issue update` 指令行，或有 `projects/:id/`。說明文字裡提到這些指令名稱的不算
 - **改法**：照 [pending-questions.md](../setup-problem-router/pending-questions.md) 現在的 GitLab 版，`glab issue` 那幾行補上 `-R <project 網址>`，`glab api` 那幾行補上 `--hostname <host> --placeholder project=<path>` 並把 `projects/:id/` 換成 `projects/:project/`，再補上說明這三個值的那一段。這一節其他的文字不動

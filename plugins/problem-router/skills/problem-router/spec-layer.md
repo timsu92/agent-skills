@@ -96,7 +96,7 @@ spec 底下每張 ticket 都關閉了才進來。四步固定順序。spec issue
 對 integration branch 從長期主線的 merge-base 開始審。它補上 ticket 層拿不到的兩件事：
 
 - **Standards 軸**：具名的 code smell 基線。ticket 層 task review 問的是開放式問題，具名的東西抓得準
-- **Spec 軸**：從 commit message 與 PR body 的 `#N` 回溯到 issue，再到 **spec 檔**。它比對的是整份 spec，所以只能在這一層跑，在單張 ticket 的 diff 上跑會把還沒輪到的 ticket 都報成漏做
+- **Spec 軸**：從 commit message 與 PR body 的 `#N` (或〈引用 issue〉的跨 repo 寫法) 回溯到 issue，再到 **spec 檔**。它比對的是整份 spec，所以只能在這一層跑，在單張 ticket 的 diff 上跑會把還沒輪到的 ticket 都報成漏做
 
 兩軸的報告分開呈現，不合併排序。
 
@@ -172,7 +172,7 @@ PR merge 的時候 agent 在場的話，照〈關 issue〉關掉 spec issue。�
 
 ## 引用 issue
 
-這條 pipeline 上寫的 `#N`、`Closes #N`、`Refs #N` (commit 訊息、PR body、comment)，issue 跟它在同一個 repo 時就這樣寫。不在同一個 repo 時，`#N` 連到的是所在 repo 的同號 issue，所以改用 tracker 的跨 repo 寫法，讓連結連得到。有短寫法就不寫完整網址：
+這條 pipeline 上寫的 `#N`、`Closes #N`、`Refs #N` (commit 訊息、PR body 與它的 ticket 清單、comment、plan 的 `**Ticket:**`)，issue 跟它在同一個 repo 時就這樣寫。不在同一個 repo 時，`#N` 連到的是所在 repo 的同號 issue，所以改用 tracker 的跨 repo 寫法，讓連結連得到。有短寫法就不寫完整網址：
 
 - **GitHub**：`<owner>/<repo>#N`，同一個 owner 底下的 repo 也要寫 owner。關鍵字照樣有效，例如 `Closes <owner>/<repo>#N`
 - **GitLab**：同一個 namespace 底下寫 `<project>#N`，其他 namespace 寫 `<namespace>/<project>#N`。關鍵字照樣有效
