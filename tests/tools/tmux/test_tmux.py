@@ -92,10 +92,16 @@ class Startup(TmuxCase):
     def test_new_session_c_starts_the_pane_in_that_directory(self):
         folder = (self.tmp / "work").resolve()
         folder.mkdir()
-        self.tmux("new-session", "-d", "-s", "s", "-c", str(folder), "sleep 30")
+        out = self.tmp / "pwd"
+        # The program reports its own directory: tmux's #{pane_current_path} can be
+        # read before the pane's child has changed into -c, which is a race on slow CI.
+        self.tmux("new-session", "-d", "-s", "s", "-c", str(folder), f"pwd > {out}.part && mv {out}.part {out}; sleep 30")
         self.sockets[self.socket] = Path(self.tmux("display-message", "-p", "#{socket_path}").stdout.strip())
-        path = self.tmux("display-message", "-p", "-t", "s:0.0", "#{pane_current_path}").stdout.strip()
-        self.assertEqual(Path(path).resolve(), folder)
+        deadline = time.monotonic() + 5
+        while not out.exists() and time.monotonic() < deadline:
+            time.sleep(0.05)
+        self.assertTrue(out.exists(), "the program never wrote its directory")
+        self.assertEqual(Path(out.read_text().strip()).resolve(), folder)
 
     def test_a_program_that_exits_at_once_takes_the_session_and_server_with_it(self):
         # the server exits with the session, so the socket file cannot be read from it afterwards
