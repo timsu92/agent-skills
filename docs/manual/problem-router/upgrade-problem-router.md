@@ -30,6 +30,8 @@ tracker 分在好幾個 repo 時 (例如每份作業各自一個 repo)，種類�
 
 problem-router 的變更需要已經設定過的 repo 配合時怎麼維護遷移項目，見 [README 的開發](../../../README.md#開發)。
 
+0.4.4 的遷移項目以 `mattpocock-skills:code-review` 會到 `.scratch/` 找 spec 為理由，改寫本地 tracker 的覆寫句。`code-review` 找 spec 的地方改了，那一項的理由就不成立，要重看覆寫句還需不需要涵蓋那種情況。
+
 ## 與其他 skill、plugin 的關係
 
 - 跟 [`setup-problem-router`](setup-problem-router.md) 互補：setup 從零設定到當時的版本，這支把舊的 repo 帶到現在的版本
