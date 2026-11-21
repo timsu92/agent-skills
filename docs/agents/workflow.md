@@ -1,6 +1,6 @@
 # Workflow
 
-**初始化或升級 docs/agents/ 時的 problem-router 版本**：0.4.2
+**初始化或升級 docs/agents/ 時的 problem-router 版本**：0.4.3
 
 這份檔案只記錄 repo 專屬的事實,流程本身留在 `problem-router:problem-router`。
 

@@ -117,7 +117,7 @@ Codex 與 subagent 給的答案形狀一樣，包含實作者與 reviewer 各自
 
 ### 引用別的 repo 的 issue
 
-commit 訊息、PR body 與 comment 裡的 `#N` 只在 issue 跟它在同一個 repo 時連得到。tracker 跟程式碼不在同一個 repo、或 tracker 分在好幾個 repo 時，`#N` 會連到所在 repo 的同號 issue，也就是死連結或一張無關的 issue。所以這時改用 tracker 自己的跨 repo 寫法，GitHub 是 `<owner>/<repo>#N`，GitLab 是 `<project>#N` 或 `<namespace>/<project>#N`，`Closes` 這類關鍵字接在這些寫法前面照樣會關 issue ([GitHub](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue)、[GitLab](https://docs.gitlab.com/user/project/issues/managing_issues/))。issue 在另一個平台或另一台主機時只有完整網址連得到，關鍵字也不會關掉那一邊的 issue。repo 有自己的寫法時寫在 `docs/agents/workflow.md`，例如 PR 同時開在兩個平台、其中一邊不要任何指回 tracker 的文字。
+commit 訊息、PR body 與 comment 裡的 `#N` 只在 issue 跟它在同一個 repo 時連得到。tracker 跟程式碼不在同一個 repo、或 tracker 分在好幾個 repo 時，`#N` 會連到所在 repo 的同號 issue，也就是死連結或一張無關的 issue。所以這時改用 tracker 自己的跨 repo 寫法，GitHub 是 `<owner>/<repo>#N`，GitLab 是 `<project>#N` 或 `<namespace>/<project>#N`，`Closes` 這類關鍵字接在這些寫法前面照樣會關 issue ([GitHub](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue)、[GitLab](https://docs.gitlab.com/user/project/issues/managing_issues/))。issue 在另一個平台或另一台主機時只有完整網址連得到，關鍵字也不會關掉那一邊的 issue。tracker 是本地 markdown 時，issue 沒有 forge 上的編號，連結文字寫 `#N`、目標是檔案，commit 訊息寫檔案路徑，寫法在 `issue-tracker.md` 的〈連結〉。repo 有自己的寫法時寫在 `docs/agents/workflow.md`，例如 PR 同時開在兩個平台、其中一邊不要任何指回 tracker 的文字。
 
 ### 只有人能觸發的 skill
 

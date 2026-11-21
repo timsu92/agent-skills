@@ -21,6 +21,7 @@ description: 在一個新 repo 上把 problem-router 需要的檔案、標籤與
 | `docs/agents/issue-tracker.md` | `/mattpocock-skills:setup-matt-pocock-skills` | `mattpocock-skills:to-spec`、`mattpocock-skills:to-tickets`、`mattpocock-skills:wayfinder` 不知道 issue 開在哪、怎麼開 |
 | `docs/agents/triage-labels.md` | `/mattpocock-skills:setup-matt-pocock-skills` | 標籤字串未知，貼標籤會貼錯 |
 | `docs/agents/domain.md` | `/mattpocock-skills:setup-matt-pocock-skills` | `GLOSSARY.md` 與 ADR 的位置未知 |
+| `docs/agents/issue-tracker.md` 換成 problem-router 的本地版 (只有 tracker 是本地 markdown 時) | **這支** | 檔案位置、編號、欄位與開關的寫法照 mattpocock 的本地版，一個 feature 一個資料夾，沒有「關閉」，種類標籤也沒有地方貼，pipeline 的〈關 issue〉與 frontier 做不下去。其他 tracker 標「不適用」 |
 | `docs/agents/issue-tracker.md` 的〈待決問題的操作〉一節 | **這支** | `problem-router:problem-router` 暫停 ticket 時不知道在這個 tracker 上怎麼開問題 comment、取連結、寫答案、打勾 |
 | `docs/agents/workflow.md` | **這支** | `problem-router:problem-router` 拿不到 repo 的事實：測試指令、長期主線、遮蔽清單、檔名慣例 |
 | `docs/agents/manual.md` | **這支**（可選） | manual 的骨架未定。沒有 manual 的 repo 標「不適用」 |
@@ -33,7 +34,7 @@ description: 在一個新 repo 上把 problem-router 需要的檔案、標籤與
 
 五個 triage 標籤（實際字串以 `docs/agents/triage-labels.md` 為準），加上 `wayfinder:map`、`wayfinder:research`、`wayfinder:prototype`、`wayfinder:grilling`、`wayfinder:task`，以及種類標籤 `spec`、`ticket`。
 
-標籤不存在時，開 issue 帶 `--label` 會直接失敗，所以第一次跑 `/mattpocock-skills:wayfinder` 就會炸。
+標籤不存在時，開 issue 帶 `--label` 會直接失敗，所以第一次跑 `/mattpocock-skills:wayfinder` 就會炸。tracker 是本地 markdown 時標籤只是 issue 檔裡的字串，不用事先建，這一項標「不適用」。
 
 ### skill
 
@@ -53,15 +54,19 @@ description: 在一個新 repo 上把 problem-router 需要的檔案、標籤與
 
 `docs/agents/issue-tracker.md`、`triage-labels.md`、`domain.md` 缺任何一份，請使用者跑 `/mattpocock-skills:setup-matt-pocock-skills`，等它跑完再回來。那支 skill 會問 issue tracker 在哪、標籤怎麼命名、domain 文件是單一還是多 context。
 
-stock 三份都有之後，`issue-tracker.md` 沒有〈待決問題的操作〉一節 (標題 `## 待決問題的操作`) 時，把這個 repo 的 tracker 對應的那一版從 [pending-questions.md](pending-questions.md) 原樣附在檔案最後。tracker 的種類看 `issue-tracker.md` 第一行的 `# Issue tracker: <種類>`。`setup-matt-pocock-skills` 不是這個 plugin 的，所以這一節由這支補上，重跑這支或跑 `problem-router:upgrade-problem-router` 時，缺了才補。已經有這一節的不重寫，不論是手寫的還是先前補的，因為重寫會蓋掉使用者改過的內容。
+stock 三份都有之後，`issue-tracker.md` 第一行是 `# Issue tracker: Local Markdown`、而且還沒有 `## 檔案的位置與編號` 一節時，先問使用者用哪一種編輯器看這些 issue 檔：一般 markdown，或是 Obsidian。再把 [local-tracker.md](local-tracker.md) 從 `# Issue tracker: Local Markdown` 到結尾原樣蓋掉 `issue-tracker.md`，〈欄位〉一節只留選的那一種寫法。檔案裡有 mattpocock 本地版沒有的小節時，蓋掉之前先問使用者要不要保留，保留的接在新內容的後面。已經有 `## 檔案的位置與編號` 的不重寫，理由跟下面的〈待決問題的操作〉一樣。`.scratch/` 底下已經有 mattpocock 格式的 issue 時，問使用者要不要照新的位置、編號與欄位搬過去，搬的話一併改掉指向它們的連結。
 
-**Step 2 完成的判準**：stock 三份都存在，`issue-tracker.md` 有〈待決問題的操作〉一節。
+接著，`issue-tracker.md` 沒有〈待決問題的操作〉一節 (標題 `## 待決問題的操作`) 時，把這個 repo 的 tracker 對應的那一版從 [pending-questions.md](pending-questions.md) 原樣附在檔案最後。tracker 的種類看 `issue-tracker.md` 第一行的 `# Issue tracker: <種類>`。`setup-matt-pocock-skills` 不是這個 plugin 的，所以這一節由這支補上，重跑這支或跑 `problem-router:upgrade-problem-router` 時，缺了才補。已經有這一節的不重寫，不論是手寫的還是先前補的，因為重寫會蓋掉使用者改過的內容。
+
+**Step 2 完成的判準**：stock 三份都存在，`issue-tracker.md` 有〈待決問題的操作〉一節。tracker 是本地 markdown 時，`issue-tracker.md` 也已經是 problem-router 的本地版，只留一種欄位寫法。
 
 ## Step 3：建標籤
 
 依 `docs/agents/triage-labels.md` 的字串建立缺少的標籤。已經存在而語意相同的沿用，不重建。
 
-另外建兩個種類標籤 `spec` 與 `ticket`，什麼 issue 貼哪一個見 `problem-router:problem-router`〈種類標籤〉。tracker 上已經有意思相同、名字不同的標籤時 (例如用 `plan` 標記 ticket)，改名而不是另建一個，GitHub 用 `gh label edit <舊名> --name <新名>`，已經貼了舊標籤的 issue 會跟著換。新建或改名時，`spec`、`ticket` 的 description 用下面表格的 Meaning，顏色不限。
+另外建兩個種類標籤 `spec` 與 `ticket`，什麼 issue 貼哪一個見 `problem-router:problem-router`〈種類標籤〉。tracker 上已經有意思相同、名字不同的標籤時 (例如用 `plan` 標記 ticket)，改名而不是另建一個，GitHub 用 `gh label edit <舊名> --name <新名>`，GitLab 用 `glab label edit -l <label id> -n <新名>` (label id 從 `glab label list` 取得)，已經貼了舊標籤的 issue 會跟著換。新建或改名時，`spec`、`ticket` 的 description 用下面表格的 Meaning，顏色不限。
+
+tracker 是本地 markdown 時不建標籤，標籤只是 issue 檔裡的字串。舊標籤要改名時，改掉每個 issue 檔裡的那個字串。`triage-labels.md` 照樣要列出 `spec`、`ticket`，見下面。
 
 tracker 分在好幾個 repo 時 (`issue-tracker.md` 寫明每個 repo 各自開 issue)，每個 repo 都照這一步建。repo 是哪一個以 `issue-tracker.md` 寫的為準，不從 git remote 推，因為 submodule 沒初始化或有好幾個 remote 時，推出來的會是別的 repo。
 
@@ -80,7 +85,7 @@ tracker 分在好幾個 repo 時 (`issue-tracker.md` 寫明每個 repo 各自開
 
 已經有這一節時，只補上或改掉那兩列，不另加一節。
 
-**Step 3 完成的判準**：`triage-labels.md` 列的每個標籤 (包含 `spec`、`ticket`) 與五個 `wayfinder:*` 標籤，在 tracker 的每個 repo 上都存在。
+**Step 3 完成的判準**：`triage-labels.md` 列的每個標籤 (包含 `spec`、`ticket`) 與五個 `wayfinder:*` 標籤，在 tracker 的每個 repo 上都存在。tracker 是本地 markdown 時，只要 `triage-labels.md` 列出了 `spec`、`ticket`。
 
 ## Step 4：寫 `docs/agents/workflow.md`
 
