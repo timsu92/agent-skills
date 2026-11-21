@@ -4,7 +4,7 @@
 
 三種 tracker 都做同樣四件事，也就是 `problem-router:problem-router` 的 `pausing.md` 〈tracker 操作〉的四個抽象操作：開問題 comment 並取得連結、在 comment 後面寫答案、在本文的〈待決問題〉節加一行、把那一行打勾。格式是固定的：
 
-- 〈待決問題〉節的每一行是 `- [ ] Q<k> [<問題標題>](<comment 連結>)`，放在 `## 待決問題` 標題底下
+- 〈待決問題〉節的每一行是 `- [ ] Q<k> [<問題標題>](<comment 連結>)`，放在 `## 待決問題` 標題底下。本地 markdown 用 Obsidian 的寫法時，連結換成 wikilink，見那一版
 - 答案寫在同一則 comment 的 `---` 分隔線下面，問題本身保留
 
 選哪一版看 `issue-tracker.md` 第一行的 `# Issue tracker: <種類>`，也就是 `GitHub`、`GitLab`、`Local Markdown` 對應下面的標題。這三種以外的 tracker，問使用者這四個操作各怎麼做，照下面同樣的結構寫成一節。
@@ -128,28 +128,38 @@ glab issue update <n> -R <project 網址> --description-file $d/body.new
 
 ## 待決問題的操作
 
-`problem-router:problem-router` 的 `pausing.md` 把待決問題寫在 tracker 上，這一節是它在本地 markdown 上的做法。「本文」是 issue 檔案 (`.scratch/<feature-slug>/issues/<NN>-<slug>.md`) 在 `## Comments` 之前的部分，spec issue 的本文則是 `.scratch/<feature-slug>/spec.md` 在 `## Comments` 之前的部分。問題與答案都寫在同一個檔案裡，所以連結是這個檔案內的錨點。
+`problem-router:problem-router` 的 `pausing.md` 把待決問題寫在 tracker 上，這一節是它在本地 markdown 上的做法。issue 檔的位置、欄位與 comment 的寫法見這份檔案前面的各節。「本文」是 issue 檔在欄位之後、`## Comments` 之前的部分，spec issue 也一樣。問題與答案都寫在同一個檔案裡，所以連結是這個檔案內的錨點。改完照〈寫在哪條 branch〉commit。
 
-每個問題在檔案最後的 `## Comments` 底下各佔一個小節，格式如下。
+每個問題在檔案最後的 `## Comments` 底下各佔一個小節。錨點的寫法跟著〈欄位〉選的那一種：
 
-```markdown
-<a id="q<k>"></a>
-### Q<k> <問題標題>
+- **一般 markdown**：錨點用 `<a id="q<k>"></a>` 明寫，不從標題推算，因為標題有中文或標點時，各種 markdown 預覽產生的錨點不一樣。這一行要緊貼在 `### Q<k>` 標題的上方
 
-<問題內容>
-```
+  ```markdown
+  <a id="q<k>"></a>
+  ### Q<k> <問題標題>
 
-錨點用 `<a id="q<k>"></a>` 明寫，不從標題推算，因為標題有中文或標點時，各種 markdown 預覽產生的錨點不一樣。這一行要緊貼在 `### Q<k>` 標題的上方。
+  <問題內容>
+  ```
 
-**開問題 comment 並取得連結**：檔案還沒有 `## Comments` 時，在最後加上這個標題。接著在它底下的最後面，照上面的樣子寫下新的小節。連結是 `#q<k>`，不需要再取得別的東西。在檔案外 (ledger 的 `paused` 那一行、給使用者的待決問題清單、對話) 引用時寫成 `<檔案路徑>#q<k>`，例如 `.scratch/<feature-slug>/issues/<NN>-<slug>.md#q<k>`，因為只有 `#q<k>` 分不出是哪一個檔案的。
+- **Obsidian**：Obsidian 不認得 `<a id>`，只連得到標題，所以標題只寫 `### Q<k>`，問題標題放在下一行，標題文字就不會因為改了問題標題而讓連結失效
 
-**在本文的〈待決問題〉節加一行**：這一行是 `- [ ] Q<k> [<問題標題>](#q<k>)`。
+  ```markdown
+  ### Q<k>
+
+  **<問題標題>**
+
+  <問題內容>
+  ```
+
+**開問題 comment 並取得連結**：檔案還沒有 `## Comments` 時，在最後加上這個標題。接著在它底下的最後面，照上面的樣子寫下新的小節。連結是一般 markdown 的 `#q<k>`、Obsidian 的 `#Q<k>`，不需要再取得別的東西。在檔案外 (ledger 的 `paused` 那一行、給使用者的待決問題清單、對話) 引用時加上檔案，一般 markdown 寫成 `docs/issues/<編號>-<標題>.md#q<k>`，Obsidian 寫成 `[[<編號>-<標題>#Q<k>]]`，因為只有錨點分不出是哪一個檔案的。
+
+**在本文的〈待決問題〉節加一行**：一般 markdown 的這一行是 `- [ ] Q<k> [<問題標題>](#q<k>)`，Obsidian 是 `- [ ] Q<k> [[#Q<k>|<問題標題>]]`。
 
 - `<k>` 是這個檔案的〈待決問題〉裡最大的編號加一，還沒有任何一行時是 1
 - 檔案還沒有 `## 待決問題` 標題 (程式碼區塊裡的不算) 時，在 `## Comments` 的前面 (沒有 `## Comments` 就在檔案最後) 加一個空行、`## 待決問題`、一個空行，再接新的一行
 - 已經有標題時，把新的一行放在那一節最後一個 checklist 行的後面，不動其他任何字
 
-**在 comment 後面寫答案**：在那一題 `### Q<k>` 小節的最後接上，不動問題本身。小節的結尾是下一題的 `<a id=` 那一行之前，沒有下一題就到檔案結尾，因為那一行要緊貼在下一題的標題上方，答案不能夾在中間。
+**在 comment 後面寫答案**：在那一題 `### Q<k>` 小節的最後接上，不動問題本身。小節的結尾是下一個 `### ` 標題之前 (一般 markdown 是那個標題上方的 `<a id=` 行之前，因為那一行要緊貼在標題上方，答案不能夾在中間)，後面沒有別的小節就到檔案結尾。
 
 ```markdown
 
