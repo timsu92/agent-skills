@@ -88,5 +88,5 @@
 
 ### `## Agent skills` 區塊與 `docs/agents/` 照 problem-router 的本地版描述 tracker
 
-- **偵測**：`issue-tracker.md` 第一行是 `# Issue tracker: Local Markdown`，而 `CLAUDE.md` 或 `AGENTS.md` 的 `## Agent skills` 區塊，或 `docs/agents/` 底下除了 `issue-tracker.md` 以外的檔案，有照 mattpocock 本地版描述 tracker 的句子，例如 issue 放在 `.scratch/`、一個 feature 一個資料夾、狀態寫在 `Status:` 行。判斷看意思，不比對固定的字串
+- **偵測**：`issue-tracker.md` 第一行是 `# Issue tracker: Local Markdown`，已經有 `## 檔案的位置與編號` 一節 (或同一次升級的 0.4.3 會換上新版)，而 `CLAUDE.md` 或 `AGENTS.md` 的 `## Agent skills` 區塊，或 `docs/agents/` 底下除了 `issue-tracker.md` 以外的檔案，有照 mattpocock 本地版描述 tracker 的句子，例如 issue 放在 `.scratch/`、一個 feature 一個資料夾、狀態寫在 `Status:` 行。判斷看意思，不比對固定的字串，只算說明 tracker 在哪、檔案怎麼排、狀態寫在哪的句子。`issue-tracker.md` 還是 mattpocock 的本地版時不算命中，因為 issue 還在 `.scratch/`，摘要改了反而對不上
 - **改法**：照 setup Step 2，把那些句子改成 problem-router 本地版的說法，表上列出每一句的舊文字與新文字
