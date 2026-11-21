@@ -15,7 +15,7 @@
 
 每個遷移項目都寫成「怎麼偵測」加上「要改什麼」。版本記錄決定要看哪幾項，偵測決定那一項要不要改，因為 repo 可能被人手改過，版本記錄只代表上次設定或升級時的狀態。
 
-遷移項目的完整清單在這支 skill 的 `migrations.md`。其中一部分處理〈待決問題的操作〉，在 `docs/agents/issue-tracker.md` 沒有 `## 待決問題的操作` 這一節時命中，改法是照 [`setup-problem-router`](setup-problem-router.md) 的第 2 步，依 `issue-tracker.md` 第一行的 tracker 種類附上 `pending-questions.md` 的那一版。偵測只看標題在不在，所以手寫的或先前補的都不算命中，也就不會被重寫。`issue-tracker.md` 本身不存在時，先請人跑 `/mattpocock-skills:setup-matt-pocock-skills` 補齊 stock 三份。
+遷移項目的完整清單在這支 skill 的 `migrations.md`。其中一部分處理〈待決問題的操作〉，在 `docs/agents/issue-tracker.md` 沒有 `## 待決問題的操作` 這一節時命中，改法是照 [`setup-problem-router`](setup-problem-router.md) 的第 2 步，依 `issue-tracker.md` 第一行的 tracker 種類附上 `pending-questions.md` 的那一版。偵測只看標題在不在，所以手寫的或先前補的都不算命中，也就不會被重寫。另外兩項只補指令上的 repo：0.4.1 替 GitHub 版的指令補上 `-R`，0.4.2 替 GitLab 版的指令補上 `-R`、`--hostname` 與 `--placeholder`，這一節其他的文字都不動。`issue-tracker.md` 本身不存在時，先請人跑 `/mattpocock-skills:setup-matt-pocock-skills` 補齊 stock 三份。
 
 最費判斷的是 `docs/agents/manual.md` 那一部分，也就是把跟 [`linting-a-manual`](linting-a-manual.md) 單頁規則重複的通用寫法拿掉。它逐句比對，而不是用關鍵字搜尋，因為換了說法的重複搜不到，而比通用規則更嚴、更具體或刻意放寬的 repo 規則，用搜尋看起來跟重複沒有兩樣。只有說得一樣的句子才刪，其他的都是 repo 的規則或值，留著。
 

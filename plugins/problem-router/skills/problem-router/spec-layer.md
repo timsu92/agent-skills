@@ -96,7 +96,7 @@ spec 底下每張 ticket 都關閉了才進來。四步固定順序。spec issue
 對 integration branch 從長期主線的 merge-base 開始審。它補上 ticket 層拿不到的兩件事：
 
 - **Standards 軸**：具名的 code smell 基線。ticket 層 task review 問的是開放式問題，具名的東西抓得準
-- **Spec 軸**：從 commit message 與 PR body 的 `#N` 回溯到 issue，再到 **spec 檔**。它比對的是整份 spec，所以只能在這一層跑，在單張 ticket 的 diff 上跑會把還沒輪到的 ticket 都報成漏做
+- **Spec 軸**：從 commit message 與 PR body 的 `#N` (或〈引用 issue〉的跨 repo 寫法) 回溯到 issue，再到 **spec 檔**。它比對的是整份 spec，所以只能在這一層跑，在單張 ticket 的 diff 上跑會把還沒輪到的 ticket 都報成漏做
 
 兩軸的報告分開呈現，不合併排序。
 
@@ -154,7 +154,7 @@ base 是長期主線，選「Push and create a Pull Request」。PR body 照 `ma
 - **偏離**：模板沒有這一節，加在 Summary 之後。彙總每張 ticket 的 resolution comment 裡跟 spec 不一致的地方，只換做法的與人裁決過的功能變更分開列，一條一行：偏離了什麼、指向記錄它的地方（plan 的執行紀錄、ADR）、對照閱讀的 manual 章節。每張 ticket 的裁決也列進來，一條一行，照 [pausing.md](pausing.md)〈不暫停的裁決〉的三段，有 ADR 記錄的連到那份 ADR。spec 層自己的裁決從 `## spec 層 review 的紀錄` 那則 comment 取 (只有一張 ticket 時從 resolution comment)，只取 `Ruling:` 的那幾條，不取每次比較的那一行，不然不採用的替代做法會出現兩次。沒有偏離與裁決就寫「無」
 - **沒有修的 findings**：模板沒有這一節，標題是 `## 沒有修的 findings`，加在〈偏離〉之後。列 spec 層的誤報與沒修的其他 Minor，一條一行，指向 `## spec 層 review 的紀錄` 那則 comment (只有一張 ticket 時指向 resolution comment 裡 `Task final:` 開頭的行)，沒有就寫「無」。ticket 層的誤報與 Minor 留在各張 ticket 的 resolution comment，不重複列
 - **Evidence**：測試與 spec 層測試的結果
-- **Closes**：`Closes #<spec issue>`
+- **Closes**：`Closes #<spec issue>`，spec issue 不在同一個 repo 時照〈引用 issue〉
 
 ### 4. 關 spec issue
 
@@ -169,3 +169,13 @@ PR merge 的時候 agent 在場的話，照〈關 issue〉關掉 spec issue。�
 照 `docs/agents/issue-tracker.md` 的方式關，不假設是哪一種 tracker。關完讀回 issue 的狀態，確認真的關了。
 
 **`Closes #N` 只在 PR merge 進 default branch 時自動關 issue。** PR 的 base 是長期主線或 integration branch 時它不會觸發，所以這條 pipeline 上的 issue 一律明確關掉，`Closes #N` 留著讓 `mattpocock-skills:code-review` 的 Spec 軸回溯。
+
+## 引用 issue
+
+這條 pipeline 上寫的 `#N`、`Closes #N`、`Refs #N` (commit 訊息、PR body 與它的 ticket 清單、comment、plan 的 `**Ticket:**`)，issue 跟它在同一個 repo 時就這樣寫。不在同一個 repo 時，`#N` 連到的是所在 repo 的同號 issue，所以改用 tracker 的跨 repo 寫法，讓連結連得到。有短寫法就不寫完整網址：
+
+- **GitHub**：`<owner>/<repo>#N`，同一個 owner 底下的 repo 也要寫 owner。關鍵字照樣有效，例如 `Closes <owner>/<repo>#N`
+- **GitLab**：同一個 namespace 底下寫 `<project>#N`，其他 namespace 寫 `<namespace>/<project>#N`。關鍵字照樣有效
+- **issue 在另一個平台或另一台主機**：只有完整網址連得到。關鍵字不會關掉那一邊的 issue，所以照〈關 issue〉明確關
+
+`docs/agents/workflow.md` 有自己的引用寫法時照它。
