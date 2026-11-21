@@ -6,7 +6,7 @@
 
 # Issue tracker: Local Markdown
 
-issue 與 PR 都是這個 repo 裡的 markdown 檔，由這份檔案規定怎麼寫。skill 原文說寫到 `.scratch/<feature-slug>/`、或寫 `Status:`、`Type:` 行時，一律改照這份，這個 repo 不用 `.scratch/`。
+issue 與 PR 都是這個 repo 裡的 markdown 檔，由這份檔案規定怎麼寫。skill 原文說寫到 `.scratch/`、或到 `.scratch/` 找 issue、ticket 或 spec、或寫 `Status:`、`Type:` 行時，一律改照這份：issue 在 `docs/issues/`，PR 在 `docs/PR/`，spec 檔在 `docs/agents/workflow.md` 規定的位置。這個 repo 不用 `.scratch/`。
 
 ## 檔案的位置與編號
 

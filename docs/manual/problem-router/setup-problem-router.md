@@ -20,6 +20,8 @@
 
 tracker 是本地 markdown 時，setup 先用 `local-tracker.md` 蓋掉 `issue-tracker.md`，再補〈待決問題的操作〉。檔案裡有 mattpocock 本地版沒有的小節時，蓋掉之前先問使用者要不要保留。`setup-matt-pocock-skills` 的本地版一個 feature 一個資料夾，編號只在資料夾裡唯一，沒有「關閉」，也沒有地方貼種類標籤，problem-router 照 GitHub 寫的〈關 issue〉、frontier 與小變更都做不下去。所以本地版改成跟 GitHub 同形：issue 與 PR 各一個資料夾、全 repo 一套編號、種類與開關都是欄位。tracker 檔一律直接 commit 在長期主線上，因為狀態放在 git 裡，跟著 ticket 的 branch 走的話，別的 worktree 要等 merge 才看得到，算出來的 frontier 會過時。欄位預設寫在檔頭的幾行字，Obsidian 改用 frontmatter，因為它的 Properties 能篩選，但屬性裡只認得 wikilink。標籤不用事先建，所以 Step 3 在本地 tracker 只補 `triage-labels.md`。
 
+換掉 `issue-tracker.md` 還不夠，因為 `setup-matt-pocock-skills` 也在 `CLAUDE.md` 或 `AGENTS.md` 的 `## Agent skills` 區塊寫了一行 tracker 的摘要，說 issue 放在 `.scratch/`。`mattpocock-skills:implement`、`mattpocock-skills:triage`、`mattpocock-skills:code-review` 都不寫出 tracker 檔的檔名，靠這個每個 turn 都載入的區塊找到它，所以 agent 最先讀到的會是錯的位置。setup 因此在 matt 的 setup 寫進 repo 的地方，也就是那個區塊與 `docs/agents/` 的其他檔案，找出照 mattpocock 本地版描述 tracker 的句子改掉。找法看意思而不是一份固定的字串清單，matt 的 setup 改版後多寫的句子也找得到。只改說明 tracker 在哪、檔案怎麼排的句子，記錄 issue 從 `.scratch/` 搬過來的歷史這類句子保留。skill 本文寫死的 `.scratch/`，不論是叫 agent 寫到那裡 (`to-tickets`)，還是到那裡找 spec (`code-review`)，都交給 `issue-tracker.md` 開頭那句「一律改照這份」，那句也直接寫出 issue、PR 與 spec 檔在哪，不逐支處理。不放 `.scratch/README.md` 當路標，因為 skill 叫 agent 建檔時，agent 不會先列資料夾，而建出 `.scratch/` 反而讓錯的位置看起來是對的。重跑 `setup-matt-pocock-skills` 會原地更新那個區塊，錯的摘要會回來，所以重跑之後要再跑一次 setup。
+
 ## 依賴
 
 - **`mattpocock-skills:setup-matt-pocock-skills`**：產生 stock 三份設定檔

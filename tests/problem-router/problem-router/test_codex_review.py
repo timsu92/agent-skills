@@ -1125,9 +1125,14 @@ class CompareStatusTests(CompareCase):
         self.assertEqual(merged.read_text().splitlines()[:1], ["skipped error"])
 
     def test_the_leftover_files_are_not_kept(self):
-        before = set(os.listdir(tempfile.gettempdir()))
-        self.run_compare()
-        self.assertEqual(set(os.listdir(tempfile.gettempdir())) - before, set())
+        # A temp directory of this test's own, so files other processes create while tests run in
+        # parallel don't count. run_cli clears the environment and tempfile caches its directory,
+        # so TMPDIR would not reach the script: point tempfile itself at the directory instead.
+        private = Path(self.tmp.name) / "tmp"
+        private.mkdir()
+        with mock.patch.object(tempfile, "tempdir", str(private)):
+            self.run_compare()
+        self.assertEqual(os.listdir(private), [])
 
 
 class CompareReuseTests(CompareCase):

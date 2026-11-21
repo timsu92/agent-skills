@@ -83,3 +83,15 @@
 
 - **偵測**：`issue-tracker.md` 第一行是 `# Issue tracker: Local Markdown`，而檔案裡沒有 `## 檔案的位置與編號` 一節。`.scratch/` 底下已經有的 issue 檔列在表上
 - **改法**：照 setup Step 2 問用哪一種編輯器，再用 [local-tracker.md](../setup-problem-router/local-tracker.md) 蓋掉 `issue-tracker.md`。蓋掉之前，把 mattpocock 本地版沒有的小節 (使用者自己加的，以及〈待決問題的操作〉) 列在表上。〈待決問題的操作〉一律問使用者要換成 [pending-questions.md](../setup-problem-router/pending-questions.md) 現在的本地版還是保留，建議換，因為舊版的路徑是 `.scratch/`。其他使用者加的小節問要不要保留，保留的接在新內容的後面。`.scratch/` 底下的 issue 要不要搬到新的位置，跟確認表一起問使用者，搬的話照新的編號與欄位改寫，並改掉指向它們的連結
+
+## 0.4.4：本地 tracker 的摘要不再指向 `.scratch/`
+
+### `## Agent skills` 區塊與 `docs/agents/` 照 problem-router 的本地版描述 tracker
+
+- **偵測**：`issue-tracker.md` 第一行是 `# Issue tracker: Local Markdown`，已經有 `## 檔案的位置與編號` 一節 (或同一次升級的 0.4.3 會換上新版)，而照 setup Step 2 的判準，`## Agent skills` 區塊或 `docs/agents/` 的其他檔案還有照 mattpocock 本地版描述 tracker 的句子。`issue-tracker.md` 還是 mattpocock 的本地版時不算命中，因為 issue 還在 `.scratch/`，摘要改了反而對不上
+- **改法**：照 setup Step 2，把那些句子改成 problem-router 本地版的說法，表上列出每一句的舊文字與新文字
+
+### `issue-tracker.md` 的覆寫句也涵蓋「到 `.scratch/` 找」
+
+- **偵測**：`issue-tracker.md` 是 problem-router 的本地版 (有 `## 檔案的位置與編號` 一節)，而它 `# Issue tracker: Local Markdown` 下面第一段的第二句 (一律改照這份的覆寫句) 只說「寫到 `.scratch/`」，沒有涵蓋到 `.scratch/` 找 issue、ticket 或 spec。`mattpocock-skills:code-review` 找 spec 時會到 `.scratch/` 找，舊的那句管不到它
+- **改法**：把那一句換成 [local-tracker.md](../setup-problem-router/local-tracker.md) 同一個位置現在的寫法，這一段的其他文字不動
