@@ -16,6 +16,7 @@ claude plugin marketplace add https://github.com/anthropics/claude-plugins-offic
 claude plugin marketplace add https://github.com/timsu92/agent-skills.git
 claude plugin install problem-router@timsu92
 claude plugin install doc-formats@timsu92
+claude plugin install tools@timsu92
 claude plugin install anatomy@timsu92
 ```
 
@@ -27,6 +28,7 @@ claude plugin install anatomy@timsu92
 codex plugin marketplace add https://github.com/timsu92/agent-skills.git
 codex plugin add problem-router@timsu92
 codex plugin add doc-formats@timsu92
+codex plugin add tools@timsu92
 codex plugin add anatomy@timsu92
 # Codex 不會載入放在 repo 根目錄的 SKILL.md，所以把 anatomy 連到 skill 目錄
 mkdir -p ~/.agents/skills
@@ -52,6 +54,7 @@ Codex 直接讀這個 repo 給 Claude Code 用的 marketplace 和 plugin manifes
 |---|---|---|
 | `problem-router` | `problem-router`、`setup-problem-router`、`upgrade-problem-router`、`closing-a-plan`、`linting-a-manual` | `superpowers`、`mattpocock-skills` |
 | `doc-formats` | `writing-obsidian-markdown`、`checking-drawio-diagrams`、`generating-pdf-documents` | 無 |
+| `tools` | `tmux` | 無 (需要系統裝有 tmux) |
 | `anatomy` | `anatomy` (第三方，來自 [wheresryan22/anatomy](https://github.com/wheresryan22/anatomy)，MIT，Codex 需要另外建 symlink) | 無 |
 
 安裝後 skill 的名稱是 `<plugin>:<skill>`，例如 `problem-router:closing-a-plan`，Claude Code 和 Codex 都一樣。

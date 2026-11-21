@@ -28,12 +28,12 @@ fail() {
 # dependencies of problem-router resolve against it.
 claude plugin marketplace add https://github.com/anthropics/claude-plugins-official.git
 claude plugin marketplace add "$src"
-for plugin in problem-router doc-formats anatomy; do
+for plugin in problem-router doc-formats tools anatomy; do
   claude plugin install "$plugin@$mkt"
 done
 
 list=$(claude plugin list --json)
-for id in "problem-router@$mkt" "doc-formats@$mkt" "anatomy@$mkt" \
+for id in "problem-router@$mkt" "doc-formats@$mkt" "tools@$mkt" "anatomy@$mkt" \
   superpowers@claude-plugins-official mattpocock-skills@claude-plugins-official; do
   python3 -c '
 import json, sys
@@ -51,6 +51,7 @@ expect_skills() {
 }
 expect_skills problem-router "closing-a-plan, linting-a-manual, problem-router, setup-problem-router, upgrade-problem-router"
 expect_skills doc-formats "checking-drawio-diagrams, generating-pdf-documents, writing-obsidian-markdown"
+expect_skills tools "tmux"
 expect_skills anatomy "anatomy"
 
 echo "install_test: OK"

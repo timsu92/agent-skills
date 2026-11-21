@@ -1,0 +1,9 @@
+{
+  "name": "tools",
+  "version": "0.1.0",
+  "description": "Techniques for driving other programs: operating an interactive terminal program through a private tmux server.",
+  "author": {
+    "name": "timsu92"
+  },
+  "license": "MIT"
+}

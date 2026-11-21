@@ -6,6 +6,7 @@
 
 - [`problem-router`](problem-router/index.md)
 - [`doc-formats`](doc-formats/index.md)
+- [`tools`](tools/index.md)
 - [`anatomy`](anatomy/index.md)
 
 ## 發佈與驗證
@@ -22,3 +23,7 @@
 ## 依賴圖與升級矩陣
 
 這個 marketplace 的 plugin 依賴哪些外部 plugin、依賴出新版時要回頭檢查哪些 skill，以及選用的外部工具，記在[依賴圖與升級矩陣](dependencies.md)。
+
+## 測試 skill 的行為
+
+`tests/` 測的是 skill 附的腳本與它依賴的外部工具行為。要知道 agent 照著 skill 做會不會做對，見[測試 skill 的行為](testing-skills.md)，它寫怎麼開一個 Claude Code session 載入分支上的 skill 來驗收。
