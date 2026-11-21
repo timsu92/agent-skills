@@ -2,41 +2,22 @@
 
 ## 用途
 
-把一件工作依規模送進對的 skill，並指出沿路哪些上游 skill 的預設做法要被覆寫。它把工作分成三層：
+這個 plugin 在 `superpowers` 與 `mattpocock-skills` 之上，把一件工作依規模分成釐清、spec、ticket 三層走到 PR，並覆寫兩者沿路不適用的預設。五支 skill 依使用的時機各管一段：
 
-- **釐清層**：弄清楚要解決什麼，用 `mattpocock-skills:grill-with-docs` 或 `mattpocock-skills:wayfinder`
-- **spec 層**：一份 spec 描述一件要做的事，底下拆成多張 ticket，共用一條 integration branch (這份 spec 的整合分支)
-- **ticket 層**：一張 ticket 寫一份 plan (實作計畫)，交給 `superpowers` 執行，做完 merge 回 integration branch
+- [`setup-problem-router`](setup-problem-router.md)：一個 repo 第一次用這套流程之前跑一次，由人打指令
+- [`problem-router`](problem-router.md)：每件工作的入口，開始一個功能、一次調查或修一個 bug 時用
+- [`closing-a-plan`](closing-a-plan.md)：一份 plan 做完、合回去之前，檢查它有沒有讓 spec、manual 或之後的 ticket 失真
+- [`linting-a-manual`](linting-a-manual.md)：manual 長大了一截或某頁看起來過期時，健檢整份 manual
+- [`upgrade-problem-router`](upgrade-problem-router.md)：plugin 更新之後，把已經設定過的 repo 帶到新版，由人打指令
 
-這套流程建立在 `superpowers` 和 `mattpocock-skills` 之上，本身不重寫它們，只負責接起來並補上它們沒管到的地方，例如 plan 做完之後回頭檢查上游文件、定期健檢 manual。
+## 維護注意
 
-## 包含的 skill
-
-五支 skill 分工如下，`problem-router` 是入口，其他四支是它在特定階段會叫到的，或是在它之前、之後要跑的：
-
-- [`problem-router`](problem-router.md)：分流與三層流程本身
-- [`setup-problem-router`](setup-problem-router.md)：在新 repo 上準備好流程需要的檔案、標籤與 skill，只跑一次
-- [`upgrade-problem-router`](upgrade-problem-router.md)：problem-router 更新之後，把已經設定過的 repo 帶到新版
-- [`closing-a-plan`](closing-a-plan.md)：一份 plan 做完之後，檢查它有沒有讓 spec、manual 或之後的 ticket 失真
-- [`linting-a-manual`](linting-a-manual.md)：定期健檢整份 manual
-
-## 依賴
-
-`plugins/problem-router/.claude-plugin/plugin.json` 宣告依賴 `claude-plugins-official` 的 `superpowers` 和 `mattpocock-skills`，因為 skill 裡直接點名它們的 skill，例如 `superpowers:writing-plans`、`mattpocock-skills:to-spec`。每支 skill 點名了哪些，見[升級矩陣](../dependencies.md#升級矩陣)。這兩個依賴測過的版本記在根目錄的 `tested-dependencies.json`。
-
-- **Claude Code**：安裝這個 plugin 時會一起裝好兩個依賴，前提是先加了官方 marketplace，見 [README 的安裝](../../../README.md#Claude%20Code)
-- **Codex**：Codex 會忽略 plugin 的依賴，要自己從 `openai-curated-remote` 安裝，見 [README 的安裝](../../../README.md#Codex)
-
-另外，流程需要 repo 裡有 `docs/agents/` 底下的幾份設定檔，由 `setup-problem-router` 準備。
-
-## 升級注意
-
-升級分成兩個方向，自己改這個 plugin 時看第一點，依賴出新版時看後兩點：
-
-- 改了任何一支 skill 都要調高 `plugins/problem-router/.claude-plugin/plugin.json` 的 `version`，規則見 [README 的開發](../../../README.md#開發)
-- 依賴出新版時每週檢查會開 PR，見[依賴出新版時](../dependencies.md#依賴出新版時)
-- 這個 plugin 有好幾處在覆寫上游 skill 的預設行為，上游改了那些行為時，覆寫可能失效或變成多餘，所以 review 依賴的升級 PR 時，要連同各 skill 頁的「升級注意」一起看，覆寫的細節集中在 [`problem-router` 的升級注意](problem-router.md#升級注意)
-
-## 與其他 plugin 的關係
-
-和 `doc-formats`、`anatomy` 互不引用。和 `doc-formats` 有兩處要保持一致，也就是錨點的寫法與缺 PyMuPDF 時的退路，見 [`linting-a-manual` 的關係一節](linting-a-manual.md#與其他%20skill、plugin%20的關係)。
+- **調版本**：改了 `plugins/problem-router/` 底下任何檔案都要調高 `.claude-plugin/plugin.json` 的 `version`，規則見 [README 的開發](../../../README.md#開發)。這個值也是 `upgrade-problem-router` 比對 repo 版本記錄時的「現在的版本」，所以需要已經設定過的 repo 配合的變更，還要在 `migrations.md` 加上新版本的一節，見 [`upgrade-problem-router` 的維護注意](upgrade-problem-router.md#維護注意)
+- **跨 skill 連結的檔案**：下面三組檔案被別支 skill 用相對路徑直接連，所以五支要留在同一個 plugin，搬家、改檔名或改被引用的小標題時，連過來的地方一起改：
+  - `linting-a-manual` 的 `page-rules.md` 與 `readability.md`，`problem-router` 的 `SKILL.md`、`clarify.md`、`ticket-layer.md` 連到它們，`setup-problem-router` 的 Step 5 引用 `page-rules.md`〈未完成的地方標在內文〉，`upgrade-problem-router` 的 `migrations.md` 逐節讀它們
+  - `upgrade-problem-router` 的 `version-record.md`，`problem-router` 的 `SKILL.md` 與 `setup-problem-router` 的 Step 4 照它讀寫版本記錄
+  - `setup-problem-router` 的 `pending-questions.md` 與 `local-tracker.md`，`upgrade-problem-router` 的 `migrations.md` 照它們改 repo
+- **上游的覆寫**：好幾支 skill 覆寫 `superpowers` 與 `mattpocock-skills` 的預設，上游一改，覆寫就可能失效或變成多餘。每週檢查在依賴出新版時開的 PR (見[依賴圖與升級矩陣](../dependencies.md)) 要連同每支 skill 頁的〈維護注意〉一起看，覆寫最多的在 [`problem-router` 的維護注意](problem-router.md#維護注意)
+- **Codex CLI**：它是選用的外部工具，不在每週檢查裡，改版時要重測什麼見 [`problem-router` 的維護注意](problem-router.md#維護注意)
+- **與 `doc-formats` 的一致**：錨點的寫法與缺 PyMuPDF 時的 `uv` 退路兩處要跟 `doc-formats` 保持一致，見 [`linting-a-manual` 的維護注意](linting-a-manual.md#維護注意)
+- **測試**：`tests/problem-router/` 只測 `codex-review.py` 與 `check-links.py` 兩支腳本，其他檔案都是給 agent 讀的 markdown，只有 `scripts/validate.py` 的結構檢查

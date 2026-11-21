@@ -1,38 +1,36 @@
 # upgrade-problem-router
 
-## 觸發條件
+## 什麼時候用
 
-一個已經用 [`setup-problem-router`](setup-problem-router.md) 設定過的 repo，在 problem-router 更新之後要跟上新版時。它設了 `disable-model-invocation`，在 Claude Code 裡要由人打 `/problem-router:upgrade-problem-router`。[`problem-router`](problem-router.md) 發現 repo 記的版本比現在舊，或沒有版本記錄時，會提醒人來跑它。
+一個用 [`setup-problem-router`](setup-problem-router.md) 設定過的 repo，在 problem-router 更新之後要跟上新版時。它設了 `disable-model-invocation`，模型不會自己叫它，要由人打 `/problem-router:upgrade-problem-router`。下面兩種情況 [`problem-router`](problem-router.md) 會提醒你來跑：
 
-## 做什麼
+- `docs/agents/workflow.md` 的版本記錄 (repo 上次設定或升級時的 problem-router 版本) 比 plugin 舊，或根本沒有版本記錄
+- 要暫停一張 ticket，而 `docs/agents/issue-tracker.md` 沒有〈待決問題的操作〉一節
 
-它比對兩個版本，再逐項偵測要改什麼，repo 記的版本比 plugin 新時會請使用者先更新 plugin，不會把版本記錄改低：
+repo 還沒有 `docs/agents/workflow.md` 時，它會請你改跑 `setup-problem-router`。
 
-1. **查版本**：現在的版本讀 plugin 自己的 `.claude-plugin/plugin.json`，repo 的版本讀 `docs/agents/workflow.md` 標題下方的版本記錄。沒有版本記錄代表是有版本記錄之前設定的，所有遷移項目都要偵測
-2. **偵測**：對兩個版本之間的每個遷移項目，照它寫的方式檢查，命中的與拿不準的列成表給使用者看，連同要在 tracker 上做的寫入，再請使用者確認整張表，需要使用者決定的一起問。確定沒命中的不列，因為使用者要確認的是會改什麼，也因此只改版本記錄時不列表。拿不準的照使用者的決定改或不改。問題本身寫出會改什麼，因為確認的對話框會蓋住前面的表，只寫「上表」時看不出在同意什麼。沒列在表上的改動不做，因為使用者同意的就是那張表。偵測時可以讀 repo 裡的任何檔案，包括 manual 本身，但要改的只有 `docs/agents/`、`CLAUDE.md`、`AGENTS.md` 與 tracker 上的標籤，spec、plan、spike、ADR 是凍結的文件，不改
-3. **修改**：使用者確認整張表之後改掉命中的項目，格式照 repo 自己的規則，例如要求表格經過格式化工具的 repo，照範本貼上的段落也跑一次，再把版本記錄更新成現在的版本
-4. **回報**：列出改了哪些檔案與標籤，沒命中而跳過的項目與 tracker repo 一句帶過
+## 會動到什麼
 
-每個遷移項目都寫成「怎麼偵測」加上「要改什麼」。版本記錄決定要看哪幾項，偵測決定那一項要不要改，因為 repo 可能被人手改過，版本記錄只代表上次設定或升級時的狀態。
+- 改動之前先列出一張表請你確認，沒列在表上的不改
+- `docs/agents/` 底下的檔案、`CLAUDE.md`、`AGENTS.md`，spec、plan、spike、ADR 不動
+- tracker 每個 repo 上的標籤，可能新建、改名或補貼到還開著的 issue
+- `docs/agents/workflow.md` 的版本記錄改成現在的版本
+- 不 commit，留給你照 repo 的慣例處理
 
-遷移項目的完整清單在這支 skill 的 `migrations.md`。其中一項處理〈待決問題的操作〉，在 `docs/agents/issue-tracker.md` 沒有 `## 待決問題的操作` 這一節時命中，改法是照 [`setup-problem-router`](setup-problem-router.md) 的第 2 步，依 `issue-tracker.md` 第一行的 tracker 種類附上 `pending-questions.md` 的那一版。偵測只看標題在不在，所以手寫的或先前補的都不算命中，也就不會被重寫。另外兩項只補指令上的 repo：0.4.1 替 GitHub 版的指令補上 `-R`，0.4.2 替 GitLab 版的指令補上 `-R`、`--hostname` 與 `--placeholder`，這一節其他的文字都不動。0.4.3 則不同，它把本地 markdown 的整份 `issue-tracker.md` 換成 problem-router 的本地版，所以這一節沒被改過才換新版，改過的、以及使用者自己加的其他小節，都先列在表上問要不要保留。0.4.4 有兩項。一項改 `issue-tracker.md` 以外的地方，也就是 `## Agent skills` 區塊與 `docs/agents/` 的其他檔案裡還照 mattpocock 本地版描述 tracker 的句子，改法同 setup 的第 2 步。另一項只換 `issue-tracker.md` 第一段的覆寫句，讓它也涵蓋 skill 到 `.scratch/` 找 spec 的情況，同一段的其他文字不動。`issue-tracker.md` 本身不存在時，先請人跑 `/mattpocock-skills:setup-matt-pocock-skills` 補齊 stock 三份。
+## 需要什麼
 
-最費判斷的是 `docs/agents/manual.md` 那一項，也就是把跟 [`linting-a-manual`](linting-a-manual.md) 單頁規則重複的通用寫法拿掉。它逐句比對，而不是用關鍵字搜尋，因為換了說法的重複搜不到，而比通用規則更嚴、更具體或刻意放寬的 repo 規則，用搜尋看起來跟重複沒有兩樣。只有說得一樣的句子才刪，其他的都是 repo 的規則或值，留著。
+下面三項在用到時缺不得：
 
-tracker 分在好幾個 repo 時 (例如每份作業各自一個 repo)，種類標籤逐一偵測。tracker 是哪些 repo 以 `issue-tracker.md` 為準，不從 git remote 推，因為 submodule 沒初始化或有好幾個 remote 時推出來的是別的 repo。連 triage 標籤都沒有的 repo 當成沒採用這套流程，跳過它，並在升級完的回報裡註明。
+- **`docs/agents/workflow.md`**：沒有它就當成還沒設定過
+- **`mattpocock-skills:setup-matt-pocock-skills`**：遷移項目要改的 `issue-tracker.md` 不存在時，它會請你先跑這支補齊
+- **tracker 的寫入權限**：遷移項目要在 tracker 上建標籤、改名或貼標籤時才需要
 
-## 依賴
+## 維護注意
 
-- **plugin 的 `.claude-plugin/plugin.json`**：用來知道現在的版本
-- **`docs/agents/workflow.md` 的版本記錄**：格式寫在這支 skill 的 `version-record.md`，[`setup-problem-router`](setup-problem-router.md) 也照它寫入
-
-## 升級注意
-
-problem-router 的變更需要已經設定過的 repo 配合時怎麼維護遷移項目，見 [README 的開發](../../../README.md#開發)。
-
-0.4.4 的遷移項目以 `mattpocock-skills:code-review` 會到 `.scratch/` 找 spec 為理由，改寫本地 tracker 的覆寫句。`code-review` 找 spec 的地方改了，那一項的理由就不成立，要重看覆寫句還需不需要涵蓋那種情況。
-
-## 與其他 skill、plugin 的關係
-
-- 跟 [`setup-problem-router`](setup-problem-router.md) 互補：setup 從零設定到當時的版本，這支把舊的 repo 帶到現在的版本
-- 遷移項目會提到 [`linting-a-manual`](linting-a-manual.md) 的單頁規則，因為 repo 的 `docs/agents/manual.md` 最常重複寫到它
+- 遷移項目怎麼加，也就是每次發版一節、改了舊項目的做法時在新版本加一項重查，規則見 [README 的開發](../../../README.md#開發)。`migrations.md` 的節以版本號為準，所以需要 repo 配合的變更，發版時 `plugin.json` 的 `version` 要跟新的那一節對得上
+- 版本記錄那一行的格式寫在 `version-record.md`，[`setup-problem-router`](setup-problem-router.md) 的 Step 4 照它寫，`problem-router` 的 `SKILL.md` 照它比對，改格式時三處一起改，而且舊格式的 repo 要有遷移項目接得上
+- `version-record.md` 用 `<skill-dir>/../../.claude-plugin/plugin.json` 讀現在的版本，依賴 Claude Code 與 Codex 都把整個 plugin 複製進快取。哪一邊改成只複製 skill 目錄，就讀不到版本
+- 好幾個遷移項目的改法寫成「照 setup Step 2」，也直接用 `setup-problem-router` 的 `pending-questions.md` 與 `local-tracker.md`，所以改 setup 的 Step 2 或這兩份檔案，等於同時改了升級的結果
+- 0.4.0 處理 `docs/agents/manual.md` 的那一項逐節讀 [`linting-a-manual`](linting-a-manual.md) 的 `page-rules.md` 與 `readability.md`，刪掉跟它們說得一樣的句子，所以改這兩份規則也改變了升級會刪什麼
+- 0.4.4 改寫本地 tracker 覆寫句的那一項，理由是 `mattpocock-skills:code-review` 會到 `.scratch/` 找 spec。`code-review` 找 spec 的地方改了，要重看覆寫句還需不需要涵蓋那種情況
+- Step 2 把要改什麼寫進問題本身，因為 Claude Code 的 AskUserQuestion 對話框會蓋住前面的表，而表不放進問題，因為問題會被截短。這個工具的呈現方式改了，Step 2 的寫法要重看

@@ -53,7 +53,9 @@ spec、plan、spike 合併進主線後就凍結，不再改寫，有變動就開
 
 ## 改 plugin、marketplace 或第三方項目之前
 
-先讀 README 的「開發」一節，那裡記著這些規則：每項資訊只記在一個檔案、Codex 共用 Claude Code 格式的檔案、第三方項目寫 `ref` 或 `sha` 其中一個、新增第三方項目用 `--track`、改了 plugin 要調版本。`validate.py` 會擋下違反的情況，但先讀可以少繞一圈
+改某支 skill 之前，先讀它的 manual 頁 `docs/manual/<plugin>/<skill>.md` 的〈維護注意〉，那裡記著改它時要一起改的地方與上游變了要看什麼。
+
+另外先讀 README 的「開發」一節，那裡記著這些規則：每項資訊只記在一個檔案、Codex 共用 Claude Code 格式的檔案、第三方項目寫 `ref` 或 `sha` 其中一個、新增第三方項目用 `--track`、改了 plugin 要調版本。`validate.py` 會擋下違反的情況，但先讀可以少繞一圈
 
 ## 排查 CI
 
@@ -72,7 +74,7 @@ spec、plan、spike 合併進主線後就凍結，不再改寫，有變動就開
 
 ## Codex CLI 改版時的重測
 
-`problem-router:problem-router` 的 `codex-review.py` 的測試用假的 `codex` 跑，所以 Codex CLI 改了參數或行為時測試不會紅，要照下面四份 spike 的做法在 Docker 裡重測。腳本靠的是哪幾項行為，見 manual 的 `docs/manual/problem-router/problem-router.md`〈升級注意〉。
+`problem-router:problem-router` 的 `codex-review.py` 的測試用假的 `codex` 跑，所以 Codex CLI 改了參數或行為時測試不會紅，要照下面四份 spike 的做法在 Docker 裡重測。腳本靠的是哪幾項行為，見 manual 的 `docs/manual/problem-router/problem-router.md`〈維護注意〉。
 
 - **`docs/spikes/2026-11-18-codex-review-cli.md`**：`codex exec review` 的 `--base`、`--commit`，用 `-c developer_instructions=...` 傳指示，`project_doc_fallback_filenames` 讓 Codex 讀 `CLAUDE.md`，以及撞到用量上限時的訊息與 `codex app-server` 的 `account/rateLimits/read`
 - **`docs/spikes/2026-11-18-inside-codex-env.md`**：判斷跑在 Codex 裡的環境變數 (`CODEX_THREAD_ID`、`CODEX_SESSION_ID`)，以及 `codex login status` 的結束碼

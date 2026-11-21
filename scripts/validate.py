@@ -333,7 +333,7 @@ def manual_page(ours: str) -> str:
 
 def usage_tables(root: Path, deps: list[str]) -> str:
     """Per dependency, which of our skills name which of its skills, each linked
-    to the 升級注意 section of its manual page once that page exists."""
+    to the 維護注意 section of its manual page once that page exists."""
     blocks = []
     for dep in deps:
         users = skill_users(skill_usage(root / "plugins", dep))
@@ -343,7 +343,7 @@ def usage_tables(root: Path, deps: list[str]) -> str:
         else:
             lines += [f"| `{dep}` 的 skill | 我們用到它的 skill |", "|---|---|"]
             for skill in sorted(users):
-                cells = [f"[`{ours}`]({manual_page(ours)}#升級注意)"
+                cells = [f"[`{ours}`]({manual_page(ours)}#維護注意)"
                          if (root / "docs/manual" / manual_page(ours)).is_file() else f"`{ours}`"
                          for ours in users[skill]]
                 lines.append(f"| `{dep}:{skill}` | {'、'.join(cells)} |")

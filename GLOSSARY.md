@@ -2,6 +2,20 @@
 
 這個 repo 發布的 skill 怎麼把一件工作從釐清、spec、ticket 走到 PR，以及沿途誰負責什麼。
 
+## 分支與工作尺寸
+
+**長期主線**:
+repo 自己長期存在的分支，所有工作最後都回到它，不一定是 default branch。
+_Avoid_: main、default branch
+
+**integration branch**:
+一份 spec 的整合分支，從長期主線分出來，spec 底下的每張 ticket 做完 merge 回它。
+_Avoid_: 用它稱呼長期主線、feature branch
+
+**小變更**:
+不寫 spec、只開一張 issue 的改動，描述住在核准它的對話裡，做完開一個 PR。
+_Avoid_: hotfix、小修
+
 ## 角色
 
 **controller**:
@@ -33,5 +47,15 @@ _Avoid_: 卡住、blocked (那是 ticket 之間的依賴)
 _Avoid_: open question、TODO
 
 **裁決**:
-controller 不問人、自己做的決定，記在 ledger 裡，回報時連同考慮過的其他做法一起呈現。
+controller 不問人、自己做的決定，回報時連同考慮過的其他做法一起呈現。
 _Avoid_: 暫定答案
+
+## 升級
+
+**版本記錄**:
+repo 記下的、上次設定或升級時的 problem-router 版本，決定升級時要看哪幾個版本的遷移項目。
+_Avoid_: 版本號 (那是 plugin 自己的版本)
+
+**遷移項目**:
+某個版本要已經設定過的 repo 配合的一項改動。同一個版本可以有好幾項，每一項各自判斷要不要改。
+_Avoid_: 部分、遷移步驟
