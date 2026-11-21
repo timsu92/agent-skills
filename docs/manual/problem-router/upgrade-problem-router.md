@@ -34,4 +34,3 @@ repo 還沒有 `docs/agents/workflow.md` 時，它會請你改跑 `setup-problem
 - 0.4.0 處理 `docs/agents/manual.md` 的那一項逐節讀 [`linting-a-manual`](linting-a-manual.md) 的 `page-rules.md` 與 `readability.md`，刪掉跟它們說得一樣的句子，所以改這兩份規則也改變了升級會刪什麼
 - 0.4.4 改寫本地 tracker 覆寫句的那一項，理由是 `mattpocock-skills:code-review` 會到 `.scratch/` 找 spec。`code-review` 找 spec 的地方改了，要重看覆寫句還需不需要涵蓋那種情況
 - Step 2 把要改什麼寫進問題本身，因為 Claude Code 的 AskUserQuestion 對話框會蓋住前面的表，而表不放進問題，因為問題會被截短。這個工具的呈現方式改了，Step 2 的寫法要重看
-- 這支沒有測試

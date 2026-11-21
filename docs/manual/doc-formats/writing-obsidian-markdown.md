@@ -4,7 +4,7 @@
 
 agent 在 Obsidian vault (含 `.obsidian/` 的目錄) 裡新增或改 markdown 時自動觸發，不需要人打指令。
 
-和 [`checking-drawio-diagrams`](checking-drawio-diagrams.md) 接力：vault 裡要畫示意圖時，這支先觸發，再由它指示改畫 `.drawio` 並叫另一支驗證。
+和 [`checking-drawio-diagrams`](checking-drawio-diagrams.md) 接力，也就是 vault 裡要畫示意圖時，這支先觸發，再由它指示改畫 `.drawio` 並叫另一支驗證。
 
 ## 會動到什麼
 

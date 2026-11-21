@@ -8,11 +8,11 @@
 
 ## 會動到什麼
 
-行為寫在上游，這個 repo 不記。這個 repo 這一側只有一個副作用：Codex 要手動建一條 symlink `~/.agents/skills/anatomy`，指令見 [README 的 Codex](../../../README.md#Codex)。
+行為寫在上游，這個 repo 不記。這個 repo 這一側只有一個副作用，也就是 Codex 要手動建一條 symlink `~/.agents/skills/anatomy`，指令見 [README 的 Codex](../../../README.md#Codex)。
 
 ## 需要什麼
 
-這個 repo 沒有額外需求。上游自己需要 Node.js 20.10 以上，檢查圖時需要 Chrome 或 Chromium。
+這個 repo 沒有額外需求。上游自己的需求見[上游的 README](https://github.com/wheresryan22/anatomy)。
 
 ## 維護注意
 

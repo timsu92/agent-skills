@@ -38,7 +38,7 @@ docs/manual/
 3. 需要什麼:缺了就不能運作的 plugin、CLI、權限與 repo 裡的檔案
 4. 維護注意:改它時要一起改的地方、上游 skill 或外部工具變了要看什麼、怎麼驗證改動
 
-**〈維護注意〉的每一條都指名它依賴的檔案或行為**,例如「`render-drawio.py` 寫死了 viewer 在外掛裡的位置」,不寫「改的時候要小心」。這樣 `problem-router:linting-a-manual` 的漂移檢查驗得出哪一條過期了,筆記也不會一層層堆著沒人敢刪。
+**〈維護注意〉指名依賴**:每一條都指名它依賴的檔案或行為,例如「`render-drawio.py` 寫死了 viewer 在外掛裡的位置」,不寫「改的時候要小心」。這樣 `problem-router:linting-a-manual` 的漂移檢查驗得出哪一條過期了,筆記也不會一層層堆著沒人敢刪。
 
 只有一個 skill 的第三方 plugin 不另寫 skill 頁,plugin 頁兼當 skill 頁,照 skill 頁的四節寫,因為那個 skill 的內容在上游,另寫一頁只是在抄上游。
 
@@ -46,7 +46,7 @@ docs/manual/
 
 ## 不重複記錄
 
-**判準是讀 skill 或設定檔就知道的事不寫**,因為抄過來的副本會在下一次修改時過期。各種資訊的來源:
+**判準**:讀 skill 或設定檔就知道的事不寫,因為抄過來的副本會在下一次修改時過期。各種資訊的來源:
 
 - **skill 讓 agent 做什麼、照什麼順序**:`plugins/<plugin>/skills/<skill>/`。manual 不重述步驟,需要時指向那裡
 - **每個 plugin 裝出哪些 skill**:README 的表與 `scripts/install_test.sh`

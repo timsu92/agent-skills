@@ -10,14 +10,14 @@
 
 - 純機械的 findings 直接改進 manual，例如補 frontmatter 欄位、修斷連結、補反向連結
 - 要補內容的 findings 開成 tracker 上的 ticket，或寫進 `mattpocock-skills:wayfinder` 地圖的未決清單
-- `check-links.py` 只讀不寫，但缺可用的 PyMuPDF 時，會用 `uv run --no-project --with 'pymupdf>=1.24.3'` 把它下載進 uv 的快取，不會變成 repo 的依賴
+- `check-links.py` 只讀不寫，但缺可用的 PyMuPDF 時，會用 `uv` 帶上 PyMuPDF，只下載進 uv 的快取，不會變成 repo 的依賴，細節見 `check-links.py`
 
 ## 需要什麼
 
-前兩項缺不得，後兩項只在 manual 有 `#page=` 連結時才需要：
+只有 Python 3 缺不得。repo 的 manual 規則是選用的，沒有時用通用預設。PyMuPDF 與 `uv` 只在 manual 有 `#page=` 連結時才需要，而且二擇一：
 
 - **Python 3**：跑 `check-links.py`，只用標準函式庫
-- **repo 的 manual 規則**：通常是 `docs/agents/manual.md`，`check-links.py` 的旗標值都從這裡來。沒有它時只用通用預設，而少了 `--scope` 就只查斷連結，不查孤兒頁與反向連結。這份檔案由 [`setup-problem-router`](setup-problem-router.md) 的 Step 5 寫
+- **repo 的 manual 規則 (選用)**：通常是 `docs/agents/manual.md`，`check-links.py` 的旗標值都從這裡來。沒有它時只用通用預設，而少了 `--scope` 就只查斷連結，不查孤兒頁與反向連結。這份檔案由 [`setup-problem-router`](setup-problem-router.md) 的 Step 5 寫
 - **PyMuPDF**：檢查 `#page=` 有沒有超出 PDF 的頁數。沒裝，或舊到只能用 `fitz` 這個名字 import 時，改用下一項
 - **`uv`**：帶上新版的 PyMuPDF 重跑腳本，第一次下載時還需要網路。uv 也拿不到時腳本以結束碼 3 停下
 

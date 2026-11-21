@@ -18,3 +18,7 @@
 - **每週檢查**：每週一的 `check-third-party` workflow 比對上游，寫 `ref` 的項目在上游發佈比目前更新的正式 release 時，寫 `sha` 的項目在預設分支有新 commit 時，開 `third-party/<name>` 分支的 PR 改那個值，附上這段期間的 release notes、commit 清單和比較連結。它不會退版，也不理 prerelease，PR 已經開著的話就更新那個 PR。同一個 workflow 也檢查依賴，見[依賴出新版時](dependencies.md#依賴出新版時)。workflow 本身用到的 GitHub Actions 則由 Dependabot 每週檢查，因為 Dependabot 看不懂 plugin marketplace，所以第三方項目和依賴由這個 workflow 自己做
 
 各第三方項目追哪一種、升級時還要注意什麼，見各自的 plugin 頁，例如 [anatomy 的維護注意](anatomy/index.md#維護注意)。
+
+## 依賴圖與升級矩陣
+
+這個 marketplace 的 plugin 依賴哪些外部 plugin、依賴出新版時要回頭檢查哪些 skill，以及選用的外部工具，記在[依賴圖與升級矩陣](dependencies.md)。

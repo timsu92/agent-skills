@@ -38,8 +38,7 @@
 - `mattpocock-skills:to-tickets` 寫到 `.scratch/`、`mattpocock-skills:code-review` 到 `.scratch/` 找 spec，這兩種情況靠 `local-tracker.md` 開頭那句「一律改照這份」蓋過去，上游多了別種寫死 `.scratch/` 的地方時，要看那句涵不涵蓋得到
 - 不要加 `.scratch/README.md` 當路標，因為 skill 叫 agent 建檔時，agent 不會先列資料夾，而建出 `.scratch/` 反而讓錯的位置看起來是對的
 - `pending-questions.md` 的 GitHub 與 GitLab 兩版寫死了 `gh`、`glab` 的參數與輸出格式，這兩個 CLI 改了，那一版就要跟著改
-- 標題 `## 待決問題的操作` 同時是 `SKILL.md` Step 2 判斷「已經有這一節」的字串、`pending-questions.md` 三版的標題、`upgrade-problem-router` 的 `migrations.md` 偵測的字串，以及 `problem-router` 的 `pausing.md` 指向的地方，改標題時四處一起改
+- 標題 `## 待決問題的操作` 同時是 `SKILL.md` Step 2 判斷「已經有這一節」的字串、`pending-questions.md` 三版的標題、`upgrade-problem-router` 的 `migrations.md` 偵測的字串，以及 `problem-router` 的 `pausing.md` 指向的地方，改標題時四處一起改。已經設定過的 repo 的 `issue-tracker.md` 裡還是舊標題，所以 `upgrade-problem-router` 的 `migrations.md` 要加一項把它改過來
 - 標題 `## 檔案的位置與編號` 是 `SKILL.md` Step 2 與 `migrations.md` 0.4.3、0.4.4 判斷 `issue-tracker.md` 已經是 problem-router 本地版的字串，改 `local-tracker.md` 的這個標題時要一起改
 - Step 5 問出的未完成標記字串與連結旗標的值，是 [`linting-a-manual`](linting-a-manual.md) 的 `check-links.py` 要用的值，指令由那支自己組，所以那支的旗標改了，Step 5 的題目要跟著改
 - 這裡的改動需要已經設定過的 repo 配合時，`upgrade-problem-router` 的 `migrations.md` 也要加一項，見 [upgrade-problem-router 的維護注意](upgrade-problem-router.md#維護注意)
-- 這支沒有測試
