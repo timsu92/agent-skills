@@ -44,7 +44,7 @@ Codex 直接讀這個 repo 給 Claude Code 用的 marketplace 和 plugin manifes
 
 `anatomy` 的 symlink 指向 Codex 的 plugin 快取。這個路徑不含版本號，marketplace 換了釘選的版本之後重新執行 `codex plugin add anatomy@timsu92`，內容會換新，symlink 不用重建。
 
-這些行為的實測紀錄在 [docs/spikes/2026-11-16-codex-plugin-format.md](docs/spikes/2026-11-16-codex-plugin-format.md) 、[docs/spikes/2026-11-17-codex-anatomy-symlink.md](docs/spikes/2026-11-17-codex-anatomy-symlink.md) 和 [docs/spikes/2026-11-17-single-source-manifests.md](docs/spikes/2026-11-17-single-source-manifests.md)。
+這些行為的實測紀錄在 [docs/spikes/2026-11-16-codex-plugin-format.md](docs/spikes/2026-11-16-codex-plugin-format.md)、[docs/spikes/2026-11-17-codex-anatomy-symlink.md](docs/spikes/2026-11-17-codex-anatomy-symlink.md) 和 [docs/spikes/2026-11-17-single-source-manifests.md](docs/spikes/2026-11-17-single-source-manifests.md)。
 
 ## Plugin
 
