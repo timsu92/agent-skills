@@ -22,7 +22,7 @@
 
 - **分支上的 skill**：agent-skills 在一個 worktree 裡，`--plugin-dir <worktree>/plugins/<plugin>` 讓 session 載入那裡的 plugin，而不是已經安裝的版本
 - **session id**：先產生一個 uuid 當 `--session-id`，transcript 的位置因此事先可知，也就是 `~/.claude/projects/<目錄名>/<session id>.jsonl`，目錄名是工作目錄的路徑把 `/` 換成 `-`
-- **自己的 hook**：寫一份只給這個 session 用的設定檔，用 `--settings` 載入，讓它在 session 準備好與每個回合結束時各寫一行到檔案。這樣不靠你機器上原本裝了什麼 hook 也判斷得出來，而 `--settings` 的 hook 跟你原本的 hook 會一起跑，不會取代它們
+- **自己的 hook**：寫一份只給這個 session 用的設定檔，用 `--settings` 載入，讓它在 session 準備好與每個回合結束時各寫一行到檔案。hook 的工作目錄不一定是你以為的那個，所以檔案路徑寫絕對路徑。這樣不靠你機器上原本裝了什麼 hook 也判斷得出來，而 `--settings` 的 hook 跟你原本的 hook 會一起跑，不會取代它們
 
 ```json
 {"hooks": {
@@ -33,12 +33,12 @@
 
 ### 跑
 
-操作 tmux 的做法 (自己的 server、指定目標、送文字與按鍵、等訊號、收尾) 照 [`tools:tmux`](tools/tmux.md)，下面只寫 Claude Code 特有的地方：
+操作 tmux 的做法 (自己的 server、指定目標、送文字與按鍵、等訊號、收尾) 照 `tools:tmux` 這支 skill，也就是 `plugins/tools/skills/tmux/SKILL.md` ([manual 頁](tools/tmux.md))，下面只寫 Claude Code 特有的地方：
 
 1. 在要測的 repo 裡啟動：`claude --model <模型> --session-id <uuid> --plugin-dir <worktree>/plugins/<plugin> --settings <設定檔>`
-2. 沒在這個資料夾用過 Claude Code 時，它會先問信不信任這個資料夾，`SessionStart` hook 要等這個問題答完才會跑。只有在要測的 repo 是你自己的時候，才移到「Yes, I trust this folder」按 `Enter`
+2. 沒在這個資料夾用過 Claude Code 時，它會先問信不信任這個資料夾，`SessionStart` hook 要等這個問題答完才會跑。只有在要測的 repo 是你自己的時候，才送 `Down` 把游標從預設的「No, exit」移到「Yes, I trust this folder」，讀畫面確認之後再送 `Enter`
 3. 等 `ready` 檔出現，輸入框就可以打字了
-4. 記下 `stop` 檔現在有幾行，再送出 slash command，例如 `/<plugin>:<skill>`，文字與 `Enter` 分兩次送
+4. 記下 `stop` 檔現在有幾行 (第一個回合之前它還不存在，當成 0 行)，再送出 slash command，例如 `/<plugin>:<skill>`，文字與 `Enter` 分兩次送
 5. 等回合結束，也就是 `stop` 檔多一行。skill 用 AskUserQuestion 問問題時，對話框開著回合就還沒結束，`Stop` hook 不會跑，所以同時看畫面上有沒有出現 `Enter to select`，有就是在等你回答
 6. 讀結果。回覆的完整文字讀 transcript 裡 `role` 是 `assistant` 的 `text`，畫面只用來看它停在哪裡。畫面上 `●` 開頭的那一行可能是思考的摘要，不是回覆
 7. 要回答問題時，照畫面用方向鍵與 `Enter` 選，或打字回覆，然後回到第 5 步
