@@ -53,7 +53,7 @@ review 回來的 findings 也不原樣交給修正者。review 點有四個，�
 
 PR body 用到那則 comment 的地方有兩處。這一層自己的裁決 (`Ruling:` 那幾條) 進〈偏離〉，誤報與沒修的其他 Minor 進另一節 `## 沒有修的 findings`，指向那則 comment，讓看 PR 的人讀得到 spec 層沒修什麼。ticket 層的誤報與 Minor 留在各張 ticket 的 resolution comment，PR 不重複列。
 
-PR 開了之後才修掉 `## 沒有修的 findings` 裡的某一條時，那一條不刪，而是加上刪除線，連到一則說明怎麼修的新 comment。整條刪掉或改寫的話，PR 上就看不出它曾經沒修，reviewer 讀到的會是一份從頭就沒有這條的 PR，而那則 comment 讓人不用翻 commit 就讀得到修法。小變更的 PR 也照這個做法。
+PR 開了之後才修掉 `## 沒有修的 findings` 裡的某一條時，那一條不刪，而是加上刪除線，連到一則說明怎麼修的新 comment。整條刪掉或改寫的話，PR 上就看不出它曾經沒修，reviewer 讀到的會是一份從頭就沒有這條的 PR，而那則 comment 讓人不用翻 commit 就讀得到修法。開 PR 之後追加、又不是修掉某條 finding 的內容，另外寫在 `## 額外的項目`，不混進 Summary，理由一樣，是讓人分得出哪些是開 PR 之後才加的。小變更的 PR 也照這兩個做法。
 
 spec 只有一張 ticket 時不另寫那則 comment，因為 ledger 一路留到合成的 review 之後，這些項目在 ledger 裡以 `Task final:` 開頭，由 `closing-a-plan` 寫進 resolution comment，PR 的兩處都改指向那些行。
 
