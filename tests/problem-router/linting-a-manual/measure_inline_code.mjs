@@ -11,7 +11,8 @@
 // Every page holds the same two links, `[m](x1.md)` and `[[w1]]`, so a case reads
 // as "is the link still a link when the backticks are arranged like this". A link
 // counts as live when metadataCache.links has it and the reading-mode DOM has an
-// anchor for it. The script stops when the two disagree.
+// anchor for it, and clicking that anchor opens the page it points at. The script
+// stops when the three disagree.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -52,6 +53,18 @@ const CASES = {
   'paragraph-then-list': `a ${B}x\n- ${L}\n- b ${B} y\n`,
   'list-item-continuation-pair': `- a ${B}x\n  ${L}\n  b${B} y\n`,
   'list-item-continuation-after-blank': `- a ${B}x\n\n  ${L}\n\n  b${B} y\n`,
+  'quote-empty-marker-line': `> a ${B}x\n>\n> ${L} b${B} y\n`,
+  'quote-empty-marker-line-with-space': `> a ${B}x\n> \n> ${L} b${B} y\n`,
+  'quote-empty-marker-line-two-strays': `> stray ${B}\n>\n> ${L}\n>\n> another ${B}\n`,
+  'quote-thematic-break': `> a ${B}x\n> ***\n> ${L} b${B} y\n`,
+  'thematic-break-stars': `a ${B}x\n***\n${L} b${B} y\n`,
+  'thematic-break-underscores': `a ${B}x\n___\n${L} b${B} y\n`,
+  'thematic-break-spaced-dashes': `a ${B}x\n- - -\n${L} b${B} y\n`,
+  'thematic-break-spaced-stars': `a ${B}x\n* * *\n${L} b${B} y\n`,
+  'setext-underline-dashes': `a ${B}x\n---\n${L} b${B} y\n`,
+  'html-interrupts-paragraph': `a ${B}x\n<div>\n${L} b${B} y\n`,
+  'list-item-lazy-continuation': `- a ${B}x\n${L} b${B} y\n`,
+  'ordered-list-item-lazy-continuation': `1. a ${B}x\n${L} b${B} y\n`,
   'quote-pair': `> a ${B}x\n> ${L}\n> b${B} y\n`,
   'quote-lazy-continuation-pair': `> a ${B}x\n${L} b${B} y\n`,
   'quote-then-paragraph': `> a ${B}x\n\n${L} b${B} y\n`,
@@ -82,7 +95,26 @@ const CASES = {
   'double-triple-single': `${B}${B}a ${B}${B}${B} ${L} ${B} x\n`,
 };
 
-const HOW = 'Each case is a page whose two links are `[m](x1.md)` and `[[w1]]`. `live` lists the links a real Obsidian recognises, `dead` the ones it does not. Measured by opening each page in an isolated Obsidian profile and reading app.metadataCache links, and the reading-mode DOM anchors, which agreed on every case. Re-measure with measure_inline_code.mjs, which sits next to this file. See issue 61 on timsu92/agent-skills.';
+// Pages where check-links.py does not read links the way Obsidian does, and is not meant to yet.
+// They are measured like the others, but kept apart: the tests check that the script still differs,
+// so that closing a gap shows up as a red test and the case moves to CASES.
+const GAPS = {
+  'html-block-link-inside': {
+    content: `<div>\n${L}\n</div>\n`,
+    why: 'Markdown is not read inside an HTML block, which runs to the next blank line, so Obsidian sees no link here. The script reads it as one.',
+  },
+  'html-comment-line': {
+    content: `a ${B}x\n<!-- c -->\n${L} b${B} y\n`,
+    why: 'An HTML comment on its own line ends where the comment does, and Markdown goes on after it as a new paragraph. The script keeps it in the paragraph above.',
+  },
+  'fence-line-with-backtick-in-info-string': {
+    content: `${B}${B}${B}a ${B}${L}${B} b\n`,
+    why: 'A line of three backticks followed by more text with a backtick in it is inline code, not a fence. The script opens a fence and reads the rest of the page as code.',
+  },
+};
+const PAGES = { ...CASES, ...Object.fromEntries(Object.entries(GAPS).map(([n, g]) => [n, g.content])) };
+
+const HOW ='Each case is a page whose two links are `[m](x1.md)` and `[[w1]]`. `live` lists the links a real Obsidian recognises, `dead` the ones it does not. Measured by opening each page in an isolated Obsidian profile, reading app.metadataCache links and the reading-mode DOM anchors, and clicking each anchor to see which file it opens. The three agreed on every case. Re-measure with measure_inline_code.mjs, which sits next to this file. See issue 61 on timsu92/agent-skills.';
 
 fs.rmSync(work, { recursive: true, force: true });
 const ud = path.join(work, 'ud');
@@ -92,7 +124,7 @@ fs.mkdirSync(ud, { recursive: true });
 fs.writeFileSync(path.join(vault, '.obsidian', 'app.json'), '{}');
 fs.writeFileSync(path.join(ud, 'obsidian.json'),
   JSON.stringify({ vaults: { ffff6161aaaa6161: { path: vault, ts: 1, open: true } } }));
-for (const [n, c] of Object.entries(CASES)) fs.writeFileSync(path.join(vault, n + '.md'), c);
+for (const [n, c] of Object.entries(PAGES)) fs.writeFileSync(path.join(vault, n + '.md'), c);
 fs.writeFileSync(path.join(vault, 'x1.md'), 'x\n');
 fs.writeFileSync(path.join(vault, 'w1.md'), 'w\n');
 
@@ -124,7 +156,7 @@ try {
     ws.send(JSON.stringify({ id: i, method: 'Runtime.evaluate', params: { expression: expr, awaitPromise: true, returnByValue: true } }));
   });
 
-  const first = Object.keys(CASES)[0];
+  const first = Object.keys(PAGES)[0];
   for (let i = 0; i < 120; i++) {
     const r = await evalJs(`!!(window.app && app.vault && app.vault.getAbstractFileByPath(${JSON.stringify(first + '.md')}))`);
     if (r.result?.result?.value) break;
@@ -142,29 +174,49 @@ try {
       await sleep(700);
       const leaf = app.workspace.getMostRecentLeaf();
       const el = leaf && leaf.view && leaf.view.containerEl.querySelector('.markdown-preview-view');
+      const anchors = el ? [...el.querySelectorAll('a')].map(a => a.getAttribute('data-href') || a.getAttribute('href')) : [];
+      // third evidence: click each rendered link and see which file Obsidian opens
+      const clicked = [];
+      for (let k = 0; k < anchors.length; k++) {
+        await app.workspace.openLinkText(n, '', false, { state: { mode: 'preview' } });
+        await sleep(500);
+        const again = app.workspace.getMostRecentLeaf();
+        const view = again && again.view && again.view.containerEl.querySelector('.markdown-preview-view');
+        [...view.querySelectorAll('a')][k].click();
+        await sleep(600);
+        const opened = app.workspace.getActiveFile();
+        clicked.push(opened ? opened.path : null);
+      }
       out.cases[n] = {
         links: (c.links || []).map(l => l.original),
-        anchors: el ? [...el.querySelectorAll('a')].map(a => a.getAttribute('data-href') || a.getAttribute('href')) : null,
+        anchors,
+        clicked,
       };
     }
     return out;
-  })(${JSON.stringify(Object.keys(CASES))})`;
+  })(${JSON.stringify(Object.keys(PAGES))})`;
   const res = await evalJs(expr);
   const value = res.result?.result?.value;
   if (!value || !value.cases) throw new Error('measure failed: ' + JSON.stringify(res).slice(0, 600));
 
   const cases = [];
-  for (const [name, content] of Object.entries(CASES)) {
+  const gaps = [];
+  for (const [name, content] of Object.entries(PAGES)) {
     const m = value.cases[name];
     const byCache = [MD, WIKI].filter(l => m.links.includes(l));
     const byDom = [['x1.md', MD], ['w1', WIKI]].filter(([h]) => m.anchors?.includes(h)).map(([, l]) => l);
-    if (JSON.stringify(byCache) !== JSON.stringify(byDom)) {
-      throw new Error(`metadataCache and the reading-mode DOM disagree on ${name}: ${JSON.stringify(m)}`);
+    // a link counts as live by click when clicking its anchor opens the page it points at
+    const byClick = [['x1.md', 'x1.md', MD], ['w1', 'w1.md', WIKI]]
+      .filter(([h, file]) => m.anchors.some((a, k) => a === h && m.clicked[k] === file)).map(([, , l]) => l);
+    if (JSON.stringify(byCache) !== JSON.stringify(byDom) || JSON.stringify(byCache) !== JSON.stringify(byClick)) {
+      throw new Error(`metadataCache, the reading-mode DOM and a click disagree on ${name}: ${JSON.stringify(m)}`);
     }
-    cases.push({ name, content, live: byCache, dead: [MD, WIKI].filter(l => !byCache.includes(l)) });
+    const row = { name, content, live: byCache, dead: [MD, WIKI].filter(l => !byCache.includes(l)) };
+    if (name in GAPS) gaps.push({ ...row, why: GAPS[name].why });
+    else cases.push(row);
   }
-  fs.writeFileSync(outFile, JSON.stringify({ obsidian: value.version, how: HOW, cases }, null, 1) + '\n');
-  console.log(`wrote ${cases.length} cases (Obsidian ${value.version}) to ${outFile}`);
+  fs.writeFileSync(outFile, JSON.stringify({ obsidian: value.version, how: HOW, cases, gaps }, null, 1) + '\n');
+  console.log(`wrote ${cases.length} cases and ${gaps.length} gaps (Obsidian ${value.version}) to ${outFile}`);
   ws.close();
 } finally {
   try { process.kill(-proc.pid, 'SIGTERM'); } catch {}

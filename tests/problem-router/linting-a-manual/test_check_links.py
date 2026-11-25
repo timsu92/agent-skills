@@ -361,14 +361,25 @@ class InlineCodeTests(unittest.TestCase):
         self.assertIn("  a.md  ->  broken2.md", out)
         self.assertIn("links checked 1", out)
 
+    def links_read(self, page):
+        """The links of the page the script reads, as the strings the measurement uses for them."""
+        _, out = self.lint(page)
+        findings = {MD_LINK: "  a.md  ->  x1.md", WIKILINK: "  a.md  ->  w1"}
+        return [link for link, finding in findings.items() if finding in out.splitlines()]
+
     def test_every_measured_page_reads_the_links_obsidian_reads(self):
         for case in INLINE_CODE["cases"]:
-            _, out = self.lint(case["content"])
-            findings = {MD_LINK: "  a.md  ->  x1.md", WIKILINK: "  a.md  ->  w1"}
-            for link, finding in findings.items():
+            for link in (MD_LINK, WIKILINK):
                 live = link in case["live"]
                 with self.subTest(case=case["name"], link=link, obsidian="live" if live else "dead"):
-                    self.assertEqual(finding in out.splitlines(), live, out)
+                    self.assertEqual(link in self.links_read(case["content"]), live)
+
+    def test_the_known_gaps_are_still_gaps(self):
+        # Pages the script does not read as Obsidian does, and is not meant to yet. When this
+        # goes red the gap is closed: move the case from "gaps" to "cases" in measure_inline_code.mjs.
+        for case in INLINE_CODE["gaps"]:
+            with self.subTest(case=case["name"]):
+                self.assertNotEqual(self.links_read(case["content"]), case["live"], case["why"])
 
 
 if __name__ == "__main__":

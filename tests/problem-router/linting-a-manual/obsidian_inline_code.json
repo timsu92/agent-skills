@@ -1,6 +1,6 @@
 {
  "obsidian": "1.15.1",
- "how": "Each case is a page whose two links are `[m](x1.md)` and `[[w1]]`. `live` lists the links a real Obsidian recognises, `dead` the ones it does not. Measured by opening each page in an isolated Obsidian profile and reading app.metadataCache links, and the reading-mode DOM anchors, which agreed on every case. Re-measure with measure_inline_code.mjs, which sits next to this file. See issue 61 on timsu92/agent-skills.",
+ "how": "Each case is a page whose two links are `[m](x1.md)` and `[[w1]]`. `live` lists the links a real Obsidian recognises, `dead` the ones it does not. Measured by opening each page in an isolated Obsidian profile, reading app.metadataCache links and the reading-mode DOM anchors, and clicking each anchor to see which file it opens. The three agreed on every case. Re-measure with measure_inline_code.mjs, which sits next to this file. See issue 61 on timsu92/agent-skills.",
  "cases": [
   {
    "name": "plain",
@@ -181,6 +181,114 @@
     "[[w1]]"
    ],
    "dead": []
+  },
+  {
+   "name": "quote-empty-marker-line",
+   "content": "> a `x\n>\n> [m](x1.md) [[w1]] b` y\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "quote-empty-marker-line-with-space",
+   "content": "> a `x\n> \n> [m](x1.md) [[w1]] b` y\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "quote-empty-marker-line-two-strays",
+   "content": "> stray `\n>\n> [m](x1.md) [[w1]]\n>\n> another `\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "quote-thematic-break",
+   "content": "> a `x\n> ***\n> [m](x1.md) [[w1]] b` y\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "thematic-break-stars",
+   "content": "a `x\n***\n[m](x1.md) [[w1]] b` y\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "thematic-break-underscores",
+   "content": "a `x\n___\n[m](x1.md) [[w1]] b` y\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "thematic-break-spaced-dashes",
+   "content": "a `x\n- - -\n[m](x1.md) [[w1]] b` y\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "thematic-break-spaced-stars",
+   "content": "a `x\n* * *\n[m](x1.md) [[w1]] b` y\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "setext-underline-dashes",
+   "content": "a `x\n---\n[m](x1.md) [[w1]] b` y\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "html-interrupts-paragraph",
+   "content": "a `x\n<div>\n[m](x1.md) [[w1]] b` y\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "list-item-lazy-continuation",
+   "content": "- a `x\n[m](x1.md) [[w1]] b` y\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "ordered-list-item-lazy-continuation",
+   "content": "1. a `x\n[m](x1.md) [[w1]] b` y\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
   },
   {
    "name": "quote-pair",
@@ -406,6 +514,38 @@
     "[m](x1.md)",
     "[[w1]]"
    ]
+  }
+ ],
+ "gaps": [
+  {
+   "name": "html-block-link-inside",
+   "content": "<div>\n[m](x1.md) [[w1]]\n</div>\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "why": "Markdown is not read inside an HTML block, which runs to the next blank line, so Obsidian sees no link here. The script reads it as one."
+  },
+  {
+   "name": "html-comment-line",
+   "content": "a `x\n<!-- c -->\n[m](x1.md) [[w1]] b` y\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": [],
+   "why": "An HTML comment on its own line ends where the comment does, and Markdown goes on after it as a new paragraph. The script keeps it in the paragraph above."
+  },
+  {
+   "name": "fence-line-with-backtick-in-info-string",
+   "content": "```a `[m](x1.md) [[w1]]` b\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": [],
+   "why": "A line of three backticks followed by more text with a backtick in it is inline code, not a fence. The script opens a fence and reads the rest of the page as code."
   }
  ]
 }

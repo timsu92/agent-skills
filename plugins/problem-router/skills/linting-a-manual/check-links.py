@@ -37,6 +37,8 @@ ID_IN_CELL = re.compile(r"(?:^|\s)\^([A-Za-z0-9-]+)\s*(?=\|)")
 # The line under a table header, `--- | ---`. Its edge pipes are optional, so a table need not start with one.
 TABLE_DELIMITER = re.compile(r"^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)+\|?\s*$")
 QUOTE_PREFIX = re.compile(r"^\s*(?:>\s?)+")
+# `***`, `___`, `---` and `- - -`: it ends a paragraph, in a quote too.
+THEMATIC_BREAK = re.compile(r"^ {0,3}([-*_])(?:\s*\1){2,}\s*$")
 HEADING_PUNCTUATION = re.compile(r"[!\"#$%&()*+,.:;<=>?@^`{|}~/\[\]\\\r\n]")
 EXTERNAL = ("http://", "https://", "mailto:", "tel:", "data:")
 FENCE = re.compile(r"^(\s*)(```+|~~~+).*$")
@@ -91,6 +93,9 @@ def block_key(block_id):
 # What a page offers to a link: its headings as (level, key) in order, and the
 # keys of its block ids.
 Targets = namedtuple("Targets", "headings blocks")
+# What an inline code span on one line may not leave: the block it is in, how many cuts
+# (blank lines, fences, thematic breaks) came before it, and the kind of that block.
+Scope = namedtuple("Scope", "block cuts kind")
 NO_TARGETS = Targets((), frozenset())
 
 
@@ -135,7 +140,7 @@ class PageReader:
         self._list = None    # the whole list, while its items and what is between them go on
         self._item = None    # the latest list item
         self._single = None  # the text of the open paragraph while it is one line long
-        self.scopes = []     # one per row: (block, cuts, kind) for a line of text, None for a row that holds none
+        self.scopes = []     # one per row: its Scope, or None for a row that ends one
         self._cuts = 0       # blank lines, fences and lines with no text so far: what ends an inline scope
 
     def _cut(self):
@@ -227,7 +232,7 @@ class PageReader:
         elif header and "|" in header and TABLE_DELIMITER.match(raw):
             block = self._open[1]                 # the paragraph above was the table header
             kind = "table"
-            self.scopes[-1] = (*self.scopes[-1][:2], kind)
+            self.scopes[-1] = self.scopes[-1]._replace(kind=kind)
             self._open = ("table", block)
         else:
             fresh = self._open is None or self._open[0] != "para"
@@ -235,10 +240,13 @@ class PageReader:
             kind = "para"
             if fresh:
                 self._single = text
-            if previous and previous[2] in ("quote", "lazy"):
-                scope, kind = previous[0], "lazy"  # a quote goes on without its `>`
+            if previous and previous.kind in ("quote", "item", "lazy"):
+                scope, kind = previous.block, "lazy"  # a quote or a list item goes on without its `>` or indent
 
-        self.scopes.append((block if scope is None else scope, self._cuts, kind))
+        if THEMATIC_BREAK.match(content) or (kind == "quote" and not content.strip()):
+            self._cut()       # a thematic break, or a `>` with nothing after it, ends the paragraph
+        else:
+            self.scopes.append(Scope(block if scope is None else scope, self._cuts, kind))
         if table or content.lstrip().startswith("|") or (self._open and self._open[0] == "table"):
             for cell in ID_IN_CELL.finditer(content):
                 self._mark(block, cell.group(1))
@@ -299,13 +307,13 @@ def strip_code(text):
     for i, scope in enumerate(reader.scopes):
         if scope is None:
             continue
-        if scope[2] != "table":
-            scopes[scope[:2]].append((i, 0, len(lines[i])))
+        if scope.kind != "table":
+            scopes[(scope.block, scope.cuts)].append((i, 0, len(lines[i])))
             continue
         start = 0
-        for n, pipe in enumerate([*TABLE_PIPE.finditer(lines[i]), None]):
+        for n, pipe in enumerate([*TABLE_PIPE.finditer(lines[i]), None]):   # a cell of its own each
             end = len(lines[i]) if pipe is None else pipe.start()
-            scopes[(*scope[:2], i, n)].append((i, start, end))
+            scopes[(scope.block, scope.cuts, i, n)].append((i, start, end))
             start = end + 1
     for pieces in scopes.values():
         text_of_scope = "\n".join(lines[i][a:b] for i, a, b in pieces)
