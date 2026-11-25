@@ -62,7 +62,27 @@ const CASES = {
   'thematic-break-spaced-dashes': `a ${B}x\n- - -\n${L} b${B} y\n`,
   'thematic-break-spaced-stars': `a ${B}x\n* * *\n${L} b${B} y\n`,
   'setext-underline-dashes': `a ${B}x\n---\n${L} b${B} y\n`,
-  'html-interrupts-paragraph': `a ${B}x\n<div>\n${L} b${B} y\n`,
+  'list-item-thematic-break-stars': `- a ${B}x\n  ***\n  ${L} b${B} y\n`,
+  'list-item-thematic-break-underscores': `- a ${B}x\n  ___\n  ${L} b${B} y\n`,
+  'ordered-list-item-thematic-break': `1. a ${B}x\n   ***\n   ${L} b${B} y\n`,
+  'list-then-thematic-break-unindented': `- a ${B}x\n***\n${L} b${B} y\n`,
+  // an HTML block: Markdown is not read inside it
+  'html-block-link-inside': `<div>\n${L}\n</div>\n`,
+  'html-div-interrupts-paragraph': `a ${B}x\n<div>\n${L} b${B} y\n`,
+  'html-div-interrupts-paragraph-plain': `para\n<div>\n${L}\n`,
+  'html-div-link-after-blank': `<div>\nfoo\n</div>\n\n${L}\n`,
+  'html-div-link-after-closing-tag-line': `<div>\nx\n</div>\n${L}\n`,
+  'html-pre-block-ends-at-closing-tag': `<pre>\n${MD}\n</pre>\n${WIKI}\n`,
+  'html-pre-block-with-blank-inside': `<pre>\nx\n\n${MD}\n</pre>\n${WIKI}\n`,
+  'html-comment-multiline': `<!--\n${MD}\n-->\n${WIKI}\n`,
+  'html-comment-line-then-link': `a ${B}x\n<!-- c -->\n${L} b${B} y\n`,
+  'html-comment-line-with-text-after': `<!-- c --> ${L}\n`,
+  'html-unknown-tag-line-starts-block': `<custom-tag>\n${L}\n`,
+  'html-unknown-tag-line-cannot-interrupt-paragraph': `para\n<custom-tag>\n${L}\n`,
+  'html-inline-tag-in-paragraph': `a <b>x</b> ${L}\n`,
+  'html-div-in-quote': `> <div>\n> ${L}\n`,
+  'html-div-in-list-item': `- <div>\n  ${L}\n`,
+  'html-indented-four-is-code-not-html': `    <div>\n\n${L}\n`,
   'list-item-lazy-continuation': `- a ${B}x\n${L} b${B} y\n`,
   'ordered-list-item-lazy-continuation': `1. a ${B}x\n${L} b${B} y\n`,
   'quote-pair': `> a ${B}x\n> ${L}\n> b${B} y\n`,
@@ -99,14 +119,6 @@ const CASES = {
 // They are measured like the others, but kept apart: the tests check that the script still differs,
 // so that closing a gap shows up as a red test and the case moves to CASES.
 const GAPS = {
-  'html-block-link-inside': {
-    content: `<div>\n${L}\n</div>\n`,
-    why: 'Markdown is not read inside an HTML block, which runs to the next blank line, so Obsidian sees no link here. The script reads it as one.',
-  },
-  'html-comment-line': {
-    content: `a ${B}x\n<!-- c -->\n${L} b${B} y\n`,
-    why: 'An HTML comment on its own line ends where the comment does, and Markdown goes on after it as a new paragraph. The script keeps it in the paragraph above.',
-  },
   'fence-line-with-backtick-in-info-string': {
     content: `${B}${B}${B}a ${B}${L}${B} b\n`,
     why: 'A line of three backticks followed by more text with a backtick in it is inline code, not a fence. The script opens a fence and reads the rest of the page as code.',

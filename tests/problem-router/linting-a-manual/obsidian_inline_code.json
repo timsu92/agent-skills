@@ -264,13 +264,187 @@
    "dead": []
   },
   {
-   "name": "html-interrupts-paragraph",
+   "name": "list-item-thematic-break-stars",
+   "content": "- a `x\n  ***\n  [m](x1.md) [[w1]] b` y\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "list-item-thematic-break-underscores",
+   "content": "- a `x\n  ___\n  [m](x1.md) [[w1]] b` y\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "ordered-list-item-thematic-break",
+   "content": "1. a `x\n   ***\n   [m](x1.md) [[w1]] b` y\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "list-then-thematic-break-unindented",
+   "content": "- a `x\n***\n[m](x1.md) [[w1]] b` y\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "html-block-link-inside",
+   "content": "<div>\n[m](x1.md) [[w1]]\n</div>\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "html-div-interrupts-paragraph",
    "content": "a `x\n<div>\n[m](x1.md) [[w1]] b` y\n",
    "live": [],
    "dead": [
     "[m](x1.md)",
     "[[w1]]"
    ]
+  },
+  {
+   "name": "html-div-interrupts-paragraph-plain",
+   "content": "para\n<div>\n[m](x1.md) [[w1]]\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "html-div-link-after-blank",
+   "content": "<div>\nfoo\n</div>\n\n[m](x1.md) [[w1]]\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "html-div-link-after-closing-tag-line",
+   "content": "<div>\nx\n</div>\n[m](x1.md) [[w1]]\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "html-pre-block-ends-at-closing-tag",
+   "content": "<pre>\n[m](x1.md)\n</pre>\n[[w1]]\n",
+   "live": [
+    "[[w1]]"
+   ],
+   "dead": [
+    "[m](x1.md)"
+   ]
+  },
+  {
+   "name": "html-pre-block-with-blank-inside",
+   "content": "<pre>\nx\n\n[m](x1.md)\n</pre>\n[[w1]]\n",
+   "live": [
+    "[[w1]]"
+   ],
+   "dead": [
+    "[m](x1.md)"
+   ]
+  },
+  {
+   "name": "html-comment-multiline",
+   "content": "<!--\n[m](x1.md)\n-->\n[[w1]]\n",
+   "live": [
+    "[[w1]]"
+   ],
+   "dead": [
+    "[m](x1.md)"
+   ]
+  },
+  {
+   "name": "html-comment-line-then-link",
+   "content": "a `x\n<!-- c -->\n[m](x1.md) [[w1]] b` y\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "html-comment-line-with-text-after",
+   "content": "<!-- c --> [m](x1.md) [[w1]]\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "html-unknown-tag-line-starts-block",
+   "content": "<custom-tag>\n[m](x1.md) [[w1]]\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "html-unknown-tag-line-cannot-interrupt-paragraph",
+   "content": "para\n<custom-tag>\n[m](x1.md) [[w1]]\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "html-inline-tag-in-paragraph",
+   "content": "a <b>x</b> [m](x1.md) [[w1]]\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "html-div-in-quote",
+   "content": "> <div>\n> [m](x1.md) [[w1]]\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "html-div-in-list-item",
+   "content": "- <div>\n  [m](x1.md) [[w1]]\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "html-indented-four-is-code-not-html",
+   "content": "    <div>\n\n[m](x1.md) [[w1]]\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
   },
   {
    "name": "list-item-lazy-continuation",
@@ -517,26 +691,6 @@
   }
  ],
  "gaps": [
-  {
-   "name": "html-block-link-inside",
-   "content": "<div>\n[m](x1.md) [[w1]]\n</div>\n",
-   "live": [],
-   "dead": [
-    "[m](x1.md)",
-    "[[w1]]"
-   ],
-   "why": "Markdown is not read inside an HTML block, which runs to the next blank line, so Obsidian sees no link here. The script reads it as one."
-  },
-  {
-   "name": "html-comment-line",
-   "content": "a `x\n<!-- c -->\n[m](x1.md) [[w1]] b` y\n",
-   "live": [
-    "[m](x1.md)",
-    "[[w1]]"
-   ],
-   "dead": [],
-   "why": "An HTML comment on its own line ends where the comment does, and Markdown goes on after it as a new paragraph. The script keeps it in the paragraph above."
-  },
   {
    "name": "fence-line-with-backtick-in-info-string",
    "content": "```a `[m](x1.md) [[w1]]` b\n",
