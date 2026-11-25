@@ -105,7 +105,8 @@ def collect_targets(path):
         # A line holding only `^id` marks the block before it (a code block, a
         # list, a quote, a table), so it needs a block before it: Obsidian
         # drops one that opens the file.
-        if b and (seen_content or line.strip() != b.group(0).strip()):
+        alone_on_its_line = b and line.strip() == b.group(0).strip()
+        if b and (seen_content or not alone_on_its_line):
             anchors.add(block_key(b.group(1)))
         seen_content = seen_content or bool(line.strip())
     return anchors

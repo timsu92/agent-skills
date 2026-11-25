@@ -163,8 +163,8 @@ and hyphenates it silently resolves to nothing:
 
 Copy the heading verbatim (case, spaces, punctuation) and encode only the spaces.
 Obsidian is lenient about case and about the punctuation it blanks (`#hello world`
-finds `## Hello World`, `#Q%20What` finds `## Q: What?`) and `check-links.py`
-follows it, but copy the text exactly anyway, so the link reads as what it points at.
+finds `## Hello World`, `#Q%20What` finds `## Q: What?`), but copy the text exactly
+anyway, so the link reads as what it points at.
 
 **When the link points at one specific sentence or list item, link to the block,
 not its heading.** A heading anchor drops the reader at the top of a section and

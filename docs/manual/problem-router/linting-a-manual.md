@@ -24,7 +24,7 @@
 ## 維護注意
 
 - `page-rules.md` 與 `readability.md` 同時是寫 manual 的規則和 lint 的判準，`problem-router` 寫 manual 時照它們寫，`setup-problem-router` 與 `upgrade-problem-router` 也引用它們，所以改這兩份等於同時改了寫法、檢查標準與升級會刪掉的句子，哪些檔案連到它們見 [plugin 頁的維護注意](index.md#維護注意)
-- `check-links.py` 比對錨點的規則照 Obsidian 實際解析 `#…` 的方式：標題兩邊都先把標點換成空白、合併空白再不分大小寫比 (標點是哪些寫在 `heading_key` 的 docstring)，block id 不分大小寫，行尾的 ` ^id` 與獨立成行的 `^id` (屬於它前面的區塊，檔案第一個區塊的不算) 都認，fenced code block 裡的標題與 `^id` 不算。這些規則是在 Obsidian 1.15.1 裡實際點連結量到的，不是照文件推的，做法與結果留在 #56 的 comment，所以 Obsidian 改版時要重測，只讀文件看不出來
+- `check-links.py` 比對錨點的規則 (標題的標點與大小寫、block id 的大小寫、獨立成行的 `^id`、fence 裡不算錨點) 是在 Obsidian 1.15.1 裡實際點連結量到的，不是照文件推的，所以 Obsidian 改版時要重測，只讀文件看不出來。規則本身寫在 `heading_key` 的 docstring 與 `tests/problem-router/linting-a-manual/test_check_links.py` 的 `AnchorTests`，做法與量到的結果留在 #56 的 comment
 - 上一條的規則比 `doc-formats` 的 [`writing-obsidian-markdown`](../doc-formats/writing-obsidian-markdown.md#維護注意) 教的寫法 (標題照原文、只把空白 percent-encode) 寬鬆，因為腳本是擋壞連結，而那份是教人怎麼寫才耐改標題。兩邊的結論要一致，改其中一邊要看另一邊
 - `check-links.py` 缺 PyMuPDF 時的 `uv` 退路，跟 `doc-formats` 的 `pdf-rect.py` 與 `check-drawio-overlap.py` 是同一套寫法的副本，見 [doc-formats 的維護注意](../doc-formats/index.md#維護注意)
 - `check-links.py` 的旗標名稱 (`--scope`、`--orphan-exempt`、`--no-link-to`、`--ignore`) 是 repo 的 `docs/agents/manual.md` 記值的鍵，`setup-problem-router` 的 Step 5 與 `upgrade-problem-router` 的 `migrations.md` 0.4.1〈lint 指令只寫旗標的值〉照它們寫，改旗標名稱時，已經設定過的 repo 要有遷移項目跟上
