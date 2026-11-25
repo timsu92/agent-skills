@@ -114,7 +114,7 @@ const GAPS = {
 };
 const PAGES = { ...CASES, ...Object.fromEntries(Object.entries(GAPS).map(([n, g]) => [n, g.content])) };
 
-const HOW ='Each case is a page whose two links are `[m](x1.md)` and `[[w1]]`. `live` lists the links a real Obsidian recognises, `dead` the ones it does not. Measured by opening each page in an isolated Obsidian profile, reading app.metadataCache links and the reading-mode DOM anchors, and clicking each anchor to see which file it opens. The three agreed on every case. Re-measure with measure_inline_code.mjs, which sits next to this file. See issue 61 on timsu92/agent-skills.';
+const HOW = 'Each case is a page whose two links are `[m](x1.md)` and `[[w1]]`. `live` lists the links a real Obsidian recognises, `dead` the ones it does not. Measured by opening each page in an isolated Obsidian profile, reading app.metadataCache links and the reading-mode DOM anchors, and clicking each anchor to see which file it opens. The three agreed on every case. Re-measure with measure_inline_code.mjs, which sits next to this file. See issue 61 on timsu92/agent-skills.';
 
 fs.rmSync(work, { recursive: true, force: true });
 const ud = path.join(work, 'ud');
