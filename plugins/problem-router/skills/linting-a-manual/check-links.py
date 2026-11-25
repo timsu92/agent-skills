@@ -181,6 +181,9 @@ class PageReader:
         self.scopes = []     # one per row: its Scope, or None for a row that ends one
         self._scope_ends = 0  # what ends an inline code scope so far: blank lines, fences, HTML blocks and the like
         self._html = None    # what ends the HTML block the previous line was in, None outside one
+        self._html_indent = None   # the indent of the list item that HTML block is in, None if it is in none
+        self._item_indent = 0      # the indent and the text column of the latest list item
+        self._content_col = 0
 
     def _end_inline_code_scope(self):
         self._scope_ends += 1
@@ -209,18 +212,30 @@ class PageReader:
     def _read_row(self, raw):
         """A line with text on it: read it for anchors, and note whether it is HTML."""
         inner = QUOTE_PREFIX.sub("", raw)           # without a quote's `>` and a list item's marker
+        quoted = inner != raw
+        indent = len(inner) - len(inner.lstrip(" "))
         item = LIST_ITEM.match(inner)
+        continuation = self._list is not None and not item and indent > 0
         if item:
+            self._item_indent, self._content_col = indent, item.end()
             inner = inner[item.end():]
-        elif self._list is not None:
-            inner = inner.lstrip()
+        elif continuation:
+            # only what is indented past the item's own text counts: four more spaces is not HTML
+            inner = " " * max(0, indent - self._content_col) + inner.lstrip()
+        if item and self._html is not None and self._html_indent is not None and indent <= self._html_indent:
+            self._html = None                       # a new item ends the HTML block in the one before
+            self._scope_ends += 1
         if self._html is UNTIL_BLANK and not inner.strip():
             self._html = None                       # a quote line holding only `>` is blank
         if self._html is None:
-            alone_ok = bool(item) or not (self._open and self._open[0] == "para")
-            self._html = html_block_start(inner, alone_ok)
+            # a lone tag cannot interrupt the paragraph of its own quote or list item
+            kinds = ("quote", "lazy") if quoted else ("item", "lazy") if continuation else ("para", "lazy", "item")
+            previous = self.scopes[-1] if self.scopes else None
+            paragraph_before = not item and previous is not None and previous.kind in kinds
+            self._html = html_block_start(inner, not paragraph_before)
             if self._html is not None:
                 self._scope_ends += 1
+                self._html_indent = indent if item else self._item_indent if continuation else None
         in_html = self._html is not None
         self._read_text(raw)
         if in_html:

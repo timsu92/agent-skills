@@ -447,6 +447,150 @@
    "dead": []
   },
   {
+   "name": "html-lone-tag-after-quote-paragraph",
+   "content": "> text\n> <span>\n> [m](x1.md) [[w1]]\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "html-lone-tag-after-list-paragraph",
+   "content": "- text\n  <span>\n  [m](x1.md) [[w1]]\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "html-lone-tag-after-paragraph-then-quote",
+   "content": "para\n> <span>\n> [m](x1.md) [[w1]]\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "html-lone-tag-after-paragraph-then-list-item",
+   "content": "para\n- <span>\n  [m](x1.md) [[w1]]\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "html-lone-tag-in-quote-first-line",
+   "content": "> <span>\n> [m](x1.md) [[w1]]\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "html-div-in-list-ended-by-next-item",
+   "content": "- <div>\n- [m](x1.md) [[w1]]\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "html-div-in-nested-item-ended-by-outer-item",
+   "content": "- a\n  - <div>\n- [m](x1.md) [[w1]]\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "html-div-in-list-continued-by-nested-item",
+   "content": "- <div>\n  - [m](x1.md) [[w1]]\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "html-div-in-quote-ended-by-unquoted-line",
+   "content": "> <div>\n[m](x1.md) [[w1]]\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "html-div-in-quote-ended-by-marker-only-line",
+   "content": "> <div>\n>\n> [m](x1.md) [[w1]]\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "html-div-in-list-then-unindented-text",
+   "content": "- <div>\ntext\n[m](x1.md) [[w1]]\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "html-list-continuation-indented-six-after-paragraph",
+   "content": "- item\n      <div>\n      [m](x1.md) [[w1]]\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "html-list-continuation-indented-six-after-blank",
+   "content": "- a\n\n      <div>\n\n  [m](x1.md) [[w1]]\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "html-list-continuation-indented-two",
+   "content": "- a\n\n  <div>\n  [m](x1.md) [[w1]]\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "html-declaration-uppercase",
+   "content": "<!FOO> [m](x1.md) [[w1]]\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "html-declaration-lowercase",
+   "content": "<!foo> [m](x1.md) [[w1]]\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
    "name": "list-item-lazy-continuation",
    "content": "- a `x\n[m](x1.md) [[w1]] b` y\n",
    "live": [],
