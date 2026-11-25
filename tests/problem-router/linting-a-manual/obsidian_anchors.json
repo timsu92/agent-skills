@@ -1,0 +1,779 @@
+{
+ "obsidian": "1.15.1",
+ "how": "Each case is a page a.md. 'live' links reach their target in a real Obsidian, 'dead' ones do not. Measured by opening each link with workspace.openLinkText in an isolated Obsidian profile and reading the editor cursor (a link that resolves moves it to the target, one that does not leaves it at the baseline), and by reading metadataCache blocks and headings. A '^id' link also counts as live when the id is in metadataCache blocks. See issues 56 to 63 on timsu92/agent-skills.",
+ "cases": [
+  {
+   "name": "c01-para-blank-a-blank-b",
+   "content": "# T\n\npara\n\n^a\n\n^b\n",
+   "live": [
+    "^b"
+   ],
+   "dead": [
+    "^a"
+   ]
+  },
+  {
+   "name": "c02-para-blank-a-b-adjacent",
+   "content": "# T\n\npara\n\n^a\n^b\n",
+   "live": [
+    "^b"
+   ],
+   "dead": [
+    "^a"
+   ]
+  },
+  {
+   "name": "c03-para-a-glued-blank-b",
+   "content": "# T\n\npara\n^a\n\n^b\n",
+   "live": [
+    "^b"
+   ],
+   "dead": [
+    "^a"
+   ]
+  },
+  {
+   "name": "c04-three-ids",
+   "content": "# T\n\npara\n\n^a\n\n^b\n\n^c\n",
+   "live": [
+    "^c"
+   ],
+   "dead": [
+    "^a",
+    "^b"
+   ]
+  },
+  {
+   "name": "c05-eol-a-then-standalone-b",
+   "content": "# T\n\npara ^a\n\n^b\n",
+   "live": [
+    "^b"
+   ],
+   "dead": [
+    "^a"
+   ]
+  },
+  {
+   "name": "c06-two-ids-same-line",
+   "content": "# T\n\npara ^a ^b\n",
+   "live": [
+    "^b"
+   ],
+   "dead": [
+    "^a"
+   ]
+  },
+  {
+   "name": "c07-item-a-then-list-b",
+   "content": "# T\n\n- x ^a\n- y\n\n^b\n",
+   "live": [
+    "^a",
+    "^b"
+   ],
+   "dead": []
+  },
+  {
+   "name": "c08-list-a-then-list-b",
+   "content": "# T\n\n- x\n- y\n\n^a\n\n^b\n",
+   "live": [
+    "^b"
+   ],
+   "dead": [
+    "^a"
+   ]
+  },
+  {
+   "name": "c09-two-items-own-ids",
+   "content": "# T\n\n- x ^a\n- y ^b\n",
+   "live": [
+    "^a",
+    "^b"
+   ],
+   "dead": []
+  },
+  {
+   "name": "c10-item-id-own-line-then-list",
+   "content": "# T\n\n- x\n  ^a\n- y\n\n^b\n",
+   "live": [
+    "^a",
+    "^b"
+   ],
+   "dead": []
+  },
+  {
+   "name": "c11-quote",
+   "content": "# T\n\n> q\n\n^a\n\n^b\n",
+   "live": [
+    "^b"
+   ],
+   "dead": [
+    "^a"
+   ]
+  },
+  {
+   "name": "c12-table",
+   "content": "# T\n\n| h   |\n| --- |\n| c   |\n\n^a\n\n^b\n",
+   "live": [
+    "^b"
+   ],
+   "dead": [
+    "^a"
+   ]
+  },
+  {
+   "name": "c13-separate-blocks",
+   "content": "# T\n\np1\n\n^a\n\np2\n\n^b\n",
+   "live": [
+    "^a",
+    "^b"
+   ],
+   "dead": []
+  },
+  {
+   "name": "c14-same-id-twice",
+   "content": "# T\n\np1 ^a\n\np2 ^a\n",
+   "live": [
+    "^a"
+   ],
+   "dead": []
+  },
+  {
+   "name": "c15-code-between",
+   "content": "# T\n\np\n\n^a\n\n```\nc\n```\n\n^b\n",
+   "live": [
+    "^a",
+    "^b"
+   ],
+   "dead": []
+  },
+  {
+   "name": "c16-after-heading",
+   "content": "# T\n\n## H\n\n^a\n",
+   "live": [
+    "^a"
+   ],
+   "dead": []
+  },
+  {
+   "name": "c17-callout",
+   "content": "# T\n\n> [!note]\n> x\n\n^a\n\n^b\n",
+   "live": [
+    "^b"
+   ],
+   "dead": [
+    "^a"
+   ]
+  },
+  {
+   "name": "c18-eol-a-then-eol-b-next-line",
+   "content": "# T\n\npara ^a\nmore ^b\n",
+   "live": [
+    "^b"
+   ],
+   "dead": [
+    "^a"
+   ]
+  },
+  {
+   "name": "c19-code-a-b-a",
+   "content": "# T\n\n```\nc\n```\n\n^a\n\n^b\n\n^a\n",
+   "live": [
+    "^a"
+   ],
+   "dead": [
+    "^b"
+   ]
+  },
+  {
+   "name": "d01-quote-eol-then-b",
+   "content": "# T\n\n> q ^a\n\n^b\n",
+   "live": [
+    "^b"
+   ],
+   "dead": [
+    "^a"
+   ]
+  },
+  {
+   "name": "d02-last-item-eol-then-b",
+   "content": "# T\n\n- x\n- y ^a\n\n^b\n",
+   "live": [
+    "^a",
+    "^b"
+   ],
+   "dead": []
+  },
+  {
+   "name": "d03-heading-eol-then-b",
+   "content": "# T\n\n## H ^a\n\n^b\n",
+   "live": [
+    "^b"
+   ],
+   "dead": [
+    "^a"
+   ]
+  },
+  {
+   "name": "d04-table-cell-eol-then-b",
+   "content": "# T\n\n| h    |\n| ---- |\n| c ^a |\n\n^b\n",
+   "live": [
+    "^b"
+   ],
+   "dead": [
+    "^a"
+   ]
+  },
+  {
+   "name": "d05-nested-item-then-b",
+   "content": "# T\n\n- x\n  - y ^a\n\n^b\n",
+   "live": [
+    "^a",
+    "^b"
+   ],
+   "dead": []
+  },
+  {
+   "name": "d06-numbered-item-then-b",
+   "content": "# T\n\n1. x ^a\n\n^b\n",
+   "live": [
+    "^a",
+    "^b"
+   ],
+   "dead": []
+  },
+  {
+   "name": "d07-single-item-then-b",
+   "content": "# T\n\n- x ^a\n\n^b\n",
+   "live": [
+    "^a",
+    "^b"
+   ],
+   "dead": []
+  },
+  {
+   "name": "d08-multiline-para-then-b",
+   "content": "# T\n\nline one ^a\nline two\n\n^b\n",
+   "live": [
+    "^b"
+   ],
+   "dead": [
+    "^a"
+   ]
+  },
+  {
+   "name": "d09-two-paras-ids-adjacent",
+   "content": "# T\n\np1 ^a\n\np2 ^b\n\n^c\n",
+   "live": [
+    "^a",
+    "^c"
+   ],
+   "dead": [
+    "^b"
+   ]
+  },
+  {
+   "name": "d10-b-then-eol-after",
+   "content": "# T\n\np\n\n^a\n\nq ^b\n",
+   "live": [
+    "^a",
+    "^b"
+   ],
+   "dead": []
+  },
+  {
+   "name": "d11-case-differs",
+   "content": "# T\n\npara ^Ab\n\n^aB\n",
+   "live": [
+    "^Ab",
+    "^aB"
+   ],
+   "dead": []
+  },
+  {
+   "name": "d12-heading-then-standalone",
+   "content": "# T\n\n## H\n\n^a\n\n^b\n",
+   "live": [
+    "^b"
+   ],
+   "dead": [
+    "^a"
+   ]
+  },
+  {
+   "name": "h01-heading-own-id",
+   "content": "# T\n\n## H ^a\n",
+   "live": [
+    "H ^a",
+    "H a",
+    "^a"
+   ],
+   "dead": [
+    "H"
+   ]
+  },
+  {
+   "name": "h02-heading-own-id-long",
+   "content": "# T\n\n## Hello World ^id\n",
+   "live": [
+    "Hello World ^id",
+    "^id"
+   ],
+   "dead": [
+    "Hello World"
+   ]
+  },
+  {
+   "name": "h03-bold",
+   "content": "# T\n\n## The **bold**x idea\n",
+   "live": [
+    "The **bold**x idea",
+    "The bold x idea"
+   ],
+   "dead": [
+    "The boldx idea"
+   ]
+  },
+  {
+   "name": "h04-code",
+   "content": "# T\n\n## Node Kind：`prim::Constant`\n",
+   "live": [
+    "Node Kind： prim constant",
+    "Node Kind：`prim::Constant`"
+   ],
+   "dead": [
+    "Node Kind：prim constant",
+    "Node Kind：prim::Constant"
+   ]
+  },
+  {
+   "name": "h05-underscores",
+   "content": "# T\n\n## Use __init__ first\n",
+   "live": [
+    "Use __init__ first"
+   ],
+   "dead": [
+    "Use  init  first",
+    "Use init first"
+   ]
+  },
+  {
+   "name": "h06-closing-hashes",
+   "content": "# T\n\n## Closing ##\n",
+   "live": [
+    "Closing",
+    "Closing ##"
+   ],
+   "dead": []
+  },
+  {
+   "name": "h07-links-in-heading",
+   "content": "# T\n\n## [[Page]] and [link](x.md)\n",
+   "live": [
+    "Page and link x md",
+    "[[Page]] and [link](x.md)"
+   ],
+   "dead": [
+    "Page and link"
+   ]
+  },
+  {
+   "name": "h08-emphasis",
+   "content": "# T\n\n## *emph* text\n",
+   "live": [
+    "*emph* text",
+    "emph text"
+   ],
+   "dead": []
+  },
+  {
+   "name": "h09-fullwidth",
+   "content": "# T\n\n## 問題：怎麼辦？\n",
+   "live": [
+    "問題：怎麼辦？"
+   ],
+   "dead": [
+    "問題 怎麼辦",
+    "問題：怎麼辦"
+   ]
+  },
+  {
+   "name": "h10-percent",
+   "content": "# T\n\n## 100% done\n",
+   "live": [
+    "100 done",
+    "100% done"
+   ],
+   "dead": []
+  },
+  {
+   "name": "h11-snake",
+   "content": "# T\n\n## snake_case_name\n",
+   "live": [
+    "snake_case_name"
+   ],
+   "dead": [
+    "snake case name"
+   ]
+  },
+  {
+   "name": "h12-spaces",
+   "content": "# T\n\n##   Spaced   out  \n",
+   "live": [
+    "Spaced   out",
+    "Spaced out"
+   ],
+   "dead": []
+  },
+  {
+   "name": "h13-nested",
+   "content": "# T\n\n## Sub\n\n### Deep\n",
+   "live": [
+    "Deep",
+    "Sub",
+    "Sub#Deep",
+    "T#Deep",
+    "T#Sub",
+    "T#Sub#Deep"
+   ],
+   "dead": [
+    "Deep#Sub"
+   ]
+  },
+  {
+   "name": "h14-dup",
+   "content": "# T\n\n## Dup\n\ntext\n\n## Dup\n",
+   "live": [
+    "Dup"
+   ],
+   "dead": []
+  },
+  {
+   "name": "h15-table-cell-id",
+   "content": "# T\n\n| h    |\n| ---- |\n| c ^a |\n",
+   "live": [
+    "^a"
+   ],
+   "dead": []
+  },
+  {
+   "name": "h16-html",
+   "content": "# T\n\n## <b>x</b> y\n",
+   "live": [
+    "<b>x</b> y"
+   ],
+   "dead": [
+    "bx b y",
+    "x y"
+   ]
+  },
+  {
+   "name": "h17-tag",
+   "content": "# T\n\n## A #tag here\n",
+   "live": [
+    "A tag here"
+   ],
+   "dead": [
+    "A",
+    "A #tag here"
+   ]
+  },
+  {
+   "name": "h18-trailing-colon",
+   "content": "# T\n\n## Note:\n",
+   "live": [
+    "Note",
+    "Note:"
+   ],
+   "dead": []
+  },
+  {
+   "name": "e01-block-vs-heading-name",
+   "content": "# T\n\n## word\n",
+   "live": [
+    "^word",
+    "word"
+   ],
+   "dead": []
+  },
+  {
+   "name": "e02-id-opens-the-file",
+   "content": "^first\n\ntext\n",
+   "live": [],
+   "dead": [
+    "^first"
+   ]
+  },
+  {
+   "name": "e03-setext",
+   "content": "# T\n\nTitle\n=====\n",
+   "live": [
+    "Title"
+   ],
+   "dead": []
+  },
+  {
+   "name": "e04-level-quirk",
+   "content": "# A\n\n## B\n\n# C\n\n## D\n",
+   "live": [
+    "A#B",
+    "A#D",
+    "C#D"
+   ],
+   "dead": [
+    "A#C",
+    "B#D"
+   ]
+  },
+  {
+   "name": "e05-table-two-cells",
+   "content": "# T\n\n| c ^a | d ^b |\n| ---- | ---- |\n| x    | y    |\n",
+   "live": [
+    "^b"
+   ],
+   "dead": [
+    "^a"
+   ]
+  },
+  {
+   "name": "e06-table-first-cell-only",
+   "content": "# T\n\n| h |\n| - |\n| c ^a | \n",
+   "live": [
+    "^a"
+   ],
+   "dead": []
+  },
+  {
+   "name": "e07-trailing-spaces",
+   "content": "# T\n\npara ^a   \n",
+   "live": [],
+   "dead": [
+    "^a"
+   ]
+  },
+  {
+   "name": "e08-indented-standalone",
+   "content": "# T\n\npara\n\n  ^a\n",
+   "live": [
+    "^a"
+   ],
+   "dead": []
+  },
+  {
+   "name": "e09-heading-id-then-link",
+   "content": "# T\n\n## H ^a\n\ntext\n",
+   "live": [
+    "H ^a",
+    "^a"
+   ],
+   "dead": [
+    "H"
+   ]
+  },
+  {
+   "name": "e10-three-quote-lines",
+   "content": "# T\n\n> one ^a\n> two ^b\n",
+   "live": [
+    "^b"
+   ],
+   "dead": [
+    "^a"
+   ]
+  },
+  {
+   "name": "e11-list-two-item-ids-then-list",
+   "content": "# T\n\n- x ^a\n- y ^b\n\n^c\n",
+   "live": [
+    "^a",
+    "^b",
+    "^c"
+   ],
+   "dead": []
+  },
+  {
+   "name": "e12-id-after-fence-glued",
+   "content": "# T\n\n```\nc\n```\n^a\n",
+   "live": [
+    "^a"
+   ],
+   "dead": []
+  },
+  {
+   "name": "e13-id-before-fence",
+   "content": "# T\n\n^a\n\n```\nc\n```\n",
+   "live": [
+    "^a"
+   ],
+   "dead": []
+  },
+  {
+   "name": "e14-heading-level-skip",
+   "content": "# A\n\n### Deep\n\n## Mid\n",
+   "live": [
+    "A#Deep",
+    "A#Mid"
+   ],
+   "dead": [
+    "Deep#Mid"
+   ]
+  },
+  {
+   "name": "f01-one-trailing-space",
+   "content": "# T\n\npara ^a \n",
+   "live": [],
+   "dead": [
+    "^a"
+   ]
+  },
+  {
+   "name": "f02-trailing-tab",
+   "content": "# T\n\npara ^a\t\n",
+   "live": [],
+   "dead": [
+    "^a"
+   ]
+  },
+  {
+   "name": "f03-standalone-trailing",
+   "content": "# T\n\npara\n\n^a  \n",
+   "live": [],
+   "dead": [
+    "^a"
+   ]
+  },
+  {
+   "name": "f05-setext-h2",
+   "content": "# T\n\nTitle\n-----\n\ntext\n",
+   "live": [
+    "Title"
+   ],
+   "dead": []
+  },
+  {
+   "name": "f06-setext-multiline",
+   "content": "# T\n\nLine one\nLine two\n=====\n",
+   "live": [],
+   "dead": [
+    "Line one",
+    "Line one Line two",
+    "Line two"
+   ]
+  },
+  {
+   "name": "f07-crlf",
+   "content": "# T\n\npara ^a\n\n^b\n\n## Head\n",
+   "live": [
+    "Head",
+    "^b"
+   ],
+   "dead": [
+    "^a"
+   ]
+  },
+  {
+   "name": "f08-task-items",
+   "content": "# T\n\n- [ ] task ^a\n- [x] done ^b\n",
+   "live": [
+    "^a",
+    "^b"
+   ],
+   "dead": []
+  },
+  {
+   "name": "f09-bom",
+   "content": "\ufeff# T\n\n## Head\n",
+   "live": [
+    "Head"
+   ],
+   "dead": []
+  },
+  {
+   "name": "f10-id-with-underscore",
+   "content": "# T\n\npara ^a_b\n",
+   "live": [],
+   "dead": [
+    "^a_b"
+   ]
+  },
+  {
+   "name": "f11-id-uppercase",
+   "content": "# T\n\npara ^ABC-1\n",
+   "live": [
+    "^ABC-1",
+    "^abc-1"
+   ],
+   "dead": []
+  },
+  {
+   "name": "f12-id-not-at-end",
+   "content": "# T\n\npara ^a more\n",
+   "live": [],
+   "dead": [
+    "^a"
+   ]
+  },
+  {
+   "name": "g01-frontmatter",
+   "content": "---\ntitle: x\n# not heading\n---\n\n# T\n\n## Real\n",
+   "live": [
+    "Real",
+    "T"
+   ],
+   "dead": [
+    "not heading",
+    "title x"
+   ]
+  },
+  {
+   "name": "g02-frontmatter-setext-lookalike",
+   "content": "---\ntitle: x\n---\n\n# T\n\n## Real\n",
+   "live": [
+    "Real"
+   ],
+   "dead": [
+    "title x"
+   ]
+  },
+  {
+   "name": "a-codeblock-heading-and-case",
+   "content": "# A\n\n```\ncode\n```\n\n^codeblk\n\n## Hello World\n\n## Q: What?\n\n段落 ^Real1\n",
+   "live": [
+    "Hello World",
+    "Q What",
+    "Q: What?",
+    "^CODEBLK",
+    "^Real1",
+    "^codeblk",
+    "^real1",
+    "hello world"
+   ],
+   "dead": [
+    "Nope",
+    "^nope"
+   ]
+  },
+  {
+   "name": "fence-content-is-not-an-anchor",
+   "content": "# Top\n\n```bash\n# shell comment\necho hi ^fake\n```\n\n~~~\n## tilde heading\nx ^tilde\n~~~\n\n段落 ^real\n",
+   "live": [
+    "^real"
+   ],
+   "dead": [
+    "^fake",
+    "^tilde",
+    "shell comment",
+    "tilde heading"
+   ]
+  },
+  {
+   "name": "github-slug-is-dead",
+   "content": "# E\n\n### Match 可以比對什麼\n",
+   "live": [
+    "Match 可以比對什麼",
+    "match 可以比對什麼"
+   ],
+   "dead": [
+    "match-可以比對什麼"
+   ]
+  }
+ ]
+}

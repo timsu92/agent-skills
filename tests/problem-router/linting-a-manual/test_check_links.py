@@ -2,6 +2,7 @@ import contextlib
 import dataclasses
 import importlib.util
 import io
+import json
 import os
 import subprocess
 import sys
@@ -162,6 +163,8 @@ class PdfPageTests(unittest.TestCase):
         self.assertEqual(r.code, 0)
 
 
+# What a real Obsidian does with each link, measured (see the file's own "how").
+OBSIDIAN = json.loads(Path(__file__).with_name("obsidian_anchors.json").read_text(encoding="utf-8"))
 MISSING_BLOCK = "block id ^… not found"
 MISSING_HEADING = "heading anchor not found"
 
@@ -183,26 +186,47 @@ class AnchorTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def lint(self, target, anchor):
-        """Lint a vault where b.md links to `anchor` in a.md, as both a markdown
-        link and a wikilink. Returns (exit code, stdout)."""
-        (self.root / "a.md").write_text(target)
+        """Lint a vault where b.md links to `anchor` in a.md, as a markdown link
+        and, where the anchor can be written in one, a wikilink (set as
+        self.forms). Returns (exit code, stdout)."""
+        (self.root / "a.md").write_bytes(target.encode("utf-8"))
         md = urllib.parse.quote(anchor, safe="^")
-        (self.root / "b.md").write_text(f"[x](a.md#{md}) [[a#{anchor}]]\n")
+        links = f"[x](a.md#{md})"
+        self.forms = 1
+        if not set(anchor) & set("[]|`"):  # those end a wikilink early, or make it code
+            links += f" [[a#{anchor}]]"
+            self.forms = 2
+        (self.root / "b.md").write_text(links + "\n")
         out = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
             code = check_links.main([str(self.root)])
         return code, out.getvalue()
 
+    @staticmethod
+    def from_b(out):
+        """The findings about b.md, the page the links are in. The target page
+        may have findings of its own (a heading that holds a broken link)."""
+        return [line for line in out.splitlines() if line.startswith("  b.md  ->")]
+
     def assertResolves(self, target, anchor):
         code, out = self.lint(target, anchor)
-        self.assertEqual((code, out.count("->")), (0, 0), out)
+        self.assertEqual(self.from_b(out), [], out)
 
     def assertBroken(self, target, anchor, label):
         code, out = self.lint(target, anchor)
         self.assertEqual(code, 1, out)
         # one finding per link form, both under the expected label
-        self.assertEqual(out.count("->"), 2, out)
+        self.assertEqual(len(self.from_b(out)), self.forms, out)
         self.assertIn(label, out)
+
+    def test_every_measured_link_behaves_as_it_does_in_obsidian(self):
+        for case in OBSIDIAN["cases"]:
+            for live, anchors in ((True, case["live"]), (False, case["dead"])):
+                for anchor in anchors:
+                    with self.subTest(case=case["name"], anchor=anchor,
+                                      obsidian="live" if live else "dead"):
+                        _, out = self.lint(case["content"], anchor)
+                        self.assertEqual(len(self.from_b(out)), 0 if live else self.forms, out)
 
     def test_a_block_id_on_its_own_line_belongs_to_the_code_block_before_it(self):
         self.assertResolves("# A\n\n```\ncode\n```\n\n^codeblk\n", "^codeblk")
@@ -265,13 +289,20 @@ class AnchorTests(unittest.TestCase):
     def test_a_heading_nobody_wrote_is_still_missing(self):
         self.assertBroken("# A\n\n## Hello World\n", "Goodbye World", MISSING_HEADING)
 
-    def test_a_heading_with_code_or_bold_is_written_against_its_rendered_text(self):
-        self.assertResolves("# A\n\n## Node Kind：`prim::Constant`\n", "Node Kind：prim::Constant")
+    def test_a_heading_is_compared_as_written_not_as_rendered(self):
+        # `**` and backticks are punctuation like any other, so they only blank.
+        code = "# A\n\n## Node Kind：`prim::Constant`\n"
+        self.assertResolves(code, "Node Kind： prim constant")
+        self.assertBroken(code, "Node Kind：prim::Constant", MISSING_HEADING)
         self.assertResolves("# A\n\n## The **bold** idea\n", "The bold idea")
+        self.assertBroken("# A\n\n## The **bold**x idea\n", "The boldx idea", MISSING_HEADING)
 
-    def test_a_heading_anchor_does_not_match_a_block_id_or_the_other_way_round(self):
+    def test_a_heading_link_does_not_find_a_block_id(self):
         self.assertBroken("# A\n\nparagraph ^word\n", "word", MISSING_HEADING)
-        self.assertBroken("# A\n\n## word\n", "^word", MISSING_BLOCK)
+
+    def test_a_caret_link_with_no_such_block_id_falls_back_to_a_heading_of_that_name(self):
+        self.assertResolves("# A\n\n## word\n", "^word")
+        self.assertBroken("# A\n\n## other\n", "^word", MISSING_BLOCK)
 
     def test_headings_and_block_ids_around_a_fence_still_count(self):
         page = ("# Before\n\n```\ncode\n```\n\n## After\n\nparagraph ^after-id\n\n"

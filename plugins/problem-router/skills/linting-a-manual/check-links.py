@@ -19,15 +19,21 @@ import shutil
 import subprocess
 import sys
 import urllib.parse
-from collections import defaultdict
+from collections import defaultdict, namedtuple
 
 # [text](target) — text may contain one level of nested brackets, as a
 # citation like [[R-13]] often does. Bare autolinks and images both match.
 MD_LINK = re.compile(r"!?\[(?:[^\]\[]|\[[^\]]*\])*\]\(\s*<?([^()<>\s]*)>?\s*\)")
 # [[target]] or [[target|alias]], with or without a leading ! for an embed.
 WIKILINK = re.compile(r"!?\[\[([^\]\[|]+)(?:\|[^\]\[]*)?\]\]")
-HEADING = re.compile(r"^#{1,6}\s+(.*?)\s*$")
-BLOCK_ID = re.compile(r"(?:^|\s)\^([A-Za-z0-9-]+)\s*$")
+ATX_HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*$")
+SETEXT_UNDERLINE = re.compile(r"^ {0,3}(=+|-+)\s*$")
+LIST_ITEM = re.compile(r"^\s*(?:[-*+]|\d{1,9}[.)])\s")
+# A block id counts only at the very end of the line: any space or tab after it
+# makes it plain text. In a table it ends a cell instead.
+ID_ALONE = re.compile(r"^\s*\^([A-Za-z0-9-]+)$")
+ID_AT_END = re.compile(r"(?:^|\s)\^([A-Za-z0-9-]+)$")
+ID_IN_CELL = re.compile(r"\s\^([A-Za-z0-9-]+)\s*(?=\|)")
 HEADING_PUNCTUATION = re.compile(r"[!\"#$%&()*+,.:;<=>?@^`{|}~/\[\]\\\r\n]")
 EXTERNAL = ("http://", "https://", "mailto:", "tel:", "data:")
 FENCE = re.compile(r"^(\s*)(```+|~~~+).*$")
@@ -62,76 +68,194 @@ def in_scope(rel, scopes):
 
 
 def heading_key(text):
-    """A heading, or the heading part of a link, as Obsidian compares it.
+    """A heading, or one part of a link's `#…`, as Obsidian compares it.
 
     Obsidian blanks `!"#$%&()*+,.:;<=>?@^`{|}~/[]\\`, collapses the spaces and
     ignores case, so `[[a#hello world]]` finds `## Hello World` and `#Q What`
-    finds `## Q: What?`.
+    finds `## Q: What?`. It compares the heading as written, so the `**` or
+    backticks in `## The **bold** idea` are blanked like any other punctuation:
+    a link written against the rendered text `The bold idea` does not find it.
     """
     return " ".join(HEADING_PUNCTUATION.sub(" ", text).split()).lower()
 
 
 def block_key(block_id):
-    """A block id, with its `^`, as Obsidian compares it: without regard to case.
+    """A block id as Obsidian compares it: without regard to case."""
+    return block_id.lower()
 
-    It never collides with a heading_key, which has no `^` left in it.
+
+# What a page offers to a link: its headings as (level, key) in order, and the
+# keys of its block ids.
+Targets = namedtuple("Targets", "headings blocks")
+NO_TARGETS = Targets((), frozenset())
+
+
+def resolves(targets, anchor):
+    """Whether a link's `#…` part finds something on the page, as Obsidian does.
+
+    `#^id` finds a block id, and when there is none it is read as a heading
+    called `id`. Otherwise the parts between `#` are headings, found in order,
+    each one deeper than the heading before it that matched. It need not be
+    inside it: in `# A`, `## B`, `# C`, `## D` the link `#A#D` still resolves.
     """
-    return "^" + block_id.lower()
+    parts = [p for p in anchor.split("#") if p]
+    if not parts:
+        return True
+    if len(parts) == 1 and parts[0].startswith("^") and block_key(parts[0][1:]) in targets.blocks:
+        return True
+    level, i = 0, 0
+    for heading_level, key in targets.headings:
+        if heading_level > level and key == heading_key(parts[i]):
+            i += 1
+            level = heading_level
+            if i == len(parts):
+                return True
+    return False
 
 
-def anchor_key(anchor):
-    """The key a link's `#…` part looks up in collect_targets()."""
-    return block_key(anchor[1:]) if anchor.startswith("^") else heading_key(anchor)
+class Blocks:
+    """The blocks of a page as Obsidian sees them, as far as block ids go.
+
+    A block keeps only the last id written for it, whether that id ends one of
+    its lines or stands alone on the line after it. A list item is a block of
+    its own, apart from the list it is in. A line holding only `^id` marks the
+    latest block before it, and there is none at the top of the page.
+    """
+
+    def __init__(self):
+        self.count = 0
+        self.ids = {}       # block -> its id
+        self.open = None    # (kind, block) the previous line was in, None after a blank line
+        self.last = None    # the latest block: what a line holding only `^id` marks
+        self.list = None    # the whole list, while its items and what is between them go on
+        self.item = None    # the latest list item
+        self.single = None  # (block, text) while the open paragraph is one line long
+
+    def start(self, kind):
+        self.count += 1
+        self.open = (kind, self.count)
+        self.last = self.count
+        return self.count
+
+    def start_item(self):
+        self.count += 1
+        self.item = self.count
+        self.open = ("item", self.count)
+        return self.count
+
+    def continue_or_start(self, kind):
+        if self.open and self.open[0] == kind:
+            return self.open[1]
+        return self.start(kind)
+
+    def mark(self, block, block_id):
+        if block is not None:
+            self.ids[block] = block_id
+
+    def end_list(self):
+        self.list = self.item = None
 
 
 def collect_targets(path):
-    """Keys (see anchor_key) of the headings and block ids a link can anchor to."""
-    anchors = set()
-    seen_content = False
-    text = path.read_text(encoding="utf-8", errors="replace")
-    for line, in_fence in fence_lines(text):
+    """The Targets of a page: its headings and the block ids it ends up with."""
+    text = path.read_text(encoding="utf-8", errors="replace").lstrip("\ufeff")
+    rows = list(fence_lines(text))
+    first = 0
+    if rows and rows[0][0].strip() == "---":      # frontmatter is not part of the page
+        for j in range(1, len(rows)):
+            if rows[j][0].strip() == "---":
+                first = j + 1
+                break
+
+    headings, blocks = [], Blocks()
+    for line, in_fence, opens in rows[first:]:
+        raw = line.rstrip("\r")
         if in_fence:
             # Obsidian reads nothing in a fence as a heading or a block id, but
-            # the fence is still the block that a following `^id` marks.
-            seen_content = True
+            # the fence is still a block that a following `^id` marks.
+            if opens:
+                blocks.start("fence")
+                blocks.end_list()
             continue
-        h = HEADING.match(line)
-        if h:
-            anchors.add(heading_key(h.group(1)))
-            # A link to `## Node Kind：`prim::`` is written against the rendered
-            # text, so the code and bold markers are not part of the anchor.
-            anchors.add(heading_key(re.sub(r"`|\*\*|__", "", h.group(1))))
-        b = BLOCK_ID.search(line)
-        # A line holding only `^id` marks the block before it (a code block, a
-        # list, a quote, a table), so it needs a block before it: Obsidian
-        # drops one that opens the file.
-        alone_on_its_line = b and line.strip() == b.group(0).strip()
-        if b and (seen_content or not alone_on_its_line):
-            anchors.add(block_key(b.group(1)))
-        seen_content = seen_content or bool(line.strip())
-    return anchors
+        if not raw.strip():
+            blocks.open = None     # a blank line ends a paragraph, quote or table, not a list
+            blocks.single = None
+            continue
+
+        alone = ID_ALONE.match(raw)
+        if alone:
+            indented = raw[0] in " \t"
+            blocks.mark(blocks.item if blocks.list is not None and indented else blocks.last,
+                        alone.group(1))
+            if not indented:
+                blocks.end_list()
+            continue
+
+        under = SETEXT_UNDERLINE.match(raw)
+        if under and blocks.single:
+            # `Title` over `=====` or `-----`. Obsidian does not do this for two lines of text.
+            headings.append((1 if under.group(1)[0] == "=" else 2, heading_key(blocks.single[1])))
+            blocks.open = blocks.single = None
+            continue
+
+        indented = raw[0] in " \t"
+        item = LIST_ITEM.match(raw)
+        if blocks.list is not None and not item and not indented:
+            blocks.end_list()
+        blocks.single = None
+
+        stripped = raw.strip()
+        end_id = ID_AT_END.search(raw)
+        atx = ATX_HEADING.match(raw)
+        if atx:
+            block = blocks.start("heading")
+            blocks.end_list()
+            headings.append((len(atx.group(1)), heading_key(atx.group(2))))
+            blocks.open = None
+        elif item:
+            if blocks.list is None:
+                blocks.list = blocks.start("list")
+            block = blocks.start_item()
+        elif blocks.list is not None and indented:
+            block = blocks.item            # a line that goes on with the list item
+        elif stripped.startswith(">"):
+            block = blocks.continue_or_start("quote")
+        elif stripped.startswith("|"):
+            block = blocks.continue_or_start("table")
+            for cell in ID_IN_CELL.finditer(raw):
+                blocks.mark(block, cell.group(1))
+        else:
+            fresh = not (blocks.open and blocks.open[0] == "para")
+            block = blocks.continue_or_start("para")
+            if fresh:
+                blocks.single = (block, stripped)
+        if end_id:
+            blocks.mark(block, end_id.group(1))
+
+    return Targets(tuple(headings), frozenset(block_key(i) for i in blocks.ids.values()))
 
 
 def fence_lines(text):
-    """Yield (line, in_fence) for every line of the page.
+    """Yield (line, in_fence, opens) for every line of the page.
 
     The opening and closing fence lines count as inside, and a fence that is
-    never closed runs to the end. This is the one place that decides what is
-    code, so the anchors a page offers and the links it contains agree on it.
+    never closed runs to the end. `opens` marks the line a fence starts on.
+    This is the one place that decides what is code, so the anchors a page
+    offers and the links it contains agree on it.
     """
     fence = None
     for line in text.split("\n"):
         m = FENCE.match(line)
         if fence is None and m:
             fence = m.group(2)[0] * 3
-            yield line, True
+            yield line, True, True
             continue
         if fence is not None:
-            yield line, True
+            yield line, True, False
             if m and m.group(2).startswith(fence):
                 fence = None
             continue
-        yield line, False
+        yield line, False, False
 
 
 def strip_code(text):
@@ -140,7 +264,7 @@ def strip_code(text):
     Without this, bash `[ -z "$(ls)" ]` and C++ `[[nodiscard]]` read as links,
     and a page that documents the link syntax reports its own examples.
     """
-    out = ["" if in_fence else line for line, in_fence in fence_lines(text)]
+    out = ["" if in_fence else line for line, in_fence, _ in fence_lines(text)]
     return INLINE_CODE.sub(lambda m: " " * len(m.group(0)), "\n".join(out))
 
 
@@ -367,7 +491,7 @@ def check(args):
             if tgt.suffix.lower() != ".md":
                 continue
             want = urllib.parse.unquote(anchor) if not is_wiki else anchor
-            if anchor_key(want) not in anchors.get(tgt, set()):
+            if not resolves(anchors.get(tgt, NO_TARGETS), want):
                 kind = "missing-block" if want.startswith("^") else "missing-anchor"
                 findings[kind].append((rel, target))
 

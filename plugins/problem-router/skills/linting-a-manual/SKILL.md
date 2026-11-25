@@ -83,8 +83,8 @@ python3 <skill-dir>/check-links.py <vault 根目錄> \
 | 目標檔案不存在 | 相對路徑的 `../` 數錯、檔案改名或搬家、連到還沒寫的頁 |
 | 連到資料夾而不是它的 folder note | 以為 `[X](x/)` 會落在 `x/x.md` |
 | 標題錨點不存在 | **Obsidian 的錨點是標題原文（只把空白 percent-encode），不是 GitHub 的小寫連字號 slug**——`#Match%20可以比對什麼` 對，`#match-可以比對什麼` 在 Obsidian 是死的 |
-| 標題錨點失效 | 標題被改字，而連結沒跟著改。只差大小寫或標點的連結 Obsidian 照樣解得開，`check-links.py` 也不報，所以那不算失效 |
-| block reference `#^id` 不存在 | 被指的那一段被改寫或刪掉，尾巴的 `^id` 跟著消失。code block、表格、引用這類區塊的 `^id` 寫在區塊後面獨立的一行，不在行尾，`check-links.py` 兩種寫法都認，id 不分大小寫 |
+| 標題錨點失效 | 標題被改字，而連結沒跟著改。只差大小寫或標點的連結 Obsidian 照樣解得開，`check-links.py` 也不報，所以那不算失效。標題是照原文比的，`**`、反引號只是標點，所以連到渲染後的文字 (`#The boldx idea` 對 `## The **bold**x idea`) 是死的 |
+| block reference `#^id` 不存在 | 被指的那一段被改寫或刪掉，尾巴的 `^id` 跟著消失。code block、表格、引用這類區塊的 `^id` 寫在區塊後面獨立的一行，不在行尾，`check-links.py` 兩種寫法都認，id 不分大小寫。同一個區塊有好幾個 id 時只有最後寫的活著，id 後面有空白也不算 |
 | PDF 嵌入的檔案不存在 | **只寫檔名沒寫路徑**——vault 裡多一份同名 PDF 就會指到錯的那份，而且不會報錯 |
 | PDF 嵌入的 `#page=` 超出頁數 | 換了一版 PDF、或頁碼用了文件內的印刷頁碼而不是 PDF 的實際頁次 |
 | 附件不存在 | `obsidian_attachment/` 底下的圖、`.drawio`、`.excalidraw.md` 沒跟著頁面一起搬 |

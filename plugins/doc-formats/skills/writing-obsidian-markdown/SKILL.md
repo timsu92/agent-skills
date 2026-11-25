@@ -193,6 +193,12 @@ make test
 ^3f9a1c
 ````
 
+Nothing may follow the id on its line, not even a space, or it is plain text. A
+block keeps only the last id written for it, so a second `^id` on the same block
+(at the end of one of its lines and again on a line after it) silently kills the
+first and every link to it. A list item is a block of its own, apart from the
+list it is in.
+
 The id only has to be unique within its note, since a cross-note link carries
 the file name, and Obsidian ignores case when it matches one, so `^Ab` and `^ab`
 are the same id. Generate it in Obsidian's own shape (six lowercase hex-ish

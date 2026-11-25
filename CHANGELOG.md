@@ -4,8 +4,8 @@
 
 ## 2026-11-25
 
-- **problem-router 0.4.6**：`check-links.py` 比對錨點的方式改成跟 Obsidian 1.15.1 實際點連結的結果一致，這些行為是在真的 Obsidian 裡量到的，不是照文件推的。獨立成行的 `^id` 屬於它前面的區塊，所以標在 code block、表格、引用、清單後面的 block id 不再被報 `block id ^… not found`，而檔案第一個區塊的 `^id` 前面沒有區塊可以標，仍然不算 (#56)。fenced code block (反引號與波浪線兩種) 裡的 `# …` 與 `^id` 不再被當成錨點，判斷哪些行在 fence 裡的規則與略過 code 找連結的規則共用同一處 (#57)。block id 不分大小寫 (#58)。標題兩邊都先把標點換成空白、合併空白再不分大小寫比，所以 `#hello world` 找得到 `## Hello World`，`#Q%20What` 找得到 `## Q: What?` (#59)。`linting-a-manual` 的 SKILL.md 那張形態表同步改了，只差大小寫或標點的標題連結不算失效。已經設定過的 repo 不用改什麼
-- **doc-formats 0.1.4**：`writing-obsidian-markdown` 補上 code block、表格、引用、callout 與整份清單的 block id 要寫在區塊後面獨立的一行，前後各留一個空行，也說明 id 不分大小寫，以及 Obsidian 對標題大小寫與標點的寬鬆，教的寫法仍是照標題原文複製 (#56、#59)
+- **problem-router 0.4.6**：`check-links.py` 比對錨點的方式改成跟 Obsidian 1.15.1 實際點連結的結果一致，這些行為是在真的 Obsidian 裡量到的，不是照文件推的，量到的 79 個案例存成 `tests/problem-router/linting-a-manual/obsidian_anchors.json`，測試逐項對照。獨立成行的 `^id` 屬於它前面的區塊，所以標在 code block、表格、引用、清單後面的 block id 不再被報 `block id ^… not found`，而檔案第一個區塊的 `^id` 前面沒有區塊可以標，仍然不算 (#56)。fenced code block (反引號與波浪線兩種) 裡的 `# …` 與 `^id` 不再被當成錨點，判斷哪些行在 fence 裡的規則與略過 code 找連結的規則共用同一處 (#57)。block id 不分大小寫 (#58)。標題兩邊都先把標點換成空白、合併空白再不分大小寫比，所以 `#hello world` 找得到 `## Hello World`，`#Q%20What` 找得到 `## Q: What?` (#59)。一個區塊 (段落、標題、引用、表格、code block、整份清單) 只留最後寫的那個 block id，清單項目另算，id 後面有任何空白就不算 id，表格單元格結尾的 `^id` 也認，`#^word` 找不到 block id 時退回找標題 `word` (#62)。標題只照原文比，去掉 `**`、反引號與 `__` 的「渲染後文字」版本拿掉，因為連到那種文字在 Obsidian 是死的，所以原本被放行的這類連結現在會被報出來。另外認得標題層級路徑 (`#上層#下層`，規則照 Obsidian，下一段只要比前一個符合的標題深，不必真的在它底下)、setext 標題 (一行文字加 `=====` 或 `-----`)，略過 frontmatter 與檔首的 BOM (#63)。`linting-a-manual` 的 SKILL.md 那張形態表同步改了，只差大小寫或標點的標題連結不算失效。已經設定過的 repo 不用改什麼
+- **doc-formats 0.1.4**：`writing-obsidian-markdown` 補上 code block、表格、引用、callout 與整份清單的 block id 要寫在區塊後面獨立的一行，前後各留一個空行，也說明 id 不分大小寫，以及 Obsidian 對標題大小寫與標點的寬鬆，教的寫法仍是照標題原文複製，也補上 id 後面不能有任何空白、一個區塊只留最後一個 id、清單項目與整份清單各算一個區塊 (#56、#59、#62)
 
 ## 2026-11-21
 
