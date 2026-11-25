@@ -1,0 +1,171 @@
+// Re-measure which links a real Obsidian recognises around inline-code backticks,
+// and write the result as obsidian_inline_code.json, which test_check_links.py reads.
+//
+//   node measure_inline_code.mjs <scratch dir> [out.json]
+//
+// Needs Obsidian, xvfb-run and node >= 22 (global WebSocket and fetch). The scratch
+// dir is wiped first. Obsidian runs under Xvfb in a profile of its own (a fresh
+// --user-data-dir with a throwaway vault), so the Obsidian you normally use is not
+// touched. Set OBSIDIAN_BIN when it is not /snap/bin/obsidian.
+//
+// Every page holds the same two links, `[m](x1.md)` and `[[w1]]`, so a case reads
+// as "is the link still a link when the backticks are arranged like this". A link
+// counts as live when metadataCache.links has it and the reading-mode DOM has an
+// anchor for it. The script stops when the two disagree.
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+
+const work = path.resolve(process.argv[2] ?? '');
+if (!process.argv[2]) { console.error('usage: node measure_inline_code.mjs <scratch dir> [out.json]'); process.exit(2); }
+const outFile = path.resolve(process.argv[3] ?? new URL('./obsidian_inline_code.json', import.meta.url).pathname);
+const BIN = process.env.OBSIDIAN_BIN ?? '/snap/bin/obsidian';
+const PORT = 9361;
+
+const MD = '[m](x1.md)';
+const WIKI = '[[w1]]';
+const L = `${MD} ${WIKI}`;
+const B = '`';
+
+const CASES = {
+  // no backtick at all, the control
+  'plain': `para\n\n${L}\n`,
+  // a backtick with no partner in its paragraph is plain text
+  'stray-blank-stray': `a stray ${B} backtick\n\n${L}\n\nanother ${B} stray\n`,
+  'stray-then-link': `a stray ${B}\n\n${L}\n`,
+  'stray-double-then-link': `${B}${B}a stray\n\n${L}\n`,
+  'stray-then-pair-later': `a ${B}stray\n\n${B}code${B} ${L}\n`,
+  'three-singles-link-last': `a ${B} b ${B} c ${B} ${L}\n`,
+  // a pair is code, and the paragraph is the limit of a pair
+  'pair-same-line': `${B}${L}${B}\n`,
+  'pair-across-newline': `${B}a\n${L}\nb${B}\n`,
+  'pair-across-blank': `${B}a\n\n${L}\n\nb${B}\n`,
+  'link-between-two-pairs': `a ${B}x${B} ${L} ${B}y${B}\n`,
+  'four-singles-link-in-second-pair': `a ${B} b ${B} c ${B} ${L} ${B} d\n`,
+  'two-paragraphs-stray-each': `p ${B}one\n\n${L}\n\nq ${B}two\n\nlast\n`,
+  // other blocks end a paragraph too
+  'heading-stray': `# h ${B}stray\n${L}\nnext ${B} x\n`,
+  'heading-then-paragraph-closer': `# h ${B}a\nb${B} ${L}\n`,
+  'paragraph-then-heading': `a ${B}x\n# h\n${L} b ${B} y\n`,
+  'list-items': `- a ${B}stray\n- ${L}\n- b ${B} y\n`,
+  'ordered-list-items': `1. a ${B}stray\n2. ${L}\n3. b ${B} y\n`,
+  'paragraph-then-list': `a ${B}x\n- ${L}\n- b ${B} y\n`,
+  'list-item-continuation-pair': `- a ${B}x\n  ${L}\n  b${B} y\n`,
+  'list-item-continuation-after-blank': `- a ${B}x\n\n  ${L}\n\n  b${B} y\n`,
+  'quote-pair': `> a ${B}x\n> ${L}\n> b${B} y\n`,
+  'quote-lazy-continuation-pair': `> a ${B}x\n${L} b${B} y\n`,
+  'quote-then-paragraph': `> a ${B}x\n\n${L} b${B} y\n`,
+  'table-cells': `| a | ${B}stray |\n| --- | --- |\n| ${L} | b ${B} |\n`,
+  'table-no-outer-pipes': `a | ${B}b\n--- | ---\n${L} | c ${B} d\n`,
+  'table-escaped-pipe-in-pair': `| a | b |\n| --- | --- |\n| ${B}x\\|y ${L}${B} | z |\n`,
+  'table-bare-pipe-in-pair': `| a | b |\n| --- | --- |\n| ${B}x|y ${L}${B} | z |\n`,
+  'fence-between-strays': `a ${B}stray\n${B}${B}${B}\ncode\n${B}${B}${B}\n${L} b ${B} y\n`,
+  // a backslash escapes a backtick outside code, and means nothing inside it
+  'escaped-backticks': `a \\${B}b\n\n${L}\n\nc \\${B}d\n`,
+  'backslash-inside-span': `${B}a\\${B}${L}\n`,
+  // runs of different lengths
+  'double-contains-single': `${B}${B}a ${B} ${L}${B}${B} b\n`,
+  'single-pair-inside-double-run': `${B}a${B}${B}${L}${B}${B}b${B}\n`,
+  'double-run-pair': `${B}${B} a ${B} b ${B}${B} ${L}\n`,
+  'double-opener-single-closer': `${B}${B}${L}${B}\n`,
+  'single-opener-double-closer': `${B}${L}${B}${B}\n`,
+  'single-opener-double-pair': `${B} a ${B}${B} ${L} ${B}${B}\n`,
+  'double-then-single-pair-glued': `${B}${B}a${B}${L}${B}b\n`,
+  'double-then-single-pair-spaced': `${B}${B}a ${B}${L}${B} b\n`,
+  'double-then-pair-in-next-paragraph': `${B}${B}a\n\n${B}${L}${B}\n`,
+  'double-closer-in-next-paragraph': `${B}${B}a ${L} ${B}\n\nb ${B}${B} c\n`,
+  'double-opener-triple-closer': `${B}${B}a ${L} ${B}${B}${B}b\n`,
+  // not at the start of the line, where three backticks would open a fence instead
+  'triple-then-single-pair': `x ${B}${B}${B}a ${B}${L}${B} b\n`,
+  'triple-double-single': `x ${B}${B}${B}a ${B}${B} ${L} ${B} x\n`,
+  'triple-single-double': `x ${B}${B}${B}a ${B} ${L} ${B}${B} x\n`,
+  'double-triple-single': `${B}${B}a ${B}${B}${B} ${L} ${B} x\n`,
+};
+
+const HOW = 'Each case is a page whose two links are `[m](x1.md)` and `[[w1]]`. `live` lists the links a real Obsidian recognises, `dead` the ones it does not. Measured by opening each page in an isolated Obsidian profile and reading app.metadataCache links, and the reading-mode DOM anchors, which agreed on every case. Re-measure with measure_inline_code.mjs, which sits next to this file. See issue 61 on timsu92/agent-skills.';
+
+fs.rmSync(work, { recursive: true, force: true });
+const ud = path.join(work, 'ud');
+const vault = path.join(work, 'vault');
+fs.mkdirSync(path.join(vault, '.obsidian'), { recursive: true });
+fs.mkdirSync(ud, { recursive: true });
+fs.writeFileSync(path.join(vault, '.obsidian', 'app.json'), '{}');
+fs.writeFileSync(path.join(ud, 'obsidian.json'),
+  JSON.stringify({ vaults: { ffff6161aaaa6161: { path: vault, ts: 1, open: true } } }));
+for (const [n, c] of Object.entries(CASES)) fs.writeFileSync(path.join(vault, n + '.md'), c);
+fs.writeFileSync(path.join(vault, 'x1.md'), 'x\n');
+fs.writeFileSync(path.join(vault, 'w1.md'), 'w\n');
+
+const log = fs.openSync(path.join(work, 'obsidian.log'), 'w');
+const proc = spawn('xvfb-run', ['-a', BIN, `--user-data-dir=${ud}`, `--remote-debugging-port=${PORT}`, '--no-sandbox'],
+  { detached: true, stdio: ['ignore', log, log] });
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function waitPage() {
+  for (let i = 0; i < 120; i++) {
+    try {
+      const list = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json();
+      const p = list.find(p => p.type === 'page' && p.url.startsWith('app://obsidian.md'));
+      if (p) return p;
+    } catch {}
+    await sleep(500);
+  }
+  throw new Error('Obsidian did not expose a page');
+}
+
+try {
+  const page = await waitPage();
+  const ws = new WebSocket(page.webSocketDebuggerUrl);
+  await new Promise(r => (ws.onopen = r));
+  let id = 0; const pend = new Map();
+  ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && pend.has(m.id)) { pend.get(m.id)(m); pend.delete(m.id); } };
+  const evalJs = expr => new Promise(r => {
+    const i = ++id; pend.set(i, r);
+    ws.send(JSON.stringify({ id: i, method: 'Runtime.evaluate', params: { expression: expr, awaitPromise: true, returnByValue: true } }));
+  });
+
+  const first = Object.keys(CASES)[0];
+  for (let i = 0; i < 120; i++) {
+    const r = await evalJs(`!!(window.app && app.vault && app.vault.getAbstractFileByPath(${JSON.stringify(first + '.md')}))`);
+    if (r.result?.result?.value) break;
+    await sleep(500);
+  }
+
+  const expr = `(async (names) => {
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+    const out = { version: (navigator.userAgent.match(/obsidian\\/([\\d.]+)/i) || [])[1], cases: {} };
+    for (const n of names) {
+      const f = app.vault.getAbstractFileByPath(n + '.md');
+      for (let i = 0; i < 50 && !app.metadataCache.getFileCache(f); i++) await sleep(200);
+      const c = app.metadataCache.getFileCache(f);
+      await app.workspace.openLinkText(n, '', false, { state: { mode: 'preview' } });
+      await sleep(700);
+      const leaf = app.workspace.getMostRecentLeaf();
+      const el = leaf && leaf.view && leaf.view.containerEl.querySelector('.markdown-preview-view');
+      out.cases[n] = {
+        links: (c.links || []).map(l => l.original),
+        anchors: el ? [...el.querySelectorAll('a')].map(a => a.getAttribute('data-href') || a.getAttribute('href')) : null,
+      };
+    }
+    return out;
+  })(${JSON.stringify(Object.keys(CASES))})`;
+  const res = await evalJs(expr);
+  const value = res.result?.result?.value;
+  if (!value || !value.cases) throw new Error('measure failed: ' + JSON.stringify(res).slice(0, 600));
+
+  const cases = [];
+  for (const [name, content] of Object.entries(CASES)) {
+    const m = value.cases[name];
+    const byCache = [MD, WIKI].filter(l => m.links.includes(l));
+    const byDom = [['x1.md', MD], ['w1', WIKI]].filter(([h]) => m.anchors?.includes(h)).map(([, l]) => l);
+    if (JSON.stringify(byCache) !== JSON.stringify(byDom)) {
+      throw new Error(`metadataCache and the reading-mode DOM disagree on ${name}: ${JSON.stringify(m)}`);
+    }
+    cases.push({ name, content, live: byCache, dead: [MD, WIKI].filter(l => !byCache.includes(l)) });
+  }
+  fs.writeFileSync(outFile, JSON.stringify({ obsidian: value.version, how: HOW, cases }, null, 1) + '\n');
+  console.log(`wrote ${cases.length} cases (Obsidian ${value.version}) to ${outFile}`);
+  ws.close();
+} finally {
+  try { process.kill(-proc.pid, 'SIGTERM'); } catch {}
+}

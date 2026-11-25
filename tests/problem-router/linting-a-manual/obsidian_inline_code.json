@@ -1,0 +1,411 @@
+{
+ "obsidian": "1.15.1",
+ "how": "Each case is a page whose two links are `[m](x1.md)` and `[[w1]]`. `live` lists the links a real Obsidian recognises, `dead` the ones it does not. Measured by opening each page in an isolated Obsidian profile and reading app.metadataCache links, and the reading-mode DOM anchors, which agreed on every case. Re-measure with measure_inline_code.mjs, which sits next to this file. See issue 61 on timsu92/agent-skills.",
+ "cases": [
+  {
+   "name": "plain",
+   "content": "para\n\n[m](x1.md) [[w1]]\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "stray-blank-stray",
+   "content": "a stray ` backtick\n\n[m](x1.md) [[w1]]\n\nanother ` stray\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "stray-then-link",
+   "content": "a stray `\n\n[m](x1.md) [[w1]]\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "stray-double-then-link",
+   "content": "``a stray\n\n[m](x1.md) [[w1]]\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "stray-then-pair-later",
+   "content": "a `stray\n\n`code` [m](x1.md) [[w1]]\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "three-singles-link-last",
+   "content": "a ` b ` c ` [m](x1.md) [[w1]]\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "pair-same-line",
+   "content": "`[m](x1.md) [[w1]]`\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "pair-across-newline",
+   "content": "`a\n[m](x1.md) [[w1]]\nb`\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "pair-across-blank",
+   "content": "`a\n\n[m](x1.md) [[w1]]\n\nb`\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "link-between-two-pairs",
+   "content": "a `x` [m](x1.md) [[w1]] `y`\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "four-singles-link-in-second-pair",
+   "content": "a ` b ` c ` [m](x1.md) [[w1]] ` d\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "two-paragraphs-stray-each",
+   "content": "p `one\n\n[m](x1.md) [[w1]]\n\nq `two\n\nlast\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "heading-stray",
+   "content": "# h `stray\n[m](x1.md) [[w1]]\nnext ` x\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "heading-then-paragraph-closer",
+   "content": "# h `a\nb` [m](x1.md) [[w1]]\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "paragraph-then-heading",
+   "content": "a `x\n# h\n[m](x1.md) [[w1]] b ` y\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "list-items",
+   "content": "- a `stray\n- [m](x1.md) [[w1]]\n- b ` y\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "ordered-list-items",
+   "content": "1. a `stray\n2. [m](x1.md) [[w1]]\n3. b ` y\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "paragraph-then-list",
+   "content": "a `x\n- [m](x1.md) [[w1]]\n- b ` y\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "list-item-continuation-pair",
+   "content": "- a `x\n  [m](x1.md) [[w1]]\n  b` y\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "list-item-continuation-after-blank",
+   "content": "- a `x\n\n  [m](x1.md) [[w1]]\n\n  b` y\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "quote-pair",
+   "content": "> a `x\n> [m](x1.md) [[w1]]\n> b` y\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "quote-lazy-continuation-pair",
+   "content": "> a `x\n[m](x1.md) [[w1]] b` y\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "quote-then-paragraph",
+   "content": "> a `x\n\n[m](x1.md) [[w1]] b` y\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "table-cells",
+   "content": "| a | `stray |\n| --- | --- |\n| [m](x1.md) [[w1]] | b ` |\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "table-no-outer-pipes",
+   "content": "a | `b\n--- | ---\n[m](x1.md) [[w1]] | c ` d\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "table-escaped-pipe-in-pair",
+   "content": "| a | b |\n| --- | --- |\n| `x\\|y [m](x1.md) [[w1]]` | z |\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "table-bare-pipe-in-pair",
+   "content": "| a | b |\n| --- | --- |\n| `x|y [m](x1.md) [[w1]]` | z |\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "fence-between-strays",
+   "content": "a `stray\n```\ncode\n```\n[m](x1.md) [[w1]] b ` y\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "escaped-backticks",
+   "content": "a \\`b\n\n[m](x1.md) [[w1]]\n\nc \\`d\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "backslash-inside-span",
+   "content": "`a\\`[m](x1.md) [[w1]]\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "double-contains-single",
+   "content": "``a ` [m](x1.md) [[w1]]`` b\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "single-pair-inside-double-run",
+   "content": "`a``[m](x1.md) [[w1]]``b`\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "double-run-pair",
+   "content": "`` a ` b `` [m](x1.md) [[w1]]\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "double-opener-single-closer",
+   "content": "``[m](x1.md) [[w1]]`\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "single-opener-double-closer",
+   "content": "`[m](x1.md) [[w1]]``\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "single-opener-double-pair",
+   "content": "` a `` [m](x1.md) [[w1]] ``\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "double-then-single-pair-glued",
+   "content": "``a`[m](x1.md) [[w1]]`b\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "double-then-single-pair-spaced",
+   "content": "``a `[m](x1.md) [[w1]]` b\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "double-then-pair-in-next-paragraph",
+   "content": "``a\n\n`[m](x1.md) [[w1]]`\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "double-closer-in-next-paragraph",
+   "content": "``a [m](x1.md) [[w1]] `\n\nb `` c\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "double-opener-triple-closer",
+   "content": "``a [m](x1.md) [[w1]] ```b\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "triple-then-single-pair",
+   "content": "x ```a `[m](x1.md) [[w1]]` b\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "triple-double-single",
+   "content": "x ```a `` [m](x1.md) [[w1]] ` x\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "triple-single-double",
+   "content": "x ```a ` [m](x1.md) [[w1]] `` x\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "double-triple-single",
+   "content": "``a ``` [m](x1.md) [[w1]] ` x\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  }
+ ]
+}

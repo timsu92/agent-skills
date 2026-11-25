@@ -322,5 +322,54 @@ class AnchorTests(unittest.TestCase):
                 self.assertResolves(page, anchor)
 
 
+# Which links a real Obsidian still reads as links around backticks, measured (see the file's own "how").
+INLINE_CODE = json.loads(Path(__file__).with_name("obsidian_inline_code.json").read_text(encoding="utf-8"))
+MD_LINK = "[m](x1.md)"
+WIKILINK = "[[w1]]"
+
+
+class InlineCodeTests(unittest.TestCase):
+    """Which links the script still reads once inline code is blanked out.
+
+    The expected answers are what Obsidian 1.15.1 itself does (measured by opening
+    each page in a real app, see issue #61), not what CommonMark says. Neither
+    x1.md nor w1.md exists, so a link the script reads is a finding on a.md, and
+    a link it skips is not. Everything goes through main()'s output.
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        (self.root / ".obsidian").mkdir()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def lint(self, page):
+        """Lint a vault of the one page a.md. Returns (exit code, stdout)."""
+        (self.root / "a.md").write_text(page, encoding="utf-8")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            code = check_links.main([str(self.root)])
+        return code, out.getvalue()
+
+    def test_a_stray_backtick_does_not_hide_the_links_in_other_paragraphs(self):
+        # the report in issue #61: both backticks are strays, one in each paragraph
+        page = "a stray ` backtick\n\n[hidden](broken2.md)\n\nanother ` stray\n"
+        code, out = self.lint(page)
+        self.assertEqual(code, 1, out)
+        self.assertIn("  a.md  ->  broken2.md", out)
+        self.assertIn("links checked 1", out)
+
+    def test_every_measured_page_reads_the_links_obsidian_reads(self):
+        for case in INLINE_CODE["cases"]:
+            _, out = self.lint(case["content"])
+            findings = {MD_LINK: "  a.md  ->  x1.md", WIKILINK: "  a.md  ->  w1"}
+            for link, finding in findings.items():
+                live = link in case["live"]
+                with self.subTest(case=case["name"], link=link, obsidian="live" if live else "dead"):
+                    self.assertEqual(finding in out.splitlines(), live, out)
+
+
 if __name__ == "__main__":
     unittest.main()

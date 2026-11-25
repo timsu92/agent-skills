@@ -40,7 +40,8 @@ QUOTE_PREFIX = re.compile(r"^\s*(?:>\s?)+")
 HEADING_PUNCTUATION = re.compile(r"[!\"#$%&()*+,.:;<=>?@^`{|}~/\[\]\\\r\n]")
 EXTERNAL = ("http://", "https://", "mailto:", "tel:", "data:")
 FENCE = re.compile(r"^(\s*)(```+|~~~+).*$")
-INLINE_CODE = re.compile(r"(`+)(?:(?!\1).)*?\1", re.S)
+BACKTICK_RUN = re.compile(r"`+")
+TABLE_PIPE = re.compile(r"(?<!\\)\|")
 
 
 def parse_args(argv):
@@ -134,6 +135,12 @@ class PageReader:
         self._list = None    # the whole list, while its items and what is between them go on
         self._item = None    # the latest list item
         self._single = None  # the text of the open paragraph while it is one line long
+        self.scopes = []     # one per row: (block, cuts, kind) for a line of text, None for a row that holds none
+        self._cuts = 0       # blank lines, fences and lines with no text so far: what ends an inline scope
+
+    def _cut(self):
+        self._cuts += 1
+        self.scopes.append(None)
 
     def read(self, rows):
         """Read the (line, in_fence, opens) rows of fence_lines(). Returns Targets."""
@@ -142,10 +149,12 @@ class PageReader:
             if in_fence:
                 # Obsidian reads nothing in a fence as a heading or a block id,
                 # but the fence is still a block that a following `^id` marks.
+                self._cut()
                 if opens:
                     self._start("fence")
                     self._list = self._item = self._single = None
             elif not raw.strip():
+                self._cut()
                 self._open = self._single = None   # ends a paragraph, quote or table, not a list
             else:
                 self._read_text(raw)
@@ -168,6 +177,7 @@ class PageReader:
         indented = raw[0] in " \t"
         alone = ID_ALONE.match(raw)
         if alone:
+            self._cut()
             self._mark(self._item if self._list is not None and indented else self._last, alone.group(1))
             if not indented:
                 self._list = self._item = None
@@ -176,6 +186,7 @@ class PageReader:
         under, header = SETEXT_UNDERLINE.match(raw), self._single
         if under and header:
             # `Title` over `=====` or `-----`. Obsidian does not do this for two lines of text.
+            self._cut()
             self.headings.append((1 if under.group(1)[0] == "=" else 2, heading_key(header)))
             self._open = self._single = None
             return
@@ -188,9 +199,12 @@ class PageReader:
         content = QUOTE_PREFIX.sub("", raw)       # what is in a quote, if it is one
         table = self._open is not None and self._open[0] == "table"
 
+        previous = self.scopes[-1] if self.scopes else None
+        scope = None   # what an inline code span on this line may not leave, when not the block
         atx = ATX_HEADING.match(raw)
         if atx:
             block = self._start("heading")
+            kind = "heading"
             self._list = self._item = None
             self.headings.append((len(atx.group(1)), heading_key(atx.group(2))))
             self._open = None
@@ -199,22 +213,32 @@ class PageReader:
                 self._list = self._start("list")
             self._count += 1
             block = self._item = self._count
+            kind = "item"
             self._open = ("item", block)
         elif self._list is not None and indented:
             block = self._item                    # goes on with the list item
+            kind = "item"
         elif text.startswith(">"):
             block = self._continue("quote")
+            kind = "quote"
         elif text.startswith("|") or table:
             block = self._continue("table")
+            kind = "table"
         elif header and "|" in header and TABLE_DELIMITER.match(raw):
             block = self._open[1]                 # the paragraph above was the table header
+            kind = "table"
+            self.scopes[-1] = (*self.scopes[-1][:2], kind)
             self._open = ("table", block)
         else:
             fresh = self._open is None or self._open[0] != "para"
             block = self._continue("para")
+            kind = "para"
             if fresh:
                 self._single = text
+            if previous and previous[2] in ("quote", "lazy"):
+                scope, kind = previous[0], "lazy"  # a quote goes on without its `>`
 
+        self.scopes.append((block if scope is None else scope, self._cuts, kind))
         if table or content.lstrip().startswith("|") or (self._open and self._open[0] == "table"):
             for cell in ID_IN_CELL.finditer(content):
                 self._mark(block, cell.group(1))
@@ -263,9 +287,72 @@ def strip_code(text):
 
     Without this, bash `[ -z "$(ls)" ]` and C++ `[[nodiscard]]` read as links,
     and a page that documents the link syntax reports its own examples.
+    Inline code never leaves its block: a backtick with no partner in its own
+    paragraph, list item, quote or table cell is plain text, and cannot hide the
+    links in the paragraphs after it.
     """
-    out = ["" if in_fence else line for line, in_fence, _ in fence_lines(text)]
-    return INLINE_CODE.sub(lambda m: " " * len(m.group(0)), "\n".join(out))
+    rows = list(fence_lines(text))
+    reader = PageReader()
+    reader.read(rows)
+    lines = ["" if in_fence else line for line, in_fence, _ in rows]
+    scopes = defaultdict(list)   # what a span may not leave -> its (row, start, end) pieces
+    for i, scope in enumerate(reader.scopes):
+        if scope is None:
+            continue
+        if scope[2] != "table":
+            scopes[scope[:2]].append((i, 0, len(lines[i])))
+            continue
+        start = 0
+        for n, pipe in enumerate([*TABLE_PIPE.finditer(lines[i]), None]):
+            end = len(lines[i]) if pipe is None else pipe.start()
+            scopes[(*scope[:2], i, n)].append((i, start, end))
+            start = end + 1
+    for pieces in scopes.values():
+        text_of_scope = "\n".join(lines[i][a:b] for i, a, b in pieces)
+        blanked = list(text_of_scope)
+        for a, b in code_spans(text_of_scope):
+            blanked[a:b] = [c if c == "\n" else " " for c in blanked[a:b]]
+        parts = "".join(blanked).split("\n")
+        for (i, a, b), part in zip(pieces, parts):
+            lines[i] = lines[i][:a] + part + lines[i][b:]
+    return "\n".join(lines)
+
+
+def code_spans(text):
+    """The (start, end) of every inline code span in one block of text.
+
+    A run of backticks opens a span and the next run of the same length closes
+    it. With no run of that length after it, the longest shorter one closes it
+    (the first of them), and a longer one never does. A run that closes nothing
+    is plain text. A backslash escapes a backtick outside a span and means
+    nothing inside one. All of this is what Obsidian 1.15.1 does, measured,
+    which is not quite what CommonMark says about runs of different lengths.
+    """
+    runs = [(m.start(), m.end() - m.start()) for m in BACKTICK_RUN.finditer(text)]
+    spans, i = [], 0
+    while i < len(runs):
+        start, size = runs[i]
+        before = text[:start]
+        if (len(before) - len(before.rstrip("\\"))) % 2:
+            start, size = start + 1, size - 1     # the first backtick of the run is escaped
+        closer = closing_run(runs, i, size) if size else None
+        if closer is None:
+            i += 1
+        else:
+            spans.append((start, runs[closer][0] + runs[closer][1]))
+            i = closer + 1
+    return spans
+
+
+def closing_run(runs, opener, size):
+    """The index of the run that closes the span a run of `size` backticks opens, or None."""
+    best = None
+    for j in range(opener + 1, len(runs)):
+        if runs[j][1] == size:
+            return j
+        if runs[j][1] < size and (best is None or runs[j][1] > runs[best][1]):
+            best = j
+    return best
 
 
 def resolve_wikilink(src, path_part, root, by_suffix):
