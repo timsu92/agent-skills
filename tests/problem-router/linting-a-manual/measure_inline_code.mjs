@@ -3,10 +3,8 @@
 //
 //   node measure_inline_code.mjs <scratch dir> [out.json]
 //
-// Needs Obsidian, xvfb-run and node >= 22 (global WebSocket and fetch). The scratch
-// dir is wiped first. Obsidian runs under Xvfb in a profile of its own (a fresh
-// --user-data-dir with a throwaway vault), so the Obsidian you normally use is not
-// touched. Set OBSIDIAN_BIN when it is not /snap/bin/obsidian.
+// Needs Obsidian, xvfb-run and node >= 22, see obsidian_harness.mjs for how Obsidian is
+// started (in a profile of its own, so the one you normally use is not touched).
 //
 // Every page holds the same two links, `[m](x1.md)` and `[[w1]]`, so a case reads
 // as "is the link still a link when the backticks are arranged like this". A link
@@ -15,12 +13,11 @@
 // stops when the three disagree.
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { openObsidian } from './obsidian_harness.mjs';
 
 const work = path.resolve(process.argv[2] ?? '');
 if (!process.argv[2]) { console.error('usage: node measure_inline_code.mjs <scratch dir> [out.json]'); process.exit(2); }
 const outFile = path.resolve(process.argv[3] ?? new URL('./obsidian_inline_code.json', import.meta.url).pathname);
-const BIN = process.env.OBSIDIAN_BIN ?? '/snap/bin/obsidian';
 const PORT = 9361;
 
 const MD = '[m](x1.md)';
@@ -187,52 +184,11 @@ const PAGES = { ...CASES, ...Object.fromEntries(Object.entries(GAPS).map(([n, g]
 
 const HOW = 'Each case is a page whose two links are `[m](x1.md)` and `[[w1]]`. `live` lists the links a real Obsidian recognises, `dead` the ones it does not. Measured by opening each page in an isolated Obsidian profile, reading app.metadataCache links and the reading-mode DOM anchors, and clicking each anchor to see which file it opens. The three agreed on every case. Re-measure with measure_inline_code.mjs, which sits next to this file. See issue 61 on timsu92/agent-skills.';
 
-fs.rmSync(work, { recursive: true, force: true });
-const ud = path.join(work, 'ud');
-const vault = path.join(work, 'vault');
-fs.mkdirSync(path.join(vault, '.obsidian'), { recursive: true });
-fs.mkdirSync(ud, { recursive: true });
-fs.writeFileSync(path.join(vault, '.obsidian', 'app.json'), '{}');
-fs.writeFileSync(path.join(ud, 'obsidian.json'),
-  JSON.stringify({ vaults: { ffff6161aaaa6161: { path: vault, ts: 1, open: true } } }));
-for (const [n, c] of Object.entries(PAGES)) fs.writeFileSync(path.join(vault, n + '.md'), c);
-fs.writeFileSync(path.join(vault, 'x1.md'), 'x\n');
-fs.writeFileSync(path.join(vault, 'w1.md'), 'w\n');
-
-const log = fs.openSync(path.join(work, 'obsidian.log'), 'w');
-const proc = spawn('xvfb-run', ['-a', BIN, `--user-data-dir=${ud}`, `--remote-debugging-port=${PORT}`, '--no-sandbox'],
-  { detached: true, stdio: ['ignore', log, log] });
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-
-async function waitPage() {
-  for (let i = 0; i < 120; i++) {
-    try {
-      const list = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json();
-      const p = list.find(p => p.type === 'page' && p.url.startsWith('app://obsidian.md'));
-      if (p) return p;
-    } catch {}
-    await sleep(500);
-  }
-  throw new Error('Obsidian did not expose a page');
-}
+const files = { ...Object.fromEntries(Object.entries(PAGES).map(([n, c]) => [n + '.md', c])), 'x1.md': 'x\n', 'w1.md': 'w\n' };
+const obsidian = await openObsidian({ work, port: PORT, files });
 
 try {
-  const page = await waitPage();
-  const ws = new WebSocket(page.webSocketDebuggerUrl);
-  await new Promise(r => (ws.onopen = r));
-  let id = 0; const pend = new Map();
-  ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && pend.has(m.id)) { pend.get(m.id)(m); pend.delete(m.id); } };
-  const evalJs = expr => new Promise(r => {
-    const i = ++id; pend.set(i, r);
-    ws.send(JSON.stringify({ id: i, method: 'Runtime.evaluate', params: { expression: expr, awaitPromise: true, returnByValue: true } }));
-  });
-
-  const first = Object.keys(PAGES)[0];
-  for (let i = 0; i < 120; i++) {
-    const r = await evalJs(`!!(window.app && app.vault && app.vault.getAbstractFileByPath(${JSON.stringify(first + '.md')}))`);
-    if (r.result?.result?.value) break;
-    await sleep(500);
-  }
+  const { evalJs } = obsidian;
 
   const expr = `(async (names) => {
     const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -288,7 +244,6 @@ try {
   }
   fs.writeFileSync(outFile, JSON.stringify({ obsidian: value.version, how: HOW, cases, gaps }, null, 1) + '\n');
   console.log(`wrote ${cases.length} cases and ${gaps.length} gaps (Obsidian ${value.version}) to ${outFile}`);
-  ws.close();
 } finally {
-  try { process.kill(-proc.pid, 'SIGTERM'); } catch {}
+  obsidian.close();
 }
