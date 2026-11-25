@@ -41,7 +41,7 @@ QUOTE_PREFIX = re.compile(r"^\s*(?:>\s?)+")
 THEMATIC_BREAK = re.compile(r"^ {0,3}([-*_])(?:\s*\1){2,}\s*$")
 HEADING_PUNCTUATION = re.compile(r"[!\"#$%&()*+,.:;<=>?@^`{|}~/\[\]\\\r\n]")
 EXTERNAL = ("http://", "https://", "mailto:", "tel:", "data:")
-FENCE = re.compile(r"^(\s*)(```+|~~~+)(.*)$")
+FENCE = re.compile(r"^\s*(?P<marks>```+|~~~+)(?P<info>.*)$")
 BACKTICK_RUN = re.compile(r"`+")
 TABLE_PIPE = re.compile(r"(?<!\\)\|")
 # The HTML blocks of CommonMark, which Obsidian 1.15.1 follows. Markdown is not read inside one.
@@ -363,15 +363,16 @@ def fence_lines(text):
     fence = None                                 # (character, length) of the open fence
     for line in text.split("\n"):
         m = FENCE.match(line)
+        char, length, info = (m["marks"][0], len(m["marks"]), m["info"]) if m else (None, 0, "")
         if fence is None:
-            if m and not (m.group(2)[0] == "`" and "`" in m.group(3)):
-                fence = (m.group(2)[0], len(m.group(2)))
+            if m and not (char == "`" and "`" in info):
+                fence = (char, length)
                 yield line, True, True
                 continue
             yield line, False, False
             continue
         yield line, True, False
-        if m and m.group(2)[0] == fence[0] and len(m.group(2)) >= fence[1] and not m.group(3).strip():
+        if m and char == fence[0] and length >= fence[1] and not info.strip():
             fence = None
 
 

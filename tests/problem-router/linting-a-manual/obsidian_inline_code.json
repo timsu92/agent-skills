@@ -931,7 +931,104 @@
     "[m](x1.md)",
     "[[w1]]"
    ]
+  },
+  {
+   "name": "fence-closer-trailing-spaces",
+   "content": "```\ncode\n```  \n[m](x1.md) [[w1]]\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "fence-indented-three",
+   "content": "   ```\n[m](x1.md) [[w1]]\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "fence-in-quote-then-paragraph",
+   "content": "> ```\n> code\n\n[m](x1.md) [[w1]]\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "fence-in-bullet-item-then-paragraph",
+   "content": "- ```\n  code\n\n[m](x1.md) [[w1]]\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
   }
  ],
- "gaps": []
+ "gaps": [
+  {
+   "name": "fence-indented-four",
+   "content": "    ```\n[m](x1.md) [[w1]]\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": [],
+   "why": "Four spaces of indent is not a fence in Obsidian (an indented code block), the script opens one. fence_lines() reads a fence by its own line only, so it does not know the container it is in."
+  },
+  {
+   "name": "fence-indented-tab",
+   "content": "\t```\n[m](x1.md) [[w1]]\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": [],
+   "why": "A tab of indent is not a fence in Obsidian, the script opens one. fence_lines() reads a fence by its own line only, so it does not know the container it is in."
+  },
+  {
+   "name": "fence-closer-indented-four",
+   "content": "```\ncode\n    ```\n[m](x1.md) [[w1]]\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "why": "A closing fence indented four spaces does not close it in Obsidian, the script closes it. fence_lines() reads a fence by its own line only, so it does not know the container it is in."
+  },
+  {
+   "name": "fence-in-quote",
+   "content": "> ```\n> [m](x1.md) [[w1]]\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "why": "A fence inside a quote is a fence in Obsidian, the script does not see it. fence_lines() reads a fence by its own line only, so it does not know the container it is in."
+  },
+  {
+   "name": "fence-in-bullet-item",
+   "content": "- ```\n  [m](x1.md) [[w1]]\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "why": "A fence inside a bullet item is a fence in Obsidian, the script does not see it. fence_lines() reads a fence by its own line only, so it does not know the container it is in."
+  },
+  {
+   "name": "fence-in-ordered-item",
+   "content": "1. ```\n   [m](x1.md) [[w1]]\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "why": "A fence inside an ordered item is a fence in Obsidian, the script does not see it. fence_lines() reads a fence by its own line only, so it does not know the container it is in."
+  }
+ ]
 }

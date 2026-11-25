@@ -143,12 +143,46 @@ const CASES = {
   'fence-closer-longer-than-opener': `${B}${B}${B}\ncode\n${B}${B}${B}${B}\n${L}\n`,
   'fence-tilde-closer-with-text': `~~~\ncode\n~~~ x\n${L}\n`,
   'fence-tilde-closer-shorter-than-opener': `~~~~\ncode\n~~~\n${L}\n`,
+  'fence-closer-trailing-spaces': `${B}${B}${B}\ncode\n${B}${B}${B}  \n${L}\n`,
+  // where a fence may start: up to three spaces of indent, and inside a quote or a list item
+  'fence-indented-three': `   ${B}${B}${B}\n${L}\n`,
+  'fence-in-quote-then-paragraph': `> ${B}${B}${B}\n> code\n\n${L}\n`,
+  'fence-in-bullet-item-then-paragraph': `- ${B}${B}${B}\n  code\n\n${L}\n`,
 };
 
 // Pages where check-links.py does not read links the way Obsidian does, and is not meant to yet.
 // They are measured like the others, but kept apart: the tests check that the script still differs,
 // so that closing a gap shows up as a red test and the case moves to CASES.
-const GAPS = {};
+// All of these come from fence_lines() not knowing about containers: it takes any indent as a fence,
+// and does not see a fence inside a quote or a list item. Tightening the indent alone would stop
+// a fence indented under a list item from being one, so it needs the container to be known (issue 64).
+const WHY_CONTAINERS = 'fence_lines() reads a fence by its own line only, so it does not know the container it is in.';
+const GAPS = {
+  'fence-indented-four': {
+    content: `    ${B}${B}${B}\n${L}\n`,
+    why: `Four spaces of indent is not a fence in Obsidian (an indented code block), the script opens one. ${WHY_CONTAINERS}`,
+  },
+  'fence-indented-tab': {
+    content: `\t${B}${B}${B}\n${L}\n`,
+    why: `A tab of indent is not a fence in Obsidian, the script opens one. ${WHY_CONTAINERS}`,
+  },
+  'fence-closer-indented-four': {
+    content: `${B}${B}${B}\ncode\n    ${B}${B}${B}\n${L}\n`,
+    why: `A closing fence indented four spaces does not close it in Obsidian, the script closes it. ${WHY_CONTAINERS}`,
+  },
+  'fence-in-quote': {
+    content: `> ${B}${B}${B}\n> ${L}\n`,
+    why: `A fence inside a quote is a fence in Obsidian, the script does not see it. ${WHY_CONTAINERS}`,
+  },
+  'fence-in-bullet-item': {
+    content: `- ${B}${B}${B}\n  ${L}\n`,
+    why: `A fence inside a bullet item is a fence in Obsidian, the script does not see it. ${WHY_CONTAINERS}`,
+  },
+  'fence-in-ordered-item': {
+    content: `1. ${B}${B}${B}\n   ${L}\n`,
+    why: `A fence inside an ordered item is a fence in Obsidian, the script does not see it. ${WHY_CONTAINERS}`,
+  },
+};
 const PAGES = { ...CASES, ...Object.fromEntries(Object.entries(GAPS).map(([n, g]) => [n, g.content])) };
 
 const HOW = 'Each case is a page whose two links are `[m](x1.md)` and `[[w1]]`. `live` lists the links a real Obsidian recognises, `dead` the ones it does not. Measured by opening each page in an isolated Obsidian profile, reading app.metadataCache links and the reading-mode DOM anchors, and clicking each anchor to see which file it opens. The three agreed on every case. Re-measure with measure_inline_code.mjs, which sits next to this file. See issue 61 on timsu92/agent-skills.';
