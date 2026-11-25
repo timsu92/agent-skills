@@ -130,15 +130,57 @@ const CASES = {
   'triple-double-single': `x ${B}${B}${B}a ${B}${B} ${L} ${B} x\n`,
   'triple-single-double': `x ${B}${B}${B}a ${B} ${L} ${B}${B} x\n`,
   'double-triple-single': `${B}${B}a ${B}${B}${B} ${L} ${B} x\n`,
+  // fences: a backtick fence whose info string has a backtick is not a fence (issue 64)
+  'fence-line-with-backtick-in-info-string': `${B}${B}${B}a ${B}${L}${B} b\n`,
+  'fence-four-with-backtick-in-info-string': `${B}${B}${B}${B}a ${B}${L}${B} b\n`,
+  'fence-indented-with-backtick-in-info-string': `  ${B}${B}${B}a ${B}${L}${B} b\n`,
+  'fence-tilde-with-backtick-in-info-string': `~~~a ${B}${L}${B} b\n`,
+  'fence-backtick-info-string-without-backtick': `${B}${B}${B}js\n${L}\n`,
+  // how a fence ends: the closing line has no info string and is at least as long as the opening one
+  'fence-closer-with-text': `${B}${B}${B}\ncode\n${B}${B}${B} x\n${L}\n`,
+  'fence-closer-with-backtick': `${B}${B}${B}\ncode\n${B}${B}${B} ${B}\n${L}\n`,
+  'fence-closer-shorter-than-opener': `${B}${B}${B}${B}\ncode\n${B}${B}${B}\n${L}\n`,
+  'fence-closer-longer-than-opener': `${B}${B}${B}\ncode\n${B}${B}${B}${B}\n${L}\n`,
+  'fence-tilde-closer-with-text': `~~~\ncode\n~~~ x\n${L}\n`,
+  'fence-tilde-closer-shorter-than-opener': `~~~~\ncode\n~~~\n${L}\n`,
+  'fence-closer-trailing-spaces': `${B}${B}${B}\ncode\n${B}${B}${B}  \n${L}\n`,
+  // where a fence may start: up to three spaces of indent, and inside a quote or a list item
+  'fence-indented-three': `   ${B}${B}${B}\n${L}\n`,
+  'fence-in-quote-then-paragraph': `> ${B}${B}${B}\n> code\n\n${L}\n`,
+  'fence-in-bullet-item-then-paragraph': `- ${B}${B}${B}\n  code\n\n${L}\n`,
 };
 
 // Pages where check-links.py does not read links the way Obsidian does, and is not meant to yet.
 // They are measured like the others, but kept apart: the tests check that the script still differs,
 // so that closing a gap shows up as a red test and the case moves to CASES.
+// All of these come from fence_lines() not knowing about containers: it takes any indent as a fence,
+// and does not see a fence inside a quote or a list item. Tightening the indent alone would stop
+// a fence indented under a list item from being one, so it needs the container to be known (issue 64).
+const WHY_CONTAINERS = 'fence_lines() reads a fence by its own line only, so it does not know the container it is in.';
 const GAPS = {
-  'fence-line-with-backtick-in-info-string': {
-    content: `${B}${B}${B}a ${B}${L}${B} b\n`,
-    why: 'A line of three backticks followed by more text with a backtick in it is inline code, not a fence. The script opens a fence and reads the rest of the page as code.',
+  'fence-indented-four': {
+    content: `    ${B}${B}${B}\n${L}\n`,
+    why: `Four spaces of indent is not a fence in Obsidian (an indented code block), the script opens one. ${WHY_CONTAINERS}`,
+  },
+  'fence-indented-tab': {
+    content: `\t${B}${B}${B}\n${L}\n`,
+    why: `A tab of indent is not a fence in Obsidian, the script opens one. ${WHY_CONTAINERS}`,
+  },
+  'fence-closer-indented-four': {
+    content: `${B}${B}${B}\ncode\n    ${B}${B}${B}\n${L}\n`,
+    why: `A closing fence indented four spaces does not close it in Obsidian, the script closes it. ${WHY_CONTAINERS}`,
+  },
+  'fence-in-quote': {
+    content: `> ${B}${B}${B}\n> ${L}\n`,
+    why: `A fence inside a quote is a fence in Obsidian, the script does not see it. ${WHY_CONTAINERS}`,
+  },
+  'fence-in-bullet-item': {
+    content: `- ${B}${B}${B}\n  ${L}\n`,
+    why: `A fence inside a bullet item is a fence in Obsidian, the script does not see it. ${WHY_CONTAINERS}`,
+  },
+  'fence-in-ordered-item': {
+    content: `1. ${B}${B}${B}\n   ${L}\n`,
+    why: `A fence inside an ordered item is a fence in Obsidian, the script does not see it. ${WHY_CONTAINERS}`,
   },
 };
 const PAGES = { ...CASES, ...Object.fromEntries(Object.entries(GAPS).map(([n, g]) => [n, g.content])) };
