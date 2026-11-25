@@ -1,0 +1,1034 @@
+{
+ "obsidian": "1.15.1",
+ "how": "Each case is a page whose two links are `[m](x1.md)` and `[[w1]]`. `live` lists the links a real Obsidian recognises, `dead` the ones it does not. Measured by opening each page in an isolated Obsidian profile, reading app.metadataCache links and the reading-mode DOM anchors, and clicking each anchor to see which file it opens. The three agreed on every case. Re-measure with measure_inline_code.mjs, which sits next to this file. See issue 61 on timsu92/agent-skills.",
+ "cases": [
+  {
+   "name": "plain",
+   "content": "para\n\n[m](x1.md) [[w1]]\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "stray-blank-stray",
+   "content": "a stray ` backtick\n\n[m](x1.md) [[w1]]\n\nanother ` stray\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "stray-then-link",
+   "content": "a stray `\n\n[m](x1.md) [[w1]]\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "stray-double-then-link",
+   "content": "``a stray\n\n[m](x1.md) [[w1]]\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "stray-then-pair-later",
+   "content": "a `stray\n\n`code` [m](x1.md) [[w1]]\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "three-singles-link-last",
+   "content": "a ` b ` c ` [m](x1.md) [[w1]]\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "pair-same-line",
+   "content": "`[m](x1.md) [[w1]]`\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "pair-across-newline",
+   "content": "`a\n[m](x1.md) [[w1]]\nb`\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "pair-across-blank",
+   "content": "`a\n\n[m](x1.md) [[w1]]\n\nb`\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "link-between-two-pairs",
+   "content": "a `x` [m](x1.md) [[w1]] `y`\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "four-singles-link-in-second-pair",
+   "content": "a ` b ` c ` [m](x1.md) [[w1]] ` d\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "two-paragraphs-stray-each",
+   "content": "p `one\n\n[m](x1.md) [[w1]]\n\nq `two\n\nlast\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "heading-stray",
+   "content": "# h `stray\n[m](x1.md) [[w1]]\nnext ` x\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "heading-then-paragraph-closer",
+   "content": "# h `a\nb` [m](x1.md) [[w1]]\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "paragraph-then-heading",
+   "content": "a `x\n# h\n[m](x1.md) [[w1]] b ` y\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "list-items",
+   "content": "- a `stray\n- [m](x1.md) [[w1]]\n- b ` y\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "ordered-list-items",
+   "content": "1. a `stray\n2. [m](x1.md) [[w1]]\n3. b ` y\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "paragraph-then-list",
+   "content": "a `x\n- [m](x1.md) [[w1]]\n- b ` y\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "list-item-continuation-pair",
+   "content": "- a `x\n  [m](x1.md) [[w1]]\n  b` y\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "list-item-continuation-after-blank",
+   "content": "- a `x\n\n  [m](x1.md) [[w1]]\n\n  b` y\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "quote-empty-marker-line",
+   "content": "> a `x\n>\n> [m](x1.md) [[w1]] b` y\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "quote-empty-marker-line-with-space",
+   "content": "> a `x\n> \n> [m](x1.md) [[w1]] b` y\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "quote-empty-marker-line-two-strays",
+   "content": "> stray `\n>\n> [m](x1.md) [[w1]]\n>\n> another `\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "quote-thematic-break",
+   "content": "> a `x\n> ***\n> [m](x1.md) [[w1]] b` y\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "thematic-break-stars",
+   "content": "a `x\n***\n[m](x1.md) [[w1]] b` y\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "thematic-break-underscores",
+   "content": "a `x\n___\n[m](x1.md) [[w1]] b` y\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "thematic-break-spaced-dashes",
+   "content": "a `x\n- - -\n[m](x1.md) [[w1]] b` y\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "thematic-break-spaced-stars",
+   "content": "a `x\n* * *\n[m](x1.md) [[w1]] b` y\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "setext-underline-dashes",
+   "content": "a `x\n---\n[m](x1.md) [[w1]] b` y\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "list-item-thematic-break-stars",
+   "content": "- a `x\n  ***\n  [m](x1.md) [[w1]] b` y\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "list-item-thematic-break-underscores",
+   "content": "- a `x\n  ___\n  [m](x1.md) [[w1]] b` y\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "ordered-list-item-thematic-break",
+   "content": "1. a `x\n   ***\n   [m](x1.md) [[w1]] b` y\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "list-then-thematic-break-unindented",
+   "content": "- a `x\n***\n[m](x1.md) [[w1]] b` y\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "html-block-link-inside",
+   "content": "<div>\n[m](x1.md) [[w1]]\n</div>\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "html-div-interrupts-paragraph",
+   "content": "a `x\n<div>\n[m](x1.md) [[w1]] b` y\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "html-div-interrupts-paragraph-plain",
+   "content": "para\n<div>\n[m](x1.md) [[w1]]\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "html-div-link-after-blank",
+   "content": "<div>\nfoo\n</div>\n\n[m](x1.md) [[w1]]\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "html-div-link-after-closing-tag-line",
+   "content": "<div>\nx\n</div>\n[m](x1.md) [[w1]]\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "html-pre-block-ends-at-closing-tag",
+   "content": "<pre>\n[m](x1.md)\n</pre>\n[[w1]]\n",
+   "live": [
+    "[[w1]]"
+   ],
+   "dead": [
+    "[m](x1.md)"
+   ]
+  },
+  {
+   "name": "html-pre-block-with-blank-inside",
+   "content": "<pre>\nx\n\n[m](x1.md)\n</pre>\n[[w1]]\n",
+   "live": [
+    "[[w1]]"
+   ],
+   "dead": [
+    "[m](x1.md)"
+   ]
+  },
+  {
+   "name": "html-comment-multiline",
+   "content": "<!--\n[m](x1.md)\n-->\n[[w1]]\n",
+   "live": [
+    "[[w1]]"
+   ],
+   "dead": [
+    "[m](x1.md)"
+   ]
+  },
+  {
+   "name": "html-comment-line-then-link",
+   "content": "a `x\n<!-- c -->\n[m](x1.md) [[w1]] b` y\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "html-comment-line-with-text-after",
+   "content": "<!-- c --> [m](x1.md) [[w1]]\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "html-unknown-tag-line-starts-block",
+   "content": "<custom-tag>\n[m](x1.md) [[w1]]\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "html-unknown-tag-line-cannot-interrupt-paragraph",
+   "content": "para\n<custom-tag>\n[m](x1.md) [[w1]]\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "html-inline-tag-in-paragraph",
+   "content": "a <b>x</b> [m](x1.md) [[w1]]\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "html-div-in-quote",
+   "content": "> <div>\n> [m](x1.md) [[w1]]\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "html-div-in-list-item",
+   "content": "- <div>\n  [m](x1.md) [[w1]]\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "html-indented-four-is-code-not-html",
+   "content": "    <div>\n\n[m](x1.md) [[w1]]\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "html-lone-tag-after-quote-paragraph",
+   "content": "> text\n> <span>\n> [m](x1.md) [[w1]]\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "html-lone-tag-after-list-paragraph",
+   "content": "- text\n  <span>\n  [m](x1.md) [[w1]]\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "html-lone-tag-after-paragraph-then-quote",
+   "content": "para\n> <span>\n> [m](x1.md) [[w1]]\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "html-lone-tag-after-paragraph-then-list-item",
+   "content": "para\n- <span>\n  [m](x1.md) [[w1]]\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "html-lone-tag-in-quote-first-line",
+   "content": "> <span>\n> [m](x1.md) [[w1]]\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "html-div-in-list-ended-by-next-item",
+   "content": "- <div>\n- [m](x1.md) [[w1]]\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "html-div-in-nested-item-ended-by-outer-item",
+   "content": "- a\n  - <div>\n- [m](x1.md) [[w1]]\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "html-div-in-list-continued-by-nested-item",
+   "content": "- <div>\n  - [m](x1.md) [[w1]]\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "html-div-in-quote-ended-by-unquoted-line",
+   "content": "> <div>\n[m](x1.md) [[w1]]\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "html-div-in-quote-ended-by-marker-only-line",
+   "content": "> <div>\n>\n> [m](x1.md) [[w1]]\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "html-div-in-list-then-unindented-text",
+   "content": "- <div>\ntext\n[m](x1.md) [[w1]]\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "html-list-continuation-indented-six-after-paragraph",
+   "content": "- item\n      <div>\n      [m](x1.md) [[w1]]\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "html-list-continuation-indented-six-after-blank",
+   "content": "- a\n\n      <div>\n\n  [m](x1.md) [[w1]]\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "html-list-continuation-indented-two",
+   "content": "- a\n\n  <div>\n  [m](x1.md) [[w1]]\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "html-declaration-uppercase",
+   "content": "<!FOO> [m](x1.md) [[w1]]\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "html-declaration-lowercase",
+   "content": "<!foo> [m](x1.md) [[w1]]\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "list-item-lazy-continuation",
+   "content": "- a `x\n[m](x1.md) [[w1]] b` y\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "ordered-list-item-lazy-continuation",
+   "content": "1. a `x\n[m](x1.md) [[w1]] b` y\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "quote-pair",
+   "content": "> a `x\n> [m](x1.md) [[w1]]\n> b` y\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "quote-lazy-continuation-pair",
+   "content": "> a `x\n[m](x1.md) [[w1]] b` y\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "quote-then-paragraph",
+   "content": "> a `x\n\n[m](x1.md) [[w1]] b` y\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "table-cells",
+   "content": "| a | `stray |\n| --- | --- |\n| [m](x1.md) [[w1]] | b ` |\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "table-no-outer-pipes",
+   "content": "a | `b\n--- | ---\n[m](x1.md) [[w1]] | c ` d\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "table-escaped-pipe-in-pair",
+   "content": "| a | b |\n| --- | --- |\n| `x\\|y [m](x1.md) [[w1]]` | z |\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "table-bare-pipe-in-pair",
+   "content": "| a | b |\n| --- | --- |\n| `x|y [m](x1.md) [[w1]]` | z |\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "fence-between-strays",
+   "content": "a `stray\n```\ncode\n```\n[m](x1.md) [[w1]] b ` y\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "escaped-backticks",
+   "content": "a \\`b\n\n[m](x1.md) [[w1]]\n\nc \\`d\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "backslash-inside-span",
+   "content": "`a\\`[m](x1.md) [[w1]]\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "double-contains-single",
+   "content": "``a ` [m](x1.md) [[w1]]`` b\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "single-pair-inside-double-run",
+   "content": "`a``[m](x1.md) [[w1]]``b`\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "double-run-pair",
+   "content": "`` a ` b `` [m](x1.md) [[w1]]\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "double-opener-single-closer",
+   "content": "``[m](x1.md) [[w1]]`\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "single-opener-double-closer",
+   "content": "`[m](x1.md) [[w1]]``\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "single-opener-double-pair",
+   "content": "` a `` [m](x1.md) [[w1]] ``\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "double-then-single-pair-glued",
+   "content": "``a`[m](x1.md) [[w1]]`b\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "double-then-single-pair-spaced",
+   "content": "``a `[m](x1.md) [[w1]]` b\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "double-then-pair-in-next-paragraph",
+   "content": "``a\n\n`[m](x1.md) [[w1]]`\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "double-closer-in-next-paragraph",
+   "content": "``a [m](x1.md) [[w1]] `\n\nb `` c\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "double-opener-triple-closer",
+   "content": "``a [m](x1.md) [[w1]] ```b\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "triple-then-single-pair",
+   "content": "x ```a `[m](x1.md) [[w1]]` b\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "triple-double-single",
+   "content": "x ```a `` [m](x1.md) [[w1]] ` x\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "triple-single-double",
+   "content": "x ```a ` [m](x1.md) [[w1]] `` x\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "double-triple-single",
+   "content": "``a ``` [m](x1.md) [[w1]] ` x\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "fence-line-with-backtick-in-info-string",
+   "content": "```a `[m](x1.md) [[w1]]` b\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "fence-four-with-backtick-in-info-string",
+   "content": "````a `[m](x1.md) [[w1]]` b\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "fence-indented-with-backtick-in-info-string",
+   "content": "  ```a `[m](x1.md) [[w1]]` b\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "fence-tilde-with-backtick-in-info-string",
+   "content": "~~~a `[m](x1.md) [[w1]]` b\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "fence-backtick-info-string-without-backtick",
+   "content": "```js\n[m](x1.md) [[w1]]\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "fence-closer-with-text",
+   "content": "```\ncode\n``` x\n[m](x1.md) [[w1]]\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "fence-closer-with-backtick",
+   "content": "```\ncode\n``` `\n[m](x1.md) [[w1]]\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "fence-closer-shorter-than-opener",
+   "content": "````\ncode\n```\n[m](x1.md) [[w1]]\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "fence-closer-longer-than-opener",
+   "content": "```\ncode\n````\n[m](x1.md) [[w1]]\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "fence-tilde-closer-with-text",
+   "content": "~~~\ncode\n~~~ x\n[m](x1.md) [[w1]]\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "fence-tilde-closer-shorter-than-opener",
+   "content": "~~~~\ncode\n~~~\n[m](x1.md) [[w1]]\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "fence-closer-trailing-spaces",
+   "content": "```\ncode\n```  \n[m](x1.md) [[w1]]\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "fence-indented-three",
+   "content": "   ```\n[m](x1.md) [[w1]]\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "fence-in-quote-then-paragraph",
+   "content": "> ```\n> code\n\n[m](x1.md) [[w1]]\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "fence-in-bullet-item-then-paragraph",
+   "content": "- ```\n  code\n\n[m](x1.md) [[w1]]\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  }
+ ],
+ "gaps": [
+  {
+   "name": "fence-indented-four",
+   "content": "    ```\n[m](x1.md) [[w1]]\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": [],
+   "why": "Four spaces of indent is not a fence in Obsidian (an indented code block), the script opens one. fence_lines() reads a fence by its own line only, so it does not know the container it is in."
+  },
+  {
+   "name": "fence-indented-tab",
+   "content": "\t```\n[m](x1.md) [[w1]]\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": [],
+   "why": "A tab of indent is not a fence in Obsidian, the script opens one. fence_lines() reads a fence by its own line only, so it does not know the container it is in."
+  },
+  {
+   "name": "fence-closer-indented-four",
+   "content": "```\ncode\n    ```\n[m](x1.md) [[w1]]\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "why": "A closing fence indented four spaces does not close it in Obsidian, the script closes it. fence_lines() reads a fence by its own line only, so it does not know the container it is in."
+  },
+  {
+   "name": "fence-in-quote",
+   "content": "> ```\n> [m](x1.md) [[w1]]\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "why": "A fence inside a quote is a fence in Obsidian, the script does not see it. fence_lines() reads a fence by its own line only, so it does not know the container it is in."
+  },
+  {
+   "name": "fence-in-bullet-item",
+   "content": "- ```\n  [m](x1.md) [[w1]]\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "why": "A fence inside a bullet item is a fence in Obsidian, the script does not see it. fence_lines() reads a fence by its own line only, so it does not know the container it is in."
+  },
+  {
+   "name": "fence-in-ordered-item",
+   "content": "1. ```\n   [m](x1.md) [[w1]]\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "why": "A fence inside an ordered item is a fence in Obsidian, the script does not see it. fence_lines() reads a fence by its own line only, so it does not know the container it is in."
+  }
+ ]
+}
