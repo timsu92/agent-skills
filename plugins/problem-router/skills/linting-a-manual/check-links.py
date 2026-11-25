@@ -237,7 +237,7 @@ class PageReader:
                 self._scope_ends += 1
                 self._html_indent = indent if item else self._item_indent if continuation else None
         in_html = self._html is not None
-        self._read_text(raw, in_html)
+        self._read_text(raw)
         if in_html:
             if self.scopes[-1] is not None:
                 self.scopes[-1] = Scope(0, self._scope_ends, "html")
@@ -258,8 +258,9 @@ class PageReader:
         if block is not None:
             self._ids[block] = block_id
 
-    def _read_text(self, raw, in_html=False):
+    def _read_text(self, raw):
         """Read a line of text. In an HTML block it holds no heading and no block id, whatever it looks like."""
+        in_html = self._html is not None
         indented = raw[0] in " \t"
         alone = ID_ALONE.match(raw)
         if alone:
@@ -288,6 +289,7 @@ class PageReader:
 
         previous = self.scopes[-1] if self.scopes else None
         scope = None   # what an inline code span on this line may not leave, when not the block
+        goes_on = None  # the block this line is one more line of, if it is
         atx = None if in_html else ATX_HEADING.match(raw)
         if atx:
             block = self._start("heading")
@@ -305,7 +307,11 @@ class PageReader:
         elif self._list is not None and indented:
             block = self._item                    # goes on with the list item
             kind = "item"
+            if self._open == ("item", block):
+                goes_on = block
         elif text.startswith(">"):
+            if self._open and self._open[0] == "quote":
+                goes_on = self._open[1]
             block = self._continue("quote")
             kind = "quote"
         elif text.startswith("|") or table:
@@ -317,15 +323,23 @@ class PageReader:
             self.scopes[-1] = self.scopes[-1]._replace(kind=kind)
             self._open = ("table", block)
         else:
+            if text.startswith("$$"):
+                self._open = None                 # a math block is a block of its own
             fresh = self._open is None or self._open[0] != "para"
             block = self._continue("para")
             kind = "para"
             if fresh:
                 self._single = text
-            elif not in_html:                     # an HTML block that starts here cuts the paragraph off
-                self._ids.pop(block, None)        # an id counts at the end of its paragraph, a line after it takes it back
+            else:
+                goes_on = block
             if previous and previous.kind in ("quote", "item", "lazy"):
                 scope, kind = previous.block, "lazy"  # a quote or a list item goes on without its `>` or indent
+
+        if not in_html and not THEMATIC_BREAK.match(content):
+            # an id counts at the end of its block, so a line that goes on with the block takes it back,
+            # while a rule or an HTML block that starts here is a block of its own
+            for earlier in (goes_on, scope):
+                self._ids.pop(earlier, None)
 
         if THEMATIC_BREAK.match(content) or (kind == "quote" and not content.strip()):
             self._end_inline_code_scope()       # a thematic break, or a `>` with nothing after it, ends the paragraph

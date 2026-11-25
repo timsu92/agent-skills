@@ -680,7 +680,7 @@
   },
   {
    "name": "f09-bom",
-   "content": "﻿# T\n\n## Head\n",
+   "content": "\ufeff# T\n\n## Head\n",
    "live": [
     "Head"
    ],
@@ -1270,6 +1270,237 @@
     "^x"
    ],
    "dead": []
+  },
+  {
+   "name": "html-script-standalone-block-id",
+   "content": "# T\n\n<script>\n\ntext\n\n^id\n\n</script>\n\n# After\n\npara after ^y\n",
+   "live": [
+    "After",
+    "^y"
+   ],
+   "dead": [
+    "^id"
+   ]
+  },
+  {
+   "name": "html-comment-standalone-block-id",
+   "content": "# T\n\n<!--\n\ntext\n\n^id\n\n-->\n\n# After\n\npara after ^y\n",
+   "live": [
+    "After",
+    "^y"
+   ],
+   "dead": [
+    "^id"
+   ]
+  },
+  {
+   "name": "html-php-standalone-block-id",
+   "content": "# T\n\n<?php\n\ntext\n\n^id\n\n?>\n\n# After\n\npara after ^y\n",
+   "live": [
+    "After",
+    "^y"
+   ],
+   "dead": [
+    "^id"
+   ]
+  },
+  {
+   "name": "html-declaration-standalone-block-id",
+   "content": "# T\n\n<!FOO\n\ntext\n\n^id\n\nx>\n\n# After\n\npara after ^y\n",
+   "live": [
+    "After",
+    "^y"
+   ],
+   "dead": [
+    "^id"
+   ]
+  },
+  {
+   "name": "html-cdata-standalone-block-id",
+   "content": "# T\n\n<![CDATA[\n\ntext\n\n^id\n\n]]>\n\n# After\n\npara after ^y\n",
+   "live": [
+    "After",
+    "^y"
+   ],
+   "dead": [
+    "^id"
+   ]
+  },
+  {
+   "name": "html-div-standalone-block-id",
+   "content": "# T\n\n<div>\n\ntext\n\n^id\n\n</div>\n\n# After\n\npara after ^y\n",
+   "live": [
+    "^id",
+    "After",
+    "^y"
+   ],
+   "dead": []
+  },
+  {
+   "name": "html-custom-tag-standalone-block-id",
+   "content": "# T\n\n<custom-tag>\n\ntext\n\n^id\n\n</custom-tag>\n\n# After\n\npara after ^y\n",
+   "live": [
+    "^id",
+    "After",
+    "^y"
+   ],
+   "dead": []
+  },
+  {
+   "name": "html-pre-in-quote-standalone-block-id",
+   "content": "# T\n\n> <pre>\n>\n> text\n>\n> ^id\n> </pre>\n\n# After\n",
+   "live": [
+    "After"
+   ],
+   "dead": [
+    "^id"
+   ]
+  },
+  {
+   "name": "html-pre-in-bullet-item-standalone-block-id",
+   "content": "# T\n\n- <pre>\n\n  text\n\n  ^id\n  </pre>\n\n# After\n",
+   "live": [
+    "After"
+   ],
+   "dead": [
+    "^id"
+   ]
+  },
+  {
+   "name": "html-div-then-dashes-in-quote",
+   "content": "# T\n\n> <div>\n> ---\n",
+   "live": [],
+   "dead": [
+    "div"
+   ]
+  },
+  {
+   "name": "html-div-then-dashes-in-bullet-item",
+   "content": "# T\n\n- <div>\n  ---\n",
+   "live": [],
+   "dead": [
+    "div"
+   ]
+  },
+  {
+   "name": "block-id-then-asterisk-rule",
+   "content": "# T\n\npara ^x\n***\n",
+   "live": [
+    "^x"
+   ],
+   "dead": []
+  },
+  {
+   "name": "block-id-then-underscore-rule",
+   "content": "# T\n\npara ^x\n___\n",
+   "live": [
+    "^x"
+   ],
+   "dead": []
+  },
+  {
+   "name": "block-id-then-spaced-rule",
+   "content": "# T\n\npara ^x\n- - -\n",
+   "live": [
+    "^x"
+   ],
+   "dead": []
+  },
+  {
+   "name": "block-id-then-math-block",
+   "content": "# T\n\npara ^x\n$$\nx\n$$\n",
+   "live": [
+    "^x"
+   ],
+   "dead": []
+  },
+  {
+   "name": "block-id-then-footnote-definition",
+   "content": "# T\n\npara ^x\n[^1]: foot\n",
+   "live": [],
+   "dead": [
+    "^x"
+   ]
+  },
+  {
+   "name": "block-id-then-indented-line",
+   "content": "# T\n\npara ^x\n    more\n",
+   "live": [],
+   "dead": [
+    "^x"
+   ]
+  },
+  {
+   "name": "block-id-then-tag-like-line",
+   "content": "# T\n\npara ^x\n#tag\n",
+   "live": [],
+   "dead": [
+    "^x"
+   ]
+  },
+  {
+   "name": "block-id-then-embed",
+   "content": "# T\n\npara ^x\n![[img]]\n",
+   "live": [],
+   "dead": [
+    "^x"
+   ]
+  },
+  {
+   "name": "block-id-then-fence",
+   "content": "# T\n\npara ^x\n```\ncode\n```\n",
+   "live": [
+    "^x"
+   ],
+   "dead": []
+  },
+  {
+   "name": "block-id-then-quote",
+   "content": "# T\n\npara ^x\n> quoted\n",
+   "live": [
+    "^x"
+   ],
+   "dead": []
+  },
+  {
+   "name": "block-id-then-list-item",
+   "content": "# T\n\npara ^x\n- item\n",
+   "live": [
+    "^x"
+   ],
+   "dead": []
+  },
+  {
+   "name": "block-id-in-list-item-then-continuation",
+   "content": "# T\n\n- a ^x\n  more\n",
+   "live": [],
+   "dead": [
+    "^x"
+   ]
+  },
+  {
+   "name": "block-id-in-quote-then-continuation",
+   "content": "# T\n\n> a ^x\n> more\n",
+   "live": [],
+   "dead": [
+    "^x"
+   ]
+  },
+  {
+   "name": "block-id-in-list-item-then-lazy-line",
+   "content": "# T\n\n- a ^x\nmore\n",
+   "live": [],
+   "dead": [
+    "^x"
+   ]
+  },
+  {
+   "name": "block-id-in-quote-then-lazy-line",
+   "content": "# T\n\n> a ^x\nmore\n",
+   "live": [],
+   "dead": [
+    "^x"
+   ]
   }
  ]
 }
