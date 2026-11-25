@@ -237,7 +237,7 @@ class PageReader:
                 self._scope_ends += 1
                 self._html_indent = indent if item else self._item_indent if continuation else None
         in_html = self._html is not None
-        self._read_text(raw)
+        self._read_text(raw, in_html)
         if in_html:
             if self.scopes[-1] is not None:
                 self.scopes[-1] = Scope(0, self._scope_ends, "html")
@@ -258,12 +258,14 @@ class PageReader:
         if block is not None:
             self._ids[block] = block_id
 
-    def _read_text(self, raw):
+    def _read_text(self, raw, in_html=False):
+        """Read a line of text. In an HTML block it holds no heading and no block id, whatever it looks like."""
         indented = raw[0] in " \t"
         alone = ID_ALONE.match(raw)
         if alone:
             self._end_inline_code_scope()
-            self._mark(self._item if self._list is not None and indented else self._last, alone.group(1))
+            if not in_html:
+                self._mark(self._item if self._list is not None and indented else self._last, alone.group(1))
             if not indented:
                 self._list = self._item = None
             return
@@ -286,7 +288,7 @@ class PageReader:
 
         previous = self.scopes[-1] if self.scopes else None
         scope = None   # what an inline code span on this line may not leave, when not the block
-        atx = ATX_HEADING.match(raw)
+        atx = None if in_html else ATX_HEADING.match(raw)
         if atx:
             block = self._start("heading")
             kind = "heading"
@@ -320,6 +322,8 @@ class PageReader:
             kind = "para"
             if fresh:
                 self._single = text
+            elif not in_html:                     # an HTML block that starts here cuts the paragraph off
+                self._ids.pop(block, None)        # an id counts at the end of its paragraph, a line after it takes it back
             if previous and previous.kind in ("quote", "item", "lazy"):
                 scope, kind = previous.block, "lazy"  # a quote or a list item goes on without its `>` or indent
 
@@ -327,6 +331,8 @@ class PageReader:
             self._end_inline_code_scope()       # a thematic break, or a `>` with nothing after it, ends the paragraph
         else:
             self.scopes.append(Scope(block if scope is None else scope, self._scope_ends, kind))
+        if in_html:
+            return
         if table or content.lstrip().startswith("|") or (self._open and self._open[0] == "table"):
             for cell in ID_IN_CELL.finditer(content):
                 self._mark(block, cell.group(1))

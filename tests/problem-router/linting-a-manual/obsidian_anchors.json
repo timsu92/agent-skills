@@ -1,6 +1,6 @@
 {
  "obsidian": "1.15.1",
- "how": "Each case is a page a.md. 'live' links reach their target in a real Obsidian, 'dead' ones do not. Measured by opening each link with workspace.openLinkText in an isolated Obsidian profile and reading the editor cursor (a link that resolves moves it to the target, one that does not leaves it at the baseline), and by reading metadataCache blocks and headings. A '^id' link also counts as live when the id is in metadataCache blocks. See issues 56 to 63 on timsu92/agent-skills.",
+ "how": "Each case is a page a.md. 'live' links reach their target in a real Obsidian, 'dead' ones do not. Measured by opening each link with workspace.openLinkText in an isolated Obsidian profile and reading the editor cursor (a link that resolves moves it to the target, one that does not leaves it where it was), and by reading metadataCache blocks and headings. A '^id' link also counts as live when the id is in metadataCache blocks. Re-measure with measure_anchors.mjs, which sits next to this file. See issues 56 to 63 and 67 on timsu92/agent-skills.",
  "cases": [
   {
    "name": "c01-para-blank-a-blank-b",
@@ -680,7 +680,7 @@
   },
   {
    "name": "f09-bom",
-   "content": "\ufeff# T\n\n## Head\n",
+   "content": "﻿# T\n\n## Head\n",
    "live": [
     "Head"
    ],
@@ -878,6 +878,398 @@
    "dead": [
     "^a"
    ]
+  },
+  {
+   "name": "html-none",
+   "content": "# T\n\n# Head\n\npara ^x\n\n# After\n\npara after ^y\n",
+   "live": [
+    "Head",
+    "^x",
+    "After",
+    "^y"
+   ],
+   "dead": []
+  },
+  {
+   "name": "html-pre-blank-lines",
+   "content": "# T\n\n<pre>\n\n# Head\n\npara ^x\n</pre>\n\n# After\n\npara after ^y\n",
+   "live": [
+    "After",
+    "^y"
+   ],
+   "dead": [
+    "Head",
+    "^x"
+   ]
+  },
+  {
+   "name": "html-pre-no-blank-lines",
+   "content": "# T\n\n<pre>\n# Head\npara ^x\n</pre>\n\n# After\n\npara after ^y\n",
+   "live": [
+    "After",
+    "^y"
+   ],
+   "dead": [
+    "Head",
+    "^x"
+   ]
+  },
+  {
+   "name": "html-script-blank-lines",
+   "content": "# T\n\n<script>\n\n# Head\n\npara ^x\n</script>\n\n# After\n\npara after ^y\n",
+   "live": [
+    "After",
+    "^y"
+   ],
+   "dead": [
+    "Head",
+    "^x"
+   ]
+  },
+  {
+   "name": "html-script-no-blank-lines",
+   "content": "# T\n\n<script>\n# Head\npara ^x\n</script>\n\n# After\n\npara after ^y\n",
+   "live": [
+    "After",
+    "^y"
+   ],
+   "dead": [
+    "Head",
+    "^x"
+   ]
+  },
+  {
+   "name": "html-comment-blank-lines",
+   "content": "# T\n\n<!--\n\n# Head\n\npara ^x\n-->\n\n# After\n\npara after ^y\n",
+   "live": [
+    "After",
+    "^y"
+   ],
+   "dead": [
+    "Head",
+    "^x"
+   ]
+  },
+  {
+   "name": "html-comment-no-blank-lines",
+   "content": "# T\n\n<!--\n# Head\npara ^x\n-->\n\n# After\n\npara after ^y\n",
+   "live": [
+    "After",
+    "^y"
+   ],
+   "dead": [
+    "Head",
+    "^x"
+   ]
+  },
+  {
+   "name": "html-php-blank-lines",
+   "content": "# T\n\n<?php\n\n# Head\n\npara ^x\n?>\n\n# After\n\npara after ^y\n",
+   "live": [
+    "After",
+    "^y"
+   ],
+   "dead": [
+    "Head",
+    "^x"
+   ]
+  },
+  {
+   "name": "html-php-no-blank-lines",
+   "content": "# T\n\n<?php\n# Head\npara ^x\n?>\n\n# After\n\npara after ^y\n",
+   "live": [
+    "After",
+    "^y"
+   ],
+   "dead": [
+    "Head",
+    "^x"
+   ]
+  },
+  {
+   "name": "html-declaration-blank-lines",
+   "content": "# T\n\n<!FOO\n\n# Head\n\npara ^x\nx>\n\n# After\n\npara after ^y\n",
+   "live": [
+    "After",
+    "^y"
+   ],
+   "dead": [
+    "Head",
+    "^x"
+   ]
+  },
+  {
+   "name": "html-declaration-no-blank-lines",
+   "content": "# T\n\n<!FOO\n# Head\npara ^x\nx>\n\n# After\n\npara after ^y\n",
+   "live": [
+    "After",
+    "^y"
+   ],
+   "dead": [
+    "Head",
+    "^x"
+   ]
+  },
+  {
+   "name": "html-cdata-blank-lines",
+   "content": "# T\n\n<![CDATA[\n\n# Head\n\npara ^x\n]]>\n\n# After\n\npara after ^y\n",
+   "live": [
+    "After",
+    "^y"
+   ],
+   "dead": [
+    "Head",
+    "^x"
+   ]
+  },
+  {
+   "name": "html-cdata-no-blank-lines",
+   "content": "# T\n\n<![CDATA[\n# Head\npara ^x\n]]>\n\n# After\n\npara after ^y\n",
+   "live": [
+    "After",
+    "^y"
+   ],
+   "dead": [
+    "Head",
+    "^x"
+   ]
+  },
+  {
+   "name": "html-div-blank-lines",
+   "content": "# T\n\n<div>\n\n# Head\n\npara ^x\n</div>\n\n# After\n\npara after ^y\n",
+   "live": [
+    "Head",
+    "^x",
+    "After",
+    "^y"
+   ],
+   "dead": []
+  },
+  {
+   "name": "html-div-no-blank-lines",
+   "content": "# T\n\n<div>\n# Head\npara ^x\n</div>\n\n# After\n\npara after ^y\n",
+   "live": [
+    "After",
+    "^y"
+   ],
+   "dead": [
+    "Head",
+    "^x"
+   ]
+  },
+  {
+   "name": "html-custom-tag-blank-lines",
+   "content": "# T\n\n<custom-tag>\n\n# Head\n\npara ^x\n</custom-tag>\n\n# After\n\npara after ^y\n",
+   "live": [
+    "Head",
+    "After",
+    "^y"
+   ],
+   "dead": [
+    "^x"
+   ]
+  },
+  {
+   "name": "html-custom-tag-no-blank-lines",
+   "content": "# T\n\n<custom-tag>\n# Head\npara ^x\n</custom-tag>\n\n# After\n\npara after ^y\n",
+   "live": [
+    "After",
+    "^y"
+   ],
+   "dead": [
+    "Head",
+    "^x"
+   ]
+  },
+  {
+   "name": "html-pre-standalone-block-id",
+   "content": "# T\n\n<pre>\n\ntext\n\n^id\n</pre>\n\n# After\n\npara after ^y\n",
+   "live": [
+    "After",
+    "^y"
+   ],
+   "dead": [
+    "^id"
+   ]
+  },
+  {
+   "name": "html-div-then-dashes",
+   "content": "# T\n\n<div>\n---\n",
+   "live": [
+    "div"
+   ],
+   "dead": []
+  },
+  {
+   "name": "html-pre-setext-dashes",
+   "content": "# T\n\n<pre>\nHead\n---\n</pre>\n",
+   "live": [],
+   "dead": [
+    "Head"
+   ]
+  },
+  {
+   "name": "html-pre-setext-equals",
+   "content": "# T\n\n<pre>\nHead\n===\n</pre>\n",
+   "live": [],
+   "dead": [
+    "Head"
+   ]
+  },
+  {
+   "name": "html-div-interrupts-paragraph",
+   "content": "# T\n\npara\n<div>\n# Head\npara ^x\n</div>\n\n# After\n\npara after ^y\n",
+   "live": [
+    "After",
+    "^y"
+   ],
+   "dead": [
+    "Head",
+    "^x"
+   ]
+  },
+  {
+   "name": "html-custom-tag-in-paragraph",
+   "content": "# T\n\npara\n<custom-tag>\n# Head\npara ^x\n</custom-tag>\n\n# After\n\npara after ^y\n",
+   "live": [
+    "Head",
+    "After",
+    "^y"
+   ],
+   "dead": [
+    "^x"
+   ]
+  },
+  {
+   "name": "html-pre-in-quote",
+   "content": "# T\n\n> <pre>\n>\n> # Head\n>\n> para ^x\n> </pre>\n\n# After\n\npara after ^y\n",
+   "live": [
+    "After",
+    "^y"
+   ],
+   "dead": [
+    "Head",
+    "^x"
+   ]
+  },
+  {
+   "name": "html-div-in-quote-blank-line",
+   "content": "# T\n\n> <div>\n>\n> # Head\n>\n> para ^x\n\n# After\n\npara after ^y\n",
+   "live": [
+    "^x",
+    "After",
+    "^y"
+   ],
+   "dead": [
+    "Head"
+   ]
+  },
+  {
+   "name": "html-div-in-quote-no-blank-line",
+   "content": "# T\n\n> <div>\n> # Head\n> para ^x\n\n# After\n\npara after ^y\n",
+   "live": [
+    "After",
+    "^y"
+   ],
+   "dead": [
+    "Head",
+    "^x"
+   ]
+  },
+  {
+   "name": "html-pre-in-bullet-item",
+   "content": "# T\n\n- <pre>\n\n  # Head\n\n  para ^x\n  </pre>\n\n# After\n\npara after ^y\n",
+   "live": [
+    "After",
+    "^y"
+   ],
+   "dead": [
+    "Head",
+    "^x"
+   ]
+  },
+  {
+   "name": "html-div-in-bullet-item",
+   "content": "# T\n\n- <div>\n  # Head\n  para ^x\n\n# After\n\npara after ^y\n",
+   "live": [
+    "After",
+    "^y"
+   ],
+   "dead": [
+    "Head",
+    "^x"
+   ]
+  },
+  {
+   "name": "html-div-ended-by-next-item",
+   "content": "# T\n\n- <div>\n- # Head\n\n# After\n\npara after ^y\n",
+   "live": [
+    "After",
+    "^y"
+   ],
+   "dead": [
+    "Head"
+   ]
+  },
+  {
+   "name": "html-pre-then-standalone-block-id",
+   "content": "# T\n\n<pre>\ntext\n</pre>\n\n^id\n",
+   "live": [
+    "^id"
+   ],
+   "dead": []
+  },
+  {
+   "name": "html-div-then-standalone-block-id",
+   "content": "# T\n\n<div>\ntext\n\n^id\n",
+   "live": [
+    "^id"
+   ],
+   "dead": []
+  },
+  {
+   "name": "html-pre-then-dashes",
+   "content": "# T\n\n<pre>\n---\n</pre>\n",
+   "live": [
+    "pre"
+   ],
+   "dead": []
+  },
+  {
+   "name": "html-div-trailing-block-id",
+   "content": "# T\n\n<div>text ^x\n\n# After\n",
+   "live": [
+    "After"
+   ],
+   "dead": [
+    "^x"
+   ]
+  },
+  {
+   "name": "html-comment-one-line-trailing-block-id",
+   "content": "# T\n\n<!-- c --> ^x\n\n# After\n",
+   "live": [
+    "After"
+   ],
+   "dead": [
+    "^x"
+   ]
+  },
+  {
+   "name": "block-id-before-the-last-line-of-a-paragraph",
+   "content": "# T\n\npara ^x\nmore\n",
+   "live": [],
+   "dead": [
+    "^x"
+   ]
+  },
+  {
+   "name": "block-id-on-the-last-line-of-a-paragraph",
+   "content": "# T\n\npara\nmore ^x\n",
+   "live": [
+    "^x"
+   ],
+   "dead": []
   }
  ]
 }
