@@ -242,6 +242,16 @@ class AnchorTests(unittest.TestCase):
         # Obsidian drops it: there is no block before it to attach to.
         self.assertBroken("^first\n\ntext\n", "^first", MISSING_BLOCK)
 
+    def test_a_block_id_ending_a_table_cell_counts_wherever_the_table_is(self):
+        # An id that is not also the name of a heading, so the fallback to
+        # headings cannot be what finds it.
+        for name, table in (("leading pipe", "| h |\n| - |\n| c ^cell |"),
+                            ("no outer pipes", "h1 | h2\n--- | ---\nc ^cell | d"),
+                            ("in a list item", "- item\n\n  | h |\n  | - |\n  | c ^cell |"),
+                            ("in a quote", "> | h |\n> | - |\n> | c ^cell |")):
+            with self.subTest(name):
+                self.assertResolves(f"# A\n\n{table}\n", "^cell")
+
     def test_a_code_block_that_opens_the_file_can_carry_a_block_id(self):
         self.assertResolves("```\ncode\n```\n\n^codeblk\n", "^codeblk")
 

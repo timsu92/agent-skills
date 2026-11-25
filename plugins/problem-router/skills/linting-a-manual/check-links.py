@@ -26,14 +26,17 @@ from collections import defaultdict, namedtuple
 MD_LINK = re.compile(r"!?\[(?:[^\]\[]|\[[^\]]*\])*\]\(\s*<?([^()<>\s]*)>?\s*\)")
 # [[target]] or [[target|alias]], with or without a leading ! for an embed.
 WIKILINK = re.compile(r"!?\[\[([^\]\[|]+)(?:\|[^\]\[]*)?\]\]")
-ATX_HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*$")
+ATX_HEADING = re.compile(r"^ {0,3}(#{1,6})\s+(.*?)\s*$")
 SETEXT_UNDERLINE = re.compile(r"^ {0,3}(=+|-+)\s*$")
 LIST_ITEM = re.compile(r"^\s*(?:[-*+]|\d{1,9}[.)])\s")
 # A block id counts only at the very end of the line: any space or tab after it
 # makes it plain text. In a table it ends a cell instead.
 ID_ALONE = re.compile(r"^\s*\^([A-Za-z0-9-]+)$")
 ID_AT_END = re.compile(r"(?:^|\s)\^([A-Za-z0-9-]+)$")
-ID_IN_CELL = re.compile(r"\s\^([A-Za-z0-9-]+)\s*(?=\|)")
+ID_IN_CELL = re.compile(r"(?:^|\s)\^([A-Za-z0-9-]+)\s*(?=\|)")
+# The line under a table header, `--- | ---`. Its edge pipes are optional, so a table need not start with one.
+TABLE_DELIMITER = re.compile(r"^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)+\|?\s*$")
+QUOTE_PREFIX = re.compile(r"^\s*(?:>\s?)+")
 HEADING_PUNCTUATION = re.compile(r"[!\"#$%&()*+,.:;<=>?@^`{|}~/\[\]\\\r\n]")
 EXTERNAL = ("http://", "https://", "mailto:", "tel:", "data:")
 FENCE = re.compile(r"^(\s*)(```+|~~~+).*$")
@@ -113,126 +116,123 @@ def resolves(targets, anchor):
     return False
 
 
-class Blocks:
-    """The blocks of a page as Obsidian sees them, as far as block ids go.
+class PageReader:
+    """Reads a page a line at a time, as far as headings and block ids go.
 
     A block keeps only the last id written for it, whether that id ends one of
-    its lines or stands alone on the line after it. A list item is a block of
-    its own, apart from the list it is in. A line holding only `^id` marks the
+    its lines or stands alone on a line after it. A list item is a block of its
+    own, apart from the list it is in. A line holding only `^id` marks the
     latest block before it, and there is none at the top of the page.
     """
 
     def __init__(self):
-        self.count = 0
-        self.ids = {}       # block -> its id
-        self.open = None    # (kind, block) the previous line was in, None after a blank line
-        self.last = None    # the latest block: what a line holding only `^id` marks
-        self.list = None    # the whole list, while its items and what is between them go on
-        self.item = None    # the latest list item
-        self.single = None  # (block, text) while the open paragraph is one line long
+        self.headings = []   # (level, key) in order
+        self._ids = {}       # block -> its id
+        self._count = 0
+        self._open = None    # (kind, block) the previous line was in, None after a blank line
+        self._last = None    # the latest block: what a line holding only `^id` marks
+        self._list = None    # the whole list, while its items and what is between them go on
+        self._item = None    # the latest list item
+        self._single = None  # the text of the open paragraph while it is one line long
 
-    def start(self, kind):
-        self.count += 1
-        self.open = (kind, self.count)
-        self.last = self.count
-        return self.count
+    def read(self, rows):
+        """Read the (line, in_fence, opens) rows of fence_lines(). Returns Targets."""
+        for line, in_fence, opens in rows:
+            raw = line.rstrip("\r")
+            if in_fence:
+                # Obsidian reads nothing in a fence as a heading or a block id,
+                # but the fence is still a block that a following `^id` marks.
+                if opens:
+                    self._start("fence")
+                    self._list = self._item = self._single = None
+            elif not raw.strip():
+                self._open = self._single = None   # ends a paragraph, quote or table, not a list
+            else:
+                self._read_text(raw)
+        return Targets(tuple(self.headings), frozenset(block_key(i) for i in self._ids.values()))
 
-    def start_item(self):
-        self.count += 1
-        self.item = self.count
-        self.open = ("item", self.count)
-        return self.count
+    def _start(self, kind):
+        self._count += 1
+        self._open = (kind, self._count)
+        self._last = self._count
+        return self._count
 
-    def continue_or_start(self, kind):
-        if self.open and self.open[0] == kind:
-            return self.open[1]
-        return self.start(kind)
+    def _continue(self, kind):
+        return self._open[1] if self._open and self._open[0] == kind else self._start(kind)
 
-    def mark(self, block, block_id):
+    def _mark(self, block, block_id):
         if block is not None:
-            self.ids[block] = block_id
+            self._ids[block] = block_id
 
-    def end_list(self):
-        self.list = self.item = None
+    def _read_text(self, raw):
+        indented = raw[0] in " \t"
+        alone = ID_ALONE.match(raw)
+        if alone:
+            self._mark(self._item if self._list is not None and indented else self._last, alone.group(1))
+            if not indented:
+                self._list = self._item = None
+            return
+
+        under, header = SETEXT_UNDERLINE.match(raw), self._single
+        if under and header:
+            # `Title` over `=====` or `-----`. Obsidian does not do this for two lines of text.
+            self.headings.append((1 if under.group(1)[0] == "=" else 2, heading_key(header)))
+            self._open = self._single = None
+            return
+
+        item = LIST_ITEM.match(raw)
+        if self._list is not None and not item and not indented:
+            self._list = self._item = None
+        self._single = None
+        text = raw.strip()
+        content = QUOTE_PREFIX.sub("", raw)       # what is in a quote, if it is one
+        table = self._open is not None and self._open[0] == "table"
+
+        atx = ATX_HEADING.match(raw)
+        if atx:
+            block = self._start("heading")
+            self._list = self._item = None
+            self.headings.append((len(atx.group(1)), heading_key(atx.group(2))))
+            self._open = None
+        elif item:
+            if self._list is None:
+                self._list = self._start("list")
+            self._count += 1
+            block = self._item = self._count
+            self._open = ("item", block)
+        elif self._list is not None and indented:
+            block = self._item                    # goes on with the list item
+        elif text.startswith(">"):
+            block = self._continue("quote")
+        elif text.startswith("|") or table:
+            block = self._continue("table")
+        elif header and "|" in header and TABLE_DELIMITER.match(raw):
+            block = self._open[1]                 # the paragraph above was the table header
+            self._open = ("table", block)
+        else:
+            fresh = self._open is None or self._open[0] != "para"
+            block = self._continue("para")
+            if fresh:
+                self._single = text
+
+        if table or content.lstrip().startswith("|") or (self._open and self._open[0] == "table"):
+            for cell in ID_IN_CELL.finditer(content):
+                self._mark(block, cell.group(1))
+        end = ID_AT_END.search(raw)
+        if end:
+            self._mark(block, end.group(1))
 
 
 def collect_targets(path):
     """The Targets of a page: its headings and the block ids it ends up with."""
-    text = path.read_text(encoding="utf-8", errors="replace").lstrip("\ufeff")
-    rows = list(fence_lines(text))
+    lines = path.read_text(encoding="utf-8", errors="replace").lstrip("\ufeff").split("\n")
     first = 0
-    if rows and rows[0][0].strip() == "---":      # frontmatter is not part of the page
-        for j in range(1, len(rows)):
-            if rows[j][0].strip() == "---":
+    if lines and lines[0].strip() == "---":      # frontmatter is not part of the page
+        for j in range(1, len(lines)):
+            if lines[j].strip() == "---":
                 first = j + 1
                 break
-
-    headings, blocks = [], Blocks()
-    for line, in_fence, opens in rows[first:]:
-        raw = line.rstrip("\r")
-        if in_fence:
-            # Obsidian reads nothing in a fence as a heading or a block id, but
-            # the fence is still a block that a following `^id` marks.
-            if opens:
-                blocks.start("fence")
-                blocks.end_list()
-            continue
-        if not raw.strip():
-            blocks.open = None     # a blank line ends a paragraph, quote or table, not a list
-            blocks.single = None
-            continue
-
-        alone = ID_ALONE.match(raw)
-        if alone:
-            indented = raw[0] in " \t"
-            blocks.mark(blocks.item if blocks.list is not None and indented else blocks.last,
-                        alone.group(1))
-            if not indented:
-                blocks.end_list()
-            continue
-
-        under = SETEXT_UNDERLINE.match(raw)
-        if under and blocks.single:
-            # `Title` over `=====` or `-----`. Obsidian does not do this for two lines of text.
-            headings.append((1 if under.group(1)[0] == "=" else 2, heading_key(blocks.single[1])))
-            blocks.open = blocks.single = None
-            continue
-
-        indented = raw[0] in " \t"
-        item = LIST_ITEM.match(raw)
-        if blocks.list is not None and not item and not indented:
-            blocks.end_list()
-        blocks.single = None
-
-        stripped = raw.strip()
-        end_id = ID_AT_END.search(raw)
-        atx = ATX_HEADING.match(raw)
-        if atx:
-            block = blocks.start("heading")
-            blocks.end_list()
-            headings.append((len(atx.group(1)), heading_key(atx.group(2))))
-            blocks.open = None
-        elif item:
-            if blocks.list is None:
-                blocks.list = blocks.start("list")
-            block = blocks.start_item()
-        elif blocks.list is not None and indented:
-            block = blocks.item            # a line that goes on with the list item
-        elif stripped.startswith(">"):
-            block = blocks.continue_or_start("quote")
-        elif stripped.startswith("|"):
-            block = blocks.continue_or_start("table")
-            for cell in ID_IN_CELL.finditer(raw):
-                blocks.mark(block, cell.group(1))
-        else:
-            fresh = not (blocks.open and blocks.open[0] == "para")
-            block = blocks.continue_or_start("para")
-            if fresh:
-                blocks.single = (block, stripped)
-        if end_id:
-            blocks.mark(block, end_id.group(1))
-
-    return Targets(tuple(headings), frozenset(block_key(i) for i in blocks.ids.values()))
+    return PageReader().read(fence_lines("\n".join(lines[first:])))
 
 
 def fence_lines(text):

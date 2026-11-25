@@ -774,6 +774,110 @@
    "dead": [
     "match-可以比對什麼"
    ]
+  },
+  {
+   "name": "i01-table-no-leading-pipe-first-cell",
+   "content": "# T\n\nh1 | h2\n--- | ---\nc ^a | d\n",
+   "live": [
+    "^a"
+   ],
+   "dead": []
+  },
+  {
+   "name": "i02-table-no-pipes-last-cell",
+   "content": "# T\n\nh1 | h2\n--- | ---\nx | y ^b\n",
+   "live": [
+    "^b"
+   ],
+   "dead": []
+  },
+  {
+   "name": "i03-table-in-list-item",
+   "content": "# T\n\n- item\n\n  | h |\n  | - |\n  | c ^t |\n",
+   "live": [
+    "^t"
+   ],
+   "dead": []
+  },
+  {
+   "name": "i04-table-in-quote",
+   "content": "# T\n\n> | h |\n> | - |\n> | c ^x |\n",
+   "live": [
+    "^x"
+   ],
+   "dead": []
+  },
+  {
+   "name": "i05-heading-then-block",
+   "content": "# T\n\n## H\n\npara ^x\n",
+   "live": [
+    "H"
+   ],
+   "dead": [
+    "H#^x",
+    "T#^x"
+   ]
+  },
+  {
+   "name": "i06-indented-atx",
+   "content": "# T\n\n  ## H\n",
+   "live": [
+    "H"
+   ],
+   "dead": []
+  },
+  {
+   "name": "i07-heading-in-quote",
+   "content": "# T\n\n> ## Quoted\n",
+   "live": [],
+   "dead": [
+    "Quoted"
+   ]
+  },
+  {
+   "name": "i08-heading-in-callout",
+   "content": "# T\n\n> [!note]\n> ## Inside\n",
+   "live": [],
+   "dead": [
+    "Inside"
+   ]
+  },
+  {
+   "name": "i09-setext-own-id",
+   "content": "# T\n\nTitle ^a\n=====\n",
+   "live": [
+    "Title ^a",
+    "^a"
+   ],
+   "dead": [
+    "Title"
+   ]
+  },
+  {
+   "name": "i10-unclosed-frontmatter",
+   "content": "---\n# H\n\ntext\n",
+   "live": [
+    "H"
+   ],
+   "dead": []
+  },
+  {
+   "name": "i11-frontmatter-with-fence-line",
+   "content": "---\nkey: |\n  ```\n---\n\n# T\n\n## Real\n",
+   "live": [
+    "Real"
+   ],
+   "dead": []
+  },
+  {
+   "name": "i12-table-first-row-id-and-last",
+   "content": "# T\n\n| h |\n| - |\n| c ^a |\n\n^b\n",
+   "live": [
+    "^b"
+   ],
+   "dead": [
+    "^a"
+   ]
   }
  ]
 }
