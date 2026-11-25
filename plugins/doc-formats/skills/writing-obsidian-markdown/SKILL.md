@@ -162,6 +162,9 @@ and hyphenates it silently resolves to nothing:
 ```
 
 Copy the heading verbatim (case, spaces, punctuation) and encode only the spaces.
+Obsidian is lenient about case and about the punctuation it blanks (`#hello world`
+finds `## Hello World`, `#Q%20What` finds `## Q: What?`) and `check-links.py`
+follows it, but copy the text exactly anyway, so the link reads as what it points at.
 
 **When the link points at one specific sentence or list item, link to the block,
 not its heading.** A heading anchor drops the reader at the top of a section and
@@ -177,8 +180,22 @@ Mark the target by appending a space and `^id` to the end of its line, then link
 - **兩個 shared meter 能不能這樣串。** 文件只說… ^d45382
 ```
 
+A block that is more than a paragraph or one list item (a code block, a table, a
+quote, a callout, a whole list) cannot take the id at the end of its own line.
+Put `^id` on a line by itself right after the block, with a blank line before
+and after it. It marks the block above it, so a page cannot open with one:
+
+````
+```bash
+make test
+```
+
+^3f9a1c
+````
+
 The id only has to be unique within its note, since a cross-note link carries
-the file name. Generate it in Obsidian's own shape (six lowercase hex-ish
+the file name, and Obsidian ignores case when it matches one, so `^Ab` and `^ab`
+are the same id. Generate it in Obsidian's own shape (six lowercase hex-ish
 characters) and redraw until it is unused in the target note:
 
 ```bash

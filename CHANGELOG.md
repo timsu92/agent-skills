@@ -2,6 +2,11 @@
 
 已經設定過的 repo 在 problem-router 更新之後要配合做的事，不論原本照哪一版設定，都見 [upgrade-problem-router 的遷移項目](plugins/problem-router/skills/upgrade-problem-router/migrations.md)。
 
+## 2026-11-25
+
+- **problem-router 0.4.6**：`check-links.py` 比對錨點的方式改成跟 Obsidian 1.15.1 實際點連結的結果一致，這些行為是在真的 Obsidian 裡量到的，不是照文件推的。獨立成行的 `^id` 屬於它前面的區塊，所以標在 code block、表格、引用、清單後面的 block id 不再被報 `block id ^… not found`，而檔案第一個區塊的 `^id` 前面沒有區塊可以標，仍然不算 (#56)。fenced code block (反引號與波浪線兩種) 裡的 `# …` 與 `^id` 不再被當成錨點，判斷哪些行在 fence 裡的規則與略過 code 找連結的規則共用同一處 (#57)。block id 不分大小寫 (#58)。標題兩邊都先把標點換成空白、合併空白再不分大小寫比，所以 `#hello world` 找得到 `## Hello World`，`#Q%20What` 找得到 `## Q: What?` (#59)。`linting-a-manual` 的 SKILL.md 那張形態表同步改了，只差大小寫或標點的標題連結不算失效。已經設定過的 repo 不用改什麼
+- **doc-formats 0.1.4**：`writing-obsidian-markdown` 補上 code block、表格、引用、callout 與整份清單的 block id 要寫在區塊後面獨立的一行，前後各留一個空行，也說明 id 不分大小寫，以及 Obsidian 對標題大小寫與標點的寬鬆，教的寫法仍是照標題原文複製 (#56、#59)
+
 ## 2026-11-21
 
 - **tools 0.1.0**：新的 plugin，第一支 skill 是 `tmux`，教 agent 開一個用 `-L` 命名、不讀使用者設定的 tmux server 來操作互動式的程式，每個指令指定 `<session>:<window>.<pane>`，文字用 `-l` 照字面送而按鍵另外送，結尾的 `;` 寫成 `\;`，用條件迴圈等訊號，最後 `kill-server` 並刪掉留下的 socket 檔。這些行為由 `tests/tools/tmux/` 用真的 tmux 檢查，CI 也裝了 tmux。manual 新增〈測試 skill 的行為〉，寫怎麼用 tmux 開一個 Claude Code session 載入分支上的 skill 來驗收 (#53)

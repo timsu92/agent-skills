@@ -27,7 +27,8 @@ MD_LINK = re.compile(r"!?\[(?:[^\]\[]|\[[^\]]*\])*\]\(\s*<?([^()<>\s]*)>?\s*\)")
 # [[target]] or [[target|alias]], with or without a leading ! for an embed.
 WIKILINK = re.compile(r"!?\[\[([^\]\[|]+)(?:\|[^\]\[]*)?\]\]")
 HEADING = re.compile(r"^#{1,6}\s+(.*?)\s*$")
-BLOCK_ID = re.compile(r"\s\^([A-Za-z0-9-]+)\s*$")
+BLOCK_ID = re.compile(r"(?:^|\s)\^([A-Za-z0-9-]+)\s*$")
+HEADING_PUNCTUATION = re.compile(r"[!\"#$%&()*+,.:;<=>?@^`{|}~/\[\]\\\r\n]")
 EXTERNAL = ("http://", "https://", "mailto:", "tel:", "data:")
 FENCE = re.compile(r"^(\s*)(```+|~~~+).*$")
 INLINE_CODE = re.compile(r"(`+)(?:(?!\1).)*?\1", re.S)
@@ -60,20 +61,76 @@ def in_scope(rel, scopes):
                              for s in scopes)
 
 
+def heading_key(text):
+    """A heading, or the heading part of a link, as Obsidian compares it.
+
+    Obsidian blanks `!"#$%&()*+,.:;<=>?@^`{|}~/[]\\`, collapses the spaces and
+    ignores case, so `[[a#hello world]]` finds `## Hello World` and `#Q What`
+    finds `## Q: What?`.
+    """
+    return " ".join(HEADING_PUNCTUATION.sub(" ", text).split()).lower()
+
+
+def block_key(block_id):
+    """A block id, with its `^`, as Obsidian compares it: without regard to case.
+
+    It never collides with a heading_key, which has no `^` left in it.
+    """
+    return "^" + block_id.lower()
+
+
+def anchor_key(anchor):
+    """The key a link's `#…` part looks up in collect_targets()."""
+    return block_key(anchor[1:]) if anchor.startswith("^") else heading_key(anchor)
+
+
 def collect_targets(path):
-    """Heading texts and block ids a link can anchor to."""
+    """Keys (see anchor_key) of the headings and block ids a link can anchor to."""
     anchors = set()
-    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+    seen_content = False
+    text = path.read_text(encoding="utf-8", errors="replace")
+    for line, in_fence in fence_lines(text):
+        if in_fence:
+            # Obsidian reads nothing in a fence as a heading or a block id, but
+            # the fence is still the block that a following `^id` marks.
+            seen_content = True
+            continue
         h = HEADING.match(line)
         if h:
-            anchors.add(h.group(1))
+            anchors.add(heading_key(h.group(1)))
             # A link to `## Node Kind：`prim::`` is written against the rendered
             # text, so the code and bold markers are not part of the anchor.
-            anchors.add(re.sub(r"`|\*\*|__", "", h.group(1)))
+            anchors.add(heading_key(re.sub(r"`|\*\*|__", "", h.group(1))))
         b = BLOCK_ID.search(line)
-        if b:
-            anchors.add("^" + b.group(1))
+        # A line holding only `^id` marks the block before it (a code block, a
+        # list, a quote, a table), so it needs a block before it: Obsidian
+        # drops one that opens the file.
+        if b and (seen_content or line.strip() != b.group(0).strip()):
+            anchors.add(block_key(b.group(1)))
+        seen_content = seen_content or bool(line.strip())
     return anchors
+
+
+def fence_lines(text):
+    """Yield (line, in_fence) for every line of the page.
+
+    The opening and closing fence lines count as inside, and a fence that is
+    never closed runs to the end. This is the one place that decides what is
+    code, so the anchors a page offers and the links it contains agree on it.
+    """
+    fence = None
+    for line in text.split("\n"):
+        m = FENCE.match(line)
+        if fence is None and m:
+            fence = m.group(2)[0] * 3
+            yield line, True
+            continue
+        if fence is not None:
+            yield line, True
+            if m and m.group(2).startswith(fence):
+                fence = None
+            continue
+        yield line, False
 
 
 def strip_code(text):
@@ -82,19 +139,7 @@ def strip_code(text):
     Without this, bash `[ -z "$(ls)" ]` and C++ `[[nodiscard]]` read as links,
     and a page that documents the link syntax reports its own examples.
     """
-    out, fence = [], None
-    for line in text.split("\n"):
-        m = FENCE.match(line)
-        if fence is None and m:
-            fence = m.group(2)[0] * 3
-            out.append("")
-            continue
-        if fence is not None:
-            out.append("")
-            if m and m.group(2).startswith(fence):
-                fence = None
-            continue
-        out.append(line)
+    out = ["" if in_fence else line for line, in_fence in fence_lines(text)]
     return INLINE_CODE.sub(lambda m: " " * len(m.group(0)), "\n".join(out))
 
 
@@ -321,7 +366,7 @@ def check(args):
             if tgt.suffix.lower() != ".md":
                 continue
             want = urllib.parse.unquote(anchor) if not is_wiki else anchor
-            if want not in anchors.get(tgt, set()):
+            if anchor_key(want) not in anchors.get(tgt, set()):
                 kind = "missing-block" if want.startswith("^") else "missing-anchor"
                 findings[kind].append((rel, target))
 

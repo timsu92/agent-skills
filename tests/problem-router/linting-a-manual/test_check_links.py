@@ -8,6 +8,7 @@ import sys
 import tempfile
 import types
 import unittest
+import urllib.parse
 from pathlib import Path
 from unittest import mock
 
@@ -159,6 +160,125 @@ class PdfPageTests(unittest.TestCase):
         self.page("[x](doc.pdf#page=2)\n")
         r = self.run_main(pymupdf=fake_pymupdf(pages=2))
         self.assertEqual(r.code, 0)
+
+
+MISSING_BLOCK = "block id ^… not found"
+MISSING_HEADING = "heading anchor not found"
+
+
+class AnchorTests(unittest.TestCase):
+    """Which headings and block ids a link can point at.
+
+    The expected answers are what Obsidian 1.15.1 itself resolves (measured by
+    clicking each link in a real app, see issues #56 to #59), not what the page
+    text suggests. Everything goes through main()'s output and exit code.
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        (self.root / ".obsidian").mkdir()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def lint(self, target, anchor):
+        """Lint a vault where b.md links to `anchor` in a.md, as both a markdown
+        link and a wikilink. Returns (exit code, stdout)."""
+        (self.root / "a.md").write_text(target)
+        md = urllib.parse.quote(anchor, safe="^")
+        (self.root / "b.md").write_text(f"[x](a.md#{md}) [[a#{anchor}]]\n")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            code = check_links.main([str(self.root)])
+        return code, out.getvalue()
+
+    def assertResolves(self, target, anchor):
+        code, out = self.lint(target, anchor)
+        self.assertEqual((code, out.count("->")), (0, 0), out)
+
+    def assertBroken(self, target, anchor, label):
+        code, out = self.lint(target, anchor)
+        self.assertEqual(code, 1, out)
+        # one finding per link form, both under the expected label
+        self.assertEqual(out.count("->"), 2, out)
+        self.assertIn(label, out)
+
+    def test_a_block_id_on_its_own_line_belongs_to_the_code_block_before_it(self):
+        self.assertResolves("# A\n\n```\ncode\n```\n\n^codeblk\n", "^codeblk")
+
+    def test_a_block_id_on_its_own_line_belongs_to_a_list_a_quote_or_a_table(self):
+        for name, block in (("list", "- one\n- two"),
+                            ("quote", "> quoted"),
+                            ("table", "| h |\n| - |\n| c |")):
+            with self.subTest(name):
+                self.assertResolves(f"# A\n\n{block}\n\n^blk\n", "^blk")
+
+    def test_a_block_id_that_opens_the_file_marks_nothing(self):
+        # Obsidian drops it: there is no block before it to attach to.
+        self.assertBroken("^first\n\ntext\n", "^first", MISSING_BLOCK)
+
+    def test_a_code_block_that_opens_the_file_can_carry_a_block_id(self):
+        self.assertResolves("```\ncode\n```\n\n^codeblk\n", "^codeblk")
+
+    def test_a_block_id_at_the_end_of_a_paragraph_still_works(self):
+        self.assertResolves("# A\n\nparagraph ^para\n", "^para")
+
+    def test_a_block_id_nobody_wrote_is_still_missing(self):
+        self.assertBroken("# A\n\n```\ncode\n```\n\n^codeblk\n", "^nope", MISSING_BLOCK)
+
+    def test_a_heading_inside_a_fence_is_not_an_anchor(self):
+        for name, fence in (("backticks", "```"), ("tildes", "~~~"), ("indented", "  ```")):
+            with self.subTest(name):
+                self.assertBroken(f"# A\n\n{fence}bash\n# shell comment\n{fence.strip()}\n",
+                                  "shell comment", MISSING_HEADING)
+
+    def test_a_block_id_inside_a_fence_is_not_an_anchor(self):
+        for name, body in (("end of line", "echo hi ^fake"), ("own line", "^fake")):
+            with self.subTest(name):
+                self.assertBroken(f"# A\n\ntext\n\n```\n{body}\n```\n", "^fake", MISSING_BLOCK)
+
+    def test_an_unclosed_fence_runs_to_the_end_of_the_file(self):
+        self.assertBroken("# A\n\n```\n## inside\n", "inside", MISSING_HEADING)
+
+    def test_block_ids_match_without_regard_to_case(self):
+        for name, page, anchor in (
+                ("link lower, target mixed", "# A\n\nparagraph ^Real1\n", "^real1"),
+                ("link upper, target lower", "# A\n\nparagraph ^real1\n", "^REAL1"),
+                ("own line", "# A\n\n```\ncode\n```\n\n^CodeBlk\n", "^codeblk")):
+            with self.subTest(name):
+                self.assertResolves(page, anchor)
+
+    def test_a_different_block_id_is_still_missing_whatever_its_case(self):
+        self.assertBroken("# A\n\nparagraph ^real1\n", "^Real2", MISSING_BLOCK)
+
+    def test_headings_match_without_regard_to_case(self):
+        self.assertResolves("# A\n\n## Hello World\n", "hello world")
+        self.assertResolves("# A\n\n## hello world\n", "HELLO WORLD")
+
+    def test_headings_match_without_regard_to_punctuation(self):
+        # Obsidian blanks !"#$%&()*+,.:;<=>?@^`{|}~/[]\ and collapses spaces.
+        self.assertResolves("# A\n\n## Q: What?\n", "Q What")
+        self.assertResolves("# A\n\n## Q What\n", "Q: What?")
+        self.assertResolves("# A\n\n## C++ (a/b)\n", "C a b")
+
+    def test_a_heading_nobody_wrote_is_still_missing(self):
+        self.assertBroken("# A\n\n## Hello World\n", "Goodbye World", MISSING_HEADING)
+
+    def test_a_heading_with_code_or_bold_is_written_against_its_rendered_text(self):
+        self.assertResolves("# A\n\n## Node Kind：`prim::Constant`\n", "Node Kind：prim::Constant")
+        self.assertResolves("# A\n\n## The **bold** idea\n", "The bold idea")
+
+    def test_a_heading_anchor_does_not_match_a_block_id_or_the_other_way_round(self):
+        self.assertBroken("# A\n\nparagraph ^word\n", "word", MISSING_HEADING)
+        self.assertBroken("# A\n\n## word\n", "^word", MISSING_BLOCK)
+
+    def test_headings_and_block_ids_around_a_fence_still_count(self):
+        page = ("# Before\n\n```\ncode\n```\n\n## After\n\nparagraph ^after-id\n\n"
+                "```\nmore\n```\n\n^tail\n")
+        for anchor in ("Before", "After", "^after-id", "^tail"):
+            with self.subTest(anchor):
+                self.assertResolves(page, anchor)
 
 
 if __name__ == "__main__":
