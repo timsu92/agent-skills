@@ -24,7 +24,8 @@
 ## 維護注意
 
 - `page-rules.md` 與 `readability.md` 同時是寫 manual 的規則和 lint 的判準，`problem-router` 寫 manual 時照它們寫，`setup-problem-router` 與 `upgrade-problem-router` 也引用它們，所以改這兩份等於同時改了寫法、檢查標準與升級會刪掉的句子，哪些檔案連到它們見 [plugin 頁的維護注意](index.md#維護注意)
-- `check-links.py` 認的錨點是 Obsidian 的寫法，也就是標題原文、只把空白 percent-encode，跟 `doc-formats` 的 [`writing-obsidian-markdown`](../doc-formats/writing-obsidian-markdown.md#維護注意) 一致，改其中一邊要看另一邊
+- `check-links.py` 比對錨點的規則是在 Obsidian 1.15.1 裡實際點連結量到的，不是照文件推的，所以 Obsidian 改版時要重測，只讀文件看不出來。量到的結果存成 `tests/problem-router/linting-a-manual/obsidian_anchors.json`，每個案例是一頁 markdown 加上哪些連結點得到，哪些點不到，檔頭的 `how` 寫怎麼量。`AnchorTests` 拿它逐項對照腳本，重測之後把檔案換成新的結果，測試紅在哪裡就是 Obsidian 改了哪裡
+- 上一條的規則比 `doc-formats` 的 [`writing-obsidian-markdown`](../doc-formats/writing-obsidian-markdown.md#維護注意) 教的寫法 (標題照原文、只把空白 percent-encode) 寬鬆，因為腳本是擋壞連結，而那份是教人怎麼寫才耐改標題。兩邊的結論要一致，改其中一邊要看另一邊
 - `check-links.py` 缺 PyMuPDF 時的 `uv` 退路，跟 `doc-formats` 的 `pdf-rect.py` 與 `check-drawio-overlap.py` 是同一套寫法的副本，見 [doc-formats 的維護注意](../doc-formats/index.md#維護注意)
 - `check-links.py` 的旗標名稱 (`--scope`、`--orphan-exempt`、`--no-link-to`、`--ignore`) 是 repo 的 `docs/agents/manual.md` 記值的鍵，`setup-problem-router` 的 Step 5 與 `upgrade-problem-router` 的 `migrations.md` 0.4.1〈lint 指令只寫旗標的值〉照它們寫，改旗標名稱時，已經設定過的 repo 要有遷移項目跟上
 - 改了 `check-links.py` 之後跑 `python3 -m unittest discover -s tests`，測試在 `tests/problem-router/linting-a-manual/test_check_links.py`
