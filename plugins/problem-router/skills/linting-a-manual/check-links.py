@@ -41,7 +41,7 @@ QUOTE_PREFIX = re.compile(r"^\s*(?:>\s?)+")
 THEMATIC_BREAK = re.compile(r"^ {0,3}([-*_])(?:\s*\1){2,}\s*$")
 HEADING_PUNCTUATION = re.compile(r"[!\"#$%&()*+,.:;<=>?@^`{|}~/\[\]\\\r\n]")
 EXTERNAL = ("http://", "https://", "mailto:", "tel:", "data:")
-FENCE = re.compile(r"^(\s*)(```+|~~~+).*$")
+FENCE = re.compile(r"^(\s*)(```+|~~~+)(.*)$")
 BACKTICK_RUN = re.compile(r"`+")
 TABLE_PIPE = re.compile(r"(?<!\\)\|")
 # The HTML blocks of CommonMark, which Obsidian 1.15.1 follows. Markdown is not read inside one.
@@ -354,20 +354,25 @@ def fence_lines(text):
     never closed runs to the end. `opens` marks the line a fence starts on.
     This is the one place that decides what is code, so the anchors a page
     offers and the links it contains agree on it.
+
+    Obsidian follows CommonMark here (measured, see issue #64): a line of
+    backticks followed by text with a backtick in it is inline code, not a
+    fence, and a fence ends only on a line of the same character, at least as
+    long as the opening one, with nothing after it.
     """
-    fence = None
+    fence = None                                 # (character, length) of the open fence
     for line in text.split("\n"):
         m = FENCE.match(line)
-        if fence is None and m:
-            fence = m.group(2)[0] * 3
-            yield line, True, True
+        if fence is None:
+            if m and not (m.group(2)[0] == "`" and "`" in m.group(3)):
+                fence = (m.group(2)[0], len(m.group(2)))
+                yield line, True, True
+                continue
+            yield line, False, False
             continue
-        if fence is not None:
-            yield line, True, False
-            if m and m.group(2).startswith(fence):
-                fence = None
-            continue
-        yield line, False, False
+        yield line, True, False
+        if m and m.group(2)[0] == fence[0] and len(m.group(2)) >= fence[1] and not m.group(3).strip():
+            fence = None
 
 
 def strip_code(text):

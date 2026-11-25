@@ -832,9 +832,7 @@
     "[m](x1.md)",
     "[[w1]]"
    ]
-  }
- ],
- "gaps": [
+  },
   {
    "name": "fence-line-with-backtick-in-info-string",
    "content": "```a `[m](x1.md) [[w1]]` b\n",
@@ -842,8 +840,98 @@
     "[m](x1.md)",
     "[[w1]]"
    ],
-   "dead": [],
-   "why": "A line of three backticks followed by more text with a backtick in it is inline code, not a fence. The script opens a fence and reads the rest of the page as code."
+   "dead": []
+  },
+  {
+   "name": "fence-four-with-backtick-in-info-string",
+   "content": "````a `[m](x1.md) [[w1]]` b\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "fence-indented-with-backtick-in-info-string",
+   "content": "  ```a `[m](x1.md) [[w1]]` b\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "fence-tilde-with-backtick-in-info-string",
+   "content": "~~~a `[m](x1.md) [[w1]]` b\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "fence-backtick-info-string-without-backtick",
+   "content": "```js\n[m](x1.md) [[w1]]\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "fence-closer-with-text",
+   "content": "```\ncode\n``` x\n[m](x1.md) [[w1]]\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "fence-closer-with-backtick",
+   "content": "```\ncode\n``` `\n[m](x1.md) [[w1]]\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "fence-closer-shorter-than-opener",
+   "content": "````\ncode\n```\n[m](x1.md) [[w1]]\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "fence-closer-longer-than-opener",
+   "content": "```\ncode\n````\n[m](x1.md) [[w1]]\n",
+   "live": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ],
+   "dead": []
+  },
+  {
+   "name": "fence-tilde-closer-with-text",
+   "content": "~~~\ncode\n~~~ x\n[m](x1.md) [[w1]]\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
+  },
+  {
+   "name": "fence-tilde-closer-shorter-than-opener",
+   "content": "~~~~\ncode\n~~~\n[m](x1.md) [[w1]]\n",
+   "live": [],
+   "dead": [
+    "[m](x1.md)",
+    "[[w1]]"
+   ]
   }
- ]
+ ],
+ "gaps": []
 }

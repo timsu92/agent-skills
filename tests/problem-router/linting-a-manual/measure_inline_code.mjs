@@ -130,17 +130,25 @@ const CASES = {
   'triple-double-single': `x ${B}${B}${B}a ${B}${B} ${L} ${B} x\n`,
   'triple-single-double': `x ${B}${B}${B}a ${B} ${L} ${B}${B} x\n`,
   'double-triple-single': `${B}${B}a ${B}${B}${B} ${L} ${B} x\n`,
+  // fences: a backtick fence whose info string has a backtick is not a fence (issue 64)
+  'fence-line-with-backtick-in-info-string': `${B}${B}${B}a ${B}${L}${B} b\n`,
+  'fence-four-with-backtick-in-info-string': `${B}${B}${B}${B}a ${B}${L}${B} b\n`,
+  'fence-indented-with-backtick-in-info-string': `  ${B}${B}${B}a ${B}${L}${B} b\n`,
+  'fence-tilde-with-backtick-in-info-string': `~~~a ${B}${L}${B} b\n`,
+  'fence-backtick-info-string-without-backtick': `${B}${B}${B}js\n${L}\n`,
+  // how a fence ends: the closing line has no info string and is at least as long as the opening one
+  'fence-closer-with-text': `${B}${B}${B}\ncode\n${B}${B}${B} x\n${L}\n`,
+  'fence-closer-with-backtick': `${B}${B}${B}\ncode\n${B}${B}${B} ${B}\n${L}\n`,
+  'fence-closer-shorter-than-opener': `${B}${B}${B}${B}\ncode\n${B}${B}${B}\n${L}\n`,
+  'fence-closer-longer-than-opener': `${B}${B}${B}\ncode\n${B}${B}${B}${B}\n${L}\n`,
+  'fence-tilde-closer-with-text': `~~~\ncode\n~~~ x\n${L}\n`,
+  'fence-tilde-closer-shorter-than-opener': `~~~~\ncode\n~~~\n${L}\n`,
 };
 
 // Pages where check-links.py does not read links the way Obsidian does, and is not meant to yet.
 // They are measured like the others, but kept apart: the tests check that the script still differs,
 // so that closing a gap shows up as a red test and the case moves to CASES.
-const GAPS = {
-  'fence-line-with-backtick-in-info-string': {
-    content: `${B}${B}${B}a ${B}${L}${B} b\n`,
-    why: 'A line of three backticks followed by more text with a backtick in it is inline code, not a fence. The script opens a fence and reads the rest of the page as code.',
-  },
-};
+const GAPS = {};
 const PAGES = { ...CASES, ...Object.fromEntries(Object.entries(GAPS).map(([n, g]) => [n, g.content])) };
 
 const HOW = 'Each case is a page whose two links are `[m](x1.md)` and `[[w1]]`. `live` lists the links a real Obsidian recognises, `dead` the ones it does not. Measured by opening each page in an isolated Obsidian profile, reading app.metadataCache links and the reading-mode DOM anchors, and clicking each anchor to see which file it opens. The three agreed on every case. Re-measure with measure_inline_code.mjs, which sits next to this file. See issue 61 on timsu92/agent-skills.';
