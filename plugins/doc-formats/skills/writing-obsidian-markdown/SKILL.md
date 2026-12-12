@@ -1,6 +1,6 @@
 ---
 name: writing-obsidian-markdown
-description: Use when creating or editing a markdown file inside an Obsidian vault (any directory that contains a .obsidian/ folder), especially when the edit adds or touches a table, a link, bold text, a diagram, a PDF++ highlight citing a source, or YAML frontmatter/properties
+description: Use when creating or editing a markdown file inside an Obsidian vault (any directory that contains a .obsidian/ folder), especially when the edit adds or touches a table, a link, bold text, a math formula, a diagram, a PDF++ highlight citing a source, or YAML frontmatter/properties
 ---
 
 # Writing Obsidian Markdown
@@ -86,9 +86,10 @@ contains them.
 
 ## Tables that silently break
 
-**Every `|` inside a cell is written `\|`**: in inline code, formulas and links
-alike. An unescaped one ends the cell, so the rest of the cell lands in the next
-column or disappears (`rd = rs1 | rs2` renders as `rd = rs1`).
+**Every `|` inside a cell is written `\|`**: in inline code and links alike. An
+unescaped one ends the cell, so the rest of the cell lands in the next column or
+disappears (`rd = rs1 | rs2` renders as `rd = rs1`). A math formula is the
+exception, see [Math](#Math).
 
 **A table inside a blockquote or callout does not render.** Obsidian has no
 consistent support for it
@@ -107,6 +108,44 @@ punctuation outside the bold:
 ```
 **存取模式**：每次讀取…     ← closes; the ** follows a letter
 **存取模式：**每次讀取…     ← does not close; 每次讀取… turns bold
+```
+
+## Math
+
+Obsidian renders math with MathJax: `$...$` inline, `$$...$$` as a block (it also
+works inside a list item or a callout). Write math in MathJax's syntax. Do not put
+it in inline code, because the reader then sees raw source instead of a formula.
+
+**Math is a mathematical object or expression**: a formula, a variable, a
+subscript or superscript, a Greek letter, a set, an inequality. **Inline code stays
+for the program side**: a command, a file name, an identifier, a register name, and
+an expression that describes what a program does (`rd = rs1 | rs2`). The test is
+whether the sentence is about mathematics or about something in a program.
+
+**A `$$` block goes on lines of its own**, not in the middle of a sentence:
+
+```
+The loss is
+
+$$
+L = \frac{1}{n} \sum_{i=1}^{n} (y_i - \hat{y}_i)^2
+$$
+
+where $n$ is the number of samples.
+```
+
+**A `$` that is not math is written `\$`**: `costs \$5`. A lone `$5` is safe, but
+once the same paragraph holds a formula, the dollar sign pairs with the formula's
+`$` and swallows everything between them. A `$` inside inline code (`` `$HOME` ``)
+needs no escape.
+
+**In a table cell, a bar inside a formula is not `\|`.** An unescaped `|` ends the
+cell, and `\|` keeps the cell but means a double bar (‖) in math. Use the command
+for the bar you mean: `\vert` or `\lvert x \rvert` for a single bar or an absolute
+value, `\mid` for "divides" and "such that":
+
+```
+| $\lvert x \rvert$ | $P(A \vert B)$ | $a \mid b$ |
 ```
 
 ## Diagrams
@@ -301,3 +340,8 @@ you cannot get it right: figures, equations, or text that spans columns, where
   following text bold.
 - Leaving a bare `|` in a table cell, or putting a table inside a quote or callout.
 - Drawing with mermaid or CJK-labelled ASCII art when the vault has drawio.
+- Writing a formula in inline code instead of `$...$`.
+- Turning a program's expression (`rd = rs1 | rs2`) into math.
+- In a table cell, writing a formula's bar as `\|` (a double bar) or bare `|`
+  (breaks the cell) instead of `\vert`, `\lvert x \rvert` or `\mid`.
+- Leaving a dollar amount as a bare `$` in a paragraph that also holds a formula.
