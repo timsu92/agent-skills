@@ -131,7 +131,7 @@ $$
 L = \frac{1}{n} \sum_{i=1}^{n} (y_i - \hat{y}_i)^2
 $$
 
-where n is the number of samples.
+where $n$ is the number of samples.
 ```
 
 **A `$` that is not math is written `\$`**: `costs \$5`. A lone `$5` is safe, but
@@ -340,7 +340,8 @@ you cannot get it right: figures, equations, or text that spans columns, where
   following text bold.
 - Leaving a bare `|` in a table cell, or putting a table inside a quote or callout.
 - Drawing with mermaid or CJK-labelled ASCII art when the vault has drawio.
-- Writing a formula in inline code instead of `$...$`, or turning a program's
-  expression into math. In a table cell, writing a formula's bar as `\|` (a double
-  bar) or bare `|` (breaks the cell) instead of `\vert`, `\lvert x \rvert` or `\mid`.
+- Writing a formula in inline code instead of `$...$`.
+- Turning a program's expression (`rd = rs1 | rs2`) into math.
+- In a table cell, writing a formula's bar as `\|` (a double bar) or bare `|`
+  (breaks the cell) instead of `\vert`, `\lvert x \rvert` or `\mid`.
 - Leaving a dollar amount as a bare `$` in a paragraph that also holds a formula.
