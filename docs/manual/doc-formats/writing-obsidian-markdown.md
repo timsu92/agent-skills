@@ -24,4 +24,5 @@ agent 在 Obsidian vault (含 `.obsidian/` 的目錄) 裡新增或改 markdown �
 - **rect 格式**：`pdf-rect.py` 算的是 PDF++ 目前的 `rect` 格式 (原點在左下的 PDF 座標)。PDF++ 改了連結格式時，要拿新版實際框一次來驗證
 - **uv 退路**：`pdf-rect.py` 的 `uv` 退路另有兩份副本，見 [plugin 的維護注意](index.md#維護注意)。退路的行為由 `tests/doc-formats/writing-obsidian-markdown/test_pdf_rect.py` 檢查，而 rect 的計算與 `fmt-tables.py` 沒有單元測試，改了之後要拿實際的 PDF 與表格跑一次
 - **錨點寫法**：`SKILL.md` 教的標題錨點 (標題原文，只編碼空白) 與 block id (行尾的 ` ^id`，以及 code block、表格這類區塊用的獨立成行的 `^id`)，必須是 `problem-router` 的 `check-links.py` 認得的寫法。腳本認得的比這裡教的寬鬆，所以反過來不成立，見 [`linting-a-manual` 的維護注意](../problem-router/linting-a-manual.md#維護注意)
+- **數學語法**：`SKILL.md` 的 Math 一節 (MathJax 的 `$...$` 與 `$$...$$`、表格裡用 `\vert` 與 `\mid` 而不是 `\|`、非數學的 `$` 寫 `\$`) 是在真的 Obsidian 的閱讀模式裡量到的，不是照文件推的。Obsidian 換了數學的渲染器或改了 `$` 的配對規則時，要重新量一次
 - **drawio 的位置**：`SKILL.md` 寫死了 vault 裡的外掛位置 `.obsidian/plugins/drawio-editor/`，與 [`checking-drawio-diagrams`](checking-drawio-diagrams.md#維護注意) 的 `render-drawio.py` 找 viewer 的位置是同一個，drawio-editor 改了配置時兩邊都要看
