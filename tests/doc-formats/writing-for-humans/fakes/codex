@@ -1,0 +1,41 @@
+#!/usr/bin/env python3
+"""A stand-in for both `codex` and `agy` (a symlink to this file), told apart by the name it is run as.
+
+Appends {"name", "argv", "prompt", "cwd", "files", "draft"} to $FAKE_LOG for every call, then does what
+the JSON object $FAKE_CODEX or $FAKE_AGY says:
+  replace   [[old, new], ...] applied to the draft in the working directory
+  delete    remove the draft
+  report    the answer (codex: into the -o file, agy: on stdout). Default: a report with nothing in it
+  stderr, exit, sleep
+  touch     [path, text]: write a file elsewhere, as somebody else would while the review runs
+"""
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+name, argv = Path(sys.argv[0]).name, sys.argv[1:]
+todo = json.loads(os.environ.get("FAKE_" + name.upper(), "{}"))
+prompt = sys.stdin.read() if name == "codex" else next(a for a in argv if a.startswith("-p="))[3:]
+draft = next(Path.cwd().glob("draft*"))
+with open(os.environ["FAKE_LOG"], "a") as log:
+    log.write(json.dumps({"name": name, "argv": argv, "prompt": prompt, "cwd": os.getcwd(),
+                          "files": sorted(os.listdir()), "draft": draft.read_text()}) + "\n")
+time.sleep(todo.get("sleep", 0))
+text = draft.read_text()
+for old, new in todo.get("replace", []):
+    assert old in text, old
+    text = text.replace(old, new)
+draft.write_text(text)
+if todo.get("delete"):
+    draft.unlink()
+if "touch" in todo:
+    Path(todo["touch"][0]).write_text(todo["touch"][1])
+report = todo.get("report", "已直接改：\n無\n\n交回作者：\n無\n")
+if name == "codex":
+    Path(argv[argv.index("-o") + 1]).write_text(report)
+else:
+    print(report, end="")
+print(todo.get("stderr", ""), end="", file=sys.stderr)
+sys.exit(todo.get("exit", 0))

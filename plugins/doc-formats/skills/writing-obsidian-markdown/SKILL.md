@@ -52,6 +52,13 @@ reformatting a table, fixing a typo, adding a `sources` entry, changing `type` o
 
 ## The recipe
 
+In a long note, print the outline first and read only the sections you need. It
+gives the line number, level and exact text of every heading:
+
+```bash
+python3 <skill-dir>/md-outline.py FILE
+```
+
 1. Edit the file with your normal tools (Read/Edit/Write) — do not route edits
    through the Obsidian CLI, which has no replace command and bypasses file tracking.
 2. Run the formatter on **only the files you touched** (`<skill-dir>` is the
@@ -200,7 +207,8 @@ and hyphenates it silently resolves to nothing:
 [版本邊界](#match-可以比對什麼)       ← GitHub's slug; dead in Obsidian
 ```
 
-Copy the heading verbatim (case, spaces, punctuation) and encode only the spaces.
+Copy the heading verbatim (case, spaces, punctuation) from the output of
+`md-outline.py` (see [The recipe](#The%20recipe)) and encode only the spaces.
 Obsidian is lenient about case and about the punctuation it blanks (`#hello world`
 finds `## Hello World`, `#Q%20What` finds `## Q: What?`), but copy the text exactly
 anyway, so the link reads as what it points at.
