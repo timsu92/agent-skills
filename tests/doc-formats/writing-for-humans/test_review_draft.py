@@ -106,12 +106,18 @@ class ReviewTests(ReviewCase):
 
     def test_teaching_rules_are_only_for_a_teaching_draft(self):
         teaching = (SCRIPT.parent / "teaching.md").read_text().strip()
-        for kind in ("teaching", "document", "slides", "narration"):
+        for kind in ("teaching", "teaching-narration", "document", "slides", "narration"):
             self.review(kind=kind)
         with_it = [teaching in call["prompt"] for call in self.calls()]
-        self.assertEqual(with_it, [True, False, False, False])
+        self.assertEqual(with_it, [True, True, False, False, False])
         rules = (SCRIPT.parent / "rules.md").read_text().strip()
         self.assertTrue(all(rules in call["prompt"] for call in self.calls()))
+
+    def test_links_between_sections_are_only_for_text_that_is_read_as_a_page(self):
+        kinds = {"teaching": True, "document": True, "teaching-narration": False, "narration": False, "slides": False}
+        for kind in kinds:
+            self.review(kind=kind)
+        self.assertEqual(["連到標題的連結" in call["prompt"] for call in self.calls()], list(kinds.values()))
 
     def test_the_users_own_writing_sections_are_read_at_run_time(self):
         self.review()
@@ -176,6 +182,8 @@ class KeepingTheDraftSafeTests(ReviewCase):
     def test_edits_at_the_edges_of_a_frozen_section_count_too(self):
         edits = {"end of its last line": ["third section", "third section, more"],
                  "a paragraph after it": ["third section\n", "third section\n\nadded\n"],
+                 "spaces at the end of its last line": ["third section", "third section  "],
+                 "spaces before its heading": ["## Three", " ## Three"],
                  "its heading level": ["## Three", "### Three"],
                  "its heading text": ["## Three", "## Three more"]}
         for name, edit in edits.items():
@@ -183,6 +191,17 @@ class KeepingTheDraftSafeTests(ReviewCase):
                 done = self.review("--frozen", "21", codex={"replace": [edit]})
                 self.assertStatus(done, "ok codex")
                 self.assertEqual(self.draft.read_text(), PAGE)
+
+    def test_an_identical_section_elsewhere_does_not_stand_in_for_the_frozen_one(self):
+        page = "# A\n\n## Note\n\nsame\n\n## B\n\n## Note\n\nsame\n"
+        self.draft.write_text(page)
+        done = self.review("--frozen", "3", codex={"replace": [["same\n\n## B", "changed\n\n## B"]]})
+        self.assertStatus(done, "ok codex")
+        self.assertEqual(self.draft.read_text(), page)
+
+    def test_naming_a_frozen_section_twice_changes_nothing(self):
+        self.review("--frozen", "9", "--frozen", "9", codex={"replace": [["intro", "opening"]]})
+        self.assertEqual(self.draft.read_text(), PAGE.replace("intro", "opening"))
 
     def test_edits_outside_the_frozen_section_are_written(self):
         self.review("--frozen", "9", codex={"replace": [["intro", "intro\n\nmore"]]})

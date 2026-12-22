@@ -22,13 +22,13 @@ description: "Writing for people who did not watch the work happen: rules with b
 ### 1. 交給沒看過對話的模型
 
 ```bash
-python3 <skill-dir>/review-draft.py review <稿子> --kind <teaching|document|slides|narration> \
+python3 <skill-dir>/review-draft.py review <稿子> --kind <document|teaching|slides|narration|teaching-narration> \
   --reader '<讀者是誰，學過什麼>' --authors <人數> --round 1 > <輸出檔> 2>&1
 ```
 
 在背景執行，因為一次要幾分鐘。它會直接改稿子裡的簡單問題，再印出回報與差異。
 
-- **教學影片的旁白**：`--kind` 用 `teaching`，教學語氣才會一起給它。其他旁白用 `narration`
+- **教學影片的旁白**：`--kind` 用 `teaching-narration`，教學語氣才會一起給它
 - **只改了其中幾節**：每一節加一個 `--section <標題的行號>`，它會連同前後的小節與整份目錄一起看。行號用 `doc-formats:writing-obsidian-markdown` 的 `md-outline.py` 查
 - **有些內容已經繳交或定稿**：每一節加一個 `--frozen <標題的行號>`，整份都不能改就用 `--report-only`
 - **第一行是 `unavailable`**：Codex 和 agy 都不能用。派一個 `general-purpose` subagent，model 用 `sonnet`，只告訴它「照 `<workspace>/prompt.md` 做，工作目錄是 `<workspace>/room`，把回報寫進 `<workspace>/report.md`」，不補充任何背景。完成後執行 `python3 <skill-dir>/review-draft.py collect <workspace>`

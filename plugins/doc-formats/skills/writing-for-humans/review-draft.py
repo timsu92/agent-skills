@@ -31,7 +31,9 @@ import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-KINDS = {"teaching": "教材或教學旁白", "document": "文件或報告", "slides": "簡報文字", "narration": "影片旁白"}
+KINDS = {"teaching": "教材", "teaching-narration": "教學影片的旁白", "document": "文件或報告", "slides": "簡報文字", "narration": "影片旁白"}
+TAUGHT = ("teaching", "teaching-narration")   # gets teaching.md
+READ_AS_A_PAGE = ("teaching", "document")     # can link to its own sections
 MARKDOWN = (".md", ".markdown")
 OWN_RULES = ("寫作", "寫文件")   # the sections of the user's CLAUDE.md about writing for people
 TIMEOUT = 20 * 60   # seconds one model may take
@@ -72,10 +74,10 @@ def section(headings, line, last):
 
 
 def section_text(text, line):
-    """The section whose heading is on `line`, without the blank lines around it."""
+    """The section whose heading is on `line`, without the empty lines around it."""
     lines = split_lines(text)
     first, last = section(outline(text), line, len(lines))
-    return "\n".join(lines[first - 1:last]).strip()
+    return "\n".join(lines[first - 1:last]).strip("\n")
 
 
 def with_neighbours(headings, span, last):
@@ -123,7 +125,7 @@ def users_own_rules():
 
 def build_prompt(args, text, name):
     rules = [(HERE / "rules.md").read_text(encoding="utf-8").strip()]
-    if args.kind == "teaching":
+    if args.kind in TAUGHT:
         rules.append((HERE / "teaching.md").read_text(encoding="utf-8").strip()
                      + "\n\n缺少比喻或情境時交回作者補，不要自己編。")
     own = users_own_rules()
@@ -133,7 +135,7 @@ def build_prompt(args, text, name):
     values = {
         "draft": name, "kind": KINDS[args.kind], "reader": args.reader, "authors": str(args.authors),
         "scope": describe_scope(text, name, markdown, args.section, args.frozen),
-        "links": LINK_RULE if markdown and args.kind in ("teaching", "document") else "",
+        "links": LINK_RULE if markdown and args.kind in READ_AS_A_PAGE else "",
     }
     prompt = (HERE / "review-prompt.md").read_text(encoding="utf-8")
     for key, value in values.items():
@@ -212,10 +214,11 @@ def check_answer(report, edited):
         raise Unusable("it removed or emptied the draft")
 
 
-def kept(frozen, new):
-    """Whether every frozen section is still a whole section of the edited draft, heading included."""
-    now = [section_text(new, h.line) for h in outline(new)]
-    return all(now.count(part) >= frozen.count(part) for part in frozen)
+def kept(frozen, old, new):
+    """Whether every frozen section is still a whole section of the edited draft, heading included. Sections
+    with the same text can't be told apart, so none of them may have changed."""
+    before, now = ([section_text(text, h.line) for h in outline(text)] for text in (old, new))
+    return all(now.count(part) >= before.count(part) for part in frozen)
 
 
 def finish(workspace, reviewer, report):
@@ -237,7 +240,7 @@ def finish(workspace, reviewer, report):
     print()
     if task["report_only"]:
         problem = "這次只回報"
-    elif not kept(task["frozen"], new):
+    elif not kept(task["frozen"], old, new):
         problem = "審稿的模型改到了不能改的部分"
     elif not draft.is_file() or draft.read_bytes() != original:
         problem = "審稿期間原稿被改過"
