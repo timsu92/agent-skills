@@ -140,6 +140,15 @@ class ScopeTests(ReviewCase):
         self.assertIn("第 1 到 27 行", first)
         self.assertIn("第 21 到 27 行", last)
 
+    def test_characters_that_only_look_like_line_ends_do_not_shift_the_numbers(self):
+        self.draft.write_text(PAGE.replace("intro", "in\u2028tro\f"))
+        (self.config / "CLAUDE.md").write_text("a\u2028b\n\n## 寫作\n\n- my rule\n\n## 其他\n\n- unrelated\n")
+        self.review("--section", "25")
+        prompt = self.calls()[0]["prompt"]
+        self.assertIn("第 25 到 27 行", prompt)
+        self.assertIn("- my rule", prompt)
+        self.assertNotIn("unrelated", prompt)
+
     def test_a_line_without_a_heading_is_a_usage_error(self):
         for option in ("--section", "--frozen"):
             done = self.review(option, "10")
@@ -163,6 +172,17 @@ class KeepingTheDraftSafeTests(ReviewCase):
         self.assertEqual(self.draft.read_text(), PAGE)
         self.assertIn("沒有寫回", done.stdout)
         self.assertIn("第 9 到 20 行", self.calls()[0]["prompt"])
+
+    def test_edits_at_the_edges_of_a_frozen_section_count_too(self):
+        edits = {"end of its last line": ["third section", "third section, more"],
+                 "a paragraph after it": ["third section\n", "third section\n\nadded\n"],
+                 "its heading level": ["## Three", "### Three"],
+                 "its heading text": ["## Three", "## Three more"]}
+        for name, edit in edits.items():
+            with self.subTest(name):
+                done = self.review("--frozen", "21", codex={"replace": [edit]})
+                self.assertStatus(done, "ok codex")
+                self.assertEqual(self.draft.read_text(), PAGE)
 
     def test_edits_outside_the_frozen_section_are_written(self):
         self.review("--frozen", "9", codex={"replace": [["intro", "intro\n\nmore"]]})
@@ -208,6 +228,27 @@ class FallbackTests(ReviewCase):
     def test_a_reviewer_that_hangs_is_stopped(self):
         done = self.review(env={"REVIEW_DRAFT_TIMEOUT": "1"}, codex={"sleep": 30})
         self.assertStatus(done, "ok agy")
+
+    def test_the_status_stays_the_first_line_when_both_streams_go_to_one_file(self):
+        for installed, status in ((("agy",), "ok agy"), ((), "unavailable")):
+            environ = {"PATH": self.path_with(*installed), "FAKE_LOG": str(self.log), "HOME": str(self.dir),
+                       "CLAUDE_CONFIG_DIR": str(self.config), "TMPDIR": str(self.temp)}
+            done = subprocess.run([sys.executable, str(SCRIPT), "review", str(self.draft), "--kind", "document",
+                                   "--reader", "x", "--authors", "1"], env=environ, text=True, timeout=60,
+                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            self.assertEqual(done.stdout.splitlines()[0], status)
+            self.assertIn("codex: not installed", done.stdout)
+
+    def test_an_empty_or_missing_copy_from_a_subagent_never_replaces_the_draft(self):
+        for spoil in (lambda copy: copy.write_text(""), Path.unlink):
+            done = self.review(installed=())
+            workspace = Path(re.search(r"^workspace：(.+)$", done.stdout, re.M)[1])
+            (workspace / "report.md").write_text("交回作者：\n無\n")
+            spoil(workspace / "room" / "draft.md")
+            done = self.run_script("collect", str(workspace))
+            self.assertEqual(done.returncode, 2, done.stderr)
+            self.assertNotIn("Traceback", done.stderr)
+            self.assertEqual(self.draft.read_text(), PAGE)
 
     def test_codex_is_not_started_inside_codex(self):
         self.assertStatus(self.review(env={"CODEX_THREAD_ID": "x"}), "ok agy")

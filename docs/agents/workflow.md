@@ -81,6 +81,8 @@ spec、plan、spike 合併進主線後就凍結，不再改寫，有變動就開
 - **`docs/spikes/2026-11-18-codex-compare-cli.md`**：`compare` 用的 `codex exec` 帶位置參數、`--output-schema` 與 `-o`，以及 container 裡要關掉 sandbox 才讀得到說明檔
 - **`docs/spikes/2026-11-19-codex-sandbox-probe.md`**：開跑前用 `codex sandbox -c 'sandbox_mode="read-only"' -- true` 試 sandbox 起不起得來，以及 `codex exec` 的 stdout、stderr 與 `-o` 各寫什麼。只在 Docker 裡測過
 
+`doc-formats:writing-for-humans` 的 `review-draft.py` 也用 `codex exec`，另外還用 Antigravity CLI (`agy`)，測試同樣是假的程式。它靠的是哪幾項行為，以及怎麼實際重測，見 `docs/manual/doc-formats/writing-for-humans.md`〈維護注意〉。
+
 ## 會搶固定名稱外部資源的測試
 
 目前沒有,所以兩份 spec 可以平行進行。`docker_test.sh` 之後如果用了固定的 container 名稱或 port,要回來補在這裡並改成排隊執行

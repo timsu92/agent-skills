@@ -28,6 +28,7 @@ python3 <skill-dir>/review-draft.py review <稿子> --kind <teaching|document|sl
 
 在背景執行，因為一次要幾分鐘。它會直接改稿子裡的簡單問題，再印出回報與差異。
 
+- **教學影片的旁白**：`--kind` 用 `teaching`，教學語氣才會一起給它。其他旁白用 `narration`
 - **只改了其中幾節**：每一節加一個 `--section <標題的行號>`，它會連同前後的小節與整份目錄一起看。行號用 `doc-formats:writing-obsidian-markdown` 的 `md-outline.py` 查
 - **有些內容已經繳交或定稿**：每一節加一個 `--frozen <標題的行號>`，整份都不能改就用 `--report-only`
 - **第一行是 `unavailable`**：Codex 和 agy 都不能用。派一個 `general-purpose` subagent，model 用 `sonnet`，只告訴它「照 `<workspace>/prompt.md` 做，工作目錄是 `<workspace>/room`，把回報寫進 `<workspace>/report.md`」，不補充任何背景。完成後執行 `python3 <skill-dir>/review-draft.py collect <workspace>`
@@ -38,7 +39,7 @@ python3 <skill-dir>/review-draft.py review <稿子> --kind <teaching|document|sl
 
 ### 3. 處理交回的問題
 
-每一條都改掉或駁回。它不知道事實，所以要查證的由你查。
+每一條都改掉或駁回。它不知道事實，所以要查證的由你查。先想換句話說、調順序或刪掉能不能解決，不行才加說明，因為每一輪都加說明，稿子會越改越長，反而更難讀。
 
 - **駁回**：寫一句理由。理由是「讀者本來就懂」時，把讀者懂的東西補進下一輪的 `--reader`，例如「學過 kernel」。只補這個，不提前一輪爭論過什麼，不然下一個讀者就不是第一次讀了
 - **標題蓋不住整節**：照這一節實際講的事改標題、搬走內容，或拆成兩節
@@ -55,4 +56,4 @@ python3 <skill-dir>/review-draft.py review <稿子> --kind <teaching|document|sl
 
 ## 交給使用者時
 
-除了稿子，列出駁回了哪些問題與理由，以及三輪之後還剩下的「讀不懂」。都沒有就不用提。
+除了稿子，列出駁回了哪些問題與理由，以及最後一輪還沒處理的問題，兩種標記都算。都沒有就不用提。

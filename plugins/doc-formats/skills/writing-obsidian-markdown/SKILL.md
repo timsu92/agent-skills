@@ -53,7 +53,8 @@ reformatting a table, fixing a typo, adding a `sources` entry, changing `type` o
 ## The recipe
 
 In a long note, print the outline first and read only the sections you need. It
-gives the line number, level and exact text of every heading:
+gives the line number, level and exact text of every heading (`<skill-dir>` is the
+directory that contains this SKILL.md):
 
 ```bash
 python3 <skill-dir>/md-outline.py FILE
@@ -61,8 +62,7 @@ python3 <skill-dir>/md-outline.py FILE
 
 1. Edit the file with your normal tools (Read/Edit/Write) — do not route edits
    through the Obsidian CLI, which has no replace command and bypasses file tracking.
-2. Run the formatter on **only the files you touched** (`<skill-dir>` is the
-   directory that contains this SKILL.md):
+2. Run the formatter on **only the files you touched**:
    ```bash
    python3 <skill-dir>/fmt-tables.py FILE...
    ```

@@ -31,7 +31,7 @@ import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-KINDS = {"teaching": "教材", "document": "文件或報告", "slides": "簡報文字", "narration": "影片旁白"}
+KINDS = {"teaching": "教材或教學旁白", "document": "文件或報告", "slides": "簡報文字", "narration": "影片旁白"}
 MARKDOWN = (".md", ".markdown")
 OWN_RULES = ("寫作", "寫文件")   # the sections of the user's CLAUDE.md about writing for people
 TIMEOUT = 20 * 60   # seconds one model may take
@@ -39,6 +39,7 @@ TIMEOUT = 20 * 60   # seconds one model may take
 AGY_MODEL = "gemini-4-hydrogen-high"
 AGY_SETTINGS = '{"permissions":{"deny":["command(*)"]}}'
 INSIDE_CODEX = ("CODEX_THREAD_ID", "CODEX_SESSION_ID")
+REPORT_MARK = "交回作者"   # a heading review-prompt.md asks every report to have
 LINK_RULE = """   - 提到同一份稿子的其他小節時，寫成連到標題的連結，錨點照抄標題原文，只把空白寫成 `%20`，例如 `[版本邊界](#Match%20可以比對什麼)`。稿子裡已經用 `[[#標題]]` 時跟著用
 """
 
@@ -59,10 +60,22 @@ def load_outline():
 outline = load_outline()
 
 
+def split_lines(text):
+    """The lines as outline() numbers them. str.splitlines() also breaks at characters like U+2028."""
+    return text.removesuffix("\n").split("\n")
+
+
 def section(headings, line, last):
     """(first, last line) of the section whose heading is on `line`, its subsections included."""
     start = next(h for h in headings if h.line == line)
     return line, next((h.line - 1 for h in headings if h.line > line and h.level <= start.level), last)
+
+
+def section_text(text, line):
+    """The section whose heading is on `line`, without the blank lines around it."""
+    lines = split_lines(text)
+    first, last = section(outline(text), line, len(lines))
+    return "\n".join(lines[first - 1:last]).strip()
 
 
 def with_neighbours(headings, span, last):
@@ -79,7 +92,7 @@ def lines_of(span):
 def describe_scope(text, name, markdown, sections, frozen):
     """The part of the prompt that says what to read, what to review and what may not change."""
     headings = outline(text) if markdown else []
-    last = len(text.splitlines())
+    last = len(split_lines(text))
     if sections:
         parts = ["- **要審的範圍**：只有下面列出的部分。先把每一項連同前後的小節一次讀完，其他小節需要時再照目錄去讀"]
         for line in sections:
@@ -104,10 +117,8 @@ def users_own_rules():
         text = path.read_text(encoding="utf-8")
     except OSError:
         return ""
-    headings, lines = outline(text), text.splitlines()
-    wanted = [h for h in headings if h.level == 2 and h.text.startswith(OWN_RULES)]
-    return "\n\n".join("\n".join(lines[a - 1:b]).strip()
-                       for a, b in (section(headings, h.line, len(lines)) for h in wanted))
+    return "\n\n".join(section_text(text, h.line) for h in outline(text)
+                       if h.level == 2 and h.text.startswith(OWN_RULES))
 
 
 def build_prompt(args, text, name):
@@ -123,14 +134,11 @@ def build_prompt(args, text, name):
         "draft": name, "kind": KINDS[args.kind], "reader": args.reader, "authors": str(args.authors),
         "scope": describe_scope(text, name, markdown, args.section, args.frozen),
         "links": LINK_RULE if markdown and args.kind in ("teaching", "document") else "",
-        "rules": "\n\n".join(rules),
     }
     prompt = (HERE / "review-prompt.md").read_text(encoding="utf-8")
-    head, tail = prompt.split("{rules}")
     for key, value in values.items():
-        if key != "rules":
-            head = head.replace("{%s}" % key, value)
-    return head + values["rules"] + tail
+        prompt = prompt.replace("{%s}" % key, value)
+    return prompt + "\n\n".join(rules) + "\n"
 
 
 def run_bounded(argv, room, prompt=None):
@@ -192,11 +200,22 @@ def ask(reviewer, workspace, name, original, prompt):
         report = REVIEWERS[reviewer](room, prompt, workspace)
     except OSError as error:
         raise Unusable(str(error)) from None
-    if "交回作者" not in report:
-        raise Unusable("its answer is not a review: %s" % (report.strip()[:300] or "(empty)"))
-    if not (room / name).is_file() or not (room / name).read_bytes().strip():
-        raise Unusable("it removed the draft")
+    check_answer(report, room / name)
     return report
+
+
+def check_answer(report, edited):
+    """Raise Unusable unless there is a review and the edited copy still holds a draft."""
+    if REPORT_MARK not in report:
+        raise Unusable("its answer is not a review: %s" % (report.strip()[:300] or "(empty)"))
+    if not edited.is_file() or not edited.read_bytes().strip():
+        raise Unusable("it removed or emptied the draft")
+
+
+def kept(frozen, new):
+    """Whether every frozen section is still a whole section of the edited draft, heading included."""
+    now = [section_text(new, h.line) for h in outline(new)]
+    return all(now.count(part) >= frozen.count(part) for part in frozen)
 
 
 def finish(workspace, reviewer, report):
@@ -218,7 +237,7 @@ def finish(workspace, reviewer, report):
     print()
     if task["report_only"]:
         problem = "這次只回報"
-    elif any(part not in new for part in task["frozen"]):
+    elif not kept(task["frozen"], new):
         problem = "審稿的模型改到了不能改的部分"
     elif not draft.is_file() or draft.read_bytes() != original:
         problem = "審稿期間原稿被改過"
@@ -243,12 +262,10 @@ def review(args, parser):
         if line not in [h.line for h in headings]:
             parser.error("line %d of %s is not a heading; md-outline.py lists them" % (line, args.draft))
     prompt = build_prompt(args, text, name)
-    lines = text.split("\n")
-    frozen = ["\n".join(lines[a - 1:b]).strip()
-              for a, b in (section(headings, line, len(lines)) for line in args.frozen)]
+    frozen = [section_text(text, line) for line in args.frozen]
 
     workspace = Path(tempfile.mkdtemp(prefix="review-draft-"))
-    keep = False
+    keep, problems = False, []
     try:
         (workspace / "original").write_bytes(original)
         (workspace / "prompt.md").write_text(prompt, encoding="utf-8")
@@ -258,7 +275,7 @@ def review(args, parser):
             try:
                 report = ask(reviewer, workspace, name, original, prompt)
             except Unusable as error:
-                print("review-draft.py: %s: %s" % (reviewer, error), file=sys.stderr)
+                problems.append("review-draft.py: %s: %s" % (reviewer, error))
                 continue
             keep = True   # finish() removes it, unless the edits are only there
             finish(workspace, reviewer, report)
@@ -267,6 +284,10 @@ def review(args, parser):
         keep = True
         print("unavailable\nworkspace：%s" % workspace)
     finally:
+        # Last, because the status has to be the first line when both streams go to one file.
+        sys.stdout.flush()
+        if problems:
+            print("\n".join(problems), file=sys.stderr)
         if not keep:
             shutil.rmtree(workspace, ignore_errors=True)
 
@@ -275,10 +296,14 @@ def collect(args, parser):
     workspace = Path(args.workspace)
     if not (workspace / "task.json").is_file():
         parser.error("%s is not a workspace of this script" % workspace)
-    report = workspace / "report.md"
-    if not report.is_file() or "交回作者" not in report.read_text(encoding="utf-8", errors="replace"):
-        parser.error("%s has no report yet" % workspace)
-    finish(workspace, "subagent", report.read_text(encoding="utf-8", errors="replace"))
+    path = workspace / "report.md"
+    report = path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
+    name = json.loads((workspace / "task.json").read_text(encoding="utf-8"))["name"]
+    try:
+        check_answer(report, workspace / "room" / name)
+    except Unusable as error:
+        parser.error("cannot use the subagent's review in %s: %s" % (workspace, error))
+    finish(workspace, "subagent", report)
 
 
 def stop(signum, frame):
