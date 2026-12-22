@@ -2,6 +2,11 @@
 
 已經設定過的 repo 在 problem-router 更新之後要配合做的事，不論原本照哪一版設定，都見 [upgrade-problem-router 的遷移項目](plugins/problem-router/skills/upgrade-problem-router/migrations.md)。
 
+## 2026-12-22
+
+- **doc-formats 0.2.0**：新增 `writing-for-humans`，管寫給人看的文字 (文件、報告、教材、簡報文字、影片旁白) 讀不讀得懂。動筆前讀 `rules.md`，每條規則都附原句與改後，教材另外讀 `teaching.md`。交稿前用 `review-draft.py` 把稿子放進空的資料夾，交給沒看過對話的 Codex 或 agy 審，單數輪先用 Codex，雙數輪先用 agy，不能用就換另一個，兩個都不行時由 agent 派跑 Sonnet 的 subagent。它直接改標點、用詞這類簡單的問題，需要知道事實的交回寫稿的 agent，並標出「讀不懂」或「可以更好」，只有前者會再審一輪，最多三輪。審稿時也帶上使用者 `CLAUDE.md` 裡〈寫作〉與〈寫文件〉兩節，執行時才讀。已經繳交的小節可以標成不能改，原稿在審稿期間被改過時不寫回。部分規則與教學語氣取自 `zyx:human-voice` (MIT) (#73)
+- **doc-formats 0.2.0**：`writing-obsidian-markdown` 新增 `md-outline.py`，印出 markdown 每個標題的行號、層級與原文，用在改長筆記前先看目錄，以及寫標題連結時複製原文。`writing-for-humans` 的審稿腳本共用它。哪些行算標題跟 `problem-router` 的 `check-links.py` 一致，測試拿 Obsidian 裡量過的頁面比對兩邊 (#73)
+
 ## 2026-12-12
 
 - **doc-formats 0.1.5**：`writing-obsidian-markdown` 補上數學式的寫法。Obsidian 用 MathJax 渲染，行內寫 `$...$`，區塊寫獨立成行的 `$$...$$`，不寫在 inline code 裡，因為讀者會看到原始碼而不是公式。數學的東西 (公式、變數、上下標、希臘字母、集合、不等式) 用 LaTeX，指令、檔名、識別字、暫存器名稱與程式裡的運算式 (`rd = rs1 | rs2`) 仍用 inline code。表格儲存格裡的公式不能寫裸的 `|` (會切開儲存格)，也不能寫 `\|` (儲存格不壞，但在數學裡是雙線 ‖)，要用 `\vert`、`\lvert x \rvert` 或 `\mid`，原本「公式裡的 `|` 也寫 `\|`」的那句因此改掉。不是數學的 `$` 一律寫 `\$`，因為單獨的金額 `$5` 是安全的，但同一段有公式時它會跟公式的 `$` 錯位配對，把中間整段吞成數學式。這些行為是在真的 Obsidian 的閱讀模式裡量到的。已經設定過的 repo 不用改什麼 (#70)

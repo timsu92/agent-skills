@@ -1,7 +1,7 @@
 {
   "name": "doc-formats",
-  "version": "0.1.5",
-  "description": "Techniques for document formats: Obsidian-flavoured markdown, checking draw.io diagrams without seeing them, and generating PDFs programmatically.",
+  "version": "0.2.0",
+  "description": "Writing documents people can follow: prose rules with a review by a model that has not seen the conversation, Obsidian-flavoured markdown, checking draw.io diagrams without seeing them, and generating PDFs programmatically.",
   "author": {
     "name": "timsu92"
   },

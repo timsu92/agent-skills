@@ -32,6 +32,7 @@
 - `fence_lines` 決定什麼算 fence，連結的檢查與錨點的收集共用它，規則寫在它的 docstring，案例是同一份檔案裡 `fence-` 開頭的那些，所以 Obsidian 改版後測試紅在那幾個案例，就是它改了 fence 的規則
 - 檔案的 `gaps` 放腳本與 Obsidian 不一樣、而且還沒打算處理的頁面，目前是 `fence-` 開頭的六個：縮排 4 格或 tab 的 fence 與縮排 4 格的結尾行 (Obsidian 不當 fence)，以及引用與清單項目裡的 fence (Obsidian 當 fence，腳本不認)。它們同一個原因，`fence_lines` 不認容器，只收緊縮排的話，清單項目底下縮排的 fence 會跟著不是 fence，所以要讓它認容器才修得好。`test_the_known_gaps_are_still_gaps` 檢查放進去的案例仍然有差異，缺口被修好時它會紅，那時把案例從 `gaps` 搬到 `cases`
 - 比對錨點的規則比 `doc-formats` 的 [`writing-obsidian-markdown`](../doc-formats/writing-obsidian-markdown.md#維護注意) 教的寫法 (標題照原文、只把空白 percent-encode) 寬鬆，因為腳本是擋壞連結，而那份是教人怎麼寫才耐改標題。兩邊的結論要一致，改其中一邊要看另一邊
+- `check-links.py` 判斷哪些行是標題的規則，在 `doc-formats` 的 `md-outline.py` 還有一份，因為兩個 plugin 各自安裝，沒辦法共用。改了標題的規則就要一起改，`tests/doc-formats/writing-obsidian-markdown/test_md_outline.py` 會比對兩邊的結果
 - `check-links.py` 缺 PyMuPDF 時的 `uv` 退路，跟 `doc-formats` 的 `pdf-rect.py` 與 `check-drawio-overlap.py` 是同一套寫法的副本，見 [doc-formats 的維護注意](../doc-formats/index.md#維護注意)
 - `check-links.py` 的旗標名稱 (`--scope`、`--orphan-exempt`、`--no-link-to`、`--ignore`) 是 repo 的 `docs/agents/manual.md` 記值的鍵，`setup-problem-router` 的 Step 5 與 `upgrade-problem-router` 的 `migrations.md` 0.4.1〈lint 指令只寫旗標的值〉照它們寫，改旗標名稱時，已經設定過的 repo 要有遷移項目跟上
 - 改了 `check-links.py` 之後跑 `python3 -m unittest discover -s tests`，測試在 `tests/problem-router/linting-a-manual/test_check_links.py`

@@ -63,6 +63,8 @@
 | 工具 | 我們用到它的 skill | 沒有它時 | 升級時看哪裡 |
 |---|---|---|---|
 | Codex CLI (`codex`) | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意) | 每個 review 點只剩 subagent reviewer，細節見 [`problem-router` 的需要什麼](problem-router/problem-router.md#需要什麼) | [`problem-router` 的維護注意](problem-router/problem-router.md#維護注意) |
+| Codex CLI (`codex`) | [`doc-formats:writing-for-humans`](doc-formats/writing-for-humans.md#維護注意) | 審稿改用 agy | [`writing-for-humans` 的維護注意](doc-formats/writing-for-humans.md#維護注意) |
+| Antigravity CLI (`agy`) | [`doc-formats:writing-for-humans`](doc-formats/writing-for-humans.md#維護注意) | 審稿改用 Codex，兩個都沒有時改派跑 Sonnet 的 subagent | [`writing-for-humans` 的維護注意](doc-formats/writing-for-humans.md#維護注意) |
 
 ## 依賴出新版時
 

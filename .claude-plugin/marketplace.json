@@ -18,7 +18,7 @@
     {
       "name": "doc-formats",
       "source": "./plugins/doc-formats",
-      "description": "Techniques for document formats: Obsidian-flavoured markdown, checking draw.io diagrams without seeing them, and generating PDFs programmatically."
+      "description": "Writing documents people can follow: prose rules with a review by a model that has not seen the conversation, Obsidian-flavoured markdown, checking draw.io diagrams without seeing them, and generating PDFs programmatically."
     },
     {
       "name": "tools",
