@@ -4,9 +4,12 @@
 
 ## 開工對帳
 
-開新的 spec 之前，查 tracker 上還開著、貼 `spec` 或 `ticket` 的 issue，PR 已經 merge 了的照〈4. 告訴使用者，PR merge 之後收拾〉補做，因為 PR merge 的時候 agent 常常不在場。
+開新的 spec 之前，PR 已經 merge 而還沒收拾的，照〈4. 告訴使用者，PR merge 之後收拾〉補做，因為 PR merge 的時候 agent 常常不在場：
 
-**完成判準**：PR 全部 merge 了的每一張 issue 都讀回來確認是關閉的，留下的 worktree 也刪了。
+- **issue**：查 tracker 上還開著、貼 `spec` 或 `ticket` 的
+- **worktree**：查 `git worktree list`，不從 issue 找，因為 PR merge 時 issue 可能已經自動關了。只收這條流程開的，也就是 branch 最後一個 `/` 之後的部分在 `.problem-router/progress/` 有同名進度檔的
+
+**完成判準**：PR 全部 merge 了的每一張 issue 都讀回來確認是關閉的，留下的 worktree 刪了，或告訴使用者為什麼沒刪。
 
 ## `/mattpocock-skills:to-spec`
 
@@ -65,7 +68,7 @@ git fetch origin
 git worktree add --no-track <path> -b <integration branch> origin/<長期主線>
 ```
 
-一組只有一張 ticket 時不開，見 [ticket-layer.md](ticket-layer.md)〈一組只有一張 ticket 時，ticket 的 branch 兼當 integration branch〉。
+沒有 `origin`，或本機的長期主線有還沒 push 的 commit 時，照 [ticket-layer.md](ticket-layer.md)〈一組只有一張 ticket 時，ticket 的 branch 兼當 integration branch〉的 `<base>` 那一項。一組只有一張 ticket 時不開 integration branch，也見那一節。
 
 ## ticket 迴圈
 
@@ -129,7 +132,7 @@ PR 開了之後又 push 的改動，另外留一則留言寫改了什麼、為�
 
 告訴使用者這一組完成了什麼、PR 在哪裡，然後接著做其他工作，不停下來等 merge。
 
-PR merge 之後照〈關 issue〉關掉這一組還開著的 issue，刪掉這一組留著的 worktree。spec issue 等每一組的 PR 都 merge 了才關。merge 時 agent 不在場的，由下一份 spec 的〈開工對帳〉補。
+PR merge 之後照〈關 issue〉關掉這一組還開著的 issue，照 [ticket-layer.md](ticket-layer.md) 第 7 步刪掉這一組留著的 worktree。spec issue 等每一組的 PR 都 merge 了才關。merge 時 agent 不在場的，由下一份 spec 的〈開工對帳〉補。
 
 **收尾的完成判準**：每條 finding 都有歸類，整份 spec 只跑一次的測試綠，PR 已開，本文有上面四節、留言有上面兩項，使用者已經知道 PR 在哪裡。
 

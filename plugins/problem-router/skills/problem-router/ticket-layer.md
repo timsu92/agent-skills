@@ -6,13 +6,13 @@
 
 **完成判準**：每個單位都是 `done` 或 `dropped`，review 的每條 finding 都有歸類而且要修的都修好了，併入最新內容之後的完整測試是綠的，ticket 上有交接留言。
 
-下面的 `<base>` 是這一組的 integration branch。每做完一步、每做一個裁決，都照 [progress-file.md](progress-file.md)〈其他的列〉在進度檔記一列。壓縮之後或新的 session 接手時，先照它的〈壓縮之後或換 session 接手〉做，再回到這裡。
+下面的 `<base>` 是這一組的 integration branch。每做完一步、每做一個裁決，都照 [progress-file.md](progress-file.md)〈其他的列〉在進度檔記一列。壓縮之後或新的 session 接手時，先照它的〈壓縮之後或換 session 接手〉找出該接哪一步。
 
 ## 一組只有一張 ticket 時，ticket 的 branch 兼當 integration branch
 
 七步照走，只有這幾處不同：
 
-- **`<base>`** 是 `origin/<長期主線>`，ticket branch 直接從它分出來。第 1、2、6 步用它之前先 `git fetch origin`，因為本機的長期主線可能是舊的
+- **`<base>`** 是 `origin/<長期主線>`，ticket branch 直接從它分出來。第 1、2、6 步用它之前先 `git fetch origin`，因為本機的長期主線可能是舊的。沒有 remote 時用本機的長期主線、不 fetch，remote 叫別的名字就換成那個名字。本機有還沒 push 的 commit 時先告訴使用者，因為新的 worktree 裡不會有它們
 - **第 5 步**的 review 同時是這個 PR 的 final review，所以只做一次
 - **第 6 步**把 `<base>` 併進 ticket branch、跑完測試就停在這裡，因為 merge 進長期主線由使用者按
 - **第 7 步**做完，接 [spec-layer.md](spec-layer.md)〈收尾〉開 PR
@@ -107,7 +107,7 @@ git -C <integration branch 的 worktree> merge --no-ff <ticket branch>
    - 裁決、誤報與沒修的 Minor，一條一行，寫理由
    - Codex 的輸出檔裡有 `codex-review.py: codex ran without its sandbox` 開頭的那一行時，寫「Codex 在這台機器上沒有 sandbox」，告訴使用者這一組做完時也說一次
 4. **關 ticket**：照 [spec-layer.md](spec-layer.md)〈關 issue〉。一組只有一張 ticket 時，這一項與下一項都等 PR merge 才做
-5. **刪 worktree**：`git worktree remove <path>`，有 submodule 時要加 `--force`
+5. **刪 worktree**：先看它的 `git status`，有沒 commit 的改動就留著，告訴使用者。乾淨的才 `git worktree remove <path>`，有 submodule 時要加 `--force`，而它不會擋下沒 commit 的改動
 
 做完回到 [spec-layer.md](spec-layer.md)〈ticket 迴圈〉取下一張，這一組都做完了就進〈收尾〉。
 
