@@ -340,11 +340,10 @@ def stop(process):
     with contextlib.suppress(ProcessLookupError, PermissionError):
         # Not SIGKILL yet: Codex isn't in the group of the script that runs it, and SIGTERM has the script stop it.
         os.killpg(process.pid, signal.SIGTERM)
-    try:
+    with contextlib.suppress(subprocess.TimeoutExpired):
         process.communicate(timeout=STOP_TIMEOUT)
-    except subprocess.TimeoutExpired:
-        external_cli.kill_group(process)
-        process.wait()
+    external_cli.kill_group(process)  # even when the process itself has ended, because others in its group may not have
+    process.wait()
     process.stdout.close()
     process.stderr.close()
 
@@ -418,13 +417,14 @@ def need_service():
         log = place.root / "app-server.log"
         lines = log.read_text(errors="replace").splitlines() if log.exists() else []
     answer = next((json.loads(line) for line in lines if '"id":2' in line.replace(" ", "")), {})
-    if (answer.get("error") or {}).get("code") == INTERNAL_ERROR:
+    said = str((answer.get("error") or {}).get("message"))
+    # Not for every error: Codex answers in the same way when its URL is gone or it can't read what came back.
+    if re.search(r"error sending request|failed: (401|403|5\d\d)\b", said):
         raise CannotCheck("OpenAI can't be reached or doesn't accept the login. Check the network, or run `codex "
-                          "login` again. Codex says: " + str(answer["error"].get("message"))[:400])
+                          "login` again. Codex says: " + said[:400])
     return reset, answer
 
 
-INTERNAL_ERROR = -32603  # of JSON-RPC: Codex understood the question and couldn't get the answer
 USED_UP = "the usage of this login is used up. Run this again after it resets."
 
 
@@ -445,7 +445,7 @@ def login_status():
        "for the login",
        "external-model.py login_store(), without which a login in the system's keyring isn't found")
 def login_store():
-    for store, has_login in (("file", True), ("keyring", False)):  # the login is in the file auth.json
+    for store, has_login in (("file", True), ("keyring", False)):
         setting = ["-c", 'cli_auth_credentials_store="%s"' % store]
         model = FakeModel(say("done"))
         with Place(model) as place:
@@ -1000,7 +1000,8 @@ def usage_reset():
         raise CannotCheck("Codex is logged in with an API key, which has no usage limit to read. Log in with ChatGPT.")
     reset, answer = need_service()
     expect(reset is not None, "it gives no time that external_cli.py can read, " + (
-        "but the error: %s" % answer["error"] if "error" in answer else "in another shape or not at all"))
+        "but the error: %s" % answer["error"] if "error" in answer else "in another shape or not at all. That may also "
+        "be a network that doesn't answer"))
     expect(abs(reset - time.time()) < 60 * 24 * 3600, "the time isn't in epoch seconds any more")
 
 
@@ -1039,7 +1040,7 @@ def need_usage():
 def expect_real_answer(done):
     if status(done) == external_cli.RATE_LIMITED:
         raise CannotCheck(USED_UP)
-    if "401 Unauthorized" in done.stderr:  # an API key, which need_service can't ask about
+    if "401 Unauthorized" in done.stderr:  # need_service asks only about a ChatGPT login, so a bad API key shows here
         raise CannotCheck("OpenAI doesn't accept the login. Run `codex login` again.")
     expect_status(done, "ok")
 
@@ -1084,7 +1085,9 @@ def real_review():
                                      "empty.\n")
         done = place.review("--commit", place.commit("total.py", REVIEWED), timeout=PAID_TIMEOUT)
     expect_real_answer(done)
-    expect(re.search(r"\[P[0-3]\].*total\.py:[56]-6\b", done.stdout),
+    spots = re.findall(r"\[P[0-3]\].*total\.py:(\d+)(?:-(\d+))?", done.stdout)
+    # At most 4 lines, because a finding about the whole file would hold line 6 too.
+    expect(any(int(start) <= 6 <= int(end or start) <= int(start) + 3 for start, end in spots),
            "no finding with a priority points at line 6 of total.py, where the bug is:\n" + done.stdout)
     missing = [field for field in fields if field not in done.stdout]
     expect(not missing, "the review lacks %s:\n%s" % (", ".join(missing), done.stdout))
