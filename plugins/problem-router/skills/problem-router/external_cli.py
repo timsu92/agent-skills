@@ -276,17 +276,23 @@ def read_reset_time(codex_path, env, timeout, client):
             process.stdout.close()
 
 
-def run_within_limits(run, env, first_limit, deadline, program):
+def codex_reset_time(env, timeout, client):
+    """read_reset_time for the codex on PATH, as run_within_limits asks for it."""
+    codex = shutil.which("codex", path=env.get("PATH", "")) or "codex"
+    return read_reset_time(codex, env, timeout, client)
+
+
+def run_within_limits(run, env, first_limit, deadline, program, reset_time=codex_reset_time):
     """Call `run(timeout)`, which returns (status, text, a diagnostic for stderr), with up to `first_limit`
     seconds. After a usage limit, wait for the reset and call it once more with all that is left until
     `deadline` (a time.monotonic() value), but only when that is at least MIN_RETRY_TIME. The retry's
-    `skipped timeout` stays as it is."""
+    `skipped timeout` stays as it is. `reset_time(env, timeout, client)` returns when the limit resets as epoch
+    seconds, or None when it can't tell."""
     status, text, diagnostic = run(min(first_limit, time_left(deadline)))
     if status != RATE_LIMITED:
         return status, text, diagnostic
-    limited = program + ": codex hit its usage limit"
-    codex = shutil.which("codex", path=env.get("PATH", "")) or "codex"
-    reset = read_reset_time(codex, env, min(APP_SERVER_TIMEOUT, time_left(deadline)), os.path.splitext(program)[0])
+    limited = diagnostic
+    reset = reset_time(env, min(APP_SERVER_TIMEOUT, time_left(deadline)), os.path.splitext(program)[0])
     if reset is None:
         return RATE_LIMITED, "", limited + " and when it resets is unknown"
     wait = reset - time.time()

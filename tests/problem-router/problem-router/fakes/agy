@@ -1,0 +1,124 @@
+#!/usr/bin/env python3
+"""A stand-in for `agy`, the Gemini CLI.
+
+external-model.py gives it a clean environment, so what it does comes from `fake.json` beside it. The tests copy
+this file and `bwrap` into a folder of their own and write that file there. All of it may be left out:
+  "questions"  gets what each run read from stdin, one JSON string per line
+  "login"      a step for `agy login --status`, by default signed in
+  "usage"      a step for `agy usage --json`
+  "runs"       a list of steps. The Nth run does the Nth, and the last one repeats
+A step is {"exit", "stdout", "stderr", "sleep"}. One of a run may also have "messages", what the model says one
+after the other with a tool call in between (by default ["the answer"]), "result", which is merged into the last
+event, and "child", a FIFO that a child in a session of its own opens for 30 seconds.
+
+In the real bwrap `fake.json` can't be seen. Then the question is a JSON object that says what to try, and the
+answer is a JSON object with what came of it, see attempt().
+"""
+import json
+import os
+import socket
+import subprocess
+import sys
+import time
+
+
+def attempt(what):
+    """{"write": [...], "read": [...], "connect": [...], "child": FIFO}: each path is tried in every way a program
+    could, and gets "done" or the error."""
+    def outcome(action, *arguments):
+        try:
+            return action(*arguments) or "done"
+        except OSError as error:
+            return type(error).__name__ + ": " + str(error.strerror)
+
+    def overwrite(path):
+        with open(path, "r+") as file:
+            file.write("changed")
+
+    def create(path):
+        os.close(os.open(path + ".new", os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+
+    def read(path):
+        if os.path.isdir(path):
+            return sorted(os.listdir(path))
+        with open(path, errors="replace") as file:
+            return file.read()
+
+    def connect(path):
+        with socket.socket(socket.AF_UNIX) as client:
+            client.connect(path)
+
+    ways = {"overwrite": overwrite, "create": create, "remove": os.remove, "chmod": lambda path: os.chmod(path, 0o777),
+            "rename": lambda path: os.rename(path, path + ".moved"), "link": lambda path: os.symlink("x", path + ".link"),
+            "remount": lambda path: subprocess.run(["mount", "-o", "remount,rw,bind", path], capture_output=True).returncode
+            and "refused"}
+    return {"write": {path: {way: outcome(action, path) for way, action in ways.items()} for path in what.get("write", [])},
+            "read": {path: outcome(read, path) for path in what.get("read", [])},
+            "connect": {path: outcome(connect, path) for path in what.get("connect", [])},
+            "folder": os.getcwd(), "in folder": os.listdir("."), "environ": dict(os.environ)}
+
+
+def events(messages, result):
+    conversation = "c-1"
+
+    def step(index, kind, **more):
+        return {"event": "step_update", "step_update": {"conversation_id": conversation, "step_index": index,
+                                                        "state": "DONE", "step_type": kind, **more}}
+
+    yield {"event": "init", "conversation_id": conversation, "init": {"cwd": os.getcwd()}}
+    yield step(0, "user_input")
+    for number, message in enumerate(messages):
+        index = 2 * number + 1
+        if number:
+            yield step(index - 1, "tool", tool_name="read_file")
+        text = message + "\n" if message else ""
+        half = len(text) // 2
+        yield step(index, "agent_response", state="ACTIVE", text_delta=text[:half])
+        yield step(index, "agent_response", text_delta=text[half:])
+    yield step(2 * len(messages), "checkpoint")
+    yield {"event": "result", "result": {"conversation_id": conversation, "status": "SUCCESS",
+                                         "response": "".join(message + "\n" for message in messages if message), **result}}
+
+
+def start_child(fifo):
+    subprocess.Popen([sys.executable, "-c", "import sys, time; fifo = open(sys.argv[1], 'w'); "
+                      "print('started', file=fifo, flush=True); time.sleep(30)", fifo], start_new_session=True)
+
+
+def play(step):
+    time.sleep(step.get("sleep", 0))
+    print(step.get("stdout", ""), end="")
+    print(step.get("stderr", ""), end="", file=sys.stderr)
+    sys.exit(step.get("exit", 0))
+
+
+settings = os.path.join(os.path.dirname(os.path.realpath(__file__)), "fake.json")
+fake = json.load(open(settings)) if os.path.exists(settings) else {}
+argv = sys.argv[1:]
+if argv == ["login", "--status"]:
+    play(fake.get("login", {"stdout": "Signed in as someone@example.com (Google OAuth).\n"}))
+if argv == ["usage", "--json"]:
+    play(fake.get("usage", {"stdout": "{}"}))
+if "--no-server" in argv:
+    question = sys.stdin.buffer.read().decode()
+    if not fake:
+        wanted = json.loads(question)
+        if "child" in wanted:
+            start_child(wanted["child"])
+            time.sleep(30)
+        play({"stdout": "".join(json.dumps(event) + "\n" for event in events([json.dumps(attempt(wanted))], {}))})
+    with open(fake["questions"], "a+") as questions:
+        questions.write(json.dumps(question) + "\n")
+        questions.flush()
+        questions.seek(0)
+        runs = len(questions.readlines())
+    steps = fake.get("runs", [{}])
+    step = steps[min(runs, len(steps)) - 1]
+    if "child" in step:
+        start_child(step["child"])
+    if "stdout" not in step:
+        step["stdout"] = "".join(json.dumps(event, ensure_ascii=False) + "\n" for event in events(
+            step.get("messages", ["the answer"]), step.get("result", {})))
+    play(step)
+print("fake agy: unexpected arguments: %s" % argv, file=sys.stderr)
+sys.exit(64)

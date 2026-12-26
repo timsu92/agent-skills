@@ -560,7 +560,6 @@ class OutFileTests(ModelCase):
         broken = self.home / ".config/problem-router/external-models.json"
         for name, run in (("skipped", lambda: self.run_cli(installed=False)),
                           ("blocked", lambda: self.run_cli(FAKE_CODEX_SANDBOX_EXIT="1")),
-                          ("unsupported tool", lambda: self.run_cli(argv=self.argv(tool="gemini"))),
                           ("unsupported mode", lambda: self.run_cli(argv=self.argv(mode="write"))),
                           ("broken settings", lambda: self.run_cli())):
             with self.subTest(name):
@@ -635,12 +634,10 @@ class ArgumentTests(ModelCase):
                 self.assertEqual(self.answer.read_text(), "an old answer")
 
     def test_what_is_not_supported_yet_is_blocked_without_calling_codex(self):
-        for status, options in (("blocked unsupported-tool", {"tool": "gemini"}), ("blocked unsupported-mode", {"mode": "write"})):
-            with self.subTest(status):
-                result = self.run_cli(argv=self.argv(**options))
-                self.assertStatus(result, status)
-                self.assertEqual(result.calls, [])
-                self.assertNotEqual(result.err, "")
+        result = self.run_cli(argv=self.argv(mode="write"))
+        self.assertStatus(result, "blocked unsupported-mode")
+        self.assertEqual(result.calls, [])
+        self.assertNotEqual(result.err, "")
 
 
 class SettingsTests(ModelCase):

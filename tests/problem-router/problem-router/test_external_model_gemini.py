@@ -1,0 +1,842 @@
+"""external-model.py --tool gemini, with the fake `agy`. Most tests also use the fake `bwrap` and check what it was
+asked for. RealSandboxTests use the real one, and are skipped where it can't start: in a container without
+`--privileged`, and on a host whose AppArmor doesn't let bwrap create a user namespace."""
+import contextlib
+import dataclasses
+import importlib.util
+import io
+import json
+import os
+import re
+import select
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import types
+import unittest
+from pathlib import Path
+from unittest import mock
+
+HERE = Path(__file__).resolve().parent
+FAKES = HERE / "fakes"
+SCRIPT = HERE.parents[2] / "plugins/problem-router/skills/problem-router/external-model.py"
+spec = importlib.util.spec_from_file_location("external_model_gemini", SCRIPT)
+assert spec and spec.loader
+external_model = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(external_model)
+external_cli = sys.modules["external_cli"]
+
+AWKWARD = "- 開頭是減號 \"雙引號\" '單引號' `反引號` $HOME $(whoami) \\n %s {x}\n第二行\r\n\n最後一行"
+PROBE = ["test", "!", "-w", "/tmp"]
+BWRAP = "bwrap: setting up uid map: Permission denied\n"
+LOGIN = ".gemini/antigravity-cli/antigravity-oauth-token-unified"
+SIGNED_OUT = {"exit": 1, "stderr": "Error: not signed in; run 'agy login' to sign in\n"}
+OFFLINE = {"exit": 1, "stderr": 'Error: could not verify saved credentials: Post "https://x": dial tcp: lookup x: no such host\n'}
+QUOTA = "Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 35h30m23s."
+MINUTE = 60
+
+
+def failure(message, exit_code=3, **more):
+    """A run that fails with `message`, as agy 1.6.4 printed it."""
+    return {"exit": exit_code, "messages": [], "stderr": "error: %s\nAGY_ERROR: %s\n" % (message, json.dumps({"short_error": message})),
+            "result": {"status": "ERROR", "error": message, "finished_reason": "error", **more}}
+
+
+def usage(*buckets):
+    """What `agy usage --json` prints. Each bucket is (the part that remains, seconds until its reset)."""
+    now = 1795000000
+    return {"stdout": json.dumps({"status": "SUCCESS", "command": {"name": "usage", "data": {"groups": [
+        {"name": "Gemini Models", "buckets": [
+            {"id": "gemini-weekly", **({} if left is None else {"remaining_fraction": left}),
+             "reset_time": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now + reset))}]} for left, reset in buckets]}}})}
+
+
+@dataclasses.dataclass
+class Result:
+    code: object
+    out: str
+    err: str
+    calls: list
+    questions: list
+
+    @property
+    def runs(self):
+        return [call for call in self.calls if "--no-server" in call["command"]]
+
+
+class GeminiCase(unittest.TestCase):
+    """A home folder with a made-up login, a folder to ask about, and a folder that is all of PATH, with the fakes and git."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(os.path.realpath(tmp.name))
+        self.home, self.bin = self.tmp / "home", self.tmp / "bin"
+        self.work = self.home / "work"
+        self.login = self.home / LOGIN
+        for folder in (self.work, self.bin, self.login.parent):
+            folder.mkdir(parents=True)
+        self.login.write_text("a made-up login")
+        Path(str(self.login) + "-session").touch()
+        for name in ("agy", "bwrap"):
+            self.install(name)
+        (self.bin / "git").symlink_to(shutil.which("git"))
+        (self.work / "notes.txt").write_text("the notes")
+        self.prompt, self.answer = self.tmp / "question.md", self.tmp / "answer.md"
+        self.prompt.write_text("a question\n")
+        self.log, self.questions, self.pids = (self.tmp / name for name in ("calls.jsonl", "questions.jsonl", "pids"))
+
+    def install(self, name):
+        """The fake's first line names this Python, because the environment that the script gives it has a PATH of its own."""
+        copy = self.bin / name
+        copy.write_text("#!%s\n%s" % (sys.executable, (FAKES / name).read_text().partition("\n")[2]))
+        copy.chmod(0o755)
+
+    def argv(self, cd=None, prompt=None, out=None, mode="answer"):
+        return ["--tool", "gemini", "--mode", mode, "--cd", str(cd or self.work), "--prompt", str(prompt or self.prompt),
+                "--out", str(out or self.answer)]
+
+    def environ(self, **env):
+        return {"PATH": str(self.bin), "HOME": str(self.home), **env}
+
+    def set_fakes(self, **fake):
+        for leftover in (self.log, self.questions, self.pids):
+            leftover.unlink(missing_ok=True)
+        (self.bin / "fake.json").write_text(json.dumps({"log": str(self.log), "questions": str(self.questions),
+                                                        "pids": str(self.pids), **fake}))
+
+    def run_cli(self, *extra, argv=None, env=(), **fake):
+        self.set_fakes(**fake)
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.dict(os.environ, self.environ(**dict(env)), clear=True), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            try:
+                code = external_model.main([*(argv or self.argv()), *extra])
+            except SystemExit as exit_:
+                code = exit_.code
+        return Result(code, out.getvalue(), err.getvalue(), self.read_lines(self.log), self.read_lines(self.questions))
+
+    def read_lines(self, path):
+        return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+
+    def run_call(self, result):
+        self.assertEqual(len(result.runs), 1, result)
+        return result.runs[0]
+
+    def assertStatus(self, result, status, *said):
+        self.assertEqual((result.code, result.out), (0, status + "\n"), result.err)
+        self.assertEqual(self.answer.exists(), status == "ok")
+        for words in said:
+            self.assertIn(words, result.err)
+
+    def assertUsageError(self, result, *said):
+        self.assertEqual((result.code, result.out, result.calls), (2, "", []), result.err)
+        for words in said:
+            self.assertIn(words, result.err)
+
+    def assertGone(self):
+        for pid in map(int, self.pids.read_text().split()):
+            with self.assertRaises(ProcessLookupError, msg="pid %d is still alive" % pid):
+                os.kill(pid, 0)
+
+    def snapshot(self, *folders):
+        """Every file below `folders` with what a change would show in."""
+        found = {}
+        for folder in folders:
+            for path in [folder, *sorted(folder.rglob("*"))]:
+                state = path.lstat()
+                found[str(path)] = (state.st_mode, state.st_ino, state.st_mtime_ns, os.readlink(path) if path.is_symlink()
+                                    else path.read_bytes() if path.is_file() else sorted(os.listdir(path)) if path.is_dir() else None)
+        return found
+
+
+class ContentTests(GeminiCase):
+    def test_the_last_message_lands_in_the_out_file_byte_for_byte_and_nowhere_else(self):
+        for messages in ([AWKWARD], [AWKWARD + "\n\n"], ["\n  indented\n"], ["ok"], ["I'll read the notes first.", "", "the answer"]):
+            with self.subTest(messages):
+                result = self.run_cli(runs=[{"messages": messages, "stderr": "a warning\n"}])
+                self.assertStatus(result, "ok")
+                self.assertEqual(self.answer.read_bytes(), messages[-1].encode())
+                self.assertEqual(result.err, "")
+
+    def test_messages_of_another_conversation_are_not_the_answer(self):
+        other = {"event": "step_update", "step_update": {"conversation_id": "c-2", "step_index": 99, "step_type": "agent_response",
+                                                         "text_delta": "something else\n"}}
+        result = self.run_cli()
+        stream = subprocess.run([str(self.bin / "agy"), "--no-server"], input=b"x", capture_output=True, check=True).stdout.decode()
+        lines = stream.splitlines()
+        result = self.run_cli(runs=[{"stdout": "\n".join([*lines[:-1], json.dumps(other), "not json", "[1]", "{}", lines[-1]])}])
+        self.assertStatus(result, "ok")
+        self.assertEqual(self.answer.read_text(), "the answer")
+
+    def test_the_question_reaches_agy_byte_for_byte_on_stdin_and_never_on_the_command_line(self):
+        for text in (AWKWARD, AWKWARD + "\n\n", "--help\n", "/usage\n", "長" * (180_000 // 3)):
+            with self.subTest(text[:20]):
+                self.prompt.write_bytes(text.encode())
+                result = self.run_cli()
+                self.assertStatus(result, "ok")
+                self.assertEqual(result.questions, [text])
+                call = self.run_call(result)
+                self.assertFalse([word for word in call["box"] + call["command"] if text.strip() in word])
+                self.assertIn("--disable-slash-commands", call["command"])
+
+    def test_a_question_that_agy_would_cut_off_is_a_usage_error_that_leaves_an_old_answer_alone(self):
+        self.prompt.write_bytes("長".encode() * 60_000 + b"x")
+        self.answer.write_text("an old answer")
+        self.assertUsageError(self.run_cli(), "--prompt", "180001 bytes", "180000")
+        self.assertEqual(self.answer.read_text(), "an old answer")
+
+
+class AgentFileTests(GeminiCase):
+    def agent(self, cd=None, **options):
+        result = self.run_cli(argv=self.argv(cd=cd), **options)
+        self.assertStatus(result, "ok")
+        return self.run_call(result)["agent"]
+
+    def files(self, agent):
+        return agent.partition("\nFiles in ")[2].partition("\n\n")[2].partition("\n\nEnd of the list.")[0].split("\n")
+
+    def git(self, *argv, cwd=None):
+        subprocess.run(["git", "-c", "user.name=x", "-c", "user.email=x@example.com", "-c", "protocol.file.allow=always", *argv],
+                       cwd=cwd or self.work, check=True, capture_output=True, env={**os.environ, "HOME": str(self.home)})
+
+    def write(self, *names, folder=None):
+        for name in names:
+            path = (folder or self.work) / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("x")
+
+    def test_the_model_gets_no_tool_but_the_one_that_reads_files(self):
+        header = self.agent().split("---\n")[1]
+        self.assertEqual(header.partition("tools:\n")[2], "  - read_file\n")
+        self.assertIn("\nexcludeDefaultComponents: true\n", header)
+        self.assertIn("\nmainAgent: true\n", header)
+        name = header.partition("name: ")[2].partition("\n")[0]
+        call = self.run_call(self.run_cli())
+        self.assertIn("--agent=" + name, call["command"])
+        self.assertIn(str(self.home / ".gemini/config/agents" / (name + ".md")), call["box"])
+
+    def test_the_list_has_what_git_does_not_ignore(self):
+        library = self.tmp / "library"
+        self.write("inner/code.c", folder=library)
+        self.git("init", "-q", cwd=library)
+        self.git("add", "-A", cwd=library)
+        self.git("commit", "-qm", "x", cwd=library)
+        self.git("init", "-q")
+        self.write("src/a.py", "src/deleted.py", "ignored.log", "nested/own.txt")
+        (self.work / ".gitignore").write_text("*.log\n")
+        (self.work / "link").symlink_to("src")
+        self.git("submodule", "add", "-q", str(library), "vendor")
+        self.git("add", "src", "link", ".gitignore")
+        self.git("init", "-q", cwd=self.work / "nested")
+        (self.work / "src/deleted.py").unlink()
+        self.assertEqual(self.files(self.agent()), [".gitignore", ".gitmodules", "link", "nested/", "notes.txt", "src/a.py",
+                                                    "vendor/inner/code.c"])
+        self.assertEqual(self.files(self.agent(cd=self.work / "src")), ["a.py"])
+
+    def test_a_folder_that_git_knows_nothing_about_is_walked(self):
+        self.write("a/b/c.txt", "ignored/x.txt")
+        (self.work / "out").symlink_to(self.tmp)
+        (self.work / "loop").symlink_to("loop")
+        os.mkfifo(self.work / "pipe")
+        (self.work / ".git").mkdir()
+        self.write(".git/config")
+        expected = ["a/b/c.txt", "ignored/x.txt", "notes.txt"]
+        self.assertEqual(self.files(self.agent()), expected, "a broken repository")
+        shutil.rmtree(self.work / ".git")
+        self.assertEqual(self.files(self.agent()), expected, "no repository")
+        self.git("init", "-q")
+        (self.work / ".gitignore").write_text("ignored\n")
+        self.assertEqual(self.files(self.agent(cd=self.work / "ignored")), ["x.txt"], "a folder that git ignores")
+        (self.bin / "git").unlink()
+        self.assertEqual(self.files(self.agent()), [".gitignore", *expected], "no git")
+
+    def test_a_name_that_could_be_taken_for_something_else_is_quoted(self):
+        names = ["a\nb.txt", ' lead.txt', '"q".txt', "trail ", "二 空格.txt", "a\u2028b", "---"]
+        self.write(*names)
+        with open(os.fsencode(self.work) + b"/caf\xe9.txt", "w"):
+            pass
+        for repository in (False, True):
+            with self.subTest(repository=repository):
+                if repository:
+                    self.git("init", "-q")
+                found = self.files(self.agent())
+                self.assertEqual(sorted(json.loads(line) if line[0] == '"' else line for line in found),
+                                 sorted([*names, "caf\ufffd.txt", "notes.txt"]))
+                self.assertIn("二 空格.txt", found)
+                self.assertEqual([line for line in found if line.splitlines() != [line]], [])
+
+    def test_a_list_that_is_too_long_keeps_what_is_nearest_to_the_folder_and_says_so(self):
+        self.write(*("deep/er/%s%04d.txt" % ("x" * 90, number) for number in range(600)), "top.txt", "area/near.txt", "zone/near.txt")
+        self.assertNotIn("not complete", self.agent(cd=self.work / "zone"))
+        for repository in (False, True):
+            with self.subTest(repository=repository):
+                if repository:
+                    self.git("init", "-q")
+                agent = self.agent()
+                files = self.files(agent)
+                self.assertIn("The list is not complete", agent)
+                self.assertTrue({"top.txt", "area/near.txt", "zone/near.txt", "notes.txt"} < set(files), files[:5])
+                self.assertLessEqual(len("\n".join(files).encode()), 50_000)
+                self.assertGreater(len(files), 400)
+
+    def test_a_list_that_takes_too_long_is_cut_and_says_so(self):
+        (self.bin / "git").unlink()
+        with mock.patch.object(external_model, "FILE_LIST_TIMEOUT", -1):
+            self.assertIn("The list is not complete", self.agent())
+        (self.bin / "git").write_text("#!/bin/sh\nexec /bin/sleep 30\n")
+        (self.bin / "git").chmod(0o755)
+        with mock.patch.object(external_model, "FILE_LIST_TIMEOUT", 0.5):
+            self.assertEqual(self.files(self.agent()), ["notes.txt"], "a git that hangs")
+
+    def program(self):
+        """A program that leaves a file when it ran, and that file."""
+        ran, program = self.tmp / "ran", self.tmp / "program"
+        program.write_text("#!/bin/sh\n: > '%s'\nexit 1\n" % ran)
+        program.chmod(0o755)
+        return ran, program
+
+    def test_making_the_list_runs_no_file_system_monitor_and_changes_nothing(self):
+        ran, program = self.program()
+        library = self.tmp / "library"
+        self.write("code.c", folder=library)
+        for folder in (library, self.work):
+            self.git("init", "-q", cwd=folder)
+            self.git("add", "-A", cwd=folder)
+            self.git("commit", "-qm", "x", cwd=folder)
+        self.git("submodule", "add", "-q", str(library), "vendor")
+        for folder in (self.work, self.work / "vendor"):
+            self.git("config", "core.fsmonitor", str(program), cwd=folder)
+            self.git("status", cwd=folder)
+            self.assertTrue(ran.exists(), "git runs nothing here, so the test shows nothing")
+            ran.unlink()
+        before = self.snapshot(self.work)
+        self.assertEqual(self.files(self.agent()), [".gitmodules", "notes.txt", "vendor/code.c"])
+        self.assertFalse(ran.exists())
+        self.assertEqual(self.snapshot(self.work), before)
+
+    def test_making_the_list_fetches_nothing(self):
+        """In a partial clone with a sparse index, git needs the trees outside the sparse part to list the files."""
+        ran, program = self.program()
+        origin, clone = self.tmp / "origin", self.tmp / "clone"
+        self.write("in/a.txt", "out/b.txt", folder=origin)
+        self.git("init", "-q", cwd=origin)
+        self.git("config", "uploadpack.allowFilter", "true", cwd=origin)
+        self.git("add", "-A", cwd=origin)
+        self.git("commit", "-qm", "x", cwd=origin)
+        self.git("clone", "-q", "--filter=tree:0", "--sparse", "file://%s" % origin, str(clone))
+        self.git("sparse-checkout", "set", "--cone", "--sparse-index", "in", cwd=clone)
+        missing = subprocess.run(["git", "rev-parse", "HEAD:out"], cwd=clone, capture_output=True, text=True, check=True).stdout.strip()
+        packs = clone / ".git/objects/pack"
+        for pack in [path.rename(self.tmp / path.name) for path in packs.iterdir()]:
+            if pack.suffix == ".pack":
+                with open(pack, "rb") as file:
+                    subprocess.run(["git", "unpack-objects", "-q"], cwd=clone, stdin=file, check=True)
+        (clone / ".git/objects" / missing[:2] / missing[2:]).unlink()
+        self.git("config", "remote.origin.url", "ext::%s" % program, cwd=clone)
+        self.git("config", "protocol.ext.allow", "always", cwd=clone)
+        subprocess.run(["git", "ls-files"], cwd=clone, capture_output=True)
+        self.assertTrue(ran.exists(), "git fetches nothing here, so the test shows nothing")
+        ran.unlink()
+        self.assertIn("in/a.txt", self.files(self.agent(cd=clone)))
+        self.assertFalse(ran.exists())
+
+    def test_the_callers_git_variables_do_not_lead_to_another_repository(self):
+        self.write("other.txt", folder=self.tmp / "other")
+        self.git("init", "-q", cwd=self.tmp / "other")
+        self.git("init", "-q")
+        env = {"GIT_DIR": str(self.tmp / "other/.git"), "GIT_WORK_TREE": str(self.tmp / "other")}
+        self.assertEqual(self.files(self.agent(env=env)), ["notes.txt"])
+
+    def test_the_projects_instructions_are_named_only_when_there_are_any(self):
+        self.assertNotIn(".md first", self.agent())
+        for name in ("CLAUDE.md", "GEMINI.md", "AGENTS.md"):  # each wins over the ones before it
+            self.write(name)
+            self.assertIn("Read %s first" % (self.work / name), self.agent())
+
+    def test_a_folder_reached_through_a_link_is_named_by_its_real_path_and_by_the_callers(self):
+        link = self.tmp / "link"
+        link.symlink_to(self.work)
+        call = self.run_call(self.run_cli(argv=self.argv(cd=link)))
+        self.assertIn("about the folder %s. The question may call it %s." % (self.work, link), call["agent"])
+        self.assertTrue(Mounts(call["box"]).shows(self.work))
+        self.assertNotIn("may call it", self.agent())
+        previous = os.getcwd()
+        self.addCleanup(os.chdir, previous)
+        os.chdir(self.home)
+        self.assertIn("about the folder %s." % self.work, self.agent(cd="work"))
+
+
+class StatusTests(GeminiCase):
+    def test_an_agy_that_cannot_be_used_is_skipped_with_the_reason_and_not_asked(self):
+        for status, login in (("skipped not-logged-in", SIGNED_OUT),
+                              ("skipped not-logged-in", {"exit": 1, "stderr": "Error: not signed in (saved credentials are expired or "
+                                                                              "revoked); run 'agy login' to sign in\n"}),
+                              ("skipped not-logged-in", {"exit": 1, "stderr": "Error: failed to load saved credentials: x\n"}),
+                              ("skipped error", OFFLINE),
+                              ("skipped not-installed", {"exit": 1, "stderr": "bwrap: execvp agy: Exec format error\n"}),
+                              ("skipped not-installed", {"exit": 127, "stderr": "env: node: No such file or directory\n"})):
+            with self.subTest(status, login=login):
+                result = self.run_cli(login=login)
+                self.assertStatus(result, status, login["stderr"].strip())
+                self.assertEqual(result.runs, [])
+        (self.bin / "agy").unlink()
+        self.assertStatus(self.run_cli(), "skipped not-installed")
+
+    def test_the_accounts_address_is_never_printed(self):
+        told = "Signed in as someone@example.com (Google OAuth).\n"
+        for login in ({"stdout": told}, {**OFFLINE, "stdout": told}):
+            result = self.run_cli(login=login, runs=[failure("network error")])
+            self.assertStatus(result, "skipped error")
+            self.assertNotIn("example.com", result.err)
+
+    def test_a_run_without_a_whole_answer_is_skipped_error_whatever_the_exit_code(self):
+        denied = {"messages": [""], "result": {"denied_actions": [{"action": "read_file", "display_name": "ReadFile"}]},
+                  "stderr": "agy: no output produced\n"}
+        for name, step, said in (("fails", failure("network error"), "network error"),
+                                 ("fails with exit 0", failure("network error", 0), "network error"),
+                                 ("only the exit code", {"exit": 5, "stderr": "a reason\n"}, "a reason"),
+                                 ("cut short", {"result": {"finished_reason": "print_timeout"}}, "print_timeout"),
+                                 ("another status", {"result": {"status": "WAITING"}}, "WAITING"),
+                                 ("a tool that was refused", denied, "read_file"),
+                                 ("refused after it said something", {**denied, "messages": ["I think"]}, "read_file"),
+                                 ("empty", {"messages": [""]}, "empty"), ("blank", {"messages": [" \n\n"]}, "empty"),
+                                 ("the last message is empty", {"messages": ["I'll look.", ""]}, "empty"),
+                                 ("a piece is missing", {"result": {"response": "the whole answer\n"}, "messages": ["the answer"]},
+                                  "incomplete"),
+                                 ("prints nothing", {"stdout": ""}, "no answer"), ("prints no event", {"stdout": "Hi!\n[]\n"}, "no answer")):
+            with self.subTest(name):
+                self.answer.write_text("an old answer")
+                result = self.run_cli(runs=[step])
+                self.assertStatus(result, "skipped error", "external-model.py: agy gave no answer", said)
+                self.assertNotIn("AGY_ERROR", result.err)
+                self.assertEqual(len(result.runs), 1)
+
+    def test_a_model_or_effort_that_does_not_fit_says_what_to_write_instead(self):
+        message = ('invalid model selection (--model "gemini-4-hydrogen-low" --effort "high"): --model gemini-4-hydrogen-low conflicts '
+                   'with --effort=high')
+        result = self.run_cli("--model", "gemini-4-hydrogen-low", runs=[failure(message, 1)])
+        self.assertStatus(result, "skipped error", message, "name the model without one, such as gemini-4-hydrogen.")
+        self.assertEqual(result.err.count(message), 1)
+
+    def test_what_is_not_supported_yet_is_blocked_without_calling_agy(self):
+        result = self.run_cli(argv=self.argv(mode="write"))
+        self.assertStatus(result, "blocked unsupported-mode")
+        self.assertEqual(result.calls, [])
+
+
+class TimeAndLimitTests(GeminiCase):
+    def run_limited(self, *runs, **fake):
+        self.sleeps = []
+
+        def sleep(seconds):
+            self.sleeps.append(seconds)
+
+        clock = types.SimpleNamespace(time=lambda: 1795000000.0, sleep=sleep,
+                                      monotonic=lambda: time.monotonic() + sum(self.sleeps))
+        with mock.patch.object(external_cli, "time", clock):
+            return self.run_cli(runs=list(runs), **fake)
+
+    def test_a_used_up_quota_is_waited_out_and_the_same_question_asked_again(self):
+        self.prompt.write_bytes(AWKWARD.encode())
+        exhausted = failure("You have exhausted your quota on this model.")
+        for name, first, buckets in (("one window", failure(QUOTA), [(0, 5 * MINUTE)]),
+                                     ("agy's own words", exhausted, [(0.0, 5 * MINUTE)]),
+                                     ("only the code says so", {**failure("Error 429"), "stderr": 'AGY_ERROR: {"status":"RESOURCE_EXHAUSTED"}\n'},
+                                      [(0, 5 * MINUTE)]),
+                                     ("the later one of two", failure(QUOTA), [(0, MINUTE), (0, 5 * MINUTE)]),
+                                     ("not one that has some left", failure(QUOTA), [(0, 5 * MINUTE), (0.4, 70 * MINUTE)]),
+                                     ("one that agy can't put a number on", failure(QUOTA), [(None, 5 * MINUTE)])):
+            with self.subTest(name):
+                result = self.run_limited(first, {"messages": ["the answer"]}, usage=usage(*buckets))
+                self.assertStatus(result, "ok", "gemini hit its usage limit", "waited 330 s and ran it again")
+                self.assertEqual(self.answer.read_text(), "the answer")
+                self.assertEqual(self.sleeps, [5 * MINUTE + 30])
+                self.assertEqual(result.questions, [AWKWARD, AWKWARD])
+
+    def test_a_reset_that_is_too_late_or_unknown_is_skipped_without_waiting(self):
+        for name, answered, said in (("days away", usage((0, 60 * 60 * 60)), "resets in 216000 s"),
+                                     ("too late for another run", usage((0, 41 * MINUTE)), "resets in 2460 s"),
+                                     ("nothing is used up", usage((0.4, MINUTE)), "is unknown"),
+                                     ("nothing at all", usage(), "is unknown"), ("no JSON", {"stdout": "x"}, "is unknown"),
+                                     ("another shape", {"stdout": '{"command": []}'}, "is unknown"),
+                                     ("fails", SIGNED_OUT, "is unknown")):
+            with self.subTest(name):
+                result = self.run_limited(failure(QUOTA), usage=answered)
+                self.assertStatus(result, "skipped rate-limited", QUOTA, said)
+                self.assertEqual(self.sleeps, [])
+                self.assertEqual(len(result.runs), 1)
+
+    def test_only_a_failed_run_that_speaks_of_a_quota_is_one(self):
+        self.prompt.write_text(QUOTA)
+        self.assertStatus(self.run_cli(runs=[{"messages": [QUOTA], "stderr": QUOTA}]), "ok")
+        result = self.run_cli(runs=[{**failure("network error"), "messages": [QUOTA]}])
+        self.assertStatus(result, "skipped error")
+        self.assertFalse([call for call in result.calls if "usage" in call["command"]])
+
+    def test_a_run_over_its_time_is_skipped_timeout_and_killed(self):
+        for name in ("ANSWER_TIMEOUT", "TOTAL_LIMIT"):
+            with self.subTest(name), mock.patch.object(external_model, name, 1.0):
+                self.assertStatus(self.run_cli(runs=[{"sleep": 30}]), "skipped timeout", "agy ran over")
+                self.assertGone()
+
+    def test_a_login_check_or_a_sandbox_probe_over_its_time_is_skipped_timeout(self):
+        for name, fake, said in (("SANDBOX_PROBE_TIMEOUT", {"bwrap": [{"sleep": 30}]}, "`test ! -w /tmp` ran over"),
+                                 ("LOGIN_TIMEOUT", {"login": {"sleep": 30}}, "login --status` ran over")):
+            with self.subTest(name), mock.patch.object(external_model, name, 0.5):
+                result = self.run_cli(**fake)
+                self.assertStatus(result, "skipped timeout", said)
+                self.assertEqual(result.runs, [])
+                self.assertGone()
+
+    def test_the_script_leaves_nothing_behind_whether_it_ends_or_is_stopped(self):
+        temporary = self.tmp / "tmpdir"
+        temporary.mkdir()
+        before = self.snapshot(self.home)
+        for name, fake in (("ok", {}), ("a failure", {"runs": [failure("x")]}), ("blocked", {"bwrap": [{"exit": 1}]}),
+                           ("stopped", {"runs": [{"sleep": 60}]}), ("killed", {"runs": [{"sleep": 60}]})):
+            with self.subTest(name):
+                self.set_fakes(**fake)
+                self.answer.write_text("an old answer")
+                script = subprocess.Popen([sys.executable, str(SCRIPT), *self.argv()], env=self.environ(TMPDIR=str(temporary)),
+                                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+                self.addCleanup(script.stdout.close)
+                self.addCleanup(script.kill)
+                if name in ("stopped", "killed"):
+                    deadline = time.monotonic() + 30
+                    while not self.questions.exists() and time.monotonic() < deadline:
+                        time.sleep(0.05)
+                    self.assertEqual(os.listdir(temporary), [], "while agy runs")
+                    script.send_signal(signal.SIGTERM if name == "stopped" else signal.SIGKILL)
+                output = script.communicate(timeout=30)[0]
+                self.assertEqual(self.answer.exists(), name == "ok")
+                self.assertEqual(os.listdir(temporary), [])
+                self.assertEqual(self.snapshot(self.home), before)
+                if name == "stopped":
+                    self.assertEqual((script.returncode, output), (128 + signal.SIGTERM, b""))
+                if name == "killed":  # the real bwrap ends itself then, see RealSandboxTests
+                    os.kill(int(self.pids.read_text().split()[-1]), signal.SIGKILL)
+                else:
+                    self.assertGone()
+
+
+class Mounts:
+    """What bwrap's arguments make of the file system, as its manual page describes them."""
+
+    def __init__(self, box):
+        self.mounts, self.made, words = [], [], iter(box)
+        for option in words:
+            if option in ("--ro-bind", "--bind", "--dev-bind"):
+                source, place = next(words), next(words)
+                self.mounts.append([place, source, option != "--ro-bind"])
+            elif option == "--ro-bind-data":
+                next(words)
+                self.mounts.append([next(words), "data", False])
+            elif option in ("--tmpfs", "--dev", "--proc"):
+                self.mounts.append([next(words), None, True])
+            elif option == "--dir":
+                self.made.append(next(words))
+            elif option == "--remount-ro":
+                place = next(words)
+                next(mount for mount in reversed(self.mounts) if mount[0] == place)[2] = False
+            elif option in ("--chdir", "--cap-drop"):
+                next(words)
+            elif option not in ("--unshare-pid", "--unshare-ipc", "--die-with-parent", "--new-session"):
+                raise AssertionError("a bwrap option that this test doesn't know: " + option)
+
+    def at(self, path):
+        """The mount that decides what is at `path`: the last one at it or above it."""
+        return next(mount for mount in reversed(self.mounts) if os.path.commonpath([mount[0], path]) == mount[0])
+
+    def shows(self, path):
+        """Whether the file outside at `path` can be seen at the same place inside."""
+        return self.at(str(path))[0] == self.at(str(path))[1]
+
+    def writable(self):
+        return {place: source for place, source, writable in self.mounts if writable}
+
+
+class SandboxTests(GeminiCase):
+    def test_nothing_outside_can_be_written_and_what_is_private_is_hidden(self):
+        elsewhere = self.tmp / "elsewhere"
+        elsewhere.mkdir()
+        gemini = self.home / ".gemini"
+        for cd in (self.work, elsewhere, self.tmp / "bin", Path("/usr/share"), Path("/dev/shm")):
+            with self.subTest(cd):
+                call = self.run_call(self.run_cli(argv=self.argv(cd=cd)))
+                mounts = Mounts(call["box"])
+                self.assertEqual(mounts.writable(), {"/dev": None, "/proc": None, str(gemini / "antigravity-cli"): None,
+                                                     str(gemini / "config/projects"): None})
+                for path in (cd, cd / "x", self.login, str(self.login) + "-session", self.bin / "agy", "/etc/passwd"):
+                    self.assertTrue(mounts.shows(path), path)
+                for path in (self.home / ".ssh/id", gemini / "config/hooks.json", gemini / "antigravity-cli/settings.json", self.prompt,
+                             "/tmp/tmux-1000/default", "/run/docker.sock", "/run/user/1000/systemd/private"):
+                    self.assertFalse(mounts.shows(path), path)
+                self.assertEqual(mounts.at(str(gemini / "config/agents/external-model.md"))[1], "data")
+
+    def test_agy_starts_in_an_empty_folder_that_is_not_in_the_one_it_is_asked_about(self):
+        call = self.run_call(self.run_cli())
+        folder = call["box"][call["box"].index("--chdir") + 1]
+        mounts = Mounts(call["box"])
+        self.assertIn(folder, mounts.made)
+        self.assertEqual(mounts.at(folder), ["/run", None, False])
+
+    def test_what_runs_inside_is_cut_off_from_other_processes_and_ends_with_the_script(self):
+        box = self.run_call(self.run_cli())["box"]
+        for option in ("--unshare-pid", "--unshare-ipc", "--die-with-parent", "--new-session"):
+            self.assertIn(option, box)
+        self.assertIn(("--cap-drop", "ALL"), list(zip(box, box[1:])))
+
+    def test_agy_and_bwrap_see_none_of_the_callers_environment_but_the_proxy(self):
+        env = {"API_KEY": "secret", "GEMINI_API_KEY": "secret", "GOOGLE_GEMINI_BASE_URL": "http://x", "USER": "me", "HTTPS_PROXY": "http://p:1",
+               "no_proxy": "localhost", "LD_PRELOAD": "", "PYTHONPATH": "/x"}
+        for call in self.run_cli(env=env).calls:
+            seen = call["environ"]
+            seen.pop("LC_CTYPE", None)  # the fake's Python sets it
+            self.assertEqual(seen, {"HOME": str(self.home), "USER": "me", "PATH": "/usr/bin:/bin", "LANG": "C.UTF-8",
+                                    "HTTPS_PROXY": "http://p:1", "no_proxy": "localhost",
+                                    "AGY_CLI_FORCE_FILE_TOKEN_STORAGE": "1", "AGY_CLI_DISABLE_AUTO_UPDATE": "1"})
+
+    def test_everything_runs_in_the_sandbox_that_was_tried_first(self):
+        result = self.run_cli(runs=[failure(QUOTA)], usage=usage())
+        agy = str(self.bin / "agy")
+        self.assertEqual([call["command"][:3] for call in result.calls],
+                         [["test", "!", "-w"], [agy, "login", "--status"], [agy, "--no-server", "--agent=external-model"], [agy, "usage", "--json"]])
+        boxes = [[word for word in call["box"] if not word.isdigit()] for call in result.calls]
+        self.assertEqual(boxes, [boxes[0]] * 4)
+
+    def test_a_sandbox_that_cannot_start_blocks_the_run_in_a_container_too(self):
+        for markers in ((), ("/",)):
+            for name, step in (("says why", {"exit": 1, "stderr": BWRAP}), ("says nothing", {"exit": 1})):
+                with self.subTest(name, markers=markers), mock.patch.object(external_cli, "CONTAINER_MARKERS", markers):
+                    result = self.run_cli(bwrap=[step])
+                    self.assertStatus(result, "blocked no-sandbox", step.get("stderr", "").strip())
+                    self.assertEqual([call["command"] for call in result.calls], [PROBE])
+        (self.bin / "bwrap").unlink()
+        self.assertStatus(self.run_cli(), "blocked no-sandbox", "bubblewrap")
+        self.assertFalse(self.questions.exists())
+
+    def test_a_bwrap_that_only_runs_the_command_is_no_sandbox(self):
+        (self.bin / "bwrap").write_text('#!/bin/sh\nwhile [ "$1" != -- ]; do shift; done; shift; exec "$@"\n')
+        self.assertStatus(self.run_cli(), "blocked no-sandbox")
+        self.assertFalse(self.questions.exists())
+
+    def test_a_sandbox_that_stops_starting_later_is_blocked(self):
+        result = self.run_cli(bwrap=[None, None, {"exit": 1, "stderr": BWRAP}])
+        self.assertStatus(result, "blocked no-sandbox", BWRAP.strip())
+        self.assertEqual(result.questions, [])
+
+    def test_an_answer_about_bwrap_is_still_ok(self):
+        self.assertStatus(self.run_cli(runs=[{"messages": [BWRAP], "stderr": BWRAP}]), "ok")
+
+    def test_name_servers_that_are_configured_in_run_stay_reachable(self):
+        real, isfile = os.path.realpath, os.path.isfile
+        target = "/run/systemd/resolve/stub-resolv.conf"
+        with mock.patch.object(os.path, "realpath", lambda path, **options: target if path == "/etc/resolv.conf" else real(path, **options)), \
+                mock.patch.object(os.path, "isfile", lambda path: path == target or isfile(path)):
+            self.set_fakes()
+            mounts = Mounts(external_model.gemini_sandbox("bwrap", "/x/agy", "/x", 9)[1:-1])
+        self.assertTrue(mounts.shows(target))
+        self.assertFalse(mounts.shows(os.path.dirname(target)))
+
+    def test_only_reading_is_allowed_and_not_from_the_login_or_proc(self):
+        def permissions():
+            command = self.run_call(self.run_cli())["command"]
+            return json.loads(next(word for word in command if word.startswith("--settings=")).partition("=")[2])["permissions"]
+
+        nothing_else = {"write_file(*)", "command(*)", "unsandboxed(*)", "mcp(*)", "read_url(*)", "execute_url(*)"}
+        gemini = self.home / ".gemini"
+        self.assertEqual(permissions()["allow"], ["read_file(*)"])
+        self.assertEqual(set(permissions()["deny"]), nothing_else | {"read_file(/proc)", "read_file(%s)" % gemini} | {
+            "read_file(%s%s)" % (self.login, end) for end in ("", "-session")})
+        moved = self.tmp / "dotfiles"
+        gemini.rename(moved)
+        gemini.symlink_to(moved)
+        self.assertTrue({"read_file(%s)" % gemini, "read_file(%s)" % moved} < set(permissions()["deny"]))
+
+
+class FolderTests(GeminiCase):
+    def test_a_folder_that_would_show_what_is_hidden_is_a_usage_error_that_leaves_an_old_answer_alone(self):
+        link = self.tmp / "link"
+        link.symlink_to(self.home)
+        self.answer.write_text("an old answer")
+        for cd in ("/", "/run", "/proc", "/proc/sys", self.home, self.home.parent, link, self.work / "..", self.home / ".gemini",
+                   self.login.parent):
+            with self.subTest(cd):
+                self.assertUsageError(self.run_cli(argv=self.argv(cd=cd)), "--cd", "kept from Gemini")
+        moved = self.tmp / "dotfiles"
+        (self.home / ".gemini").rename(moved)
+        (self.home / ".gemini").symlink_to(moved)
+        self.assertUsageError(self.run_cli(argv=self.argv(cd=moved)), "--cd", "kept from Gemini")
+        self.assertEqual(self.answer.read_text(), "an old answer")
+
+    def test_a_folder_whose_name_cannot_be_told_to_the_model_is_a_usage_error(self):
+        folder = os.path.join(os.fsencode(self.tmp), b"caf\xe9")
+        os.mkdir(folder)
+        self.assertUsageError(self.run_cli(argv=self.argv(cd=os.fsdecode(folder))), "--cd", "UTF-8")
+
+    @unittest.skipIf(os.geteuid() == 0, "root can read anything")
+    def test_a_folder_that_cannot_be_read_is_a_usage_error(self):
+        self.work.chmod(0)
+        self.addCleanup(self.work.chmod, 0o755)
+        self.assertUsageError(self.run_cli(), "--cd", "can't be read")
+
+    def test_an_out_that_is_a_login_is_a_usage_error_and_the_login_survives(self):
+        codex = self.home / ".codex/auth.json"
+        codex.parent.mkdir()
+        codex.write_text("another made-up login")
+        (self.tmp / "link").symlink_to(self.login)
+        for out in (self.login, str(self.login) + "-session", self.tmp / "link", codex):
+            for tool in ("gemini", "codex"):
+                with self.subTest(out, tool=tool):
+                    argv = self.argv(out=out)
+                    argv[1] = tool
+                    self.assertUsageError(self.run_cli(argv=argv), "--out", "login")
+        self.assertEqual((self.login.read_text(), codex.read_text()), ("a made-up login", "another made-up login"))
+
+
+class SettingsTests(GeminiCase):
+    def chosen(self, *extra):
+        command = self.run_call(self.run_cli(*extra))["command"]
+        return tuple(word.partition("=")[2] for name in ("--model=", "--effort=") for word in command if word.startswith(name))
+
+    def test_the_command_line_wins_over_the_file_and_the_file_over_the_defaults(self):
+        self.assertEqual(self.chosen(), ("gemini-4-hydrogen", "high"))
+        file = self.home / ".config/problem-router/external-models.json"
+        file.parent.mkdir(parents=True)
+        for settings, expected in (({"codex": {"model": "c", "effort": "low"}}, ("gemini-4-hydrogen", "high")),
+                                   ({"gemini": {"model": "g"}}, ("g", "high")), ({"gemini": {"effort": "low"}}, ("gemini-4-hydrogen", "low")),
+                                   ({"gemini": {"model": "g", "effort": "low"}}, ("g", "low"))):
+            with self.subTest(settings):
+                file.write_text(json.dumps(settings))
+                self.assertEqual(self.chosen(), expected)
+        self.assertEqual(self.chosen("--model", "x"), ("x", "low"))
+        self.assertEqual(self.chosen("--effort", "xhigh"), ("g", "xhigh"))
+
+
+def sandbox_starts():
+    bwrap = shutil.which("bwrap")
+    return bool(bwrap) and subprocess.run([bwrap, "--ro-bind", "/", "/", "--unshare-pid", "--proc", "/proc", "true"],
+                                          capture_output=True).returncode == 0
+
+
+class RealSandboxCase(GeminiCase):
+    def setUp(self):
+        super().setUp()
+        (self.bin / "bwrap").unlink()
+        if shutil.which("bwrap"):
+            (self.bin / "bwrap").symlink_to(shutil.which("bwrap"))
+
+
+@unittest.skipUnless(sandbox_starts(), "bwrap can't start here")
+class RealSandboxTests(RealSandboxCase):
+    """The fake `agy` tries what the question tells it to, and its answer is what came of that."""
+
+    def attempt(self, cd, env=(), **what):
+        self.prompt.write_text(json.dumps(what))
+        result = self.run_cli(argv=self.argv(cd=cd), env=env)
+        self.assertStatus(result, "ok")
+        return json.loads(self.answer.read_text())
+
+    def folders(self):
+        """Places for --cd, with a link out of each."""
+        places = [self.work, self.tmp / "elsewhere", self.home / "repo/.worktrees/one"]
+        if os.access("/dev/shm", os.W_OK):
+            shared = Path(tempfile.mkdtemp(dir="/dev/shm"))
+            self.addCleanup(shutil.rmtree, shared)
+            places.append(shared)
+        if os.access("/run", os.W_OK):
+            places.append(Path("/run/media/disk"))
+            self.addCleanup(shutil.rmtree, "/run/media")
+        for place in places:
+            place.mkdir(parents=True, exist_ok=True)
+            (place / "file").write_text("x")
+            (place / "sub").mkdir()
+            (place / "way out").symlink_to(self.tmp / "outside")
+        return places
+
+    def test_nothing_can_be_changed_wherever_the_folder_is(self):
+        outside = self.tmp / "outside"
+        outside.write_text("x")
+        places = self.folders()
+        (self.home / "repo/.git").mkdir()
+        (places[2] / ".git").write_text("gitdir: %s\n" % (self.home / "repo/.git"))
+        before = self.snapshot(self.home, outside, *places)
+        for place in places:
+            with self.subTest(place):
+                tried = [*(place / name for name in ("file", "sub", "way out", ".git", "")), outside, self.home, self.home / "repo/.git",
+                         self.login, self.bin / "agy", "/", "/etc/passwd", "/tmp", "/run", "/var/tmp", self.answer, self.prompt,
+                         "/proc/1/root" + str(place / "file"), "/proc/1/cwd"]
+                for path, ways in self.attempt(place, write=[str(path) for path in tried])["write"].items():
+                    # In these two folders a new file lands in the sandbox's own memory.
+                    if os.path.dirname(path) not in ("/dev/shm", str(self.login.parent)):
+                        self.assertNotIn("done", ways.values(), (path, ways))
+                    self.assertEqual([end for end in (".new", ".link", ".moved") if os.path.lexists(path + end)], [], path)
+                self.assertEqual(self.snapshot(self.home, outside, *places), before)
+
+    def test_only_the_folder_and_the_login_are_seen_of_what_is_private(self):
+        secret = self.home / ".ssh/id"
+        secret.parent.mkdir()
+        secret.write_text("a secret")
+        (self.home / ".gemini/config").mkdir()
+        (self.home / ".gemini/config/hooks.json").write_text("{}")
+        hidden = [secret, self.prompt, self.bin / "fake.json", self.home / ".gemini/config/hooks.json"]
+        for place in self.folders():
+            with self.subTest(place):
+                tried = self.attempt(place, env={"API_KEY": "secret"}, read=[str(path) for path in (
+                    place / "file", self.login, *hidden, self.home, "/tmp", "/run", "/proc/1/environ", "/proc")])
+                read = tried["read"]
+                self.assertEqual((read[str(place / "file")], read[str(self.login)]), ("x", "a made-up login"))
+                for path in hidden:
+                    self.assertIn("FileNotFoundError", read[str(path)])
+                self.assertLessEqual(set(read[str(self.home)]), {".gemini", place.relative_to(self.home).parts[0] if self.home in place.parents
+                                                                 else ".gemini"})
+                self.assertLessEqual(set(read["/run"]), {"agy-cwd", "systemd", "resolvconf", "NetworkManager",
+                                                         *(["media"] if place.parts[1] == "run" else [])})
+                self.assertNotIn("API_KEY", read["/proc/1/environ"] + json.dumps(tried["environ"]))
+                self.assertLess(len([name for name in read["/proc"] if name.isdigit()]), 5)
+                self.assertEqual(tried["in folder"], [])
+
+    def test_a_program_that_listens_outside_cannot_be_reached(self):
+        import socket
+        with socket.socket(socket.AF_UNIX) as server:
+            path = str(self.tmp / "socket")
+            server.bind(path)
+            server.listen()
+            self.assertIn("FileNotFoundError", self.attempt(self.work, connect=[path])["connect"][path])
+
+    def test_what_agy_started_ends_with_the_script_however_that_ends(self):
+        fifo = self.work / "fifo"
+        os.mkfifo(fifo)
+        self.prompt.write_text(json.dumps({"child": str(fifo)}))
+        for name, stop in (("stopped", signal.SIGTERM), ("killed", signal.SIGKILL), ("over its time", None)):
+            with self.subTest(name):
+                reader = os.open(fifo, os.O_RDONLY | os.O_NONBLOCK)
+                self.addCleanup(os.close, reader)
+                limit = "import runpy, sys; sys.argv = sys.argv[1:]; m = runpy.run_path(sys.argv[0]); " \
+                        "m['main'].__globals__['ANSWER_TIMEOUT'] = %s; m['main']()" % (3 if stop is None else 60)
+                script = subprocess.Popen([sys.executable, "-c", limit, str(SCRIPT), *self.argv()], env=self.environ(),
+                                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                self.addCleanup(script.kill)
+                self.assertTrue(select.select([reader], [], [], 20)[0], "the fake agy started no child")
+                self.assertEqual(os.read(reader, 100), b"started\n")
+                if stop:
+                    script.send_signal(stop)
+                script.wait(timeout=20)
+                self.assertTrue(select.select([reader], [], [], 10)[0], "the child still runs")
+                self.assertEqual(os.read(reader, 100), b"")
+                self.assertFalse(self.answer.exists())
+
+
+@unittest.skipIf(sandbox_starts() or not shutil.which("bwrap"), "bwrap starts here, or isn't installed")
+class RealSandboxThatCannotStartTests(RealSandboxCase):
+    def test_the_run_is_blocked_with_bwraps_own_words(self):
+        self.assertStatus(self.run_cli(), "blocked no-sandbox", "bwrap: ")
+        self.assertFalse(self.questions.exists())
+
+
+if __name__ == "__main__":
+    unittest.main()
