@@ -2955,6 +2955,34 @@
     "7: ## Next"
    ],
    "check_links_differs": true
+  },
+  {
+   "name": "quote-then-2-then-equals",
+   "content": "# T\n\n> a\n2. b\n===\n<div>\n# H\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "7: # H",
+    "9: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "footnote-then-2-then-equals",
+   "content": "# T\n\n[^1]: a\n2. b\n===\n<div>\n# H\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "7: # H",
+    "9: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "quote-then-2-then-dashes-then-html",
+   "content": "# T\n\n> a\n2. b\n---\n<div>\n# x\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "9: ## Next"
+   ]
   }
  ],
  "gaps": [
@@ -2979,21 +3007,11 @@
   {
    "name": "ref-url-on-the-next-line",
    "content": "# T\n\n[a]:\nhttp://a.example.com\ntext\n---\n\n## Next\n",
-   "why": "Obsidian takes the next line, even after a blank one, as the address of the link definition, so the text is a heading. The script reads a definition on one line only: to follow Obsidian it would have to hold back every `[a]:` until the lines below it say what it is.",
+   "why": "Obsidian takes the next line, even after a blank one, as the address of the link definition, so the text is a heading. Trying to follow it took a state and three patterns more, and still misread a title over several lines and a definition in a footnote. No real file met so far has it.",
    "headings": [
     "1: # T",
     "5: ## text",
     "8: ## Next"
-   ]
-  },
-  {
-   "name": "quote-then-2-then-equals",
-   "content": "# T\n\n> a\n2. b\n===\n<div>\n# H\n\n## Next\n",
-   "why": "Obsidian ends the quote at a line that has an underline, and then reads that line as a list item. The script keeps it in the quote: it would need a third meaning for an underline, for a page nobody writes.",
-   "headings": [
-    "1: # T",
-    "7: # H",
-    "9: ## Next"
    ]
   }
  ]

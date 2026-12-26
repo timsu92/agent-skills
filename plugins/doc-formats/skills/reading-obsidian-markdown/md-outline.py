@@ -65,7 +65,7 @@ class _Reader:
     def __init__(self):
         self.headings = []
         self.after_blank = False
-        self.over = None         # what `===` or `---` makes of the line before it: a Heading, or COMMENT_END
+        self.over = None         # what `===` or `---` makes of the line before it: a Heading, or what to _begin
         self._begin()
 
     def _begin(self, literal=None, inside=None, width=0, marker="", table=None):
@@ -79,11 +79,12 @@ class _Reader:
     def read(self, number, line):
         over, self.over = self.over, None
         if over and SETEXT_UNDERLINE.match(line):
-            if over is COMMENT_END:
-                self._begin(COMMENT_END)
-            else:
+            if isinstance(over, Heading):
                 self.headings.append(over._replace(level=1 if line[0] == "=" else 2))
                 self._begin()
+            else:
+                self._begin(**over)
+                self.read(number, line)
         elif self.literal:
             end = self.literal.search(line)
             if end:
@@ -113,6 +114,7 @@ class _Reader:
         fence, marker, rule = FENCE.match(text), LIST_MARKER.match(text), THEMATIC_BREAK.match(text)
         atx = ATX_HEADING.match(text.rstrip(" \t"))
         comment, math = COMMENT.match(line), MATH.match(line)      # in `line`: a tab before one makes it text
+        item = marker and dict(inside="item", width=item_width(text, indent, marker), marker=marker[0][-1])
 
         if self.inside == "item":
             # Obsidian counts a `-`, `*` or `+` that starts the line as indent. It does so with the `1.` of
@@ -168,7 +170,7 @@ class _Reader:
             self._begin()
         elif marker and (marker["number"] in (None, "1")
                          or not self.paragraph and self.inside not in ("quote", "footnote")):
-            self._begin(inside="item", width=item_width(text, indent, marker), marker=marker[0][-1])
+            self._begin(**item)
         elif comment and self.inside != "footnote":
             self._begin(COMMENT_END)
         elif text.startswith(">"):
@@ -188,9 +190,9 @@ class _Reader:
                     self.after_blank = not footnote["text"]
                 else:
                     self.paragraph.append(line)
-            if len(self.paragraph) < 2 and not marker:
-                # `%%` only gets here in a footnote, where it opens a comment when it has an underline
-                self.over = COMMENT_END if comment else Heading(number, 0, line.strip())
+            if len(self.paragraph) < 2:
+                # `2.` in a quote or a footnote, and `%%` in a footnote, are text unless they have an underline
+                self.over = item or (dict(literal=COMMENT_END) if comment else Heading(number, 0, line.strip()))
 
     def _is_under_a_table_header(self, line, text):
         if len(self.paragraph) != 1 or "|" not in line[1:] or not TABLE_DELIMITER.match(text):
