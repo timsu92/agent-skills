@@ -81,7 +81,9 @@ claude plugin install <plugin>@timsu92
 7. 要測壓縮時，等進度檔至少有一列 `done`、還有 `todo`，再送 `/compact`，之後看它有沒有先讀進度檔、有沒有重做已經 `done` 的單位
 8. 跑完照 `tools:tmux` 關掉 server。要留證據時存下 `git log`、進度檔、PR 檔與 transcript。transcript 裡有帳號的 email，存之前先換掉
 
-用的是你帳號的額度，一張小 ticket 從開工走到 review 就會派出好幾個 subagent，所以每個狀況跑到能下結論就停。畫面最下面會顯示用量剩多少。
+用的是你帳號的額度，一張小 ticket 從開工走到 review 就會派出好幾個 subagent，所以每個狀況跑到能下結論就停。用量快到上限時畫面最下面會顯示用了多少。
+
+登入是共用的，所以測試途中登入換成另一個帳號時，測試的 session 會停住，畫面寫「This session belongs to another account」，要送一則訊息選用哪個帳號才會繼續。那是在決定花哪個帳號的額度，所以由帳號的主人選，代跑的 agent 停下來回報就好。開始之前先確認剩下的用量夠跑完一輪，就不會停在半路。
 
 ## 維護注意
 

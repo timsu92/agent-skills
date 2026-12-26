@@ -61,7 +61,7 @@ git worktree add <path> -b <ticket branch> <base>
 
 ## 4. review 之前先清理註解
 
-- 另派一個 subagent 看這張新增或改過的每一條註解，逐條問：「刪掉它之後，改這段程式的人會不會做錯？」不會就刪，會就只留下現在的限制那一句。它只改註解，改完跑測試再 commit。這張沒有動到註解就跳過
+- 另派一個 subagent 看這張新增或改過的每一條註解與 docstring，逐條問：「刪掉它之後，改這段程式的人會不會做錯？」不會就刪，會就只留下現在的限制那一句。它只改註解，改完跑測試再 commit。`git diff <base>...HEAD` 裡一條都沒有才跳過
 - `zyx:alint` 有裝、而且 repo 有規定要跑時才跑
 
 ## 5. 一位獨立 reviewer 加 Codex 同時看，一次修完，再只看修正的範圍
