@@ -1,9 +1,10 @@
 // Re-measure which headings and block ids a link can point at in a real Obsidian,
-// and write the result as obsidian_anchors.json, which test_check_links.py reads.
+// and write the result as tests/obsidian_anchors.json, which test_check_links.py and
+// test_md_outline.py read.
 //
 //   node measure_anchors.mjs <scratch dir> [out.json]
 //
-// Needs Obsidian, xvfb-run and node >= 22, see obsidian_harness.mjs for how Obsidian is
+// Needs Obsidian, xvfb-run and node >= 22, see tests/obsidian_harness.mjs for how Obsidian is
 // started (in a profile of its own, so the one you normally use is not touched).
 //
 // Every case is a page and the anchors to try on it. An anchor is live when
@@ -18,11 +19,11 @@
 // there. Cases of this script are added after them, see NEW_CASES.
 import fs from 'node:fs';
 import path from 'node:path';
-import { openObsidian } from './obsidian_harness.mjs';
+import { openObsidian } from '../../obsidian_harness.mjs';
 
 const work = path.resolve(process.argv[2] ?? '');
 if (!process.argv[2]) { console.error('usage: node measure_anchors.mjs <scratch dir> [out.json]'); process.exit(2); }
-const stored = new URL('./obsidian_anchors.json', import.meta.url).pathname;
+const stored = new URL('../../obsidian_anchors.json', import.meta.url).pathname;
 const outFile = path.resolve(process.argv[3] ?? stored);
 const PORT = 9362;
 
@@ -105,7 +106,7 @@ Object.assign(NEW_CASES, {
   'block-id-on-the-last-line-of-a-paragraph': { content: `${TITLE}para\nmore ^x\n`, anchors: ['^x'] },
 });
 
-const HOW = "Each case is a page a.md. 'live' links reach their target in a real Obsidian, 'dead' ones do not. Measured by opening each link with workspace.openLinkText in an isolated Obsidian profile and reading the editor cursor (a link that resolves moves it to the target, one that does not leaves it where it was), and by reading metadataCache blocks and headings. A '^id' link also counts as live when the id is in metadataCache blocks. Re-measure with measure_anchors.mjs, which sits next to this file. See issues 56 to 63 and 67 on timsu92/agent-skills.";
+const HOW = "Each case is a page a.md. 'live' links reach their target in a real Obsidian, 'dead' ones do not. Measured by opening each link with workspace.openLinkText in an isolated Obsidian profile and reading the editor cursor (a link that resolves moves it to the target, one that does not leaves it where it was), and by reading metadataCache blocks and headings. A '^id' link also counts as live when the id is in metadataCache blocks. Re-measure with problem-router/linting-a-manual/measure_anchors.mjs. See issues 56 to 63 and 67 on timsu92/agent-skills.";
 
 // the cases measured before this script existed: same pages, same anchors, measured again
 const earlier = JSON.parse(fs.readFileSync(stored, 'utf8')).cases;

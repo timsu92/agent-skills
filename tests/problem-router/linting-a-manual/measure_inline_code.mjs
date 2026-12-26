@@ -1,9 +1,10 @@
 // Re-measure which links a real Obsidian recognises around inline-code backticks,
-// and write the result as obsidian_inline_code.json, which test_check_links.py reads.
+// and write the result as tests/obsidian_inline_code.json, which test_check_links.py and
+// test_md_outline.py read.
 //
 //   node measure_inline_code.mjs <scratch dir> [out.json]
 //
-// Needs Obsidian, xvfb-run and node >= 22, see obsidian_harness.mjs for how Obsidian is
+// Needs Obsidian, xvfb-run and node >= 22, see tests/obsidian_harness.mjs for how Obsidian is
 // started (in a profile of its own, so the one you normally use is not touched).
 //
 // Every page holds the same two links, `[m](x1.md)` and `[[w1]]`, so a case reads
@@ -13,11 +14,11 @@
 // stops when the three disagree.
 import fs from 'node:fs';
 import path from 'node:path';
-import { openObsidian } from './obsidian_harness.mjs';
+import { openObsidian } from '../../obsidian_harness.mjs';
 
 const work = path.resolve(process.argv[2] ?? '');
 if (!process.argv[2]) { console.error('usage: node measure_inline_code.mjs <scratch dir> [out.json]'); process.exit(2); }
-const outFile = path.resolve(process.argv[3] ?? new URL('./obsidian_inline_code.json', import.meta.url).pathname);
+const outFile = path.resolve(process.argv[3] ?? new URL('../../obsidian_inline_code.json', import.meta.url).pathname);
 const PORT = 9361;
 
 const MD = '[m](x1.md)';
@@ -182,7 +183,7 @@ const GAPS = {
 };
 const PAGES = { ...CASES, ...Object.fromEntries(Object.entries(GAPS).map(([n, g]) => [n, g.content])) };
 
-const HOW = 'Each case is a page whose two links are `[m](x1.md)` and `[[w1]]`. `live` lists the links a real Obsidian recognises, `dead` the ones it does not. Measured by opening each page in an isolated Obsidian profile, reading app.metadataCache links and the reading-mode DOM anchors, and clicking each anchor to see which file it opens. The three agreed on every case. Re-measure with measure_inline_code.mjs, which sits next to this file. See issue 61 on timsu92/agent-skills.';
+const HOW = 'Each case is a page whose two links are `[m](x1.md)` and `[[w1]]`. `live` lists the links a real Obsidian recognises, `dead` the ones it does not. Measured by opening each page in an isolated Obsidian profile, reading app.metadataCache links and the reading-mode DOM anchors, and clicking each anchor to see which file it opens. The three agreed on every case. Re-measure with problem-router/linting-a-manual/measure_inline_code.mjs. See issue 61 on timsu92/agent-skills.';
 
 const files = { ...Object.fromEntries(Object.entries(PAGES).map(([n, c]) => [n + '.md', c])), 'x1.md': 'x\n', 'w1.md': 'w\n' };
 const obsidian = await openObsidian({ work, port: PORT, files });

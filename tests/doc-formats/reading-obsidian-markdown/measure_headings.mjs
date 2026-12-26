@@ -3,7 +3,7 @@
 //
 //   node measure_headings.mjs <scratch dir> [out.json]
 //
-// Needs Obsidian, xvfb-run and node >= 22, see obsidian_harness.mjs for how Obsidian is
+// Needs Obsidian, xvfb-run and node >= 22, see tests/obsidian_harness.mjs for how Obsidian is
 // started (in a profile of its own, so the one you normally use is not touched).
 // Everything in the scratch dir is deleted first.
 //
@@ -12,7 +12,7 @@
 // changed since they were stored is printed as `changed:`.
 import fs from 'node:fs';
 import path from 'node:path';
-import { openObsidian } from '../../problem-router/linting-a-manual/obsidian_harness.mjs';
+import { openObsidian } from '../../obsidian_harness.mjs';
 
 const work = path.resolve(process.argv[2] ?? '');
 if (!process.argv[2]) { console.error('usage: node measure_headings.mjs <scratch dir> [out.json]'); process.exit(2); }

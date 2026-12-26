@@ -25,8 +25,7 @@ md_outline = load("md_outline", SCRIPT)
 check_links = load("check_links", REPO / "plugins/problem-router/skills/linting-a-manual/check-links.py")
 MEASURED = json.loads(Path(__file__).with_name("obsidian_headings.json").read_text(encoding="utf-8"))
 SHARED = [case for name in ("obsidian_anchors.json", "obsidian_inline_code.json")
-          for case in json.loads((REPO / "tests/problem-router/linting-a-manual" / name)
-                                 .read_text(encoding="utf-8"))["cases"]]
+          for case in json.loads((REPO / "tests" / name).read_text(encoding="utf-8"))["cases"]]
 
 
 class OutlineCase(unittest.TestCase):

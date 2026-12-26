@@ -1,5 +1,7 @@
 // Starts a real Obsidian under Xvfb in a profile of its own and gives back a way to
-// run JavaScript inside it. Shared by measure_inline_code.mjs and measure_anchors.mjs.
+// run JavaScript inside it. Shared by measure_anchors.mjs and measure_inline_code.mjs in
+// problem-router/linting-a-manual/ and measure_headings.mjs in
+// doc-formats/reading-obsidian-markdown/.
 //
 // Needs Obsidian, xvfb-run and node >= 22 (global WebSocket and fetch). The scratch dir
 // is wiped first. Obsidian gets a fresh --user-data-dir with a throwaway vault, so the
