@@ -113,7 +113,7 @@ ADR      ──→ ticket、spike（證據來源）
 
 ticket、ADR、spike 的內文都凍結，spec 做完之後也凍結，做完之前由主 session 更新，manual 持續修訂。凍結的指向活的，讀者跟過去看到的永遠是現況。manual 的連結只往 ADR 與規範走，這樣它不會累積一堆指向舊決策的線。
 
-ticket 與 spec issue 的**狀態、依賴與〈待決問題〉節**是活的。frontier 由「blocker 都已關閉」算出來，而暫停的 ticket 靠〈待決問題〉裡還沒打勾的那一行辨認，見 [pausing.md](pausing.md)〈暫停的 ticket 在 tracker 上〉。ticket 要補充時留 comment，內文不動。
+ticket 與 spec issue 的**狀態、依賴與〈待決問題〉節**是活的，ticket 的〈會改的檔案〉也是。frontier 由「blocker 都已關閉」算出來，而暫停的 ticket 靠〈待決問題〉裡還沒打勾的那一行辨認，見 [pausing.md](pausing.md)〈暫停的 ticket 在 tracker 上〉。ticket 要補充時留 comment，內文不動。
 
 ## manual 的原則
 
