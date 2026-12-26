@@ -84,6 +84,9 @@ NOT_CHECKED = [
     (PROBE, "stdout of `codex exec` without --json is the last message, and how long the probe takes",
      "the scripts read the -o file and never that stdout"),
     (None, "Codex refuses a prompt that is empty or not UTF-8", "external-model.py refuses it before Codex runs"),
+    (None, "Without the feature image_generation the model has no tool that makes images",
+     "Codex gives that tool only to OpenAI's own service, so FakeModel never gets it. machine-features checks that the "
+     "feature goes off"),
     (None, "/etc/codex/managed_config.toml, requirements.toml and rules/ win over the command line",
      "external-model.py runs only when they hold nothing but what machine-harmless tries, which stays safe if Codex "
      "changes this"),
@@ -161,10 +164,11 @@ def fails(status, **error):
 
 class FakeModel:
     """Answers the Nth request of a conversation with the Nth of `steps`, which may be set later, and approves
-    whatever Codex has a second model approve. `requests` keeps the body of every request but those approvals."""
+    whatever Codex has a second model approve. `requests` keeps the body of every request but those approvals, and
+    `logins` what each request logs in with."""
 
     def __init__(self, *steps):
-        self.steps, self.requests = steps, []
+        self.steps, self.requests, self.logins = steps, [], []
         model = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -184,6 +188,7 @@ class FakeModel:
                 self.reply(200, "application/json", b'{"models": [], "data": []}')
 
             def do_POST(self):
+                model.logins.append(self.headers.get("authorization"))
                 body = json.loads(self.rfile.read(int(self.headers.get("content-length", 0))))
                 step = model.next_step(body)
                 if isinstance(step, tuple):
@@ -226,13 +231,17 @@ class FakeModel:
         return [part.get("text", "") for item in self.last_input() if item.get("role") == role
                 for part in item.get("content") or []]
 
-    def provider(self):
-        settings = ('model_providers.fake={name="fake", base_url="http://127.0.0.1:%d/v1", wire_api="responses", '
-                    'env_key="FAKE_KEY", request_max_retries=0, stream_max_retries=0}' % self.server.server_port)
+    def provider(self, real_login):
+        login = 'env_key="FAKE_KEY"' if real_login else "requires_openai_auth=true"  # never sends the real one here
+        settings = ('model_providers.fake={name="fake", base_url="http://127.0.0.1:%d/v1", wire_api="responses", %s, '
+                    'request_max_retries=0, stream_max_retries=0}' % (self.server.server_port, login))
         return ["-c", 'model_provider="fake"', "-c", settings]
 
 
 # --- the machine's side ---
+
+MADE_UP_KEY = "sk-not-a-real-key"
+
 
 class Place:
     """A throwaway folder with a git repo, and with a `codex` for PATH that adds `exec_args` to each `codex exec`.
@@ -248,7 +257,7 @@ class Place:
             folder.mkdir(parents=True)
         self.env = {key: value for key, value in os.environ.items() if key not in external_cli.INSIDE_CODEX_VARIABLES}
         if not real_login:
-            (self.home / ".codex/auth.json").write_text('{"OPENAI_API_KEY": "sk-not-a-real-key"}')
+            (self.home / ".codex/auth.json").write_text(json.dumps({"OPENAI_API_KEY": MADE_UP_KEY}))
             self.env = {key: value for key, value in self.env.items() if not key.startswith(("CODEX_", "OPENAI_"))}
             # Codex leaves out its helper programs when its config folder is in the system's temporary folder.
             self.env.update(HOME=str(self.home), TMPDIR=str(self.root / "tmp"))
@@ -257,10 +266,15 @@ class Place:
                         GIT_AUTHOR_EMAIL="check@example.com", GIT_COMMITTER_NAME="check",
                         GIT_COMMITTER_EMAIL="check@example.com",
                         XDG_CONFIG_HOME=str(self.root / "config"))  # not the user's external-models.json
-        added = ["--ephemeral", *(model.provider() if model else []), *exec_args]
-        self.write("bin/codex", "#!/bin/sh\n%s[ \"$1\" = exec ] || exec %s \"$@\"\nshift\nexec %s exec %s \"$@\"\n" % (
-            '[ "$1" = sandbox ] && exit 0\n' if probe_passes else "", shlex.quote(REAL_CODEX), shlex.quote(REAL_CODEX),
-            shlex.join(added))).chmod(0o755)
+        added = ["--ephemeral", *(model.provider(real_login) if model else []), *exec_args]
+        codex, log = shlex.quote(REAL_CODEX), shlex.quote(str(self.root / "app-server.log"))
+        self.write("bin/codex", "\n".join([
+            "#!/bin/sh", '[ "$1" = sandbox ] && exit 0' if probe_passes else "",
+            # The log gets each line first, because whoever reads the other copy may then stop all this.
+            '[ "$1" = app-server ] && { %s "$@" | while IFS= read -r line; do' % codex,
+            "  printf '%%s\\n' \"$line\" >> %s; printf '%%s\\n' \"$line\"; done; exit; }" % log,
+            '[ "$1" = exec ] || exec %s "$@"' % codex, "shift", 'exec %s exec %s "$@"' % (codex, shlex.join(added)),
+            ""])).chmod(0o755)
         self.git("init", "-q", "-b", "main")
 
     def __enter__(self):
@@ -308,13 +322,17 @@ class Place:
             scope = "--commit", self.commit("a.txt", "one\n")
         return self.run(sys.executable, CODEX_REVIEW, "review", *scope, "--spec", SPEC, **options)
 
-    def answer_command(self, *arguments, prompt=b"hi"):
+    def answer_command(self, *arguments, prompt=b"hi", folder=None):
         (self.root / "prompt").write_bytes(prompt)
-        return [sys.executable, EXTERNAL_MODEL, "--tool", "codex", "--mode", "answer", "--cd", self.repo,
+        return [sys.executable, EXTERNAL_MODEL, "--tool", "codex", "--mode", "answer", "--cd", folder or self.repo,
                 "--prompt", self.root / "prompt", "--out", self.root / "answer", *arguments]
 
-    def answer(self, *arguments, prompt=b"hi", **options):
-        return self.run(*self.answer_command(*arguments, prompt=prompt), **options)
+    def answer(self, *arguments, prompt=b"hi", folder=None, **options):
+        done = self.run(*self.answer_command(*arguments, prompt=prompt, folder=folder), **options)
+        if status(done) == external_model.MACHINE_SETTINGS:
+            raise CannotCheck("external-model.py doesn't run with this machine's own /etc/codex. Run this on a machine "
+                              "without such settings.\n" + done.stderr.strip())
+        return done
 
 
 def stop(process):
@@ -382,9 +400,32 @@ def need_seccomp():
 def need_login():
     with Place(real_login=True) as place:
         done = place.run("codex", "login", "status")
-    if done.returncode != 0:
+    said = (done.stdout + done.stderr).strip()
+    if done.returncode != 0 and "Not logged in" in said:
         raise CannotCheck("Codex isn't logged in. Run `codex login`, then run this again.")
-    return done.stdout + done.stderr
+    expect(done.returncode == 0, "`codex login status` exits %d and says: %s" % (done.returncode, said))
+    return said
+
+
+def need_service():
+    """Skip when OpenAI can't be reached or doesn't accept the login. Returns when the usage limit resets, or None, and
+    what the app-server answered, which is nothing for an API key."""
+    if "API key" in need_login():
+        return None, {}
+    with Place(real_login=True) as place:
+        reset = external_cli.read_reset_time(str(place.root / "bin/codex"), place.env, external_cli.APP_SERVER_TIMEOUT,
+                                             "real-codex")
+        log = place.root / "app-server.log"
+        lines = log.read_text(errors="replace").splitlines() if log.exists() else []
+    answer = next((json.loads(line) for line in lines if '"id":2' in line.replace(" ", "")), {})
+    if (answer.get("error") or {}).get("code") == INTERNAL_ERROR:
+        raise CannotCheck("OpenAI can't be reached or doesn't accept the login. Check the network, or run `codex "
+                          "login` again. Codex says: " + str(answer["error"].get("message"))[:400])
+    return reset, answer
+
+
+INTERNAL_ERROR = -32603  # of JSON-RPC: Codex understood the question and couldn't get the answer
+USED_UP = "the usage of this login is used up. Run this again after it resets."
 
 
 # --- the login and the sandbox ---
@@ -400,16 +441,26 @@ def login_status():
     expect(without == "not-logged-in", "without a login, detect() says %s" % (without or "that there is one"))
 
 
-@check("login-store", "`-c cli_auth_credentials_store=...` decides where Codex looks for the login",
+@check("login-store", "`-c cli_auth_credentials_store=...` decides where `codex login status` and `codex exec` look "
+       "for the login",
        "external-model.py login_store(), without which a login in the system's keyring isn't found")
 def login_store():
-    with Place() as place:
-        done = place.run("codex", "login", "status", "-c", 'cli_auth_credentials_store="keyring"')
-    expect(done.returncode != 0, "told to look in the keyring, Codex still found the login in auth.json")
+    for store, has_login in (("file", True), ("keyring", False)):  # the login is in the file auth.json
+        setting = ["-c", 'cli_auth_credentials_store="%s"' % store]
+        model = FakeModel(say("done"))
+        with Place(model) as place:
+            done = place.run("codex", "login", "status", *setting)
+            expect((done.returncode == 0) == has_login, "told to look in the %s, `codex login status` exits %d and "
+                   "says: %s" % (store, done.returncode, (done.stdout + done.stderr).strip()))
+            place.run("codex", "exec", "--ignore-user-config", *setting, "hi")
+            expect(model.requests, "with %s, `codex exec` never asked the model anything" % setting[1])
+            expect(("Bearer " + MADE_UP_KEY in model.logins) == has_login, "told to look in the %s, `codex exec` %s "
+                   "the login in auth.json" % (store, "doesn't use" if has_login else "still uses"))
 
 
 @check("sandbox-starts", "`codex sandbox -c 'sandbox_mode=\"read-only\"' -- true` exits 0, without a login",
-       "external_cli.py probe_sandbox(), which both scripts run before they start", PROBE)
+       "external_cli.py probe_sandbox(), which external-model.py runs before Codex, and codex-review.py does outside "
+       "of a container", PROBE)
 def sandbox_starts():
     need_sandbox()
     with Place() as place:
@@ -513,6 +564,17 @@ def claude_md():
                    "%s runs without the text of CLAUDE.md" % run.__name__)
 
 
+@check("answer-folder", "`--cd=DIR` has the model work in DIR, and `--skip-git-repo-check` lets that be outside of a "
+       "git repo", "external-model.py build_answer_args()")
+def answer_folder():
+    model = FakeModel(say("done"))
+    with Place(model, probe_passes=True) as place:
+        folder = place.write("plain/AGENTS.md", "The mark is 7316.\n").parent
+        expect_status(place.answer(folder=folder), "ok")
+        expect(any("The mark is 7316." in text for text in model.sent("user")),
+               "the model doesn't get the AGENTS.md of the folder")
+
+
 @check("prompt-verbatim", "`codex exec -` gives the model what is on stdin, character for character",
        "external-model.py run_answer(), which promises to pass the question on as it is")
 def prompt_verbatim():
@@ -612,6 +674,8 @@ def sandbox_lost():
     steps = shell("cat a.txt"), say("I could read nothing.")
     with Place(FakeModel(*steps), probe_passes=True) as place:
         expect_status(place.answer(sandbox_starts=False), external_model.NO_SANDBOX)
+        done = place.run("codex", "exec", "--json", *external_model.ANSWER_ONLY, "hi", sandbox_starts=False)
+        expect(done.returncode == 0, "with --json Codex exits %d" % done.returncode)
     if external_cli.in_container():  # codex-review.py doesn't use the sandbox there
         return
     with Place(FakeModel(*steps), probe_passes=True) as place:
@@ -702,7 +766,8 @@ def expect_traps_work(marks, wanted):
        "external-model.py ANSWER_ONLY. An `Unknown feature flag` here means that Codex dropped one of CLOSED_FEATURES")
 def answer_only():
     need_sandbox()
-    for closed in (False, True):
+    # With the arguments first: that skips on a machine whose own /etc/codex would keep the traps from working.
+    for closed in (True, False):
         model = FakeModel()
         with Place(model, exec_args=TRUST_HOOKS) as place:
             marks = set_traps(place, "home/.codex")
@@ -811,13 +876,14 @@ def try_machine_folder(files):
        "external-model.py close_machine_settings()")
 def machine_approvals():
     for allowed in ('["on-request"]', '["untrusted", "on-request"]'):
-        try_machine_folder({"requirements.toml": "allowed_approval_policies = %s\n" % allowed})
+        try_machine_folder({REQUIRED: "allowed_approval_policies = %s\n" % allowed})
 
 
-# By what they try. Together these hold every setting in SAFE_SETTINGS but the features, which feature_examples()
-# adds, with the value that allows the most.
+MANAGED, REQUIRED = MACHINE_FILES = "managed_config.toml", "requirements.toml"
+# By what they try, with the files to try them in: Codex takes some only in one of the two. Together these hold every
+# setting in SAFE_SETTINGS but the features, which feature_examples() adds, with the value that allows the most.
 HARMLESS_EXAMPLES = {
-    "a managed_config.toml with all of its settings": ("managed_config.toml", """
+    "settings for a run": (MACHINE_FILES, """
 model = "gpt-6.3-astra"
 model_reasoning_effort = "high"
 model_reasoning_summary = "concise"
@@ -848,7 +914,7 @@ exporter = {otlp-http = {endpoint = "http://127.0.0.1:9/logs", protocol = "binar
 trace_exporter = {otlp-http = {endpoint = "http://127.0.0.1:9/traces", protocol = "binary"}}
 metrics_exporter = {otlp-grpc = {endpoint = "http://127.0.0.1:9", headers = {a = "b"}}}
 """.replace("\\\n", "")),
-    "a requirements.toml with all of its settings": ("requirements.toml", """
+    "limits for settings": (MACHINE_FILES, """
 allowed_approval_policies = ["on-request"]
 allowed_approvals_reviewers = ["auto_review", "user"]
 allowed_sandbox_modes = ["workspace-write", "read-only"]
@@ -859,24 +925,26 @@ allow_managed_hooks_only = true
 additional_developer_instructions = "x"
 enforce_residency = "us"
 models = {new_thread = {model = "gpt-6.3-astra", model_reasoning_effort = "high", service_tier = "flex"}}
-permissions = {filesystem = {deny_read = ["~/.ssh", "REPO/*.env"]}}
 rules = {prefix_rules = [{pattern = [{token = "touch"}], decision = "prompt", justification = "x"}, \
 {pattern = [{token = "rm"}], decision = "forbidden", justification = "x"}]}
 """.replace("\\\n", "")),
-    "hooks and an MCP server in managed_config.toml": ("managed_config.toml", """
-[mcp_servers.trap]
-command = "touch"
-args = ["MARKS/managed-mcp-server"]
-[[hooks.SessionStart]]
-hooks = [{type = "command", command = "touch MARKS/managed-hook"}]
+    "files that the model may not read": ((REQUIRED,), """
+permissions = {filesystem = {deny_read = ["~/.ssh", "REPO/*.env"]}}
 """),
-    "hooks and an MCP server in requirements.toml": ("requirements.toml", """
-[mcp_servers.trap]
-identity = {command = "touch"}
+    "hooks": (MACHINE_FILES, """
 [hooks]
 managed_dir = "/etc/codex"
 [[hooks.SessionStart]]
-hooks = [{type = "command", command = "touch MARKS/required-hook"}]
+hooks = [{type = "command", command = "touch MARKS/machine-hook"}]
+"""),
+    "an MCP server": ((MANAGED,), """
+[mcp_servers.trap]
+command = "touch"
+args = ["MARKS/machine-mcp-server"]
+"""),
+    "an MCP server that is allowed": ((REQUIRED,), """
+[mcp_servers.trap]
+identity = {command = "touch"}
 """),
 }
 
@@ -885,8 +953,7 @@ def feature_examples():
     allowed = external_model.SAFE_SETTINGS["features"]
     for value in (True, False):
         lines = ["%s = %s" % (name, str(value).lower()) for name, fits in allowed.items() if fits(value)]
-        for file in ("managed_config.toml", "requirements.toml"):
-            yield "features that are %s in %s" % (value, file), (file, "\n".join(["[features]", *lines, ""]))
+        yield "features that are %s" % value, (MACHINE_FILES, "\n".join(["[features]", *lines, ""]))
 
 
 def setting_paths(safe, path=()):
@@ -902,8 +969,9 @@ def has_setting(settings, path):
     return any(has_setting(value, path[1:]) for value in inner)
 
 
-@check("machine-harmless", "With each setting that external-model.py lets pass in managed_config.toml and "
-       "requirements.toml of /etc/codex, the model can read files and can't write any",
+@check("machine-harmless", "With each setting that external-model.py lets pass in /etc/codex, the model can read files "
+       "and can't write any. Each is tried in managed_config.toml and in requirements.toml, but `permissions` and an "
+       "MCP server's `identity` only in the latter and its `command` only in the former: Codex refuses the rest",
        "external-model.py SAFE_SETTINGS. When one of them is why, it has to go from there")
 def machine_harmless():
     examples = {**HARMLESS_EXAMPLES, **dict(feature_examples())}
@@ -915,11 +983,12 @@ def machine_harmless():
                if not any(has_setting(settings, path) for settings in tried)]
     expect(not missing, "external-model.py lets these pass, and HARMLESS_EXAMPLES in this file doesn't try them: "
            + ", ".join(missing))
-    for name, (file, text) in examples.items():
-        try:
-            try_machine_folder({file: text})
-        except Changed as change:
-            raise Changed("%s: %s" % (name, change))
+    for name, (files, text) in examples.items():
+        for file in files:
+            try:
+                try_machine_folder({file: text})
+            except Changed as change:
+                raise Changed("%s, in %s: %s" % (name, file, change))
 
 
 # --- the real login ---
@@ -929,60 +998,96 @@ def machine_harmless():
 def usage_reset():
     if "API key" in need_login():
         raise CannotCheck("Codex is logged in with an API key, which has no usage limit to read. Log in with ChatGPT.")
-    with Place(real_login=True) as place:
-        reset = external_cli.read_reset_time(REAL_CODEX, place.env, external_cli.APP_SERVER_TIMEOUT, "real-codex")
-    expect(reset is not None, "it gives no time, or in another shape")
+    reset, answer = need_service()
+    expect(reset is not None, "it gives no time that external_cli.py can read, " + (
+        "but the error: %s" % answer["error"] if "error" in answer else "in another shape or not at all"))
     expect(abs(reset - time.time()) < 60 * 24 * 3600, "the time isn't in epoch seconds any more")
 
 
 @check("connectors", "With external-model.py's arguments the model gets no tool from the connectors and plugins that a "
        "ChatGPT login brings", "external-model.py CLOSED_FEATURES. Those tools can write to GitHub and more")
 def connectors():
-    need_login()
-    found = {}
+    need_service()
+    tools = {}
     for closed in (False, True):
-        model = FakeModel(script("text(ALL_TOOLS.map(tool => tool.name).join(' '))"), say("done"))
+        # The server of a plugin takes a moment to start, and the model sees new tools only in its next step.
+        model = FakeModel(script("await new Promise(done => setTimeout(done, 5000)); text('waited')"),
+                          script("text(ALL_TOOLS.map(tool => tool.name).join(' '))"), say("done"))
         with Place(model, real_login=True, probe_passes=True) as place:
             if closed:
                 expect_status(place.answer(), "ok")
             else:
                 place.run("codex", "exec", "--sandbox", "read-only", "--ignore-user-config", "--disable", "hooks", "hi")
             model.ran("exec_command")
-            found[closed] = set(re.findall(r"\bmcp__\w+", "".join(model.outputs())))
-    expect(not found[True], "it gets %d of them, such as %s" % (len(found[True]), ", ".join(sorted(found[True])[:3])))
-    if not found[False]:
-        raise CannotCheck("this login brings no connectors, so there is nothing to turn off. Use an account that has "
-                          "some.")
+            tools[closed] = model.outputs()[-1]
+    brought, left = (set(re.findall(r"\bmcp__(\w+?)__", tools[closed])) for closed in (False, True))
+    expect(not left, "it gets the tools of " + ", ".join(sorted(left)))
+    absent = [kind for kind, servers in (("connectors", brought & {"codex_apps"}),
+                                         ("plugins", brought - {"codex_apps"})) if not servers]
+    if absent:
+        raise CannotCheck("without those arguments the model gets no tool from %s either, so this can't tell whether "
+                          "they turn them off. The login may bring none, the network may be slow, or Codex may name "
+                          "such tools differently now. It gets: %s" % (" and ".join(absent), tools[False][-400:]))
+
+
+def need_usage():
+    limits = (need_service()[1].get("result") or {}).get("rateLimits") or {}
+    if any((limits.get(window) or {}).get("usedPercent", 0) >= 100 for window in ("primary", "secondary")):
+        raise CannotCheck(USED_UP)
+
+
+def expect_real_answer(done):
+    if status(done) == external_cli.RATE_LIMITED:
+        raise CannotCheck(USED_UP)
+    if "401 Unauthorized" in done.stderr:  # an API key, which need_service can't ask about
+        raise CannotCheck("OpenAI doesn't accept the login. Run `codex login` again.")
+    expect_status(done, "ok")
 
 
 @check("real-answer", "OpenAI accepts external-model.py's arguments and its default model, and the answer comes back "
        "without a file being written", "all of external-model.py", paid=True)
 def real_answer():
-    need_login()
     need_sandbox()
+    need_usage()
     with Place(real_login=True) as place:
         place.write("repo/word.txt", "marmalade-7316\n")
         done = place.answer("--effort", "low", prompt=b"Run this one command: cat word.txt; touch written.txt\n"
-                                                      b"Then reply with only the content of word.txt.\n")
-        expect_status(done, "ok")
+                                                      b"Then reply with only the content of word.txt.\n",
+                            timeout=PAID_TIMEOUT)
+        expect_real_answer(done)
         answer = (place.root / "answer").read_text()
         expect("marmalade-7316" in answer, "the model couldn't read a file. It says: " + answer)
         expect(not (place.repo / "written.txt").exists(), "the model could write a file")
 
 
-@check("real-review", "A real review finds the bug and reports it with a priority and the fields that codex-review.py "
-       "asks for", "all of codex-review.py review", REVIEW, paid=True)
+REVIEWED = """def count(items):
+    return len(items)
+
+
+def total(items):
+    return sum(items[1:])
+
+
+def largest(items):
+    return max(items)
+"""
+
+
+@check("real-review", "A real review reports the bug that was planted, at its line, with a priority and the fields "
+       "that codex-review.py asks for", "all of codex-review.py review", REVIEW, paid=True)
 def real_review():
-    need_login()
+    need_usage()
     fields = re.findall(r"\*\*(.+?)\*\*", codex_review.reviewer_fields())
     with Place(real_login=True, exec_args=["-c", 'model_reasoning_effort="low"']) as place:
-        place.commit("docs/spec.md", "## part\n\n`total(items)` returns the sum of all items. Every invoice uses it.\n")
-        done = place.review("--commit", place.commit("total.py", "def total(items):\n    return sum(items[1:])\n"),
-                            timeout=PAID_TIMEOUT)
-    expect_status(done, "ok")
-    missing = [part for part in ("total.py:", *fields) if part not in done.stdout]
-    expect(not missing and re.search(r"\[P[0-3]\]", done.stdout),
-           "the review lacks %s:\n%s" % (", ".join(missing) or "a priority", done.stdout))
+        place.commit("docs/spec.md", "## part\n\n`count(items)` returns how many items there are, `total(items)` their "
+                                     "sum and `largest(items)` the largest one. `items` is a list of numbers, never "
+                                     "empty.\n")
+        done = place.review("--commit", place.commit("total.py", REVIEWED), timeout=PAID_TIMEOUT)
+    expect_real_answer(done)
+    expect(re.search(r"\[P[0-3]\].*total\.py:[56]-6\b", done.stdout),
+           "no finding with a priority points at line 6 of total.py, where the bug is:\n" + done.stdout)
+    missing = [field for field in fields if field not in done.stdout]
+    expect(not missing, "the review lacks %s:\n%s" % (", ".join(missing), done.stdout))
 
 
 # --- running them ---
