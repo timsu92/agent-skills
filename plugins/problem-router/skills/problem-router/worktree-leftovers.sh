@@ -6,24 +6,45 @@
 # could not run must not look like "nothing to lose".
 set -uo pipefail
 
+# Every submodule's git folder below a `modules` folder. They are stored by name, which can hold slashes and need not be
+# the path. One of the three files is enough, so that git reports a damaged folder instead of nobody seeing it.
+git_folders_below() {
+  [ -d "$1" ] || return 0
+  find "$1" -mindepth 1 -maxdepth 1 -type d | while IFS= read -r folder; do
+    if [ -e "$folder/HEAD" ] || [ -e "$folder/objects" ] || [ -e "$folder/config" ]; then
+      printf '%s\n' "$folder"
+      git_folders_below "$folder/modules"
+    else
+      git_folders_below "$folder"
+    fi
+  done
+}
+
 leftovers() {
   cd "${1:?usage: worktree-leftovers.sh <worktree>}" || return
   git status --porcelain --ignored --untracked-files=normal --ignore-submodules=none
-
-  # A submodule's commits, branches and stashes live in this worktree's own git data, and `git status` above does not
-  # show them.
   git submodule --quiet foreach --recursive '
-    {
-      git status --porcelain --ignored --untracked-files=normal
-      git log --oneline -n 5 --branches HEAD --not --remotes
-      git stash list
-    } | while IFS= read -r line; do printf "%s: %s\n" "$displaypath" "$line"; done'
-
-  # `foreach` skips a submodule that is not initialised. Files put into its folder are invisible to `git status`, and
-  # one that was initialised before still has its git data here.
-  modules=$(git rev-parse --git-path modules)
+    git status --porcelain --ignored --untracked-files=normal |
+      while IFS= read -r line; do printf "%s: %s\n" "$displaypath" "$line"; done'
+  # `git status` does not show files in the folder of a submodule that is not initialised.
   git submodule status --recursive | sed -n 's/^-[^ ]* //p' | while IFS= read -r path; do
-    find "$path" "$modules/$path" -mindepth 1 -maxdepth 1 2>/dev/null
+    [ ! -d "$path" ] || find "$path" -mindepth 1 -maxdepth 1
+  done
+
+  # Commits, branches, tags and stashes of submodules, which live in this worktree's own git data even when the
+  # submodule is not checked out any more. `foreach` adds the ones whose .git is a folder in the working tree.
+  local modules
+  modules=$(git rev-parse --absolute-git-dir)/modules
+  {
+    git_folders_below "$modules"
+    git submodule --quiet foreach --recursive 'git rev-parse --absolute-git-dir' | while IFS= read -r folder; do
+      printf '%s\n' "$folder"
+      git_folders_below "$folder/modules"
+    done
+  } | sort -u | while IFS= read -r folder; do
+    # --work-tree: the one in the submodule's config may be gone, and git would stop there.
+    git --git-dir="$folder" --work-tree=. log --oneline --decorate -n 5 --all HEAD --not --remotes 2>&1 |
+      while IFS= read -r line; do printf '%s: %s\n' "${folder#"$modules"/}" "$line"; done
   done
 }
 

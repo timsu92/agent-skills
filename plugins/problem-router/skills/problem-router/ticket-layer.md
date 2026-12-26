@@ -107,7 +107,7 @@ git -C <integration branch 的 worktree> merge --no-ff <ticket branch>
    - 裁決、誤報與沒修的 Minor，一條一行，寫理由
    - Codex 的輸出檔裡有 `codex-review.py: codex ran without its sandbox` 開頭的那一行時，寫「Codex 在這台機器上沒有 sandbox」，告訴使用者這一組做完時也說一次
 4. **關 ticket**：照 [spec-layer.md](spec-layer.md)〈關 issue〉。一組只有一張 ticket 時，這一項與下一項都等 PR merge 才做
-5. **刪 worktree**：先跑 `bash <這支 skill 的資料夾>/worktree-leftovers.sh <path>`，它列出只存在那裡、刪掉就救不回來的東西。有輸出就留著，告訴使用者列出了什麼，只剩 `!!` 開頭而且都能重新產生的 (例如 `__pycache__/`) 不算。可以刪才 `git worktree remove <path>`，git 因為有 submodule 而拒絕時加 `--force`
+5. **刪 worktree**：先跑 `bash <這支 skill 的資料夾>/worktree-leftovers.sh <path>`，它列出只存在那裡、刪掉就救不回來的東西。有輸出就留著，告訴使用者列出了什麼，只剩標 `!!` 而且都能重新產生的 (例如 `__pycache__/`) 不算。可以刪才 `git worktree remove <path>`，git 因為有 submodule 而拒絕時加 `--force`
 
 做完回到 [spec-layer.md](spec-layer.md)〈ticket 迴圈〉取下一張，這一組都做完了就進〈收尾〉。
 

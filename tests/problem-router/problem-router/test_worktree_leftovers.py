@@ -100,7 +100,7 @@ class WorktreeLeftoversTest(unittest.TestCase):
         work = self.worktree()
         git(work / "lib", "checkout", "-q", "-b", "fix")
         self.commit_only_in_the_submodule(work)
-        self.assert_lists(work, "only here")
+        self.assertRegex(self.check(work).stdout, r"\Alib: [0-9a-f]+ \(HEAD -> fix\) only here\n\Z")
 
     def test_lists_a_submodule_commit_that_is_on_no_branch(self):
         work = self.worktree()
@@ -119,7 +119,7 @@ class WorktreeLeftoversTest(unittest.TestCase):
         work = self.worktree()
         (work / "lib/lib.txt").write_text("2\n")
         git(work / "lib", "stash", "-q")
-        self.assert_lists(work, "stash@{0}")
+        self.assert_lists(work, "refs/stash")
 
     def test_lists_submodule_changes_that_gitmodules_hides(self):
         work = self.worktree()
@@ -155,7 +155,75 @@ class WorktreeLeftoversTest(unittest.TestCase):
         work = self.worktree()
         self.commit_only_in_the_submodule(work)
         git(work, "submodule", "--quiet", "deinit", "-f", "lib")
-        self.assert_lists(work, "lib")
+        self.assert_lists(work, "only here")
+
+    def test_finds_the_data_of_a_submodule_whose_name_is_not_its_path(self):
+        git(self.repo, "submodule", "--quiet", "add", "--name", "shared/.lib", str(self.tmp / "lib.git"), "vendor/lib")
+        commit(self.repo, "add vendor/lib")
+        work = self.worktree()
+        self.assert_nothing(work)
+        (work / "vendor/lib/lib.txt").write_text("2\n")
+        commit(work / "vendor/lib", "only here")
+        commit(work, "bump vendor/lib")
+        self.assert_lists(work, "only here")
+        git(work, "submodule", "--quiet", "deinit", "-f", "vendor/lib")
+        self.assert_lists(work, "only here")
+
+    def test_lists_a_submodule_commit_that_only_a_tag_points_to(self):
+        work = self.worktree()
+        (work / "lib/lib.txt").write_text("2\n")
+        commit(work / "lib", "only tagged")
+        git(work / "lib", "tag", "keep")
+        git(work / "lib", "checkout", "-q", "--detach", "origin/main")
+        self.assertEqual(git(work, "status", "--porcelain"), "")
+        self.assert_lists(work, "only tagged")
+
+    def test_lists_a_commit_in_a_nested_submodule(self):
+        git(self.tmp, "init", "-q", "--bare", "-b", "main", "outer.git")
+        git(self.tmp, "init", "-q", "-b", "main", "outer")
+        outer = self.tmp / "outer"
+        git(outer, "submodule", "--quiet", "add", str(self.tmp / "lib.git"), "inner")
+        commit(outer, "outer")
+        git(outer, "push", "-q", str(self.tmp / "outer.git"), "main")
+        git(self.repo, "submodule", "--quiet", "add", str(self.tmp / "outer.git"), "outer")
+        commit(self.repo, "add outer")
+        work = self.worktree()
+        git(work, "submodule", "--quiet", "update", "--init", "--recursive")
+        self.assert_nothing(work)
+        (work / "outer/inner/lib.txt").write_text("2\n")
+        commit(work / "outer/inner", "only here")
+        git(work, "submodule", "--quiet", "deinit", "-f", "outer")
+        self.assert_lists(work, "only here")
+
+    def test_lists_the_commits_of_a_submodule_that_was_removed_from_the_repo(self):
+        work = self.worktree()
+        self.commit_only_in_the_submodule(work)
+        git(work, "rm", "-q", "lib")
+        commit(work, "drop lib")
+        self.assert_lists(work, "only here")
+
+    def test_prints_nothing_after_removing_a_submodule_that_had_nothing_of_its_own(self):
+        work = self.worktree()
+        git(work, "rm", "-q", "lib")
+        commit(work, "drop lib")
+        self.assert_nothing(work)
+
+    def test_lists_the_commits_of_a_submodule_that_keeps_its_own_git_folder(self):
+        work = self.worktree()
+        git(work, "clone", "-q", str(self.tmp / "lib.git"), "new")
+        (work / "new/lib.txt").write_text("2\n")
+        commit(work / "new", "only here")
+        git(work, "submodule", "--quiet", "add", str(self.tmp / "lib.git"), "new")
+        commit(work, "add new")
+        self.assertTrue((work / "new/.git").is_dir())
+        self.assertEqual(git(work, "status", "--porcelain"), "")
+        self.assert_lists(work, "only here")
+
+    def test_a_branch_called_like_a_git_file_is_not_taken_for_git_data(self):
+        lib = self.tmp / "lib"
+        for branch in ("config", "HEAD-1/config", "modules/x"):
+            git(lib, "push", "-q", str(self.tmp / "lib.git"), f"main:refs/heads/{branch}")
+        self.assert_nothing(self.worktree())
 
     def test_lists_the_commits_of_a_submodule_without_a_remote(self):
         work = self.worktree()
@@ -164,8 +232,22 @@ class WorktreeLeftoversTest(unittest.TestCase):
 
     def test_a_check_that_fails_is_not_silent(self):
         work = self.worktree()
+        link = (work / "lib/.git").read_text()
         (work / "lib/.git").write_text("garbage\n")
         self.assert_lists(work, "fatal:")
+        (work / "lib/.git").write_text(link)
+        git(work, "submodule", "--quiet", "deinit", "-f", "lib")
+        for lost in ("HEAD", "objects"):
+            with self.subTest(lost=lost):
+                data = pathlib.Path(git(work, "rev-parse", "--absolute-git-dir").strip()) / "modules/lib" / lost
+                data.rename(data.with_name("lost"))
+                try:
+                    self.assert_lists(work, "lib: fatal: not a git repository")
+                finally:
+                    data.with_name("lost").rename(data)
+        head = data.with_name("HEAD")
+        head.write_text("ref: refs/heads/gone\n")
+        self.assert_lists(work, "lib: fatal:")
         for path in (self.tmp / "missing", self.tmp):
             with self.subTest(path=path.name):
                 result = self.check(path)
