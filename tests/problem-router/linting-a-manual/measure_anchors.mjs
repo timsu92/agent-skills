@@ -6,6 +6,7 @@
 //
 // Needs Obsidian, xvfb-run and node >= 22, see tests/obsidian_harness.mjs for how Obsidian is
 // started (in a profile of its own, so the one you normally use is not touched).
+// Every run leaves a new folder in the scratch dir, nothing in it is deleted.
 //
 // Every case is a page and the anchors to try on it. An anchor is live when
 // workspace.openLinkText('<page>#<anchor>') moves the editor cursor to a line of the

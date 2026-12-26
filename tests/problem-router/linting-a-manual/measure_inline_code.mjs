@@ -6,6 +6,7 @@
 //
 // Needs Obsidian, xvfb-run and node >= 22, see tests/obsidian_harness.mjs for how Obsidian is
 // started (in a profile of its own, so the one you normally use is not touched).
+// Every run leaves a new folder in the scratch dir, nothing in it is deleted.
 //
 // Every page holds the same two links, `[m](x1.md)` and `[[w1]]`, so a case reads
 // as "is the link still a link when the backticks are arranged like this". A link

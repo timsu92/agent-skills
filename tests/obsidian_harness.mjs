@@ -3,10 +3,11 @@
 // problem-router/linting-a-manual/ and measure_headings.mjs in
 // doc-formats/reading-obsidian-markdown/.
 //
-// Needs Obsidian, xvfb-run and node >= 22 (global WebSocket and fetch). The scratch dir
-// is wiped first. Obsidian gets a fresh --user-data-dir with a throwaway vault, so the
-// Obsidian you normally use is not touched. Set OBSIDIAN_BIN when it is not
-// /snap/bin/obsidian.
+// Needs Obsidian, xvfb-run and node >= 22 (global WebSocket and fetch). Every run makes a
+// new folder obsidian-XXXXXX in the scratch dir and leaves it there, and nothing in the
+// scratch dir is deleted or overwritten. Obsidian gets a fresh --user-data-dir with a
+// throwaway vault, both in that folder, so the Obsidian you normally use is not touched.
+// Set OBSIDIAN_BIN when it is not /snap/bin/obsidian.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -14,16 +15,17 @@ import { spawn } from 'node:child_process';
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /**
- * @param work   scratch dir, wiped first
+ * @param work   scratch dir, made when missing. It may be any folder the user names, so never delete in it
  * @param port   remote debugging port
  * @param files  { 'a.md': 'content', ... } written into the vault
  * @returns { evalJs(expression) -> the Runtime.evaluate reply, close() }
  */
 export async function openObsidian({ work, port, files }) {
   const bin = process.env.OBSIDIAN_BIN ?? '/snap/bin/obsidian';
-  fs.rmSync(work, { recursive: true, force: true });
-  const ud = path.join(work, 'ud');
-  const vault = path.join(work, 'vault');
+  fs.mkdirSync(work, { recursive: true });
+  const run = fs.mkdtempSync(path.join(work, 'obsidian-'));
+  const ud = path.join(run, 'ud');
+  const vault = path.join(run, 'vault');
   fs.mkdirSync(path.join(vault, '.obsidian'), { recursive: true });
   fs.mkdirSync(ud, { recursive: true });
   fs.writeFileSync(path.join(vault, '.obsidian', 'app.json'), '{}');
@@ -31,7 +33,7 @@ export async function openObsidian({ work, port, files }) {
     JSON.stringify({ vaults: { ffff6161aaaa6161: { path: vault, ts: 1, open: true } } }));
   for (const [n, c] of Object.entries(files)) fs.writeFileSync(path.join(vault, n), c);
 
-  const log = fs.openSync(path.join(work, 'obsidian.log'), 'w');
+  const log = fs.openSync(path.join(run, 'obsidian.log'), 'w');
   const proc = spawn('xvfb-run', ['-a', bin, `--user-data-dir=${ud}`, `--remote-debugging-port=${port}`, '--no-sandbox'],
     { detached: true, stdio: ['ignore', log, log] });
   const close = () => { try { process.kill(-proc.pid, 'SIGTERM'); } catch {} };
@@ -45,7 +47,7 @@ export async function openObsidian({ work, port, files }) {
       } catch {}
       if (!page) await sleep(500);
     }
-    if (!page) throw new Error('Obsidian did not expose a page');
+    if (!page) throw new Error(`Obsidian did not expose a page, see ${path.join(run, 'obsidian.log')}`);
 
     const ws = new WebSocket(page.webSocketDebuggerUrl);
     await new Promise(r => (ws.onopen = r));

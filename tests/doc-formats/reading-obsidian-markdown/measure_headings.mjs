@@ -5,7 +5,7 @@
 //
 // Needs Obsidian, xvfb-run and node >= 22, see tests/obsidian_harness.mjs for how Obsidian is
 // started (in a profile of its own, so the one you normally use is not touched).
-// Everything in the scratch dir is deleted first.
+// Every run leaves a new folder in the scratch dir, nothing in it is deleted.
 //
 // The pages are read from obsidian_headings.json itself. To add one, add an entry with its
 // `name` and `content` there and run this: it fills in `headings`. A page whose headings
