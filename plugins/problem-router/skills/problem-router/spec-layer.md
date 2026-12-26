@@ -106,15 +106,16 @@ push 這一組的 branch、開 PR，base 是長期主線。這是流程的一部
 
 PR 開在哪裡、用什麼指令，照 `docs/agents/issue-tracker.md`。tracker 是本地 markdown 時，PR 是 `docs/PR/` 底下的一個檔案。
 
-使用者不會逐行讀程式碼，只花幾分鐘判斷要不要 merge，所以本文 40 行以內，依序是：
+使用者不會逐行讀程式碼，只花幾分鐘判斷要不要 merge，所以本文 40 行以內，只有下面四節，標題就用粗體的字：
 
-- **行為的前後對照**：以前會怎樣，現在會怎樣，用使用者看得到的行為寫。用 `mattpocock-skills:pr` 的 Summary 挑一種最小的圖或 diff 呈現
+- **行為的前後對照**：以前會怎樣，現在會怎樣，用使用者看得到的行為寫。圖或 diff 的畫法從 `mattpocock-skills:pr` 的 Summary 一節挑最小的一種，它的其他節不用
 - **要決定的事**：merge 之前需要使用者決定的，一條一行，沒有就寫「無」
 - **證據**：在哪裡、怎麼跑、看到什麼結果，讓人相信上面的行為是真的
 - **影響範圍**：這次的 diff 以外哪裡可能跟著變，怎麼確認沒壞
-- 最後一行是 `Closes #<n>`，寫這一組的 ticket，整份 spec 只有這一組時加上 spec issue，寫法見〈引用 issue〉
 
-跟 spec 不一樣的地方、裁決、誤報、沒修的 Minor 與完整的 review 報告都放在 PR 的留言，本文只放一行連過去。材料是各張 ticket 的交接留言與 `.problem-router/reviews/` 的檔案。
+四節之後是連到留言的一行，再一行 `Closes #<n>`，寫這一組的 ticket，整份 spec 只有這一組時加上 spec issue，寫法見〈引用 issue〉。
+
+跟 spec 不一樣的地方、裁決、誤報、沒修的 Minor 與完整的 review 報告都放在 PR 的留言，材料是各張 ticket 的交接留言與 `.problem-router/reviews/` 的檔案。
 
 PR 開了之後又 push 的改動，另外留一則留言寫改了什麼、為什麼，已經看過的人才知道差在哪裡。
 
