@@ -6,18 +6,19 @@
 
 依賴宣告在各 plugin 的 `.claude-plugin/plugin.json` 的 `dependencies`。目前的情況是：
 
-- **`problem-router`**：依賴官方 marketplace `claude-plugins-official` 的 `superpowers` 與 `mattpocock-skills`
+- **`problem-router`**：依賴官方 marketplace `claude-plugins-official` 的 `superpowers` 與 `mattpocock-skills`，以及這個 marketplace 裡的第三方項目 `pstack`
 - **`doc-formats`**：沒有依賴
 - **`tools`**：沒有依賴
 - **`anatomy`**：沒有依賴，也還沒有 plugin 依賴它 <!-- TODO: winlab-addons 加入後補上它對 anatomy 的依賴 -->
+- **`pstack`**：沒有依賴
 
-依賴沒有寫版本範圍，因為版本範圍只認 `<plugin>--v<version>` 格式的 git tag，而 `superpowers` 與 `mattpocock-skills` 沒有發佈這種 tag。所以新版本會透過官方 marketplace 自動送到使用者的機器上，這個 repo 擋不住，只能事後檢查，做法見[依賴出新版時](#依賴出新版時)。
+官方 marketplace 的那兩個依賴沒有寫版本範圍，因為版本範圍只認 `<plugin>--v<version>` 格式的 git tag，而 `superpowers` 與 `mattpocock-skills` 沒有發佈這種 tag。所以新版本會透過官方 marketplace 自動送到使用者的機器上，這個 repo 擋不住，只能事後檢查，做法見[依賴出新版時](#依賴出新版時)。`pstack` 則釘在我們 marketplace 裡的某個 commit，上游出新版時要等我們合併升級的 PR 才會送出去。
 
 ## 升級矩陣
 
 一個依賴出新版時，它的哪支 skill 改了，就要回頭看我們用到那支 skill 的 skill。下面每個依賴一張表，左欄是依賴的 skill，右欄是用到它的我們的 skill，連到那支 skill 頁的維護注意，那裡寫著上游改了什麼時要跟著改。
 
-這裡的「用到」指點名，也就是我們某支 skill 的任何一個 `.md` 檔寫出了 `<依賴>:<skill>` 這種全名。`setup-problem-router` 幾乎每支都點名，因為它要逐一檢查 `problem-router` 會叫到的 skill 都裝好了。
+這裡的「用到」指點名，也就是我們某支 skill 的任何一個 `.md` 檔寫出了 `<依賴>:<skill>` 這種全名。依賴提供的 agent 也是這樣點名，所以會列在同一張表。`setup-problem-router` 幾乎每支都點名，因為它要逐一檢查 `problem-router` 會叫到的 skill 都裝好了。
 
 表格由 `scripts/validate.py` 檢查，它用[每週檢查](index.md#發佈與驗證) (`scripts/check_third_party.py`) 開 PR 時同一個判斷方式重新算一次，跟下面兩個標記之間的內容不完全相同就報錯，並印出正確的整段。所以改了 skill 點名的依賴之後，照錯誤訊息把整段貼回兩個標記之間即可。還沒有 manual 頁的 skill 不加連結。
 
@@ -70,10 +71,12 @@
 
 ## 依賴出新版時
 
-測試過的版本和 commit 記在根目錄的 `tested-dependencies.json`。每週檢查發現官方 marketplace 上的 commit 跟它記錄的不同，就開 PR 更新這份記錄，說明裡會同時列出下面三項：
+`superpowers` 與 `mattpocock-skills` 測試過的版本和 commit 記在根目錄的 `tested-dependencies.json`。每週檢查發現官方 marketplace 上的 commit 跟它記錄的不同，就開 PR 更新這份記錄，說明裡會同時列出下面三項：
 
 - 跟上面升級矩陣同樣的對照，另外標出每支依賴的 skill 這次有修改、沒有修改還是被移除
 - 這段期間的 release notes、commit 清單和比較連結
 - major 版本變大時的警告，標題也會標出來，因為很可能有 breaking change
 
 合併這個 PR 代表確認新版本能用。
+
+`pstack` 不寫進 `tested-dependencies.json`，因為那份檔案記的是釘不住的依賴測到哪一版，而 `pstack` 已經釘在 `.claude-plugin/marketplace.json`，兩邊都寫遲早會對不起來。它出新版時由每週檢查當成第三方項目開 PR，說明裡一樣有上面第一項的對照，而合併之後新版才會送到各台機器上。升級時要看什麼，見 [pstack 的維護注意](pstack/index.md#維護注意)。

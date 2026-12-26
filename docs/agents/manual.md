@@ -42,7 +42,7 @@ docs/manual/
 
 **〈維護注意〉指名依賴**:每一條都指名它依賴的檔案或行為,例如「`render-drawio.py` 寫死了 viewer 在外掛裡的位置」,不寫「改的時候要小心」。這樣 `problem-router:linting-a-manual` 的漂移檢查驗得出哪一條過期了,筆記也不會一層層堆著沒人敢刪。
 
-只有一個 skill 的第三方 plugin 不另寫 skill 頁,plugin 頁兼當 skill 頁,照 skill 頁的四節寫,因為那個 skill 的內容在上游,另寫一頁只是在抄上游。
+第三方 plugin 不另寫 skill 頁,不論它有幾支 skill,都由 plugin 頁兼當 skill 頁,照 skill 頁的四節寫,因為 skill 的內容在上游,另寫一頁只是在抄上游。
 
 變更紀錄不放在 manual,獨立寫成根目錄的 `CHANGELOG.md`,manual 需要時連過去。manual 寫的是現在的狀態,讀的人要的是直接看懂現況,不需要知道經過,所以「從 X 改成 Y」「某天退回某版」這類歷史只寫進 CHANGELOG。
 
