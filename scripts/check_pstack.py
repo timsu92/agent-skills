@@ -43,8 +43,8 @@ def check_content(tp: ThirdParty, installed: Path) -> list[str]:
 
 def check_names(ours: Path, installed: Path) -> list[str]:
     files = [f.relative_to(installed).as_posix() for f in installed.rglob("*.md")]
-    manifest = installed / ".claude-plugin/plugin.json"
-    parts = plugin_parts(json.loads(manifest.read_text()) if manifest.is_file() else {}, files)
+    # No manifest: our skills read skills/<name>/SKILL.md by path, so one that only its list finds is gone for them.
+    parts = plugin_parts({}, files)
     return [f"{NAME}:{name}: not in this version, but {who} names it"
             for who, names in sorted(skill_usage(ours, NAME).items()) for name in sorted(names - parts.keys())]
 
