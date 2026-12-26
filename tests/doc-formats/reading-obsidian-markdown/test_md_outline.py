@@ -170,7 +170,7 @@ class MeasuredPageTests(OutlineCase):
                 self.assertEqual(self.starts(case["content"]), case["headings"])
 
     def test_the_known_gaps_are_still_gaps(self):
-        """Pages the script reads differently on purpose, `why` says what for."""
+        """Pages the script reads differently and is left so, `why` says why."""
         for case in MEASURED["gaps"]:
             with self.subTest(case["name"]):
                 self.assertNotEqual(self.starts(case["content"]), case["headings"])
@@ -179,7 +179,7 @@ class MeasuredPageTests(OutlineCase):
     def test_reads_the_same_headings_as_check_links(self):
         """The rules are written twice, in md-outline.py and check-links.py. Red when only one of them changes."""
         pages = SHARED + [case for case in MEASURED["cases"] if not case.get("check_links_differs")]
-        self.assertGreater(len(pages), 300)
+        self.assertGreater(len(pages), 400)
         for case in pages:
             with self.subTest(case["name"]):
                 self.assertEqual(self.headings(case["content"]), self.headings_of_check_links(case["content"]))
