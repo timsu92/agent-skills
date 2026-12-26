@@ -64,7 +64,7 @@ description: Routes a task into the right skill and carries it from idea to PR, 
 3. 第 3 步改成請使用者打這一行：
 
    ```
-   /mattpocock-skills:implement <issue 編號>，在 <worktree 路徑> 做，照 problem-router 的 ticket-layer.md〈實作者的規則〉，每個單位做完就 commit，最後的 code-review 換成 ticket-layer.md 的第 4、5 步
+   /mattpocock-skills:implement <issue 編號>，在 <worktree 路徑> 做，照 problem-router 的 ticket-layer.md〈實作者的規則〉，每個單位做完就 commit，最後不跑 code-review，接著做 problem-router〈小變更〉的第 4 點
    ```
 
 4. 接著做第 4 步到第 7 步，再照 [spec-layer.md](spec-layer.md)〈收尾〉開 PR

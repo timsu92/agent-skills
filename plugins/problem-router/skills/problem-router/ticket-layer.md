@@ -6,15 +6,15 @@
 
 **完成判準**：每個單位都是 `done` 或 `dropped`，review 的每條 finding 都有歸類而且要修的都修好了，併入最新內容之後的完整測試是綠的，ticket 上有交接留言。
 
-下面的 `<base>` 是這一組的 integration branch。做到哪一步、每一個裁決，都照 [progress-file.md](progress-file.md) 記在進度檔。壓縮之後或新的 session 接手時，先照它的〈壓縮之後或換 session 接手〉做，再回到這裡。
+下面的 `<base>` 是這一組的 integration branch。每做完一步、每做一個裁決，都照 [progress-file.md](progress-file.md)〈其他的列〉在進度檔記一列。壓縮之後或新的 session 接手時，先照它的〈壓縮之後或換 session 接手〉做，再回到這裡。
 
 ## 一組只有一張 ticket 時，ticket 的 branch 兼當 integration branch
 
 七步照走，只有這幾處不同：
 
-- **第 2 步**直接從長期主線分出 ticket branch，也就是 `<base>` 是長期主線
+- **`<base>`** 是 `origin/<長期主線>`，ticket branch 直接從它分出來。第 1、2、6 步用它之前先 `git fetch origin`，因為本機的長期主線可能是舊的
 - **第 5 步**的 review 同時是這個 PR 的 final review，所以只做一次
-- **第 6 步**把長期主線最新的內容併進 ticket branch、跑完測試就停在這裡，因為 merge 進長期主線由使用者按
+- **第 6 步**把 `<base>` 併進 ticket branch、跑完測試就停在這裡，因為 merge 進長期主線由使用者按
 - **第 7 步**做完，接 [spec-layer.md](spec-layer.md)〈收尾〉開 PR
 
 ## 1. 讀 ticket 與每一則留言，檢查前提還成不成立
@@ -41,7 +41,7 @@ ticket 是開工之前一次切好的。之後別張 ticket 或使用者改掉�
 每張 ticket 一條 branch、一個 worktree，命名與位置見 `docs/agents/workflow.md`。先指定 base 建好，再讓 harness 的工具接手，因為 `EnterWorktree` 自己建的話會從 `origin/<default-branch>` 分出來：
 
 ```bash
-git worktree add <path> -b <ticket branch> <base>
+git worktree add --no-track <path> -b <ticket branch> <base>   # --no-track：之後 push 才不會送進長期主線
 ```
 
 接著照 [progress-file.md](progress-file.md)〈單位的列〉把這張要做的單位一次列完，一個一列 `todo`。每一條驗收條件都要有單位涵蓋，ticket 改到 manual 描述的行為時，更新 manual 也是一個單位。
@@ -51,11 +51,11 @@ git worktree add <path> -b <ticket branch> <base>
 一張 ticket 一個實作者，從第一個單位做到最後一個。派工訊息要有：
 
 - 這份檔案與 `progress-file.md` 的完整路徑，要它先讀〈實作者的規則〉
-- ticket 與 spec 是哪一張、怎麼讀，spec 要讀哪幾段
+- ticket 與 spec 在 tracker 上的位置與讀法，spec 要讀哪幾段。不給存下來的副本，因為副本看不到之後的留言
 - 第 1 步的結論：哪些前提不成立、實際情況是什麼、改成怎麼做
 - worktree 的路徑、`log.sh` 與進度檔的完整路徑、單位的編號
 
-它回報之後，owner 自己看過才往下：每個單位在進度檔有 `done`，`git log` 有對應的 commit，worktree 是乾淨的，再跑一次完整測試。做到一半停掉的 (例如用量用完)，派一個新的實作者從進度檔接著做。
+它回報之後，owner 自己看過才往下：每個單位在進度檔有 `done`，`git log` 有對應的 commit，worktree 是乾淨的，再跑一次完整測試。回報裡的數字與行為，要寫進交接留言、PR 或告訴使用者的，自己跑一次核對。做到一半停掉的 (例如用量用完)，派一個新的實作者從進度檔接著做。
 
 它回報需要決定的事時，owner 照 [pausing.md](pausing.md)〈什麼會暫停〉判斷，不用問人的就裁決並記一列，再叫它繼續。
 
@@ -66,7 +66,7 @@ git worktree add <path> -b <ticket branch> <base>
 
 ## 5. 一位獨立 reviewer 加 Codex 同時看，一次修完，再只看修正的範圍
 
-檔案都放在主 checkout 的 `.problem-router/reviews/`，檔名以 ticket 編號開頭，`<k>` 是第幾輪，從 1 開始。
+檔案都放在主 checkout 的 `.problem-router/reviews/<組名>/`，檔名以 ticket 編號開頭，`<k>` 是第幾輪，從 1 開始。
 
 1. **存下 ticket 與 spec**：把 ticket 的本文與每一則留言存成 `<ticket>-ticket.md`，spec 存成 `<ticket>-spec.md` (兩者是同一張 issue 時只存一份)，因為 Codex 讀不到 tracker
 2. **同一個回合派出兩邊**：
@@ -74,14 +74,16 @@ git worktree add <path> -b <ticket branch> <base>
    - **Codex**：在 worktree 裡背景執行，最久 50 分鐘，指令沒結束就繼續等
 
      ```bash
-     python3 <這支 skill 的資料夾>/codex-review.py review --base <base> --spec <ticket 檔> [--spec <spec 檔>] > <reviews 資料夾>/<ticket>-codex-<k>.txt 2>&1
+     python3 <這支 skill 的資料夾>/codex-review.py review --base <base> --spec <ticket 檔> [--spec <spec 檔>] > <上面的資料夾>/<ticket>-codex-<k>.txt 2>&1
      ```
 
-     檔案第一行是 `ok` 時，後面是它的報告，P0、P1 當 Critical，P2 當 Important，P3 當 Minor。第一行是別的，就是這次 Codex 不能用 (沒裝、沒登入、額度用完、逾時)，直接略過，只看 reviewer 的報告，不停下來問，也不用記錄
-3. **兩邊都回來才分類**：每一條先讀過它指的程式碼，再照 [findings.md](findings.md)〈分類與處理〉的表歸類。結果寫進 `<ticket>-findings-<k>.md`，分成「要修」與「不修」，誤報、裁決不修與沒修的 Minor 都寫出理由，它的表說記進 ledger 的也寫在這裡。屬於後面 ticket 的問題，在那張 ticket 留言，這張不修
+     結束碼不是 0 是指令寫錯了，或 `findings.md` 的回報欄位讀不到，照檔案裡的訊息改正再跑一次。結束碼是 0 時看檔案第一行：
+     - **`ok`**：後面是它的報告，P0、P1 當 Critical，P2 當 Important，P3 當 Minor
+     - **其他**：這次 Codex 不能用 (沒裝、沒登入、額度用完、逾時)，直接略過，只看 reviewer 的報告，不停下來問，也不用記錄
+3. **兩邊都回來才分類**：每一條先讀過它指的程式碼，再照 [findings.md](findings.md)〈分類與處理〉的表歸類，那份檔案講 SDD 的段落在這裡不適用。結果寫進 `<ticket>-findings-<k>.md`，分成「要修」與「不修」，誤報、裁決不修與沒修的 Minor 都寫出理由，它的表說記進 ledger 的也寫在這裡。屬於後面 ticket 的問題，在那張 ticket 留言，這張不修
 4. **一次修完**：在進度檔補一列 `todo` 單位「修第 `<k>` 輪 findings」，把 findings 檔交給實作者一次修完，叫不回來時派一個新的。沒有要修的就跳到第 6 步
-5. **re-review 只看修正的範圍**：請原本的 reviewer (叫不回來時派一個新的) 看 `git diff <修正前的 commit>..HEAD`，逐條回答「要修」的修好了沒有，以及這次修正有沒有弄壞新的東西。這一輪修的有 Codex 提的，才讓 Codex 也加入，指令同上，`--base` 換成修正前的 commit，再加上 `--findings <findings 檔>`
-6. **還有沒修好的或新弄壞的**：寫成下一輪的 findings 檔，從第 4 小步再做一次。修了三輪還沒好就停下來，檢查是前提、測試還是給實作者的指示錯了，從錯的那個改起，因為第四輪多半還是在同一個錯的方向上修
+5. **re-review 只看修正的範圍**：`<k>` 加一，請原本的 reviewer (叫不回來時派一個新的) 看 `git diff <修正前的 commit>..HEAD`，逐條回答「要修」的修好了沒有，以及這次修正有沒有弄壞新的東西。這一輪修的有 Codex 提的，才讓 Codex 也加入，指令同上，`--base` 換成修正前的 commit，再加上 `--findings <上一輪的 findings 檔>`
+6. **還有沒修好的或新弄壞的**：回到第 3 小步，先查證、分類再派修。修了三輪還沒好就停下來，檢查是前提、測試還是給實作者的指示錯了，從錯的那個改起，因為第四輪多半還是在同一個錯的方向上修
 
 **完成判準**：最後一份 findings 檔的每一條「要修」都由 re-review 確認修好了，每一條「不修」都有理由。
 
@@ -104,8 +106,8 @@ git -C <integration branch 的 worktree> merge --no-ff <ticket branch>
    - 跟 ticket 或 spec 寫的不一樣的地方，包括第 1 步發現不成立的前提，一條一行
    - 裁決、誤報與沒修的 Minor，一條一行，寫理由
    - Codex 的輸出檔裡有 `codex-review.py: codex ran without its sandbox` 開頭的那一行時，寫「Codex 在這台機器上沒有 sandbox」，告訴使用者這一組做完時也說一次
-4. **關 ticket**：照 [spec-layer.md](spec-layer.md)〈關 issue〉。ticket 同時是 spec issue，或是小變更的 issue 時，先留著不關，等 PR merge
-5. **刪 worktree**：`git worktree remove <path>`，有 submodule 時要加 `--force`。還要開 PR 的 branch，worktree 留到 PR merge
+4. **關 ticket**：照 [spec-layer.md](spec-layer.md)〈關 issue〉。一組只有一張 ticket 時，這一項與下一項都等 PR merge 才做
+5. **刪 worktree**：`git worktree remove <path>`，有 submodule 時要加 `--force`
 
 做完回到 [spec-layer.md](spec-layer.md)〈ticket 迴圈〉取下一張，這一組都做完了就進〈收尾〉。
 
@@ -117,9 +119,9 @@ git -C <integration branch 的 worktree> merge --no-ff <ticket branch>
 
 **一次一個單位**，照編號做，前一個 `done` 才開始下一個：
 
-1. 先寫一條會紅的測試，再寫程式讓它變綠
+1. 先寫一條會紅的測試，再寫程式讓它變綠，綠了才寫下一條
 2. 在它實際執行的地方跑一次，例如命令列工具就真的下一次指令、網頁就真的打開操作，因為測試全綠不代表真的能用
-3. commit，格式照 `docs/agents/workflow.md`
+3. 看到測試的結果是綠的，才另外下指令 commit，格式照 `docs/agents/workflow.md`
 4. commit 之後馬上照 `progress-file.md` 補一列 `done`，寫 commit 與怎麼驗證的，再開始下一個單位，因為中途停掉時，接手的人只看得到寫下來的
 
 **測試的紀律**，主要照 `superpowers:test-driven-development`：

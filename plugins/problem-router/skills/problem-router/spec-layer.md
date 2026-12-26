@@ -4,9 +4,9 @@
 
 ## 開工對帳
 
-開新的 spec 之前，查 tracker 上還開著的 spec issue：它的 PR 已經 merge 了，issue 卻還開著的，照〈關 issue〉關掉。PR merge 的時候 agent 常常不在場，這裡是補上的地方。
+開新的 spec 之前，查 tracker 上還開著、貼 `spec` 或 `ticket` 的 issue，PR 已經 merge 了的照〈4. 告訴使用者，PR merge 之後收拾〉補做，因為 PR merge 的時候 agent 常常不在場。
 
-**完成判準**：每一個 PR 已 merge 的 spec issue 都讀回來確認是關閉的。
+**完成判準**：PR 全部 merge 了的每一張 issue 都讀回來確認是關閉的，留下的 worktree 也刪了。
 
 ## `/mattpocock-skills:to-spec`
 
@@ -54,14 +54,15 @@ Testing Decisions 就是 `mattpocock-skills:tdd` 要求「先跟人確認」的 
 
 `superpowers:subagent-driven-development` 把「merge 進共用分支」列為四種停止情況之一，沒有這份授權，每張 ticket 收尾時都會照 [pausing.md](pausing.md) 暫停。授權以 comment 留在 spec issue 上。SDD 的 ledger 在每份 plan 收尾後就刪了，spec issue 才是之後每張 ticket 的 controller 都讀得到的地方。
 
-只有一張 ticket 時不需要這份授權，因為收尾是開 PR，不是 merge。
+一組只有一張 ticket 時不需要這份授權，因為 merge 由使用者按，ticket 也等 PR merge 才關。
 
 ## 開 integration branch
 
 一組 ticket 一條，從長期主線分出來，命名見 `docs/agents/workflow.md`。另外替它開一個 worktree，之後 merge 都在那裡做，不動使用者的主 checkout：
 
 ```bash
-git worktree add <path> -b <integration branch> <長期主線>
+git fetch origin
+git worktree add --no-track <path> -b <integration branch> origin/<長期主線>
 ```
 
 一組只有一張 ticket 時不開，見 [ticket-layer.md](ticket-layer.md)〈一組只有一張 ticket 時，ticket 的 branch 兼當 integration branch〉。
@@ -86,7 +87,7 @@ frontier 上有好幾張 ticket，而且它們的測試彼此不搶外部資源�
 
 ## 收尾：一組 ticket 都走完七步，開一個 PR
 
-這一組的每張 ticket 都走完 [ticket-layer.md](ticket-layer.md) 的七步才進來，照順序做下面四步。spec issue 本文的〈待決問題〉有一行沒打勾時不往下走，見 [pausing.md](pausing.md)。
+這一組的每張 ticket 都走完 [ticket-layer.md](ticket-layer.md) 的七步才進來，照順序做下面四步，每做完一步在進度檔記一列。spec issue 本文的〈待決問題〉有一行沒打勾時不往下走，見 [pausing.md](pausing.md)。
 
 ### 1. 整個 PR 的 final review
 
@@ -94,7 +95,7 @@ frontier 上有好幾張 ticket，而且它們的測試彼此不搶外部資源�
 
 好幾張 ticket 時，對這一組從長期主線分出來之後的全部改動跑 `mattpocock-skills:code-review`，它看得到單張 ticket 看不到的東西，例如兩張 ticket 各寫了一份一樣的邏輯。Spec 那一軸只對照這一組的 ticket，不然別組還沒做的會被報成漏做。兩個 sub-agent 的 prompt 都附上 [findings.md](findings.md)〈派 reviewer 時附上的回報欄位〉那一段。
 
-同一個回合也跑 Codex，之後的分類、一次修完與 re-review 都照 [ticket-layer.md](ticket-layer.md)〈5. 一位獨立 reviewer 加 Codex 同時看，一次修完，再只看修正的範圍〉，三處不同：`--base` 是長期主線、`--spec` 給 spec 與這一組的每張 ticket、檔名開頭用組名。
+同一個回合也跑 Codex，之後的分類、一次修完與 re-review 都照 [ticket-layer.md](ticket-layer.md)〈5. 一位獨立 reviewer 加 Codex 同時看，一次修完，再只看修正的範圍〉，三處不同：`--base` 是 `origin/<長期主線>`、`--spec` 給 spec 與這一組的每張 ticket、檔名開頭用 `final`。
 
 ### 2. 整份 spec 只跑一次的測試
 
@@ -109,23 +110,28 @@ PR 開在哪裡、用什麼指令，照 `docs/agents/issue-tracker.md`。tracker
 使用者不會逐行讀程式碼，只花幾分鐘判斷要不要 merge，所以本文 40 行以內，只有下面四節，各用一個 `##` 標題，標題文字就是粗體的那幾個字：
 
 - **行為的前後對照**：以前會怎樣，現在會怎樣，用使用者看得到的行為寫。圖或 diff 的畫法從 `mattpocock-skills:pr` 的 Summary 一節挑最小的一種，它的其他節不用
-- **要決定的事**：merge 之前需要使用者決定的，一條一行，沒有就寫「無」
+- **要決定的事**：findings 裡寫著要使用者決定的每一條，加上其他 merge 之前要決定的，一條一行，沒有就寫「無」。自己裁決掉的只放留言
 - **證據**：在哪裡、怎麼跑、看到什麼結果，讓人相信上面的行為是真的
 - **影響範圍**：這次的 diff 以外哪裡可能跟著變，怎麼確認沒壞
 
+四節裡的數字與輸出都來自自己剛跑的結果，不從別人的回報抄。
+
 四節之後是連到留言的一行，再一行 `Closes #<n>`，寫這一組的 ticket，整份 spec 只有這一組時加上 spec issue，寫法見〈引用 issue〉。
 
-跟 spec 不一樣的地方、裁決、誤報、沒修的 Minor 與完整的 review 報告都放在 PR 的留言，材料是各張 ticket 的交接留言與 `.problem-router/reviews/` 的檔案。
+PR 的留言放這兩項，貼之前照 `docs/agents/workflow.md` 遮蔽：
+
+- 跟 spec 不一樣的地方、裁決、誤報與沒修的 Minor，一條一行，材料是各張 ticket 的交接留言
+- 完整的 review 報告，也就是 `.problem-router/reviews/<組名>/` 裡 reviewer、Codex 與 findings 的每一份檔案全文，因為那個資料夾不進版控，使用者從 PR 看不到
 
 PR 開了之後又 push 的改動，另外留一則留言寫改了什麼、為什麼，已經看過的人才知道差在哪裡。
 
-### 4. 告訴使用者，PR merge 之後關 issue
+### 4. 告訴使用者，PR merge 之後收拾
 
 告訴使用者這一組完成了什麼、PR 在哪裡，然後接著做其他工作，不停下來等 merge。
 
-PR merge 時 agent 在場的話，照〈關 issue〉關掉還開著的 issue。spec issue 等每一組的 PR 都 merge 了才關。不在場的由下一份 spec 的〈開工對帳〉補。
+PR merge 之後照〈關 issue〉關掉這一組還開著的 issue，刪掉這一組留著的 worktree。spec issue 等每一組的 PR 都 merge 了才關。merge 時 agent 不在場的，由下一份 spec 的〈開工對帳〉補。
 
-**收尾的完成判準**：每條 finding 都有歸類，整份 spec 只跑一次的測試綠，PR 已開而且本文有上面四項，使用者已經知道 PR 在哪裡。
+**收尾的完成判準**：每條 finding 都有歸類，整份 spec 只跑一次的測試綠，PR 已開，本文有上面四節、留言有上面兩項，使用者已經知道 PR 在哪裡。
 
 ## 關 issue
 

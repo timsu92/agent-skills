@@ -12,7 +12,7 @@
 <主 checkout>/.problem-router/
 ├── .gitignore               內容只有一行 *，所以不用改 repo 自己的 .gitignore
 ├── progress/<組名>.tsv      進度檔
-├── reviews/                 存給 Codex 讀的 ticket 與 spec、每一輪 review 的報告與 findings
+├── reviews/<組名>/          存給 Codex 讀的 ticket 與 spec、每一輪 review 的報告與 findings
 └── prototypes/              實測與 demo 用的 prototype，整份 spec 結束才刪
 ```
 
@@ -22,7 +22,7 @@
 
 ```bash
 main=$(git worktree list --porcelain | sed -n '1{s/^worktree //;s#/\.git/.*##;p;}')
-mkdir -p "$main/.problem-router/progress" "$main/.problem-router/reviews"
+mkdir -p "$main/.problem-router/progress" "$main/.problem-router/reviews/<組名>"
 [ -e "$main/.problem-router/.gitignore" ] || echo '*' > "$main/.problem-router/.gitignore"
 echo "$main"
 ```
@@ -34,8 +34,8 @@ echo "$main"
 ```bash
 # Claude Code
 claude plugin list --json | python3 -c 'import json,sys; print(next(p["installPath"] for p in json.load(sys.stdin) if p["id"].startswith("pstack@")))'
-# Codex
-ls -d "${CODEX_HOME:-$HOME/.codex}"/plugins/cache/*/pstack/*/
+# Codex，有好幾個版本時它用最大的
+ls -d "${CODEX_HOME:-$HOME/.codex}"/plugins/cache/*/pstack/*/ | sort -V | tail -1
 ```
 
 找不到就是沒有裝，請使用者執行 `claude plugin install pstack@timsu92` 或 `codex plugin add pstack@timsu92`。
@@ -70,11 +70,12 @@ bash <pstack>/skills/show-me-your-work/scripts/log.sh <主 checkout>/.problem-ro
 
 同一個編號有好幾列時，以最後一列為準。做到一半多出來的工作先補一列 `todo`，編號接著往下數。
 
-## 其他的列：接手、裁決與重要的決定
+## 其他的列：接手、步驟與裁決
 
-phase 寫階段的名稱，例如 `premise`、`review`、`merge`，這些列不算單位。會改變後面怎麼做的事才記，不記每個動作。
+phase 寫一個詞，例如 `premise`、`review`，不寫編號，所以這些列不算單位。下面三種一定要記，其他的事會改變後面怎麼做才記。
 
-- **`start`**：每次接手寫一列，也就是壓縮之後，以及新的 session 開始做這一組時。decision 寫從哪個單位接著做，evidence 寫 worktree 與現在的 commit，result 寫 `open`
+- **`start`**：每次接手寫一列，也就是壓縮之後，以及新的 session 開始做這一組時。decision 寫從哪個單位或哪一步接著做，evidence 寫 worktree 與現在的 commit，result 寫 `open`
+- **`step`**：[ticket-layer.md](ticket-layer.md) 的七步與 [spec-layer.md](spec-layer.md)〈收尾〉的四步，每做完一步寫一列，因為單位都 `done` 之後，接手的人只能從這裡知道做到哪一步。decision 寫哪一步，例如 `#73 第 5 步做完`、`收尾第 1 步做完`，result 寫接下來是哪一步，例如 `next: 第 6 步`
 - **裁決**：不問人、自己做的決定。decision 寫採用的做法，why 寫考慮過的其他做法與不選的理由，result 寫後續要注意的事
 
 ## 壓縮之後或換 session 接手：先讀進度檔，再動手
@@ -86,8 +87,13 @@ phase 寫階段的名稱，例如 `premise`、`review`、`merge`，這些列不�
    awk -F'\t' '$2 ~ /\.[0-9]+$/ && $6 ~ /^(todo|done|dropped)/ {last[$2]=$2 "\t" $6 "\t" $3} END {for (u in last) print last[u]}' <進度檔> | sort -V
    ```
 
-3. 對照 worktree 的 `git status` 與 `git log`。有 commit 而沒有 `done` 的單位，驗證過就補一列 `done`，不重做。還沒 commit 的改動屬於最前面那個 `todo`，看過內容再接著做
+3. 對照 worktree 的 `git status` 與 `git log`。有 commit 而沒有 `done` 的單位，驗證過就補一列 `done`，不重做。還沒 commit 的改動先辨認是誰的，看過內容再接著做：
+   - `git status` 說 merge 做到一半：第 6 步的
+   - 那個 worktree 的 ticket 還有 `todo`：最前面那個 `todo` 的
+   - 沒有 `todo`：最後一列 `step` 的下一步留下的，例如第 4 步的註解清理
 4. 壓縮之前派出去的 subagent 可能還在跑。先確認它結束了沒有，還在跑就等它回報，不要另派一個做同樣的單位
-5. 寫一列 `start`，再從第一個 `todo` 接著做
+5. 寫一列 `start`，再回到 [ticket-layer.md](ticket-layer.md) 當這一組的 owner。程式由派出去的實作者寫，只有小變更是自己寫。〈待決問題〉還有沒打勾的 ticket 是暫停的，使用者回答之前不動它，其他的：
+   - **有 `todo`**：從第一個 `todo` 接著做
+   - **沒有 `todo`**：從它最後一列 `step` 的下一步接著做，停在第 5 步時先看 `reviews/<組名>/` 裡已經有哪些報告
 
-**完成判準**：每個單位都知道最後的狀態，`done` 的沒有重做，`start` 那一列已經寫了。
+**完成判準**：每個單位都知道最後的狀態，`done` 的沒有重做，暫停的 ticket 沒有動，`start` 那一列已經寫了。
