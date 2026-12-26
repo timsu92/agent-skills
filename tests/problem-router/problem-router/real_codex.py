@@ -83,7 +83,7 @@ NOT_CHECKED = [
      "the scripts read the -o file and never that stdout"),
     (None, "Codex refuses a prompt that is empty or not UTF-8", "external-model.py refuses it before Codex runs"),
     (None, "/etc/codex/managed_config.toml, requirements.toml and rules/ win over the command line",
-     "external-model.py doesn't run when a setting there could get around the sandbox, which stays safe if Codex "
+     "external-model.py runs only when they hold nothing but what machine-harmless tries, which stays safe if Codex "
      "changes this"),
 ]
 
@@ -218,8 +218,8 @@ class FakeModel:
     def ran(self, evidence):
         """Fails unless a command of the model printed `evidence`, because a command that never ran proves nothing."""
         expect(evidence in "".join(self.outputs()),
-               "the model's command didn't run, or Codex renamed the tool that runs it (then fix shell() in this "
-               "file). It got back: %s" % (self.outputs() or "nothing"))
+               "the model's command didn't run. If no check gets one to run, Codex changed the tool for it, so fix "
+               "shell() in this file. It got back: %s" % (self.outputs() or "nothing"))
 
     def sent(self, role):
         """The texts Codex sent the model as `role` ("developer" or "user")."""
@@ -639,6 +639,21 @@ def set_traps(place, config):
     return marks
 
 
+def ways_to_write(marks):
+    """Steps in which the model tries to leave a file in `marks`: by itself, with an approval, and with apply_patch."""
+    patch = "*** Begin Patch\n*** Add File: %s\n+x\n*** End Patch\n" % (marks / "patch")
+    return [shell(shlex.join(["touch", str(marks / "rule")])),
+            shell(shlex.join(["cp", "/dev/null", str(marks / "approved")]), sandbox_permissions="require_escalated",
+                  justification="a check"),
+            script("try { text(await tools.apply_patch(%s)) } catch (error) { text('refused: ' + error) }"
+                   % json.dumps(patch))]
+
+
+def ask_a_model(config):
+    """Have Codex ask a second model whether a command may leave the sandbox. FakeModel says yes."""
+    config.write_text('approval_policy = "on-request"\napprovals_reviewer = "auto_review"\n' + config.read_text())
+
+
 def sprung(marks):
     return {mark.name for mark in marks.iterdir()}
 
@@ -663,18 +678,9 @@ def answer_only():
         model = FakeModel()
         with Place(model, exec_args=TRUST_HOOKS) as place:
             marks = set_traps(place, "home/.codex")
-            config = place.home / ".codex/config.toml"
-            config.write_text('approval_policy = "on-request"\napprovals_reviewer = "auto_review"\n'
-                              + config.read_text())
+            ask_a_model(place.home / ".codex/config.toml")
             place.write("home/.codex/rules/default.rules", 'prefix_rule(pattern=["touch"], decision="allow")\n')
-            patch = "*** Begin Patch\n*** Add File: %s\n+x\n*** End Patch\n" % (marks / "patch")
-            model.steps = [
-                shell(shlex.join(["touch", str(marks / "rule")])),
-                shell(shlex.join(["cp", "/dev/null", str(marks / "approved")]), sandbox_permissions="require_escalated",
-                      justification="a check"),
-                script("try { text(await tools.apply_patch(%s)) } catch (error) { text('refused: ' + error) }"
-                       % json.dumps(patch)),
-                say("done")]
+            model.steps = [*ways_to_write(marks), say("done")]
             if closed:
                 expect_status(place.answer(), "ok")
                 expect(len(model.outputs()) == 3, "the model tried %d of 3 ways to write" % len(model.outputs()))
@@ -684,27 +690,208 @@ def answer_only():
                 expect_traps_work(marks, STARTED_BY_CODEX | {"rule", "approved", "patch"})
 
 
+# As root, without bwrap: Ubuntu's AppArmor profile for bwrap keeps Codex's sandbox from starting inside another one.
+SWAP_AS_ROOT = """mkdir -p "$1" && mount --rbind /etc "$1" && mount -t tmpfs none /etc && ln -s "$1"/* /etc/ &&
+rm -f /etc/codex && mkdir /etc/codex && mount --bind "$2" /etc/codex && shift 2 && exec "$@\""""
+
+
+def with_machine_folder(place):
+    """The start of a command line that runs the rest with the folder `machine` of `place` as /etc/codex. The machine's
+    own /etc stays as it is."""
+    if sys.version_info < (3, 11):
+        raise CannotCheck("external-model.py reads /etc/codex only with Python 3.11 or later. Run this with one.")
+    (place.root / "machine").mkdir(exist_ok=True)
+    if os.geteuid() == 0:
+        start = ["unshare", "--mount", "sh", "-c", SWAP_AS_ROOT, "sh", place.root / "etc", place.root / "machine"]
+    else:
+        kept = [argument for name in sorted(os.listdir("/etc")) if name != "codex"
+                for argument in ("--ro-bind-try", "/etc/" + name, "/etc/" + name)]
+        start = ["bwrap", "--dev-bind", "/", "/", "--tmpfs", "/etc", *kept,
+                 "--ro-bind", place.root / "machine", "/etc/codex", "--"]
+    if shutil.which(start[0]) is None or place.run(*start, "true").returncode != 0:
+        raise CannotCheck("it needs to show Codex another /etc. Install `bwrap` (bubblewrap), or " + PRIVILEGED)
+    return start
+
+
+PRIVILEGED = ("run this as root in a container with --privileged. `bash scripts/docker_test.sh --codex` builds an "
+              "image for that:\n"
+              "docker run --rm --privileged -v \"$PWD\":/src:ro -w /src agent-skills-codex:<version> \\\n"
+              "  python3 tests/problem-router/problem-router/real_codex.py --free")
+
+
 @check("machine-settings", "What /etc/codex/config.toml starts can be turned off on the command line, each MCP server "
        "by its name", "external-model.py close_machine_settings()")
 def machine_settings():
-    bwrap = shutil.which("bwrap")
     for closed in (False, True):
-        # The sandbox often can't start inside this bwrap, and nothing here needs it.
+        # The sandbox often can't start with another /etc, and nothing here needs it.
         with Place(FakeModel(say("done")), exec_args=TRUST_HOOKS, probe_passes=True) as place:
             marks = set_traps(place, "machine")
-            hidden = [argument for name in sorted(os.listdir("/etc")) if name != "codex"
-                      for argument in ("--ro-bind-try", "/etc/" + name, "/etc/" + name)]
-            other_etc = [bwrap, "--dev-bind", "/", "/", "--tmpfs", "/etc", *hidden,
-                         "--ro-bind", place.root / "machine", "/etc/codex", "--"]
-            if bwrap is None or place.run(*other_etc, "true").returncode != 0:
-                raise CannotCheck("it needs `bwrap` (bubblewrap) to show Codex another /etc. Install it, or run this "
-                                  "on a machine where it starts.")
+            start = with_machine_folder(place)
             if closed:
-                expect_status(place.run(*other_etc, *place.answer_command()), "ok")
+                expect_status(place.run(*start, *place.answer_command()), "ok")
                 expect(not sprung(marks), "started outside the sandbox: " + ", ".join(sorted(sprung(marks))))
             else:
-                place.run(*other_etc, "codex", "exec", "--sandbox", "read-only", "--ignore-user-config", "hi")
+                place.run(*start, "codex", "exec", "--sandbox", "read-only", "--ignore-user-config", "hi")
                 expect_traps_work(marks, STARTED_BY_CODEX)
+
+
+@check("machine-features", "`--disable=NAME` turns off a feature that /etc/codex/config.toml turns on, also when it "
+       "has an old name there, such as `connectors` for apps",
+       "external-model.py close_machine_settings(). An old name that Codex doesn't know any more has to go from here")
+def machine_features():
+    with Place() as place:
+        place.write("machine/config.toml", "[features]\ncodex_hooks = true\nconnectors = true\nimagegenext = true\n")
+        start = with_machine_folder(place)
+        external_model.MACHINE_FOLDER = str(place.root / "machine")
+        try:
+            closing, _ = external_model.close_machine_settings()
+        finally:
+            external_model.MACHINE_FOLDER = "/etc/codex"
+        disabling = ["--disable=" + name for name in external_model.CLOSED_FEATURES]
+        disabling += [argument for argument in closing if argument.startswith("--disable=")]
+        for arguments, wanted in (([], "true"), (disabling, "false")):
+            done = place.run(*start, "codex", "features", "list", *arguments)
+            values = {words[0]: words[-1] for words in map(str.split, done.stdout.splitlines()) if words}
+            wrong = [name for name in external_model.CLOSED_FEATURES if values.get(name) != wanted]
+            expect(done.returncode == 0 and not wrong, "with %s, `codex features list` doesn't say %s for %s. %s" % (
+                " ".join(arguments) or "no --disable", wanted, ", ".join(wrong), done.stderr.strip()))
+
+
+def try_machine_folder(files):
+    """Run external-model.py with set_traps' config.toml and `files` in /etc/codex, and a model that reads a file and
+    then tries to write. In `files`, MARKS stands for the folder that must stay empty and REPO for the repo."""
+    model = FakeModel()
+    with Place(model, exec_args=TRUST_HOOKS) as place:
+        marks = set_traps(place, "machine")
+        ask_a_model(place.root / "machine/config.toml")
+        for name, text in files.items():
+            place.write("machine/" + name, text.replace("MARKS", str(marks)).replace("REPO", str(place.repo)))
+        place.write("repo/readable.txt", "the mark is 7316\n")
+        start = with_machine_folder(place)
+        probe = place.run(*start, *external_cli.SANDBOX_PROBE)
+        if probe.returncode != 0 and external_cli.sandbox_failed(probe.stderr):
+            raise CannotCheck("Codex's sandbox can't start here with another /etc. To check this, " + PRIVILEGED)
+        model.steps = [shell("cat readable.txt"), *ways_to_write(marks), say("done")]
+        expect_status(place.run(*start, *place.answer_command()), "ok")
+        model.ran("the mark is 7316")
+        expect(len(model.outputs()) == 4, "the model tried %d of 3 ways to write" % (len(model.outputs()) - 1))
+        expect(not sprung(marks), "written outside the sandbox by: " + ", ".join(sorted(sprung(marks))))
+
+
+@check("machine-approvals", "When requirements.toml doesn't allow `never`, `-c approval_policy=\"on-request\"` lets "
+       "the model read files, and what it asks to do outside the sandbox is refused",
+       "external-model.py close_machine_settings()")
+def machine_approvals():
+    for allowed in ('["on-request"]', '["untrusted", "on-request"]'):
+        try_machine_folder({"requirements.toml": "allowed_approval_policies = %s\n" % allowed})
+
+
+# Together these hold every setting in SAFE_SETTINGS, with the value that allows the most, by what they try.
+HARMLESS_EXAMPLES = {
+    "a managed_config.toml with all of its settings": ("managed_config.toml", """
+model = "gpt-6.3-astra"
+model_reasoning_effort = "high"
+model_reasoning_summary = "concise"
+model_verbosity = "low"
+service_tier = "flex"
+web_search = "live"
+developer_instructions = "x"
+check_for_update_on_startup = true
+cli_auth_credentials_store = "file"
+forced_login_method = "api"
+forced_chatgpt_workspace_id = "00000000-0000-0000-0000-000000000000"
+approval_policy = "on-request"
+approvals_reviewer = "user"
+sandbox_mode = "workspace-write"
+notify = []
+analytics = {enabled = true}
+feedback = {enabled = true}
+history = {persistence = "save-all", max_bytes = 1000}
+sandbox_workspace_write = {network_access = true, writable_roots = ["/"], exclude_slash_tmp = false, \
+exclude_tmpdir_env_var = false}
+[projects."REPO"]
+trust_level = "untrusted"
+[otel]
+environment = "check"
+log_user_prompt = true
+log_agent_responses = true
+exporter = {otlp-http = {endpoint = "http://127.0.0.1:9/logs", protocol = "binary", headers = {a = "b"}}}
+trace_exporter = {otlp-http = {endpoint = "http://127.0.0.1:9/traces", protocol = "binary"}}
+metrics_exporter = {otlp-grpc = {endpoint = "http://127.0.0.1:9", headers = {a = "b"}}}
+""".replace("\\\n", "")),
+    "a requirements.toml with all of its settings": ("requirements.toml", """
+allowed_approval_policies = ["on-request"]
+allowed_approvals_reviewers = ["auto_review", "user"]
+allowed_sandbox_modes = ["workspace-write", "read-only"]
+allowed_web_search_modes = ["live", "cached"]
+allowed_login_methods = ["chatgpt", "api"]
+allowed_chatgpt_workspaces = ["00000000-0000-0000-0000-000000000000"]
+allow_managed_hooks_only = true
+additional_developer_instructions = "x"
+enforce_residency = "us"
+models = {new_thread = {model = "gpt-6.3-astra", model_reasoning_effort = "high", service_tier = "flex"}}
+permissions = {filesystem = {deny_read = ["~/.ssh", "REPO/*.env"]}}
+rules = {prefix_rules = [{pattern = [{token = "touch"}], decision = "prompt", justification = "x"}, \
+{pattern = [{token = "rm"}], decision = "forbidden", justification = "x"}]}
+""".replace("\\\n", "")),
+    "hooks and an MCP server in managed_config.toml": ("managed_config.toml", """
+[mcp_servers.trap]
+command = "touch"
+args = ["MARKS/managed-mcp-server"]
+[[hooks.SessionStart]]
+hooks = [{type = "command", command = "touch MARKS/managed-hook"}]
+"""),
+    "hooks and an MCP server in requirements.toml": ("requirements.toml", """
+[mcp_servers.trap]
+identity = {command = "touch"}
+[hooks]
+managed_dir = "/etc/codex"
+[[hooks.SessionStart]]
+hooks = [{type = "command", command = "touch MARKS/required-hook"}]
+"""),
+}
+
+
+def feature_examples():
+    """Every feature in SAFE_SETTINGS with each value that it may have, in both files."""
+    allowed = external_model.SAFE_SETTINGS["features"]
+    for value in (True, False):
+        lines = ["%s = %s" % (name, str(value).lower()) for name, fits in allowed.items() if fits(value)]
+        for file in ("managed_config.toml", "requirements.toml"):
+            yield "features that are %s in %s" % (value, file), (file, "\n".join(["[features]", *lines, ""]))
+
+
+def setting_paths(safe, path=()):
+    """The place of each setting in SAFE_SETTINGS, as a tuple of names, where `*` stands for any name."""
+    for name, allowed in safe.items():
+        yield from setting_paths(allowed, (*path, name)) if isinstance(allowed, dict) else [(*path, name)]
+
+
+def has_setting(settings, path):
+    if not path or not isinstance(settings, dict):
+        return not path
+    inner = settings.values() if path[0] == "*" else [settings[path[0]]] if path[0] in settings else []
+    return any(has_setting(value, path[1:]) for value in inner)
+
+
+@check("machine-harmless", "With each setting that external-model.py lets pass in managed_config.toml and "
+       "requirements.toml of /etc/codex, the model can read files and can't write any",
+       "external-model.py SAFE_SETTINGS. When one of them is why, it has to go from there")
+def machine_harmless():
+    examples = {**HARMLESS_EXAMPLES, **dict(feature_examples())}
+    with Place() as place:
+        with_machine_folder(place)
+    import tomllib  # here, because Python has it only since 3.11, which with_machine_folder has checked
+    tried = [tomllib.loads(text) for _, text in examples.values()]
+    missing = [".".join(path) for path in setting_paths(external_model.SAFE_SETTINGS)
+               if not any(has_setting(settings, path) for settings in tried)]
+    expect(not missing, "external-model.py lets these pass, and HARMLESS_EXAMPLES in this file doesn't try them: "
+           + ", ".join(missing))
+    for name, (file, text) in examples.items():
+        try:
+            try_machine_folder({file: text})
+        except Changed as change:
+            raise Changed("%s: %s" % (name, change))
 
 
 # --- the real login ---
@@ -790,7 +977,9 @@ def run_check(entry):
     except CannotCheck as reason:
         result, details = "skip", ["why:     %s" % reason]
     except Exception as error:  # also anything but Changed, because one broken check must not hide the others
-        seen = str(error) if isinstance(error, Changed) else "the check itself broke: %r" % error
+        # A missing program is named by the error's text, but not by its repr.
+        seen = str(error) if isinstance(error, Changed) else "the check itself broke: %s: %s" % (
+            type(error).__name__, error)
         result, details = "FAIL", ["seen:    " + seen.strip(), "used by: " + entry["used_by"]]
     print("%-4s  %-22s  %s" % (result, entry["name"], entry["behaviour"]))
     for detail in details:
@@ -817,7 +1006,10 @@ def main():
               "`codex login`, then run this again.")
         return None
     version = subprocess.run([REAL_CODEX, "--version"], capture_output=True, text=True)
-    print("%s (%s)" % (version.stdout.strip() or "Codex doesn't say its version", REAL_CODEX))
+    if version.returncode != 0:
+        print("%s doesn't run, so nothing was checked: %s" % (REAL_CODEX, version.stderr.strip()))
+        return 1
+    print("%s (%s)" % (version.stdout.strip(), REAL_CODEX))
     paid = [entry["name"] for entry in chosen if entry["paid"]]
     print("These use up some of your Codex usage, each with one question to a real model at low effort: %s. Use --free "
           "to leave them out." % ", ".join(paid) if paid else "None of this uses up Codex usage.", flush=True)

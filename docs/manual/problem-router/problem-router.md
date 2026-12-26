@@ -74,7 +74,7 @@ python3 tests/problem-router/problem-router/real_codex.py          # 全部，�
 ```
 
 - **什麼時候跑**：Codex CLI 改版時，以及改了 `external-model.py` 的預設型號時跑全部。改了 `codex-review.py`、`external-model.py` 或 `external_cli.py` 傳給 Codex 的參數，或改了怎麼讀 Codex 的輸出時，跑 `--free` 就夠
-- **在哪裡跑**：在 Codex 的 sandbox 起得來而且登入了 ChatGPT 的機器上跑，每一項才都跑得到。不花用量的項目由本機的一個假模型回答真的 Codex，用的是暫存的設定資料夾，只有查用量重置時間與連接器的兩項用到你的登入。沒有一項會登入、登出或改你的 `~/.codex/config.toml`
+- **在哪裡跑**：在 Codex 的 sandbox 起得來而且登入了 ChatGPT 的機器上跑。`machine-approvals` 與 `machine-harmless` 兩項要把 `/etc/codex/` 換成測試用的內容再開 sandbox，Ubuntu 24.04 的 AppArmor 不讓它這樣開，所以在那裡會略過，並印出在 container 裡跑的指令。不花用量的項目由本機的一個假模型回答真的 Codex，用的是暫存的設定資料夾，只有查用量重置時間與連接器的兩項用到你的登入。沒有一項會登入、登出或改你的 `~/.codex/config.toml`
 - **怎麼看結果**：它先印 Codex 的版本，再印每一項是 `ok`、`FAIL` 還是 `skip`。`FAIL` 附上看到了什麼，以及哪支腳本的哪個部分靠這個行為，結束碼是 1。`skip` 是這台機器缺了那一項要的東西，例如沒有登入，它會說要做什麼，不算失敗
 - **哪一項查什麼**：`--list` 列出每一項查的行為、靠它的腳本，以及它最早記在哪一份實測報告，最後列出刻意不查的行為與理由。腳本開始依賴 Codex 的新行為時，在同一個檔案加一項
 
@@ -108,9 +108,9 @@ python3 tests/problem-router/problem-router/real_codex.py          # 全部，�
 - 思考程度用 `-c model_reasoning_effort=...` 傳。0.180.0 會警告這個寫法已經過時，要改用 `--effort`，而 0.179.0 還沒有那個旗標，所以等不用再支援 0.179.0 時才換
 - 預設的型號寫在 `DEFAULTS`，是寫的當時最新的 GPT Astra。Codex 出新型號時用 `codex debug models` 查名稱再改
 
-Codex 改版時這樣重測「只回答」：在用完就丟的 repo 裡用 `external-model.py` 要 Codex 列出 `ALL_TOOLS` 的名稱，再逐一試著用 apply_patch、shell、要求離開 sandbox 建檔案。工具清單裡不該有 `mcp__` 開頭的名稱，也不該建出任何檔案。
+「只回答」改不改得到檔案由 `answer-only` 查，連接器的工具有沒有關掉由 `connectors` 查，`/etc/codex/` 由 `machine-` 開頭的四項查。Codex 新增一種在 sandbox 外面跑的東西時，也在 `real_codex.py` 的 `set_traps()` 加一個會觸發它的設定，因為這幾項只看得到自己放的陷阱。
 
-改 `SAFE_SETTINGS` 之前，或 Codex 改版時，在 container 裡這樣確認每一項：把設定放進 `/etc/codex/` 的各個檔案，讓真的 Codex 接一個假的 Responses API，由它扮演模型，依序用 shell 讀一個檔案、用 shell 寫檔、要求離開 sandbox 寫檔、呼叫每個 `mcp__` 開頭的工具，並在 Codex 送來核准的審核時回答同意。資料夾裡多出檔案、設定裡的指令跑過了，或模型讀不到那個檔案，那一項就不能放進清單。Codex 的 sandbox 要 container 有 `--privileged` 才起得來。
+在 `SAFE_SETTINGS` 加一個設定時，也在 `real_codex.py` 的 `HARMLESS_EXAMPLES` 加上它，值用允許的裡面最寬鬆的，再跑 `machine-harmless`。功能不用加，因為它自己會列出每一個。這一項是 `FAIL` 就表示模型寫得出檔案，或讀不到檔案，那個設定不能放進清單。
 
 **Claude Code 的行為**：`agents/external-model.md` 依賴下面這幾項，在 Claude Code 2.1.358 上實測過。Claude Code 改版後，或改了那個檔案之後，照[測試 skill 的行為](../testing-skills.md)開一個 session 實際派一次：
 
