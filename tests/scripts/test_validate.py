@@ -132,8 +132,6 @@ class ThirdPartySourceTests(RepoTestCase):
 
 
 class SubdirSourceTests(RepoTestCase):
-    """A third-party plugin that lives in a folder of somebody else's repo."""
-
     def ext(self, **source):
         def edit(d):
             fields = {"source": "git-subdir", "url": "https://github.com/o/mono.git", "path": "tools/ext", **source}

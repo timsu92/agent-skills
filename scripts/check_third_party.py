@@ -11,8 +11,7 @@ Usage: python3 scripts/check_third_party.py [--root DIR] [--dry-run] [--verify]
    moves past the pin, open a PR on `third-party/<name>` that bumps `ref` or
    `sha`, or update the PR already open. A release older than the pinned one
    is never proposed, nor is a prerelease. An entry with `path` installs one
-   folder of a repo, so only a change inside that folder counts, and its PR
-   lists which of our skills use the skills that changed.
+   folder of a repo, so only a change inside that folder counts.
 2. tested-dependencies.json records the version and commit of each dependency
    problem-router was tested against. When claude-plugins-official serves a
    different commit, open (or update) a PR on `dependency/<name>` that lists
@@ -63,11 +62,8 @@ class ThirdParty:
 
 @dataclass
 class FolderChange:
-    """What an update does to the folder an entry with `path` installs.
-
-    `commits` and `files` have the shape of GitHub's compare response, with
-    file names relative to the folder.
-    """
+    """`commits` and `files` have the shape of GitHub's compare response, with
+    file names relative to the folder."""
     head: str  # the last commit on the default branch that changed the folder
     commits: list[dict]
     files: list[dict]
@@ -270,7 +266,7 @@ def plugin_parts(manifest: dict, files: list[str]) -> dict[str, str]:
     """What `<plugin>:<name>` can refer to: skill or agent name -> its path in the plugin."""
     agents = {m.group(1): f for f in files if (m := re.fullmatch(r"agents/([^/]+)\.md", f))}
     if isinstance(manifest.get("skills"), list):
-        # Claude Code loads exactly this list; mattpocock-skills nests skills by category.
+        # Skills nested by category, as in mattpocock-skills, are only found through this list.
         return agents | {PurePosixPath(p).name: PurePosixPath(p).as_posix() for p in manifest["skills"]}
     return agents | {m.group(1): f"skills/{m.group(1)}" for f in files
                      if (m := re.fullmatch(r"skills/([^/]+)/SKILL\.md", f))}
@@ -363,8 +359,8 @@ class Gh:
         return plugin_parts(manifest, [t["path"] for t in tree["tree"]])
 
     def folder_change(self, tp: ThirdParty, old: str, new: str) -> FolderChange:
-        # Not from the compare API: it returns at most 300 files and 250 commits of the
-        # whole repo, so in a busy repo the folder's own changes can be missing from it.
+        # GitHub's compare API returns at most 300 files and 250 commits of the whole
+        # repo, so in a busy repo the folder's own changes can be missing from it.
         with tempfile.TemporaryDirectory() as tmp:
             _run("git", "clone", "--quiet", "--bare", "--filter=blob:none", tp.clone_url, tmp)
 
@@ -534,8 +530,8 @@ def check_third_party(gh, args) -> bool:
                 print(f"{tp.name}: up to date at {tp.ref or old[:7]}; upstream moved on without changing {tp.path}")
                 continue
             if folder and not release:
-                # Not the branch head: that moves with every commit elsewhere in
-                # the repo, and an open PR would be pushed again each week.
+                # The branch head moves with every commit elsewhere in the repo,
+                # so pinning it would push an open PR again each week.
                 head = target = folder.head
             files = {MARKETPLACE: _source_field(text, "ref", tp.ref, target) if release
                      else _source_field(text, "sha", old, head)}

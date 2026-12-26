@@ -191,7 +191,6 @@ def _check_third_party_source(where: str, source: dict) -> list[str]:
 
 
 def _check_subdir(where: str, source: dict) -> list[str]:
-    """`git-subdir` installs one folder, `path`, of somebody else's repo."""
     if source.get("source") != "git-subdir":
         return [f"{where}: path needs source git-subdir, any other source installs the whole repo"] \
             if "path" in source else []

@@ -3,16 +3,9 @@
 
 Usage: python3 scripts/check_pstack.py DIR
 
-DIR is where Claude Code or Codex installed pstack. The install tests run this
-after installing it, also for the PRs of the weekly check, so a new pstack that
-no longer has what our skills rely on shows up there:
-
-1. The files and their permissions are those of the pinned commit.
-2. Every `pstack:<name>` in our skills is a skill or agent it has.
-3. What our skills reach by path is where they look for it, and log.sh still
-   writes the six columns of the progress file.
-
-It fetches the pinned commit from GitHub.
+DIR is where Claude Code or Codex installed pstack. Our skills find LOG_SH and
+CURSOR_NAMES by path, and the progress file has the columns in LOG_HEADER, so
+when a new pstack changes one of them, changing it here alone is not enough.
 """
 from __future__ import annotations
 

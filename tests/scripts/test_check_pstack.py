@@ -22,8 +22,6 @@ printf '%s\t%s\t%s\t%s\t%s\t%s\n' 2026-01-02T03:04:05Z "$@" >> "$file"
 
 
 class PstackTests(unittest.TestCase):
-    """`upstream` is a repo with the plugin in FOLDER, `installed` a copy of that folder."""
-
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)

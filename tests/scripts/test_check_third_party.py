@@ -357,8 +357,6 @@ SUBDIR = {"source": "git-subdir", "url": URL, "path": FOLDER}
 
 
 class SubdirRunTests(RunTestCase):
-    """An entry with `path` installs one folder of a repo that also holds other things."""
-
     def setUp(self):
         super().setUp()
         self.set_source(sha=OLD)
@@ -475,8 +473,6 @@ class SubdirRunTests(RunTestCase):
 
 
 class FolderChangeTests(unittest.TestCase):
-    """Gh.folder_change against a real repo: the folder is `tools/ext`, everything else is noise."""
-
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)

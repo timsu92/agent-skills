@@ -57,8 +57,8 @@ expect_skills doc-formats "checking-drawio-diagrams, generating-pdf-documents, w
 expect_skills tools "tmux"
 expect_skills anatomy "anatomy"
 
-# No list of skills for pstack, because upstream keeps adding some. This
-# compares it with the pinned commit and with the names our skills use.
+# A fixed list of pstack's skills would fail the weekly PR whenever upstream
+# adds one.
 pstack_dir=$(python3 -c '
 import json, sys
 print(next(p["installPath"] for p in json.load(sys.stdin) if p["id"] == sys.argv[1]))
