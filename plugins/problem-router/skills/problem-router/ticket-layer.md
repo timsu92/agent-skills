@@ -103,6 +103,7 @@ git -C <integration branch 的 worktree> merge --no-ff <ticket branch>
    - 做到什麼程度，commit 範圍
    - 跟 ticket 或 spec 寫的不一樣的地方，包括第 1 步發現不成立的前提，一條一行
    - 裁決、誤報與沒修的 Minor，一條一行，寫理由
+   - Codex 的輸出檔裡有 `codex-review.py: codex ran without its sandbox` 開頭的那一行時，寫「Codex 在這台機器上沒有 sandbox」，告訴使用者這一組做完時也說一次
 4. **關 ticket**：照 [spec-layer.md](spec-layer.md)〈關 issue〉。ticket 同時是 spec issue，或是小變更的 issue 時，先留著不關，等 PR merge
 5. **刪 worktree**：`git worktree remove <path>`，有 submodule 時要加 `--force`。還要開 PR 的 branch，worktree 留到 PR merge
 
