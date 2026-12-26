@@ -1,0 +1,1885 @@
+{
+ "obsidian": "1.16.2",
+ "how": "Each case is a page and `headings`, the lines a real Obsidian reads as its headings: line number, level and text. Read from metadataCache headings in an isolated Obsidian profile. `check_links_differs` marks the pages on which check-links.py in problem-router reads other headings than Obsidian. `gaps` are the pages on which md-outline.py differs from Obsidian on purpose. Re-measure with measure_headings.mjs, which sits next to this file.",
+ "cases": [
+  {
+   "name": "fence-bullet",
+   "content": "# T\n\n- ```bash\n  # c\n  ```\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "7: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "fence-ordered",
+   "content": "# T\n\n1. ```bash\n   # c\n   ```\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "7: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "fence-nested-bullet",
+   "content": "# T\n\n- a\n  - ```bash\n    # c\n    ```\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "8: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "fence-task-item",
+   "content": "# T\n\n- [ ] ```bash\n  # c\n  ```\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "7: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "fence-bullet-unclosed-heading",
+   "content": "# T\n\n- ```\n  # c\n\n## H\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "6: ## H",
+    "8: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "fence-bullet-unclosed-heading-glued",
+   "content": "# T\n\n- ```\n  # c\n## H\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "5: ## H",
+    "7: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "fence-bullet-closer-unindented",
+   "content": "# T\n\n- ```\n  # c\n```\n# d\n```\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "9: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "fence-bullet-closer-over-indented",
+   "content": "# T\n\n- ```\n  # c\n      ```\n  # d\n  ```\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "9: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "fence-bullet-comment",
+   "content": "# T\n\n- ```html\n  <!--\n  ```\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "7: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "fence-in-item-body-closed",
+   "content": "# T\n\n- item\n\n  ```\n  # c\n  ```\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "9: ## Next"
+   ]
+  },
+  {
+   "name": "fence-in-item-body-unclosed",
+   "content": "# T\n\n- item\n\n  ```\n  # c\n\n## H\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "8: ## H",
+    "10: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "fence-in-item-body-outdented-line",
+   "content": "# T\n\n- item\n\n  ```\n# c\n  ```\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "6: # c"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "fence-in-item-body-deep",
+   "content": "# T\n\n- item\n\n      ```\n\n  text\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "9: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "fence-item-body-unindented",
+   "content": "# T\n\n1. item\n```\n# c\n```\n2. two\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "9: ## Next"
+   ]
+  },
+  {
+   "name": "fence-indented-four",
+   "content": "# T\n\n    ```\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "5: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "fence-indented-tab",
+   "content": "# T\n\n\t```\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "5: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "fence-indented-four-after-para",
+   "content": "# T\n\npara\n    ```\n# c\n    ```\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "5: # c",
+    "8: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "fence-closer-indented-four",
+   "content": "# T\n\n```\ncode\n    ```\n# c\n```\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "9: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "fence-closer-indented-tab",
+   "content": "# T\n\n```\ncode\n\t```\n# c\n```\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "9: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "fence-quote",
+   "content": "# T\n\n> ```\n> # c\n> ```\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "7: ## Next"
+   ]
+  },
+  {
+   "name": "fence-quote-comment",
+   "content": "# T\n\n> ```html\n> <!--\n> ```\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "7: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "fence-quote-unclosed-glued",
+   "content": "# T\n\n> ```\n> # c\n## H\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "5: ## H",
+    "7: ## Next"
+   ]
+  },
+  {
+   "name": "fence-callout",
+   "content": "# T\n\n> [!note]\n> ```html\n> <!--\n> ```\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "8: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "fence-item-in-quote",
+   "content": "# T\n\n> - ```\n>   <!--\n>   ```\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "7: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "fence-top-line-looks-like-quote",
+   "content": "# T\n\n```\n> ```\n# c\n```\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "8: ## Next"
+   ]
+  },
+  {
+   "name": "fence-top-line-looks-like-item",
+   "content": "# T\n\n```\n- ```\n# c\n```\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "8: ## Next"
+   ]
+  },
+  {
+   "name": "fence-info-backtick",
+   "content": "# T\n\n``` a`b\n# x\n```\n# y\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "4: # x"
+   ]
+  },
+  {
+   "name": "fence-tilde-info",
+   "content": "# T\n\n~~~ a`b\n# x\n~~~\n# y\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "6: # y",
+    "8: ## Next"
+   ]
+  },
+  {
+   "name": "fence-longer",
+   "content": "# T\n\n````\n```\n# x\n````\n# y\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "7: # y",
+    "9: ## Next"
+   ]
+  },
+  {
+   "name": "fence-closer-info",
+   "content": "# T\n\n```\n``` x\n# x\n```\n# y\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "7: # y",
+    "9: ## Next"
+   ]
+  },
+  {
+   "name": "fence-closer-trailing",
+   "content": "# T\n\n```\n# x\n```  \n# y\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "6: # y",
+    "8: ## Next"
+   ]
+  },
+  {
+   "name": "fence-indent-three",
+   "content": "# T\n\n   ```\n# x\n   ```\n# y\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "6: # y",
+    "8: ## Next"
+   ]
+  },
+  {
+   "name": "fence-mixed",
+   "content": "# T\n\n```\n~~~\n# x\n```\n# y\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "7: # y",
+    "9: ## Next"
+   ]
+  },
+  {
+   "name": "heading-in-item",
+   "content": "# T\n\n- item\n\n  # inside\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "7: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "heading-in-item-glued",
+   "content": "# T\n\n- item\n  # inside\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "6: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "heading-in-item-one-space",
+   "content": "# T\n\n- item\n\n # inside\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "5: # inside",
+    "7: ## Next"
+   ]
+  },
+  {
+   "name": "heading-in-ordered",
+   "content": "# T\n\n1. item\n\n   # inside\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "7: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "heading-in-ordered-two-spaces",
+   "content": "# T\n\n1. item\n\n  # inside\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "5: # inside",
+    "7: ## Next"
+   ]
+  },
+  {
+   "name": "heading-on-item-line",
+   "content": "# T\n\n- # inside\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "5: ## Next"
+   ]
+  },
+  {
+   "name": "heading-in-quote",
+   "content": "# T\n\n> [!note] x\n> # inside\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "6: ## Next"
+   ]
+  },
+  {
+   "name": "heading-glued-to-table",
+   "content": "# T\n\n| a |\n| - |\n| b |\n## Glued\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "6: ## Glued",
+    "8: ## Next"
+   ]
+  },
+  {
+   "name": "heading-glued-to-paragraph",
+   "content": "# T\n\npara\n## Glued\nmore\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "4: ## Glued",
+    "7: ## Next"
+   ]
+  },
+  {
+   "name": "heading-tab",
+   "content": "# T\n\n#\ttab\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "3: # tab",
+    "5: ## Next"
+   ]
+  },
+  {
+   "name": "heading-nbsp",
+   "content": "# T\n\n# nbsp\n\n#　wide\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "7: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "heading-empty",
+   "content": "# T\n\n#\n\n##\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "3: #",
+    "5: ##",
+    "7: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "heading-only-closing-hashes",
+   "content": "# T\n\n## #\n\n# ##\n\n### ###\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "3: ##",
+    "5: #",
+    "7: ###",
+    "9: ## Next"
+   ]
+  },
+  {
+   "name": "heading-closing-hashes",
+   "content": "# T\n\n# x #\n\n# y#\n\n# z # \n\n# w \\#\n\n# v ## a\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "3: # x",
+    "5: # y#",
+    "7: # z",
+    "9: # w \\#",
+    "11: # v ## a",
+    "13: ## Next"
+   ]
+  },
+  {
+   "name": "heading-closing-tab",
+   "content": "# T\n\n# x\t#\t\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "3: # x",
+    "5: ## Next"
+   ]
+  },
+  {
+   "name": "heading-indented-three",
+   "content": "# T\n\n   # x\n\n   ## y ##\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "3: # x",
+    "5: ## y",
+    "7: ## Next"
+   ]
+  },
+  {
+   "name": "heading-indented-four-after-para",
+   "content": "# T\n\npara\n    # x\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "6: ## Next"
+   ]
+  },
+  {
+   "name": "not-a-heading-tag",
+   "content": "# T\n\n#tag\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "5: ## Next"
+   ]
+  },
+  {
+   "name": "not-a-heading-seven-hashes",
+   "content": "# T\n\n####### seven\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "5: ## Next"
+   ]
+  },
+  {
+   "name": "not-a-heading-escaped",
+   "content": "# T\n\n\\# no\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "5: ## Next"
+   ]
+  },
+  {
+   "name": "setext-in-item",
+   "content": "# T\n\n- item\n\n  Inside\n  ===\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "8: ## Next"
+   ]
+  },
+  {
+   "name": "setext-in-quote",
+   "content": "# T\n\n> Inside\n> ===\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "6: ## Next"
+   ]
+  },
+  {
+   "name": "setext-item-text",
+   "content": "# T\n\n- Inside\n===\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "6: ## Next"
+   ]
+  },
+  {
+   "name": "setext-item-dashes",
+   "content": "# T\n\n- Inside\n---\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "6: ## Next"
+   ]
+  },
+  {
+   "name": "setext-two-lines",
+   "content": "# T\n\none\ntwo\n---\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "7: ## Next"
+   ]
+  },
+  {
+   "name": "setext-indented",
+   "content": "# T\n\n  Under\n  ---\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "6: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "setext-one-dash",
+   "content": "# T\n\ntext\n-\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "3: ## text",
+    "6: ## Next"
+   ]
+  },
+  {
+   "name": "setext-one-equals",
+   "content": "# T\n\ntext\n=\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "3: # text",
+    "6: ## Next"
+   ]
+  },
+  {
+   "name": "setext-spaces",
+   "content": "# T\n\ntext\n---   \n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "6: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "setext-spaced-dashes",
+   "content": "# T\n\ntext\n- - -\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "6: ## Next"
+   ]
+  },
+  {
+   "name": "setext-indent-text-3",
+   "content": "# T\n\n   text\n---\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "3: ## text",
+    "6: ## Next"
+   ]
+  },
+  {
+   "name": "setext-indent-text-4",
+   "content": "# T\n\n    text\n---\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "6: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "setext-indent-line-1",
+   "content": "# T\n\ntext\n ---\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "6: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "setext-lazy",
+   "content": "# T\n\n> q\ntext\n---\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "4: ## text",
+    "7: ## Next"
+   ]
+  },
+  {
+   "name": "setext-quote-then-dashes",
+   "content": "# T\n\n> q\n---\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "6: ## Next"
+   ]
+  },
+  {
+   "name": "setext-after-blank-list",
+   "content": "# T\n\n- a\n\ntext\n---\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "5: ## text",
+    "8: ## Next"
+   ]
+  },
+  {
+   "name": "setext-after-rule",
+   "content": "# T\n\n***\ntext\n---\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "4: ## text",
+    "7: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "setext-after-rule-dash",
+   "content": "# T\n\n---\ntext\n---\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "4: ## text",
+    "7: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "setext-after-fence",
+   "content": "# T\n\n```\nx\n```\ntext\n---\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "6: ## text",
+    "9: ## Next"
+   ]
+  },
+  {
+   "name": "setext-after-atx",
+   "content": "# T\n\n# H\ntext\n---\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "3: # H",
+    "4: ## text",
+    "7: ## Next"
+   ]
+  },
+  {
+   "name": "setext-after-id",
+   "content": "# T\n\nTitle\n^id\n---\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "7: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "setext-id-only",
+   "content": "# T\n\n^id\n---\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "3: ## ^id",
+    "6: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "setext-ref",
+   "content": "# T\n\n[a]: http://example.com\n---\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "3: ## [a]: http://example.com",
+    "6: ## Next"
+   ]
+  },
+  {
+   "name": "setext-footnote",
+   "content": "# T\n\n[^1]: note\n---\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "3: ## [^1]: note",
+    "6: ## Next"
+   ]
+  },
+  {
+   "name": "setext-hash-text",
+   "content": "# T\n\n#tag\n---\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "3: ## #tag",
+    "6: ## Next"
+   ]
+  },
+  {
+   "name": "setext-math",
+   "content": "# T\n\n$$x$$\n---\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "3: ## $$x$$",
+    "6: ## Next"
+   ]
+  },
+  {
+   "name": "setext-crlf",
+   "content": "# T\r\n\r\ntext\r\n\r\nUnder\r\n---\r\n\r\n## Next\r\n",
+   "headings": [
+    "1: # T",
+    "5: ## Under",
+    "8: ## Next"
+   ]
+  },
+  {
+   "name": "table-one-col-dashes",
+   "content": "# T\n\n| a |\n---\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "3: ## | a |",
+    "6: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "table-text-row-dashes",
+   "content": "# T\n\n| a |\n| - |\n| b |\ntext\n---\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "6: ## text",
+    "9: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "table-text-then-pipes-dashes",
+   "content": "# T\n\n| a | b |\n| - | - |\ntext\nx | y\n---\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "9: ## Next"
+   ]
+  },
+  {
+   "name": "table-pipes-one-dash-line",
+   "content": "# T\n\na | b\n---\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "3: ## a | b",
+    "6: ## Next"
+   ]
+  },
+  {
+   "name": "table-no-edge-pipes",
+   "content": "# T\n\na | b\n--- | ---\nc | d\n---\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "8: ## Next"
+   ]
+  },
+  {
+   "name": "html-comment-quote-unclosed-glued",
+   "content": "# T\n\n> <!--\n# H\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "4: # H",
+    "6: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "html-comment-item-unclosed-glued",
+   "content": "# T\n\n- <!--\n# H\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "4: # H",
+    "6: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "html-comment-item-unclosed-text",
+   "content": "# T\n\n- <!--\n\ntext\n\n# H\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "7: # H",
+    "9: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "html-div-quote-unclosed-glued",
+   "content": "# T\n\n> <div>\n# H\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "4: # H",
+    "6: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "html-div-item-unclosed-glued",
+   "content": "# T\n\n- <div>\n# H\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "4: # H",
+    "6: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "html-comment-then-dashes",
+   "content": "# T\n\n<!--\n---\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "3: ## <!--",
+    "6: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "html-comment-then-equals",
+   "content": "# T\n\n<!--\n===\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "3: # <!--",
+    "6: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "html-div-para-then-dashes",
+   "content": "# T\n\npara\n<div>\n---\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "4: ## <div>",
+    "7: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "html-custom-para-then-dashes",
+   "content": "# T\n\npara\n<custom-tag>\n---\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "7: ## Next"
+   ]
+  },
+  {
+   "name": "html-comment-one-line-then-dashes",
+   "content": "# T\n\n<!-- c -->\n---\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "3: ## <!-- c -->",
+    "6: ## Next"
+   ]
+  },
+  {
+   "name": "html-comment-one-line-then-text-dashes",
+   "content": "# T\n\n<!-- c -->\ntext\n---\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "4: ## text",
+    "7: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "html-comment-one-line-then-heading",
+   "content": "# T\n\n<!-- c -->\n# H\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "4: # H",
+    "6: ## Next"
+   ]
+  },
+  {
+   "name": "html-div-one-line-then-heading",
+   "content": "# T\n\n<div> c </div>\n# H\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "6: ## Next"
+   ]
+  },
+  {
+   "name": "html-custom-one-line-then-heading",
+   "content": "# T\n\n<custom-tag> c </custom-tag>\n# H\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "4: # H",
+    "6: ## Next"
+   ]
+  },
+  {
+   "name": "html-pre-text-dashes-inside",
+   "content": "# T\n\n<pre>\ntext\n---\n</pre>\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "8: ## Next"
+   ]
+  },
+  {
+   "name": "html-comment-indented-four",
+   "content": "# T\n\n    <!--\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "5: ## Next"
+   ]
+  },
+  {
+   "name": "comment-heading-inside",
+   "content": "# T\n\n%%\n# x\n%%\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "7: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "comment-blank-inside",
+   "content": "# T\n\n%%\n\n# x\n\n%%\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "9: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "comment-unclosed",
+   "content": "# T\n\n%%\n# x\n\n## Next\n",
+   "headings": [
+    "1: # T"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "comment-one-line",
+   "content": "# T\n\n%% x %%\n# H\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "4: # H",
+    "6: ## Next"
+   ]
+  },
+  {
+   "name": "comment-one-line-dashes",
+   "content": "# T\n\n%% x %%\n---\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "3: ## %% x %%",
+    "6: ## Next"
+   ]
+  },
+  {
+   "name": "comment-text-after-open",
+   "content": "# T\n\n%% x\n# y\n%%\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "7: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "comment-text-before-close",
+   "content": "# T\n\n%%\n# y\nx %%\n# H\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "6: # H",
+    "8: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "comment-text-after-close",
+   "content": "# T\n\n%%\n# y\n%% x\n# H\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "6: # H",
+    "8: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "comment-inside-para",
+   "content": "# T\n\npara %% x\n# y\nz %%\n# H\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "4: # y",
+    "6: # H",
+    "8: ## Next"
+   ]
+  },
+  {
+   "name": "comment-after-para",
+   "content": "# T\n\npara\n%%\n# y\n%%\n# H\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "7: # H",
+    "9: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "comment-in-item",
+   "content": "# T\n\n- a\n  %%\n  # y\n  %%\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "8: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "comment-item-unclosed",
+   "content": "# T\n\n- %%\n  # y\n\n# H\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "6: # H",
+    "8: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "comment-fence-inside",
+   "content": "# T\n\n%%\n```\n%%\n# y\n```\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "6: # y"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "comment-in-fence",
+   "content": "# T\n\n```\n%%\n```\n# H\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "6: # H",
+    "8: ## Next"
+   ]
+  },
+  {
+   "name": "comment-html-inside",
+   "content": "# T\n\n%%\n<!--\n%%\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "7: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "comment-then-dashes",
+   "content": "# T\n\n%%\n---\n%%\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "7: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "comment-three-percents",
+   "content": "# T\n\n%%%\n# x\n%%%\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "4: # x",
+    "7: ## Next"
+   ]
+  },
+  {
+   "name": "math-heading-inside",
+   "content": "# T\n\n$$\n# x\n$$\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "7: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "math-blank-inside",
+   "content": "# T\n\n$$\n\n# x\n\n$$\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "9: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "math-unclosed",
+   "content": "# T\n\n$$\n# x\n\n## Next\n",
+   "headings": [
+    "1: # T"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "math-one-line",
+   "content": "# T\n\n$$ x $$\n# H\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "4: # H",
+    "6: ## Next"
+   ]
+  },
+  {
+   "name": "math-text-after-open",
+   "content": "# T\n\n$$ x\n# y\n$$\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "7: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "math-text-before-close",
+   "content": "# T\n\n$$\n# y\nx $$\n# H\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "6: # H",
+    "8: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "math-text-after-close",
+   "content": "# T\n\n$$\n# y\n$$ x\n# H\n\n## Next\n",
+   "headings": [
+    "1: # T"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "math-inside-para",
+   "content": "# T\n\npara $$ x\n# y\nz $$\n# H\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "4: # y",
+    "6: # H",
+    "8: ## Next"
+   ]
+  },
+  {
+   "name": "math-after-para",
+   "content": "# T\n\npara\n$$\n# y\n$$\n# H\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "7: # H",
+    "9: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "math-in-item",
+   "content": "# T\n\n- a\n  $$\n  # y\n  $$\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "8: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "math-item-unclosed",
+   "content": "# T\n\n- $$\n  # y\n\n# H\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "6: # H",
+    "8: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "math-html-inside",
+   "content": "# T\n\n$$\n<!--\n$$\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "7: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "math-then-dashes",
+   "content": "# T\n\n$$\n---\n$$\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "7: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "math-three-dollars",
+   "content": "# T\n\n$$$\n# x\n$$$\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "7: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "item-after-para-star",
+   "content": "# T\n\npara\n* a\n  # x\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "7: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "item-after-para-1",
+   "content": "# T\n\npara\n1. two\n   # x\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "7: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "item-after-para-2",
+   "content": "# T\n\npara\n2. two\n   # x\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "5: # x",
+    "7: ## Next"
+   ]
+  },
+  {
+   "name": "item-empty-then",
+   "content": "# T\n\n-\n  # x\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "6: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "item-empty-blank-then",
+   "content": "# T\n\n-\n\n  # x\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "7: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "item-wide",
+   "content": "# T\n\n-    a\n\n     # x\n\n  # y\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "7: # y",
+    "9: ## Next"
+   ]
+  },
+  {
+   "name": "item-wide5",
+   "content": "# T\n\n-     a\n\n  # x\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "7: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "item-tab",
+   "content": "# T\n\n-\ta\n\n\t# x\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "7: ## Next"
+   ]
+  },
+  {
+   "name": "item-tab-fence",
+   "content": "# T\n\n-\t```\n\t# x\n\t```\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "7: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "item-ten",
+   "content": "# T\n\n10. a\n\n   # x\n\n    # y\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "5: # x",
+    "9: ## Next"
+   ]
+  },
+  {
+   "name": "item-paren",
+   "content": "# T\n\n1) a\n\n   # x\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "7: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "item-plus",
+   "content": "# T\n\n+ a\n\n  # x\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "7: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "item-indented",
+   "content": "# T\n\n  - a\n\n   ## H\n\n    ## I\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "5: ## H",
+    "9: ## Next"
+   ]
+  },
+  {
+   "name": "item-big-number",
+   "content": "# T\n\n1234567890. a\n   # x\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "4: # x",
+    "6: ## Next"
+   ]
+  },
+  {
+   "name": "item-then-less",
+   "content": "# T\n\n- a\n # x\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "4: # x",
+    "6: ## Next"
+   ]
+  },
+  {
+   "name": "item-rule-ends-it",
+   "content": "# T\n\n- a\n***\n  # x\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "5: # x",
+    "7: ## Next"
+   ]
+  },
+  {
+   "name": "item-lazy-then",
+   "content": "# T\n\n- a\nlazy\n  # x\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "7: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "item-lazy-blank-then",
+   "content": "# T\n\n- a\nlazy\n\n  # x\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "8: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "item-para-between",
+   "content": "# T\n\n- a\n\ntext\n\n  # x\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "7: # x",
+    "9: ## Next"
+   ]
+  },
+  {
+   "name": "item-nested-back",
+   "content": "# T\n\n- a\n  - b\n    - c\n\n  # x\n\n # y\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "9: # y",
+    "11: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "item-quote-then",
+   "content": "# T\n\n- > a\n  # x\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "6: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "quote-then-indented",
+   "content": "# T\n\n> a\n  # x\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "4: # x",
+    "6: ## Next"
+   ]
+  },
+  {
+   "name": "quote-item-lazy",
+   "content": "# T\n\n> - a\n  # x\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "4: # x",
+    "6: ## Next"
+   ]
+  },
+  {
+   "name": "footnote-continuation",
+   "content": "# T\n\n[^1]: note\n\n  # x\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "5: # x",
+    "7: ## Next"
+   ]
+  },
+  {
+   "name": "footnote-continuation-four",
+   "content": "# T\n\n[^1]: note\n\n    ```\n    # x\n    ```\n\n    # y\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "11: ## Next"
+   ]
+  },
+  {
+   "name": "footnote-fence",
+   "content": "# T\n\n[^1]: ```\n    # x\n    ```\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "7: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "footnote-glued",
+   "content": "# T\n\n[^1]: note\n# x\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "4: # x",
+    "6: ## Next"
+   ]
+  },
+  {
+   "name": "footnote-unclosed-fence",
+   "content": "# T\n\n[^1]: note\n\n    ```\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "7: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "frontmatter-crlf",
+   "content": "---\r\nt: x\r\n---\r\n# T\r\n",
+   "headings": [
+    "4: # T"
+   ]
+  },
+  {
+   "name": "frontmatter-unclosed",
+   "content": "---\nt: x\n\n# T\n\n## Next\n",
+   "headings": [
+    "4: # T",
+    "6: ## Next"
+   ]
+  },
+  {
+   "name": "frontmatter-dots",
+   "content": "---\nt: x\n...\n\n# T\n\n---\n\n## Next\n",
+   "headings": [
+    "9: ## Next"
+   ]
+  },
+  {
+   "name": "frontmatter-trailing-space",
+   "content": "---  \nt: x\n---\n# T\n",
+   "headings": [
+    "2: ## t: x",
+    "4: # T"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "frontmatter-indented",
+   "content": "---\nt: x\n ---\n# T\n---\n## Next\n",
+   "headings": [
+    "6: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "frontmatter-not-first",
+   "content": "\n---\nt: x\n---\n# T\n",
+   "headings": [
+    "3: ## t: x",
+    "5: # T"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "frontmatter-empty",
+   "content": "---\n---\n# T\n",
+   "headings": [
+    "3: # T"
+   ]
+  },
+  {
+   "name": "frontmatter-four-dashes",
+   "content": "----\nt: x\n----\n# T\n",
+   "headings": [
+    "2: ## t: x",
+    "4: # T"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "frontmatter-closer-spaces",
+   "content": "---\nt: x\n---  \n# T\n\n## Next\n",
+   "headings": [
+    "4: # T",
+    "6: ## Next"
+   ]
+  },
+  {
+   "name": "frontmatter-heading-inside",
+   "content": "---\n# note\nt: x\n---\n# T\n\n## Next\n",
+   "headings": [
+    "5: # T",
+    "7: ## Next"
+   ]
+  },
+  {
+   "name": "frontmatter-not-yaml",
+   "content": "---\njust text\n---\n# T\n\n## Next\n",
+   "headings": [
+    "4: # T",
+    "6: ## Next"
+   ]
+  },
+  {
+   "name": "bom-heading",
+   "content": "\ufeff# T\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "3: ## Next"
+   ]
+  },
+  {
+   "name": "no-final-newline-setext",
+   "content": "# T\n\nNext\n---",
+   "headings": [
+    "1: # T",
+    "3: ## Next"
+   ]
+  },
+  {
+   "name": "item-then-html-comment",
+   "content": "# T\n\n- a\n<!--\n## H\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "5: ## H",
+    "7: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "item-then-math",
+   "content": "# T\n\n- a\n$$\n## H\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "5: ## H",
+    "7: ## Next"
+   ]
+  },
+  {
+   "name": "item-then-comment",
+   "content": "# T\n\n- a\n%%\n## H\n\n## Next\n",
+   "headings": [
+    "1: # T"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "item-then-one-line-comment",
+   "content": "# T\n\n- a\n%% c %%\n  ## H\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "7: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "item-then-pre-then-text",
+   "content": "# T\n\n- a\n<pre>\n\ntext\n\n## H\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "8: ## H",
+    "10: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "item-then-quote",
+   "content": "# T\n\n- a\n> q\n  ## H\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "7: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "item-bullet-trailing-space",
+   "content": "# T\n\n- \n ## H\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "4: ## H",
+    "6: ## Next"
+   ]
+  },
+  {
+   "name": "item-bullet-no-space",
+   "content": "# T\n\n-\n ## H\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "6: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "item-2-in-list",
+   "content": "# T\n\n- a\n2. b\n   ## H\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "7: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "quote-then-1",
+   "content": "# T\n\n> q\n1. a\n   ## H\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "7: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "quote-then-2",
+   "content": "# T\n\n> q\n2. a\n   ## H\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "5: ## H",
+    "7: ## Next"
+   ]
+  },
+  {
+   "name": "quote-then-2-dashes",
+   "content": "# T\n\n> q\n2. b\n===\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "7: ## Next"
+   ]
+  },
+  {
+   "name": "quote-two-lazy-lines-dashes",
+   "content": "# T\n\n> q\none\ntwo\n---\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "5: ## two",
+    "8: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "quote-then-lone-tag",
+   "content": "# T\n\n> q\n</b>\n## H\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "5: ## H",
+    "7: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "quote-blank-then-lone-tag",
+   "content": "# T\n\n> q\n\n</b>\n## H\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "8: ## Next"
+   ]
+  },
+  {
+   "name": "html-closing-pre-after-para",
+   "content": "# T\n\npara\n</pre>\n## H\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "7: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "html-closing-script-after-para",
+   "content": "# T\n\npara\n</script>\n## H\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "5: ## H",
+    "7: ## Next"
+   ]
+  },
+  {
+   "name": "html-lone-tag-after-para",
+   "content": "# T\n\npara\n</b>\n## H\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "5: ## H",
+    "7: ## Next"
+   ]
+  },
+  {
+   "name": "html-lone-tag",
+   "content": "# T\n\n</b>\n## H\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "6: ## Next"
+   ]
+  },
+  {
+   "name": "math-one-line-then-text",
+   "content": "# T\n\n$$x$$ y\n## H\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "4: ## H",
+    "6: ## Next"
+   ]
+  },
+  {
+   "name": "math-dollar-before-close",
+   "content": "# T\n\n$$\na $ b $$\n## H\n\n## Next\n",
+   "headings": [
+    "1: # T"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "math-shorter-close",
+   "content": "# T\n\n$$$\n$$\n## H\n\n## Next\n",
+   "headings": [
+    "1: # T"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "footnote-then-text-dashes",
+   "content": "# T\n\n[^1]: a\nb\n---\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "4: ## b",
+    "7: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "footnote-then-html",
+   "content": "# T\n\n[^1]: a\n<!--\n## H\n\n## Next\n",
+   "headings": [
+    "1: # T"
+   ]
+  },
+  {
+   "name": "footnote-then-comment",
+   "content": "# T\n\n[^1]: a\n%%\n## H\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "5: ## H",
+    "7: ## Next"
+   ]
+  },
+  {
+   "name": "footnote-then-2",
+   "content": "# T\n\n[^1]: a\n2. b\n   ## H\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "5: ## H",
+    "7: ## Next"
+   ]
+  },
+  {
+   "name": "heading-space-then-tab",
+   "content": "# T\n\n  \t## H\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "3: ## H",
+    "5: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "heading-space-then-tab-after-para",
+   "content": "# T\n\ntext\n  \t## H\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "6: ## Next"
+   ]
+  },
+  {
+   "name": "table-edge-pipes-only-in-header",
+   "content": "# T\n\n|a|b|\n:-:|:-:\ntext\n---\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "8: ## Next"
+   ]
+  },
+  {
+   "name": "table-edge-pipes-only-under-header",
+   "content": "# T\n\na|b\n|-|-|\ntext\n---\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "8: ## Next"
+   ]
+  },
+  {
+   "name": "table-header-without-a-pipe",
+   "content": "# T\n\na\n-|-\ntext\n---\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "8: ## Next"
+   ]
+  },
+  {
+   "name": "table-delimiter-without-a-pipe",
+   "content": "# T\n\na|b\n:-:\ntext\n---\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "8: ## Next"
+   ]
+  },
+  {
+   "name": "wide-space-line-in-paragraph",
+   "content": "# T\n\none\n　\ntwo\n---\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "8: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "heading-wide-spaces",
+   "content": "# T\n\n# 　x　\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "3: # x",
+    "5: ## Next"
+   ]
+  },
+  {
+   "name": "heading-after-wide-space",
+   "content": "# T\n\n　# x\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "5: ## Next"
+   ]
+  }
+ ],
+ "gaps": [
+  {
+   "name": "item-then-version-heading",
+   "content": "# T\n\n- a\n\n1.4.0 / 2026-01-31\n---\n\n## Next\n",
+   "why": "Obsidian takes a line that starts like `1.4.0` into the list above it, blank line or not. A changelog written this way would lose every version heading, so the script lists them.",
+   "headings": [
+    "1: # T",
+    "8: ## Next"
+   ]
+  },
+  {
+   "name": "lone-carriage-return",
+   "content": "# T\n\na\rb\n\n## Next\n",
+   "why": "Obsidian counts a lone carriage return as a line, Claude Code's Read tool does not. The script counts like Read, because its line numbers are read with it.",
+   "headings": [
+    "1: # T",
+    "6: ## Next"
+   ]
+  }
+ ]
+}

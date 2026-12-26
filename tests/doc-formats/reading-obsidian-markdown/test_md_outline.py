@@ -2,6 +2,7 @@ import contextlib
 import importlib.util
 import io
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -22,10 +23,14 @@ def load(name, path):
 
 md_outline = load("md_outline", SCRIPT)
 check_links = load("check_links", REPO / "plugins/problem-router/skills/linting-a-manual/check-links.py")
-MEASURED = REPO / "tests/problem-router/linting-a-manual"
+MEASURED = json.loads(Path(__file__).with_name("obsidian_headings.json").read_text(encoding="utf-8"))
+# the pages check-links.py is held to, measured in a real Obsidian as well
+SHARED = [case for name in ("obsidian_anchors.json", "obsidian_inline_code.json")
+          for case in json.loads((REPO / "tests/problem-router/linting-a-manual" / name)
+                                 .read_text(encoding="utf-8"))["cases"]]
 
 
-class OutlineTests(unittest.TestCase):
+class OutlineCase(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -37,8 +42,10 @@ class OutlineTests(unittest.TestCase):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             self.assertEqual(md_outline.main([str(self.page)]), 0)
-        return out.getvalue().splitlines()
+        return out.getvalue().split("\n")[:-1]
 
+
+class SectionTests(OutlineCase):
     def test_a_section_runs_to_the_next_heading_of_the_same_or_a_higher_level(self):
         page = """\
 # Report
@@ -104,6 +111,37 @@ steps
         page = "### Match 可以比對 **什麼** ###\n\n## C#\n"
         self.assertEqual(self.outline(page), ["1-2: ### Match 可以比對 **什麼**", "3-3: ## C#"])
 
+    def test_a_hash_line_in_code_html_or_a_container_does_not_end_the_section_around_it(self):
+        page = """\
+---
+# note: x
+---
+# A
+
+```bash
+# run it once
+```
+
+- ```bash
+  # in a list item
+  ```
+
+<pre>
+# in HTML
+
+## and after a blank line in it
+</pre>
+
+%%
+# in a comment
+%%
+
+> # in a quote
+
+## B
+"""
+        self.assertEqual(self.outline(page), ["4-26: # A", "26-26: ## B"])
+
     def test_a_page_without_headings_prints_nothing(self):
         for page in ("", "just text\n", "---\ntitle: x\n---\n\ntext\n", "```bash\n# run it once\nmake\n```\n"):
             with self.subTest(page):
@@ -114,18 +152,42 @@ steps
         self.assertEqual((run.returncode, run.stdout), (2, ""))
         self.assertIn("a.md", run.stderr)
 
-    def test_finds_the_headings_obsidian_finds_on_every_measured_page(self):
-        """check-links.py is held to these pages as measured in a real Obsidian, so its headings are the reference."""
-        pages = []
-        for name in ("obsidian_anchors.json", "obsidian_inline_code.json"):
-            for case in json.loads((MEASURED / name).read_text(encoding="utf-8"))["cases"]:
-                pages.append((case["name"], case["content"]))
-        self.assertGreater(len(pages), 200)
-        for name, content in pages:
-            with self.subTest(name):
-                printed = [line.split(": ", 1)[1].split(" ", 1) for line in self.outline(content)]
-                got = [(len(marks), check_links.heading_key(text)) for marks, text in printed]
-                self.assertEqual(got, list(check_links.collect_targets(self.page).headings))
+
+class MeasuredPageTests(OutlineCase):
+    """Pages opened in a real Obsidian. The measure_*.mjs scripts next to the JSON files measure them again."""
+
+    def starts(self, content):
+        """The printed lines without the end of each section, which Obsidian does not say."""
+        return [re.sub(r"^(\d+)-\d+:", r"\1:", line) for line in self.outline(content)]
+
+    def headings(self, content):
+        """The level and text of the printed headings, compared the way a link finds them."""
+        printed = [line.partition(": ")[2].partition(" ") for line in self.outline(content)]
+        return [(len(marks), check_links.heading_key(text)) for marks, _, text in printed]
+
+    def headings_of_check_links(self, content):
+        self.page.write_bytes(content.encode("utf-8"))
+        return list(check_links.collect_targets(self.page).headings)
+
+    def test_prints_the_headings_obsidian_reads_and_their_lines(self):
+        for case in MEASURED["cases"]:
+            with self.subTest(case["name"]):
+                self.assertEqual(self.starts(case["content"]), case["headings"])
+
+    def test_the_known_gaps_are_still_gaps(self):
+        """Pages the script reads differently on purpose, `why` says what for."""
+        for case in MEASURED["gaps"]:
+            with self.subTest(case["name"]):
+                self.assertNotEqual(self.starts(case["content"]), case["headings"])
+                self.assertIn("## Next", [line.partition(": ")[2] for line in self.outline(case["content"])])
+
+    def test_reads_the_same_headings_as_check_links(self):
+        """The rules are written twice, here and in check-links.py. Red when only one of them changes."""
+        pages = SHARED + [case for case in MEASURED["cases"] if not case.get("check_links_differs")]
+        self.assertGreater(len(pages), 300)
+        for case in pages:
+            with self.subTest(case["name"]):
+                self.assertEqual(self.headings(case["content"]), self.headings_of_check_links(case["content"]))
 
 
 if __name__ == "__main__":
