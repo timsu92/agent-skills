@@ -2,16 +2,24 @@
 # Install every plugin of this marketplace into the current Claude Code config
 # and check what got installed.
 #
-#   bash scripts/install_test.sh <marketplace source>
+#   bash scripts/install_test.sh [--no-upstream-code] <marketplace source>
 #
 # The source is anything `claude plugin marketplace add` accepts: a local
 # checkout or a git URL. This adds marketplaces and installs plugins for the
 # current user, so it refuses to run outside a throwaway environment: a CI
 # runner (CI=true) or a container (/.dockerenv). Locally, use
 # scripts/docker_test.sh, which runs this script in Docker.
+#
+# --no-upstream-code installs and compares the third-party plugins without
+# running any of their files.
 set -euo pipefail
 
-src=${1:?usage: install_test.sh <marketplace source>}
+pstack_flags=()
+if [[ "${1:-}" == --no-upstream-code ]]; then
+  pstack_flags=(--no-upstream-code)
+  shift
+fi
+src=${1:?usage: install_test.sh [--no-upstream-code] <marketplace source>}
 mkt=timsu92
 scripts=$(cd "$(dirname "$0")" && pwd)
 
@@ -63,6 +71,6 @@ pstack_dir=$(python3 -c '
 import json, sys
 print(next(p["installPath"] for p in json.load(sys.stdin) if p["id"] == sys.argv[1]))
 ' "pstack@$mkt" <<<"$list")
-python3 "$scripts/check_pstack.py" "$pstack_dir" || fail "the installed pstack is not what marketplace.json and our skills expect"
+python3 "$scripts/check_pstack.py" "${pstack_flags[@]}" "$pstack_dir" || fail "the installed pstack is not what marketplace.json and our skills expect"
 
 echo "install_test: OK"

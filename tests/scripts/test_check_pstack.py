@@ -53,9 +53,9 @@ class PstackTests(unittest.TestCase):
         skill.parent.mkdir(parents=True, exist_ok=True)
         skill.write_text(text)
 
-    def errors(self, sha=None):
-        tp = ThirdParty("pstack", "o/mono", self.upstream.as_uri(), sha or self.git("rev-parse", "HEAD"), path=FOLDER)
-        return check_pstack.check(tp, self.ours, self.installed)
+    def errors(self, **options):
+        tp = ThirdParty("pstack", "o/mono", self.upstream.as_uri(), self.git("rev-parse", "HEAD"), path=FOLDER)
+        return check_pstack.check(tp, self.ours, self.installed, **options)
 
     def assertError(self, needle):
         errors = self.errors()
@@ -92,6 +92,13 @@ class PstackTests(unittest.TestCase):
         page = self.installed / "docs/harness/claude-code.md"
         page.rename(page.with_name("claude.md"))
         self.assertError("docs/harness/claude-code.md: missing")
+
+    def test_log_sh_that_moved_is_found_without_running_it(self):
+        for folder in (self.upstream / FOLDER, self.installed):
+            (folder / LOG).rename(folder / "log.sh")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "move log.sh")
+        self.assertEqual(self.errors(upstream_code=False), [f"{LOG}: missing"])
 
     def test_log_sh_that_writes_other_columns(self):
         for old, new in (("\\tresult\\n", "\\tstatus\\n"), ("'%s\\t%s\\t%s\\t%s\\t%s\\t%s\\n'", "'%s,%s,%s,%s,%s,%s\\n'"),

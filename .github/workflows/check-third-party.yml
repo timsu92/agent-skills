@@ -38,6 +38,8 @@ jobs:
 
       # PRs opened with GITHUB_TOKEN do not trigger validate.yml, so --verify
       # runs validate.py and install_test.sh itself and reports in the PR body.
+      # This job's token can write to the repo and nobody has read the new
+      # versions yet, so no step here may run a file that came from upstream.
       - name: Check
         env:
           GH_TOKEN: ${{ github.token }}

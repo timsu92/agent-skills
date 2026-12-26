@@ -423,6 +423,18 @@ class SubdirRunTests(RunTestCase):
         self.run_main(gh)
         self.assertIn(ctp.NO_USERS, gh.created[0][2])
 
+    def test_pstack_pr_says_log_sh_has_not_run_and_how_to_run_it(self):
+        command = "gh pr checkout third-party/pstack && bash scripts/docker_test.sh"
+        mkt = self.root / ".claude-plugin/marketplace.json"
+        for name, says_so in (("ext", False), ("pstack", True)):
+            with self.subTest(name=name):
+                mkt.write_text(mkt.read_text().replace('"name": "ext"', f'"name": "{name}"'))
+                gh = FakeGh(heads={name: NEWER}, folder=self.folder())
+                self.run_main(gh)
+                body = gh.created[0][2]
+                self.assertEqual(command in body, says_so)
+                self.assertEqual("`log.sh` (寫進度檔的腳本) 還沒執行過" in body, says_so)
+
     def test_pr_lists_only_commits_and_files_of_the_folder(self):
         gh = FakeGh(heads={"ext": NEWER}, folder=self.folder(), files=["other/README.md"])
         self.run_main(gh)

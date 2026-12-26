@@ -21,7 +21,9 @@ Usage: python3 scripts/check_third_party.py [--root DIR] [--dry-run] [--verify]
    is a review reminder, not a gate.
 
 --verify runs validate.py and install_test.sh on the changed tree (CI only)
-and writes the result into the PR. Exit status is 1 when any entry could not
+and writes the result into the PR. It never runs a file that came from
+upstream, because nobody has read the new version yet and the workflow's token
+can write to this repo. Exit status is 1 when any entry could not
 be checked, so a vanished upstream shows up as a failed run.
 """
 from __future__ import annotations
@@ -194,6 +196,16 @@ def render_release_notes(releases: list[dict]) -> list[str]:
     return lines
 
 
+def render_unrun_code(tp: ThirdParty) -> list[str]:
+    if tp.name != "pstack":  # the only entry whose files a test of ours runs
+        return []
+    return ["## 合併前要在本機跑一次安裝測試", "",
+            "這一版的 `log.sh` (寫進度檔的腳本) 還沒執行過，因為每週檢查的環境有可以寫入這個 repo 的 token，"
+            "所以那裡的驗證只比對裝到的檔案，不執行上游的程式。下面這一行會在 Docker 裡安裝這個分支，"
+            "並用 `log.sh` 寫一列紀錄，確認欄位沒有變：", "",
+            "```bash", f"gh pr checkout {branch_name(tp.name)} && bash scripts/docker_test.sh", "```", ""]
+
+
 def render_pr_body(tp: ThirdParty, old_sha: str, new: str, compare: dict, releases: list[dict],
                    release: dict | None = None, major_bump: bool = False, folder: FolderChange | None = None,
                    usage: dict[str, set[str]] | None = None) -> str:
@@ -220,6 +232,7 @@ def render_pr_body(tp: ThirdParty, old_sha: str, new: str, compare: dict, releas
     if folder:
         lines.append(f"- 這個資料夾的 commit 紀錄：https://github.com/{tp.owner_repo}/commits/{new}/{tp.path}")
     lines.append("")
+    lines += render_unrun_code(tp)
     if folder:
         lines += render_usage(tp.name, usage or {}, folder.parts, folder.files)
     notes = render_release_notes(releases_in(compare, releases))
@@ -436,9 +449,10 @@ def verify(root: Path, files: dict[str, str]) -> tuple[bool, str]:
             (tree / path).write_text(text)
         env = {**os.environ, "CLAUDE_CONFIG_DIR": str(Path(tmp) / "claude")}
         outputs = []
-        for cmd in (["python3", "scripts/validate.py"], ["bash", "scripts/install_test.sh", str(tree)]):
+        for cmd in (["python3", "scripts/validate.py"],
+                    ["bash", "scripts/install_test.sh", "--no-upstream-code", str(tree)]):
             result = subprocess.run(cmd, cwd=tree, env=env, capture_output=True, text=True)
-            outputs.append(f"$ {' '.join(cmd[:2])}\n{(result.stdout + result.stderr)[-3000:]}")
+            outputs.append(f"$ {' '.join(cmd[:3])}\n{(result.stdout + result.stderr)[-3000:]}")
             if result.returncode != 0:
                 return False, "\n".join(outputs)
         return True, "\n".join(outputs)
