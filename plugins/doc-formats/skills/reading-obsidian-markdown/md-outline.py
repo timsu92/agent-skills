@@ -249,4 +249,5 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")     # or a heading the locale's encoding lacks would end the output
     sys.exit(main())

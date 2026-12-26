@@ -2,6 +2,7 @@ import contextlib
 import importlib.util
 import io
 import json
+import os
 import re
 import subprocess
 import sys
@@ -40,6 +41,9 @@ class OutlineCase(unittest.TestCase):
         with contextlib.redirect_stdout(out):
             self.assertEqual(md_outline.main([str(self.page)]), 0)
         return out.getvalue().split("\n")[:-1]
+
+    def run_script(self, *args, **env):
+        return subprocess.run([sys.executable, str(SCRIPT), *map(str, args)], capture_output=True, env={**os.environ, **env})
 
 
 class SectionTests(OutlineCase):
@@ -144,10 +148,30 @@ steps
             with self.subTest(page):
                 self.assertEqual(self.outline(page), [])
 
+    def test_a_file_that_is_not_utf8_keeps_its_line_numbers(self):
+        self.page.write_bytes("# A\n\n標題\n\n## B\n".encode("big5"))
+        run = self.run_script(self.page)
+        self.assertEqual((run.returncode, run.stdout), (0, b"1-5: # A\n5-5: ## B\n"))
+
+    def test_prints_utf8_whatever_the_encoding_of_the_output_is(self):
+        self.page.write_text("# A\n\n## 標題 é\n\n## B\n", encoding="utf-8")
+        for encoding in ("ascii", "cp1252", "cp950"):
+            with self.subTest(encoding):
+                run = self.run_script(self.page, PYTHONIOENCODING=encoding)
+                self.assertEqual((run.returncode, run.stdout.decode("utf-8")),
+                                 (0, "1-5: # A\n3-4: ## 標題 é\n5-5: ## B\n"), run.stderr)
+
     def test_a_missing_file_is_an_error(self):
-        run = subprocess.run([sys.executable, str(SCRIPT), str(self.page)], capture_output=True, text=True)
-        self.assertEqual((run.returncode, run.stdout), (2, ""))
-        self.assertIn("a.md", run.stderr)
+        run = self.run_script(self.page)
+        self.assertEqual((run.returncode, run.stdout), (2, b""))
+        self.assertIn(b"a.md", run.stderr)
+
+    def test_without_one_file_it_prints_the_usage_and_fails(self):
+        for args in ((), (self.page, self.page)):
+            with self.subTest(args):
+                run = self.run_script(*args)
+                self.assertEqual((run.returncode, run.stdout), (2, b""))
+                self.assertIn(b"md-outline.py FILE", run.stderr)
 
 
 class MeasuredPageTests(OutlineCase):
