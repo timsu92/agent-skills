@@ -130,7 +130,7 @@ git worktree add --no-track <path> -b <integration branch> origin/<長期主線>
 
 每張 ticket 照 [ticket-layer.md](ticket-layer.md) 走完七步，每關掉或暫停一張就查一次 frontier：
 
-**frontier**：這一組裡還開著、同一組的 blocker 都已關閉、分組寫它要等的組都做完並驗收過、而且〈待決問題〉沒有未打勾那一行的 ticket。要等別組的，開工前先把那一組的 branch 併進這一組的 integration branch，不等使用者 merge。暫停的 ticket 不在 frontier 裡，辨認方式見 [pausing.md](pausing.md)〈暫停的 ticket 在 tracker 上〉。
+**frontier**：這一組裡還開著、tracker 上的 blocker 都已關閉、分組寫它要等的組都做完並驗收過、而且〈待決問題〉沒有未打勾那一行的 ticket。要等別組的，開工或接著做之前先把那一組的 branch 併進這一組的 integration branch，不等使用者 merge。暫停的 ticket 不在 frontier 裡，辨認方式見 [pausing.md](pausing.md)〈暫停的 ticket 在 tracker 上〉。
 
 frontier 空了而這一組還有開著的 ticket，要先看剩下的是不是都是暫停的 ticket 或被它們擋住的 ticket。是的話照 [pausing.md](pausing.md)〈session 什麼時候停〉停下來，列出待決問題。不是的話，在等分組裡寫明的那一組就繼續等，其他的代表依賴圖有環或某個 blocker 在別的 spec，請主 session 照 [pausing.md](pausing.md) 把問題寫在 spec issue 上。
 
