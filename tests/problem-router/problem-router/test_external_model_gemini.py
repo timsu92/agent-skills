@@ -68,8 +68,6 @@ class Result:
 
 
 class GeminiCase(unittest.TestCase):
-    """A home folder with a made-up login, a folder to ask about, and a folder that is all of PATH, with the fakes and git."""
-
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -143,7 +141,6 @@ class GeminiCase(unittest.TestCase):
                 os.kill(pid, 0)
 
     def snapshot(self, *folders):
-        """Every file below `folders` with what a change would show in."""
         found = {}
         for folder in folders:
             for path in [folder, *sorted(folder.rglob("*"))]:
@@ -293,7 +290,7 @@ class AgentFileTests(GeminiCase):
             self.assertEqual(self.files(self.agent()), ["notes.txt"], "a git that hangs")
 
     def program(self):
-        """A program that leaves a file when it ran, and that file."""
+        """(a file that is there once the program ran, the program)"""
         ran, program = self.tmp / "ran", self.tmp / "program"
         program.write_text("#!/bin/sh\n: > '%s'\nexit 1\n" % ran)
         program.chmod(0o755)
@@ -595,7 +592,7 @@ class SandboxTests(GeminiCase):
                "no_proxy": "localhost", "LD_PRELOAD": "", "PYTHONPATH": "/x"}
         for call in self.run_cli(env=env).calls:
             seen = call["environ"]
-            seen.pop("LC_CTYPE", None)  # the fake's Python sets it
+            seen.pop("LC_CTYPE", None)  # the fake's Python may set it
             self.assertEqual(seen, {"HOME": str(self.home), "USER": "me", "PATH": "/usr/bin:/bin", "LANG": "C.UTF-8",
                                     "HTTPS_PROXY": "http://p:1", "no_proxy": "localhost",
                                     "AGY_CLI_FORCE_FILE_TOKEN_STORAGE": "1", "AGY_CLI_DISABLE_AUTO_UPDATE": "1"})
@@ -742,7 +739,6 @@ class RealSandboxTests(RealSandboxCase):
         return json.loads(self.answer.read_text())
 
     def folders(self):
-        """Places for --cd, with a link out of each."""
         places = [self.work, self.tmp / "elsewhere", self.home / "repo/.worktrees/one"]
         if os.access("/dev/shm", os.W_OK):
             shared = Path(tempfile.mkdtemp(dir="/dev/shm"))

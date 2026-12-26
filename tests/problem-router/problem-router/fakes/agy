@@ -2,7 +2,7 @@
 """A stand-in for `agy`, the Gemini CLI.
 
 external-model.py gives it a clean environment, so what it does comes from `fake.json` beside it. The tests copy
-this file and `bwrap` into a folder of their own and write that file there. All of it may be left out:
+this file and `bwrap` into a folder of their own and write that file there. All but "questions" may be left out:
   "questions"  gets what each run read from stdin, one JSON string per line
   "login"      a step for `agy login --status`, by default signed in
   "usage"      a step for `agy usage --json`
@@ -12,7 +12,8 @@ after the other with a tool call in between (by default ["the answer"]), "result
 event, and "child", a FIFO that a child in a session of its own opens for 30 seconds.
 
 In the real bwrap `fake.json` can't be seen. Then the question is a JSON object that says what to try, and the
-answer is a JSON object with what came of it, see attempt().
+answer is a JSON object with what came of it, see attempt(). With "child" in it, a FIFO as above, the answer comes
+30 seconds late.
 """
 import json
 import os
@@ -23,8 +24,8 @@ import time
 
 
 def attempt(what):
-    """{"write": [...], "read": [...], "connect": [...], "child": FIFO}: each path is tried in every way a program
-    could, and gets "done" or the error."""
+    """`what` is {"write": [...], "read": [...], "connect": [...]}, each a list of paths that may be left out. A path
+    to write gets "done" or the error for each way a program could change it, one to read its content or the error."""
     def outcome(action, *arguments):
         try:
             return action(*arguments) or "done"

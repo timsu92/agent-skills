@@ -349,11 +349,10 @@ GEMINI_AGENT = "external-model"
 GEMINI_PROMPT_LIMIT = 180_000  # bytes. agy passes on about 191 900, cuts off the rest and says nothing.
 GEMINI_LIMIT_WORDS = ("quota", "resource_exhausted", "usage limit")
 FILE_LIST_LIMIT = 50_000  # bytes, because the list goes into every request and counts against the user's quota
-FILE_LIST_TIMEOUT = 30  # seconds for each of the ways to get it
+FILE_LIST_TIMEOUT = 30  # seconds for each of the two git commands, and for the walk without git
 
 
 def gemini_home():
-    """Where agy keeps its login, its settings and past conversations."""
     return os.path.join(os.path.realpath(os.path.expanduser("~")), ".gemini")
 
 
@@ -390,10 +389,10 @@ def gemini_sandbox(bwrap, agy, folder, agent):
     """The bwrap command line that agy, or any other command after it, runs in. `agent` is a file descriptor to
     read the agent file from. A later option covers an earlier one, so their order matters.
 
-    Nothing outside can be changed from inside. /tmp, /run and the home folder are hidden: they have the sockets
+    No file outside can be changed from inside. /tmp, /run and the home folder are hidden: they have the sockets
     of programs that would act outside (systemd, Docker, tmux) and what is private. agy runs the hooks and MCP
     servers it finds from its working folder upwards and in ~/.gemini/config, so the first is empty and neither
-    can be written to. Only `projects` can, without which agy doesn't start."""
+    can be written to. In the second only `projects` can, because agy doesn't start otherwise."""
     home, gemini = os.path.dirname(gemini_home()), gemini_home()
     state, config = os.path.join(gemini, "antigravity-cli"), os.path.join(gemini, "config")
     resolver = os.path.realpath("/etc/resolv.conf")
@@ -451,7 +450,7 @@ def git_files(folder):
 
 
 def walked_files(folder):
-    """The names of all files in `folder`, those nearest to it first. Raises TimeoutError."""
+    """The names of the files in `folder` but not in a .git, those nearest to it first. Raises TimeoutError."""
     deadline = time.monotonic() + FILE_LIST_TIMEOUT
     folders = [""]
     for inner in folders:
@@ -471,7 +470,7 @@ def walked_files(folder):
 
 def list_files(folder):
     """(the names of the files in `folder`, whether these are all). A list that is cut keeps the files nearest
-    to `folder`, which say most about what is in it."""
+    to `folder`."""
     names, size = [], 0
     try:
         for name in git_files(folder) or walked_files(folder):

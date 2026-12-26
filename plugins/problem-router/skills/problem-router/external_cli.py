@@ -277,7 +277,6 @@ def read_reset_time(codex_path, env, timeout, client):
 
 
 def codex_reset_time(env, timeout, client):
-    """read_reset_time for the codex on PATH, as run_within_limits asks for it."""
     codex = shutil.which("codex", path=env.get("PATH", "")) or "codex"
     return read_reset_time(codex, env, timeout, client)
 
