@@ -261,7 +261,11 @@ class Place:
         self.write("bin/codex", "#!/bin/sh\n%s[ \"$1\" = exec ] || exec %s \"$@\"\nshift\nexec %s exec %s \"$@\"\n" % (
             '[ "$1" = sandbox ] && exit 0\n' if probe_passes else "", shlex.quote(REAL_CODEX), shlex.quote(REAL_CODEX),
             shlex.join(added))).chmod(0o755)
-        self.git("init", "-q", "-b", "main")
+        try:
+            self.git("init", "-q", "-b", "main")
+        except BaseException:  # `with` cleans up only after this has returned
+            self.__exit__()
+            raise
 
     def __enter__(self):
         return self
