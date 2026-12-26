@@ -13,6 +13,7 @@ set -euo pipefail
 
 src=${1:?usage: install_test.sh <marketplace source>}
 mkt=timsu92
+scripts=$(cd "$(dirname "$0")" && pwd)
 
 if [[ "${CI:-}" != true && ! -e /.dockerenv ]]; then
   echo "install_test: refusing to run outside CI or a container (it would edit your real ~/.claude)" >&2
@@ -32,8 +33,10 @@ for plugin in problem-router doc-formats tools anatomy; do
   claude plugin install "$plugin@$mkt"
 done
 
+# pstack, superpowers and mattpocock-skills are not in the loop above: they
+# have to come with problem-router.
 list=$(claude plugin list --json)
-for id in "problem-router@$mkt" "doc-formats@$mkt" "tools@$mkt" "anatomy@$mkt" \
+for id in "problem-router@$mkt" "doc-formats@$mkt" "tools@$mkt" "anatomy@$mkt" "pstack@$mkt" \
   superpowers@claude-plugins-official mattpocock-skills@claude-plugins-official; do
   python3 -c '
 import json, sys
@@ -53,5 +56,13 @@ expect_skills problem-router "closing-a-plan, linting-a-manual, problem-router, 
 expect_skills doc-formats "checking-drawio-diagrams, generating-pdf-documents, writing-obsidian-markdown"
 expect_skills tools "tmux"
 expect_skills anatomy "anatomy"
+
+# No list of skills for pstack, because upstream keeps adding some. This
+# compares it with the pinned commit and with the names our skills use.
+pstack_dir=$(python3 -c '
+import json, sys
+print(next(p["installPath"] for p in json.load(sys.stdin) if p["id"] == sys.argv[1]))
+' "pstack@$mkt" <<<"$list")
+python3 "$scripts/check_pstack.py" "$pstack_dir" || fail "the installed pstack is not what marketplace.json and our skills expect"
 
 echo "install_test: OK"
