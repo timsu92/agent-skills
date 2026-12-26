@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Prints the headings of a markdown file, one per line, as `LINE: ## Heading text`.
+"""Prints the sections of a markdown file, one per line, as `START-END: ## Heading text`.
 
     md-outline.py FILE
 
-The text is the heading as written, so it can be copied into a link anchor.
+START is the line of the heading, for a heading over `===` or `---` the line of its text. END is the
+line before the next heading of the same or a higher level, or the last line of the file. Lines count
+from 1. The text is the heading as written, so it can be copied into a link anchor.
 
 What counts as a heading is what Obsidian 1.15.1 was measured to read as one: not a `#` line in
 frontmatter, a code fence or an HTML block, and a line of text over `===` or `---` does count.
@@ -183,18 +185,27 @@ def outline(text):
     return reader.headings
 
 
+def sections(text):
+    """The headings of a page as [(heading, end)], where end is the last line of its section."""
+    headings = outline(text)
+    last = text.count("\n") + (not text.endswith("\n"))
+    return [(heading, next((later.line - 1 for later in headings[i:] if later.level <= heading.level), last))
+            for i, heading in enumerate(headings, start=1)]
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     if len(argv) != 1 or argv[0] in ("-h", "--help"):
         print(__doc__.strip(), file=sys.stderr)
         return 0 if argv in (["-h"], ["--help"]) else 2
     try:
-        text = Path(argv[0]).read_text(encoding="utf-8", errors="replace")
+        # not read_text, which makes a lone carriage return a line of its own and Claude Code's Read does not
+        text = Path(argv[0]).read_bytes().decode("utf-8", errors="replace")
     except OSError as error:
         print("md-outline.py: cannot read %s: %s" % (argv[0], error.strerror), file=sys.stderr)
         return 2
-    for heading in outline(text):
-        print("%d: %s %s" % (heading.line, "#" * heading.level, heading.text))
+    for heading, end in sections(text):
+        print("%d-%d: %s %s" % (heading.line, end, "#" * heading.level, heading.text))
     return 0
 
 
