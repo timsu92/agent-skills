@@ -68,7 +68,7 @@ git worktree add --no-track <path> -b <ticket branch> <base>   # --no-track：�
 
 檔案都放在主 checkout 的 `.problem-router/reviews/<組名>/`，檔名以 ticket 編號開頭，`<k>` 是第幾輪，從 1 開始。每一輪留下 `<ticket>-reviewer-<k>.md`、`<ticket>-codex-<k>.txt` (這一輪不用叫 Codex 時沒有) 與 `<ticket>-findings-<k>.md`。
 
-壓縮之後看編號最大的那一輪。還沒有 findings 檔時，先照 [codex-review.md](codex-review.md) 判斷這一輪要不要叫 Codex，補跑該有而沒有的報告，齊了接第 3 小步。有 findings 檔而「要修」不是空的，進度檔裡修這一輪的單位 `done` 了接第 5 小步，不然接第 4 小步。
+壓縮之後看編號最大的那一輪。還沒有 findings 檔時，先照 [codex-review.md](codex-review.md) 判斷這一輪要不要叫 Codex，補跑該有而沒有的報告 (第 2 輪起，判斷看上一輪的 findings 檔，補跑照第 5 小步的範圍)，齊了接第 3 小步。有 findings 檔而「要修」不是空的，進度檔裡修這一輪的單位 `done` 了接第 5 小步，不然接第 4 小步。
 
 1. **存下 ticket 與 spec**：兩張 issue 都存本文與**每一則**留言，因為 spec 後來的修改與理由只寫在留言。ticket 存成 `<ticket>-ticket.md`，spec 存成 `<ticket>-spec.md` (兩者是同一張 issue，或小變更沒有 spec 時，只存前一份)。每一輪都重存，因為中間可能多了留言
 2. **同一個回合派出兩邊**：

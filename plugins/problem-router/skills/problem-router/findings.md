@@ -38,7 +38,7 @@ re-review 回報的也照同一張表重新確認、分類，不論是沒修好�
 1. **<一句話的問題>** (<等級>，<來源>)：<類別>，<理由>
 ```
 
-- **來源**寫 `reviewer`、`Codex` 或 `reviewer 與 Codex`，確認時自己發現的寫 `owner`，因為 re-review 要不要叫 Codex 看它。上一輪沒修好的保留原本的來源
+- **來源**寫 `reviewer`、`Codex` 或 `reviewer 與 Codex`，確認時自己發現的寫 `owner`，因為 re-review 要不要叫 Codex 看它。上一輪沒修好的保留原本的來源，這一輪又有誰回報就加上誰
 - **兩個 commit** 寫實際的雜湊，因為下一輪從這個 HEAD 看起，而 branch 會往前走
 - **不修的理由**寫到沒看過 review 的人也看得懂，因為它之後會抄進 ticket 的交接留言與 PR 的留言
 - 哪一節沒有東西就寫「無」
