@@ -6,13 +6,13 @@ re-review 回報的也照同一張表重新確認、分類，不論是沒修好�
 
 ## 分類與處理
 
-兩邊指到同一處的同一個問題先合併成一條，再由上往下比對，第一個符合的就是它的類別。「要修」與「不修」是 findings 檔的兩節。
+兩邊指到同一處的同一個問題先合併成一條，等級取較高的，再由上往下比對，第一個符合的就是它的類別。「要修」與「不修」是 findings 檔的兩節。
 
 | 類別 | 判斷 | 處理 |
 |---|---|---|
 | 誤報 | 讀過程式碼，確認不成立 | 不修，寫出讀到什麼所以不成立 |
-| 既有問題 | 這次改動以前就有，也不會讓這次的改動出錯 | 不修，照 `docs/agents/issue-tracker.md` 另開 issue，貼 `docs/agents/triage-labels.md` 裡 `needs-triage` 角色的標籤 |
 | 別張 ticket 的 | 這張的驗收條件沒有涵蓋，而同一份 spec 另一張還開著的 ticket 會處理 | 不修，在那張 ticket 留言寫明問題與位置 |
+| 既有問題 | 這次改動以前就有，也不會讓這次的改動出錯 | 不修，照 `docs/agents/issue-tracker.md` 另開 issue，貼 `docs/agents/triage-labels.md` 裡 `needs-triage` 角色的標籤 |
 | 要人決定 | 符合 [pausing.md](pausing.md)〈什麼會暫停〉 | 照那份檔案暫停這張 ticket。先列在要修，寫「等 Q<n>」，有回答之後改成決定的結果，再跟其他的一次派修 |
 | 換一種做法 | 不是缺陷，而是 reviewer 覺得另一種做法比較好 | 對照 spec、ADR 與 manual 自己裁決。採用就要修，不採用就不修並寫理由 |
 | 確認不了 | 讀了程式碼也自己跑過，還是判斷不了 | 要修，註明先寫一條會紅的測試重現它。重現不了就回報，下一輪重新分類 |
@@ -38,14 +38,14 @@ re-review 回報的也照同一張表重新確認、分類，不論是沒修好�
 1. **<一句話的問題>** (<等級>，<來源>)：<類別>，<理由>
 ```
 
-- **來源**寫 `reviewer`、`Codex` 或 `reviewer 與 Codex`，確認時自己發現的寫 `owner`，因為 re-review 要不要叫 Codex 看它
+- **來源**寫 `reviewer`、`Codex` 或 `reviewer 與 Codex`，確認時自己發現的寫 `owner`，因為 re-review 要不要叫 Codex 看它。上一輪沒修好的保留原本的來源
 - **兩個 commit** 寫實際的雜湊，因為下一輪從這個 HEAD 看起，而 branch 會往前走
 - **不修的理由**寫到沒看過 review 的人也看得懂，因為它之後會抄進 ticket 的交接留言與 PR 的留言
 - 哪一節沒有東西就寫「無」
 
 ## 修了三輪還有要修的，先檢查方向再往下修
 
-第 4 輪的 findings 檔還有「要修」時停下來，因為再派一次多半還是在同一個錯的方向上修。依序檢查，從錯的那一個改起：
+第 4 輪起，findings 檔還有「要修」時先不派修，因為多半還是在同一個錯的方向上修。依序檢查，從錯的那一個改起：
 
 - **前提**：ticket 或 spec 說的行為，實際跑一次看是不是那樣。不是的話照 [ticket-layer.md](ticket-layer.md)〈1. 讀 ticket 與每一則留言，檢查前提還成不成立〉的兩類處理
 - **測試**：把問題放回去，看測試會不會紅。不會紅就先補測試
@@ -55,10 +55,7 @@ re-review 回報的也照同一張表重新確認、分類，不論是沒修好�
 
 ## 派 reviewer 時附上的回報欄位
 
-派下面的 reviewer 時，把這一段照原文貼在 prompt 的最後。Codex 由腳本自己附上：
-
-- ticket 的獨立 reviewer
-- PR final review 的 `mattpocock-skills:code-review` 的 Standards 與 Spec 兩個 sub-agent
+把這一段照原文貼在 prompt 的最後，Codex 的由腳本附上：
 
 ````
 你回報的每條 Critical 與 Important finding (沒有分級的 review，每一條 finding 都算) 都要附上三項，因為 controller 要靠這三項判斷值不值得修，也要在使用者問起時答得出來。三項各自寫出理由，不能只寫等級：
@@ -69,5 +66,3 @@ re-review 回報的也照同一張表重新確認、分類，不論是沒修好�
 
 Minor 不用附。prompt 原本的字數上限只算 finding 本身，這三項不算在內。
 ````
-
-〈分類與處理〉靠這三項判斷很難發生又很難修的那一類，所以欄位名稱與等級照原文，不換說法。
