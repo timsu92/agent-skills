@@ -78,19 +78,21 @@ class Dependency:
 
 # --- pure helpers ---------------------------------------------------------------
 
+def _third_party(entry: dict) -> ThirdParty | None:
+    source = entry.get("source")
+    if not isinstance(source, dict):
+        return None
+    try:
+        owner_repo = _owner_repo(source)
+    except ValueError:
+        return None
+    return ThirdParty(entry["name"], owner_repo, f"https://github.com/{owner_repo}.git",
+                      source.get("sha"), source.get("ref"))
+
+
 def find_third_party(marketplace: dict) -> list[ThirdParty]:
-    found = []
-    for entry in marketplace.get("plugins", []):
-        source = entry.get("source")
-        if not isinstance(source, dict) or not (source.get("sha") or source.get("ref")):
-            continue
-        try:
-            owner_repo = _owner_repo(source)
-        except ValueError:
-            continue
-        found.append(ThirdParty(entry["name"], owner_repo, f"https://github.com/{owner_repo}.git",
-                                source.get("sha"), source.get("ref")))
-    return found
+    found = map(_third_party, marketplace.get("plugins", []))
+    return [tp for tp in found if tp and (tp.sha or tp.ref)]
 
 
 def replace_once(text: str, old: str, new: str) -> str:
@@ -465,7 +467,7 @@ def track(gh, args, name: str) -> int:
     path = args.root / MARKETPLACE
     marketplace = json.loads(path.read_text())
     entry = next((e for e in marketplace.get("plugins", []) if e.get("name") == name), None)
-    tp = next((t for t in find_third_party(marketplace) if t.name == name), None)
+    tp = _third_party(entry) if entry else None
     if entry is None or tp is None:
         print(f"{name}: not a third-party entry in {MARKETPLACE}", file=sys.stderr)
         return 1

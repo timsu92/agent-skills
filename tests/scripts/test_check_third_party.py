@@ -351,6 +351,14 @@ class TrackCommandTests(RunTestCase):
         self.assertEqual(self.run_main(gh, "--track", "ext"), 0)
         self.assertEqual(self.source(), {"source": "url", "url": URL, "sha": NEWER})
 
+    def test_track_pins_a_new_entry_that_only_has_a_url(self):
+        mkt = self.root / ".claude-plugin/marketplace.json"
+        data = json.loads(mkt.read_text())
+        data["plugins"][1]["source"] = {"source": "url", "url": URL}
+        mkt.write_text(json.dumps(data, indent=2) + "\n")
+        self.assertEqual(self.run_main(FakeGh(heads={"ext": NEWER}), "--track", "ext"), 0)
+        self.assertEqual(self.source(), {"source": "url", "url": URL, "sha": NEWER})
+
     def test_track_unknown_name_fails(self):
         self.assertEqual(self.run_main(FakeGh(), "--track", "nope"), 1)
 
