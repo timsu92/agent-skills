@@ -1,52 +1,90 @@
 # 測試 skill 的行為
 
-`tests/` 測的是 skill 附的腳本與它依賴的外部工具行為。skill 本身是寫給 agent 讀的文字，寫得夠不夠清楚、agent 照著做會不會做對，只能實際開一個 Claude Code session 讓它跑一次。這頁寫怎麼載入分支上還沒發佈的 skill 來跑，而且不動到你平常用的 plugin。
+`tests/` 測的是 skill 附的腳本與它依賴的外部工具行為。skill 本身是寫給 agent 讀的文字，寫得夠不夠清楚、agent 照著做會不會做對，只能讓一個不知道這次改了什麼的 agent 實際跑一次。這頁寫怎麼跑，而且不動到你平常用的 plugin 與 session。
 
 ## 什麼時候跑
 
-要不要跑看改的是哪一支 skill，分成兩種情況：
+看改的是什麼，分成三種情況：
 
 - **`upgrade-problem-router`**：每次改了都要跑，而且用 sonnet，因為它要寫到 sonnet 也能做對，見 [`upgrade-problem-router` 的維護注意](problem-router/upgrade-problem-router.md#維護注意)
-- **其他 skill**：改了步驟或判準，而光讀文字判斷不了 agent 會不會照做時。用哪個模型先問使用者
+- **只看一支 skill 的文字**：改了步驟或判準，而光讀文字判斷不了 agent 會不會照做時，派一個新的 subagent 讀分支上的 `SKILL.md` 照做就夠了，不用開 session
+- **要走完好幾步，或跟 session 本身有關**：例如把一張 ticket 從開工做到開 PR、壓縮之後接著做、會不會自己觸發，都要照下面開真的 session。用哪個模型先問使用者
 
 ## 驗收的流程
 
 跑一次只能看到一個結果，所以驗收照下面的順序重複，直到結果正確：
 
-1. 在要測的 repo 開一條新的 branch (或 worktree)，讓跑出來的改動之後還原得回去
-2. 照下面〈開一個測試用的 session〉開 session，讓它跑那支 skill。不告訴它這次改了什麼，它看到的就只有 skill 本身
-3. 派另一個 review agent 檢查跑出來的結果對不對
-4. 結果不對而要改 skill 時，改完把要測的 repo 還原到第 1 步的狀態，再從第 2 步重跑
+1. 準備一個用完就丟的 repo，照〈準備測試用的 repo〉
+2. 照〈開一個測試用的 session〉開 session，只給它使用者會說的那句話，例如「把 ticket #2 做完」。不告訴它這次改了什麼，也不提示它該注意哪裡
+3. 派另一個 agent 檢查跑出來的結果對不對。給它最後的 repo 狀態與 transcript，不給你的結論
+4. 結果不對而要改 skill 時，改完用新的 repo 與新的 session 從頭重跑，因為舊的 session 已經讀過舊的文字
+
+## 準備測試用的 repo
+
+放在暫存資料夾裡，用完整個刪掉：
+
+- **remote** 指到同一個資料夾裡的 bare repo (`git init --bare`)，push 才不會送到外面
+- **tracker** 用本地 markdown，`docs/agents/issue-tracker.md` 照 `setup-problem-router` 的 `local-tracker.md` 與 `pending-questions.md` 的 Local Markdown 那一版寫，才不會開出真的 issue 與 PR
+- **`docs/agents/`** 的其他檔案與 `CLAUDE.md` 的指向也要齊，不然 agent 會停下來請你跑 setup
+- **程式與測試**小到一眼看得完，結果對不對才看得出來。要測的狀況放進 repo 本身，例如 ticket 的留言說本文點名的函式已經不再使用，而那個函式還在程式裡，照本文做就會改錯地方
 
 ## 開一個測試用的 session
 
-### 準備
+做法是換一個空的設定目錄，登入沿用你現有的。你的 plugin、hook 與 `~/.claude/CLAUDE.md` 都不會載入，載入的只有分支上的 plugin，而測試的 session 跟平常的 session 互相看不到。
 
-- **分支上的 skill**：agent-skills 在一個 worktree 裡，`--plugin-dir <worktree>/plugins/<plugin>` 讓 session 載入那裡的 plugin，而不是已經安裝的版本
-- **session id**：用 `python3 -c 'import uuid; print(uuid.uuid4())'` 產生一個 uuid 當 `--session-id`。之後用它找 transcript，也就是 `ls ~/.claude/projects/*/<session id>.jsonl`，不用去推目錄名，因為工作目錄的路徑裡除了 `/`，`.`、`_` 這些字元也會被換成 `-`
-- **自己的 hook**：寫一份只給這個 session 用的設定檔，用 `--settings` 載入，讓它在 session 準備好與每個回合結束時各寫一行到檔案。hook 的工作目錄不一定是你以為的那個，所以檔案路徑寫絕對路徑。這樣不靠你機器上原本裝了什麼 hook 也判斷得出來，而 `--settings` 的 hook 跟你原本的 hook 會一起跑，不會取代它們
+### 三件不能做的事
+
+- **不要在裡面打 `/logout` 或 `/login`**：登入檔只有一份，登出會把你平常的 session 也一起登出
+- **不要把下面兩個變數 `export` 到別的 shell**：它們只給測試的程式用
+- **不要開跳過權限詢問的模式**：換的只有設定目錄，它跟平常的 session 一樣改得到這台機器上的檔案。用一般模式，只允許測試 repo 用得到的指令，其他的停下來由你看過再按
+
+### 準備設定目錄
+
+```bash
+export CLAUDE_CONFIG_DIR=<新的空資料夾> CLAUDE_SECURESTORAGE_CONFIG_DIR=$HOME/.claude
+claude auth status | grep loggedIn      # 要是 true。完整的輸出有 email，不要貼到別處
+claude plugin marketplace add anthropics/claude-plugins-official   # problem-router 的依賴在那裡
+claude plugin marketplace add <agent-skills 的 worktree>
+claude plugin install <plugin>@timsu92
+```
+
+只設第一個變數的話會變成沒登入。從本機資料夾加進來的 marketplace，skill 的文字直接從那個 worktree 讀，所以改完文字不用重裝，開新的 session 就會讀到。
+
+另外寫一份只給這個 session 用的設定檔，用 `--settings` 載入：
 
 ```json
-{"hooks": {
-  "SessionStart": [{"hooks": [{"type": "command", "command": "date +%s >> <暫存資料夾>/ready"}]}],
-  "Stop": [{"hooks": [{"type": "command", "command": "date +%s >> <暫存資料夾>/stop"}]}]
-}}
+{
+  "permissions": {
+    "additionalDirectories": ["<測試資料夾>"],
+    "allow": ["Read(/<測試資料夾>/**)", "Edit(/<測試資料夾>/**)", "Read(/<worktree>/plugins/**)", "Bash(git *)", "Bash(<測試 repo 的測試指令>)"]
+  },
+  "hooks": {
+    "SessionStart": [{"hooks": [{"type": "command", "command": "{ cat; echo; } >> <測試資料夾>/events.jsonl"}]}],
+    "Stop": [{"hooks": [{"type": "command", "command": "{ cat; echo; } >> <測試資料夾>/events.jsonl"}]}]
+  }
+}
 ```
+
+- **權限**：路徑都是絕對路徑，前面多一個 `/`，所以寫出來是兩個斜線開頭
+- **hook**：session 準備好與每個回合結束時各寫一行，不用靠畫面判斷。`SessionStart` 那一行有 transcript 的路徑
 
 ### 跑
 
 操作 tmux 的做法 (自己的 server、指定目標、送文字與按鍵、等訊號、收尾) 照 `tools:tmux` 這支 skill，也就是 `plugins/tools/skills/tmux/SKILL.md` ([manual 頁](tools/tmux.md))，下面只寫 Claude Code 特有的地方：
 
-1. 在要測的 repo 裡啟動，指令是 `claude --model <模型> --session-id <uuid> --plugin-dir <worktree>/plugins/<plugin> --settings <設定檔>`
-2. 沒在這個資料夾用過 Claude Code 時，它會先問信不信任這個資料夾，`SessionStart` hook 要等這個問題答完才會跑。只有在要測的 repo 是你自己的時候，才送 `Down` 把游標從預設的「No, exit」移到「Yes, I trust this folder」，讀畫面確認之後再送 `Enter`
-3. 等 `ready` 檔出現，輸入框就可以打字了
-4. 記下 `stop` 檔現在有幾行 (第一個回合之前它還不存在，當成 0 行)，再送出 slash command，例如 `/<plugin>:<skill>`，文字與 `Enter` 分兩次送
-5. 等回合結束，也就是 `stop` 檔多一行。skill 用 AskUserQuestion 問問題時，對話框開著回合就還沒結束，`Stop` hook 不會跑，所以同時看畫面上有沒有出現 `Enter to select`，有就是在等你回答
-6. 讀結果。回覆的完整文字讀 transcript 裡 `role` 是 `assistant` 的 `text`，畫面只用來看它停在哪裡。畫面上 `●` 開頭的那一行可能是思考的摘要，不是回覆
-7. 要回答問題時，照畫面用方向鍵與 `Enter` 選，或打字回覆，然後回到第 5 步
-8. 跑完照 `tools:tmux` 關掉 server，刪掉設定檔與 `ready`、`stop` 檔
+1. 在測試 repo 裡啟動 `claude --model <模型> --permission-mode default --settings <設定檔>`。新的設定目錄預設是 auto 模式，所以要明寫 `default`。從 Claude Code 裡面開時，tmux 用 `env -i` 只帶 `HOME`、`USER`、`PATH`、`SHELL`、`LANG`、`TERM`，再用 `new-session -e` 給上面兩個變數，因為外層 session 的 `CLAUDE_CODE_*` 變數 (含它的訊息通道) 會一起繼承下去
+2. 視窗開高一點，例如 `-x 220 -y 160`，不然長的指令在權限詢問裡會被截掉，看不到全部就不該按
+3. 第一次用新的設定目錄會先問配色與安全說明，都按 `Enter`。接著問信不信任這個資料夾，只有測試 repo 是你自己建的才送 `Down` 移到「Yes, I trust this folder」，讀畫面確認之後再送 `Enter`
+4. 送出那句話，文字與 `Enter` 分兩次送
+5. 等 `events.jsonl` 多一行 `Stop`，或畫面出現 `Do you want to`、`Enter to select`。前者是回合結束，後兩者是在等你回答。主 session 派出 subagent 之後回合也會結束，所以看到 `Stop` 時先看畫面最下面還有沒有 subagent 在跑
+6. 權限詢問先讀完整個指令，只碰測試資料夾的才按 `Yes`
+7. 要測壓縮時，等進度檔至少有一列 `done`、還有 `todo`，再送 `/compact`，之後看它有沒有先讀進度檔、有沒有重做已經 `done` 的單位
+8. 跑完照 `tools:tmux` 關掉 server。要留證據時存下 `git log`、進度檔、PR 檔與 transcript。transcript 裡有帳號的 email，存之前先換掉
+
+用的是你帳號的額度，一張小 ticket 從開工走到 review 就會派出好幾個 subagent，所以每個狀況跑到能下結論就停。畫面最下面會顯示用量剩多少。
 
 ## 維護注意
 
-- **依賴 Claude Code 的地方**：這頁的做法靠 Claude Code 畫面上的字 (`Enter to select`、`Yes, I trust this folder`、「No, exit」)、`--plugin-dir`、`--session-id`、`--settings` 這幾個旗標，以及 hook 的 `SessionStart` 與 `Stop` 事件。Claude Code 改了其中任何一項，就要回來改這頁
-- **驗收方式**：照這頁實際跑一次，從開 session 跑到收尾，每一步都照做得通才算改好
+- **`CLAUDE_SECURESTORAGE_CONFIG_DIR` 官方文件沒有寫**：Claude Code 改版後先跑上面的 `claude auth status`，不是 `true` 就代表這個做法不能用了，不要改用重新登入解決
+- **依賴 Claude Code 的地方**：畫面上的字 (`Do you want to`、`Enter to select`、`Yes, I trust this folder`)、`--permission-mode`、`--settings` 兩個旗標、設定檔的 `permissions` 寫法，以及 hook 的 `SessionStart` 與 `Stop` 事件。Claude Code 改了其中任何一項，就要回來改這頁
+- **驗收方式**：照這頁實際跑一次，從準備設定目錄跑到收尾，每一步都照做得通才算改好
