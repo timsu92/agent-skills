@@ -391,6 +391,12 @@ class SubdirRunTests(RunTestCase):
         self.assertEqual((gh.pushed, gh.created, gh.edited), ([], [], []))
         self.assertIn(FOLDER, out)
 
+    def test_a_change_that_was_reverted_opens_no_pr(self):
+        gh = FakeGh(heads={"ext": NEWER}, folder=self.folder(files=[]))
+        self.assertTrue(gh.folder.commits)
+        self.assertEqual(self.run_main(gh), 0)
+        self.assertEqual((gh.pushed, gh.created, gh.edited), ([], [], []))
+
     def test_change_in_the_folder_pins_the_commit_that_made_it(self):
         gh = FakeGh(heads={"ext": NEWER}, folder=self.folder())
         self.assertEqual(self.run_main(gh), 0)
