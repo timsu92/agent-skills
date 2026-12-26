@@ -120,7 +120,7 @@ git -C <integration branch 的 worktree> merge --no-ff <ticket branch>
 1. 先寫一條會紅的測試，再寫程式讓它變綠
 2. 在它實際執行的地方跑一次，例如命令列工具就真的下一次指令、網頁就真的打開操作，因為測試全綠不代表真的能用
 3. commit，格式照 `docs/agents/workflow.md`
-4. 照 `progress-file.md` 補一列 `done`，寫 commit 與怎麼驗證的
+4. commit 之後馬上照 `progress-file.md` 補一列 `done`，寫 commit 與怎麼驗證的，再開始下一個單位，因為中途停掉時，接手的人只看得到寫下來的
 
 **測試的紀律**，主要照 `superpowers:test-driven-development`：
 

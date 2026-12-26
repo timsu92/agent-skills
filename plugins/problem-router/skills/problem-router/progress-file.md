@@ -16,13 +16,13 @@
 └── prototypes/              實測與 demo 用的 prototype，整份 spec 結束才刪
 ```
 
-**組名**是這一組的 integration branch 名稱最後一個 `/` 之後的部分，例如 `spec/75-main-flow` 的進度檔是 `75-main-flow.tsv`。一組只有一張 ticket 或小變更時沒有另開 integration branch，用 ticket branch 的名稱，例如 `ticket/12-csv-export` 是 `12-csv-export.tsv`。
+**組名**是這一組的 integration branch 名稱最後一個 `/` 之後的部分，例如 `spec/75-main-flow` 的進度檔是 `75-main-flow.tsv`。一組只有一張 ticket 或小變更時沒有另開 integration branch，用 ticket branch 的名稱，例如 `ticket/12-csv-export` 是 `12-csv-export.tsv`。branch 還沒開就要寫第一列時，先照 `docs/agents/workflow.md` 決定 branch 的名稱。
 
 在 repo 的任何一個 worktree 或 submodule 裡都可以這樣找到主 checkout，並建好資料夾：
 
 ```bash
 main=$(git worktree list --porcelain | sed -n '1{s/^worktree //;s#/\.git/.*##;p;}')
-mkdir -p "$main"/.problem-router/{progress,reviews}
+mkdir -p "$main/.problem-router/progress" "$main/.problem-router/reviews"
 [ -e "$main/.problem-router/.gitignore" ] || echo '*' > "$main/.problem-router/.gitignore"
 echo "$main"
 ```
@@ -47,7 +47,7 @@ bash <pstack>/skills/show-me-your-work/scripts/log.sh <主 checkout>/.problem-ro
 ```
 
 - **兩個路徑都直接寫出來**：同一個指令的文字裡要看得到 `log.sh` 這個檔名與進度檔的完整路徑，所以路徑不放進變數，`log.sh` 也不包進別的腳本或函式。使用者可能有 hook 在讀這份檔案 (例如依剩下的單位決定什麼時候換帳號)，它靠指令的文字分辨這一次是不是寫入、寫的是哪一份
-- **六個參數都要給**：時間由 `log.sh` 自己加。沒有證據可指時寫 `none`
+- **六個參數都要給，直接寫出值**：先查好 commit 再寫進去，不用 `$(...)`，因為 Claude Code 看不出它會執行什麼，每一列都會停下來問權限。時間由 `log.sh` 自己加，沒有證據可指時寫 `none`
 - **證據是指標**：commit、檔案路徑或連結，不貼內容
 
 ## 單位的列：開工時列出，做完並驗證過才標 `done`
