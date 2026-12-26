@@ -66,26 +66,21 @@ git worktree add --no-track <path> -b <ticket branch> <base>   # --no-track：�
 
 ## 5. 一位獨立 reviewer 加 Codex 同時看，一次修完，再只看修正的範圍
 
-檔案都放在主 checkout 的 `.problem-router/reviews/<組名>/`，檔名以 ticket 編號開頭，`<k>` 是第幾輪，從 1 開始。
+檔案都放在主 checkout 的 `.problem-router/reviews/<組名>/`，檔名以 ticket 編號開頭，`<k>` 是第幾輪，從 1 開始。每一輪留下 `<ticket>-reviewer-<k>.md`、`<ticket>-codex-<k>.txt` (這一輪不用叫 Codex 時沒有) 與 `<ticket>-findings-<k>.md`。
 
-1. **存下 ticket 與 spec**：把 ticket 的本文與每一則留言存成 `<ticket>-ticket.md`，spec 存成 `<ticket>-spec.md` (兩者是同一張 issue 時只存一份)，因為 Codex 讀不到 tracker
+壓縮之後看編號最大的那一輪。還沒有 findings 檔時，先照 [codex-review.md](codex-review.md) 判斷這一輪要不要叫 Codex，補跑該有而沒有的報告 (第 2 輪起，判斷看上一輪的 findings 檔，補跑照第 5 小步的範圍)，齊了接第 3 小步。有 findings 檔而「要修」不是空的，進度檔裡修這一輪的單位 `done` 了接第 5 小步，不然接第 4 小步。
+
+1. **存下 ticket 與 spec**：兩張 issue 都存本文與**每一則**留言，因為 spec 後來的修改與理由只寫在留言。ticket 存成 `<ticket>-ticket.md`，spec 存成 `<ticket>-spec.md` (兩者是同一張 issue，或小變更沒有 spec 時，只存前一份)。每一輪都重存，因為中間可能多了留言
 2. **同一個回合派出兩邊**：
-   - **reviewer**：一個沒寫過這份程式的新 subagent，不改程式。給它 worktree、`git diff <base>...HEAD`、上面存好的檔案，要它逐條回答驗收條件做到了沒有並附證據，再找做得不對的地方：會出錯的輸入、沒有測到行為的測試、違反 repo 規則的寫法。prompt 最後照原文貼上 [findings.md](findings.md)〈派 reviewer 時附上的回報欄位〉那一段。報告存成 `<ticket>-reviewer-<k>.md`
-   - **Codex**：在 worktree 裡背景執行，最久 50 分鐘，指令沒結束就繼續等
+   - **reviewer**：一個沒寫過這份程式的新 subagent，不改程式。給它 worktree、`git diff <base>...HEAD`、上面存好的檔案，要它逐條回答驗收條件做到了沒有並附證據，再找做得不對的地方：會出錯的輸入、沒有測到行為的測試、違反 repo 規則的寫法。prompt 最後貼上 [findings.md](findings.md)〈派 reviewer 時附上的回報欄位〉那一段，報告存成 `<ticket>-reviewer-<k>.md`
+   - **Codex**：照 [codex-review.md](codex-review.md) 跑，不能用就略過
+3. **兩邊都回來才分類**：照 [findings.md](findings.md) 逐條確認、分類，寫成這一輪的 findings 檔。「要修」是空的，這一步就做完了
+4. **一次修完**：`<k>` 是 4 以上時，先照 [findings.md](findings.md)〈修了三輪還有要修的，先檢查方向再往下修〉檢查。在進度檔補一列 `todo` 單位「修第 `<k>` 輪 findings」，把 findings 檔交給實作者一次修完，叫不回來時派一個新的
+5. **re-review 只看修正的範圍**：`<k>` 加一，重做第 1 到第 3 小步，派出去的兩邊改成：
+   - **reviewer**：原本那一個，叫不回來時派一個新的。給它上一輪的 findings 檔與 `git diff <修正前的 commit>..HEAD` (修正前的 commit 是那份 findings 檔寫的 HEAD)，要它逐條回答「要修」的修好了沒有，以及這次修正有沒有弄壞新的東西
+   - **Codex**：這一輪要不要叫、參數差在哪裡，見 [codex-review.md](codex-review.md)
 
-     ```bash
-     python3 <這支 skill 的資料夾>/codex-review.py review --base <base> --spec <ticket 檔> [--spec <spec 檔>] > <上面的資料夾>/<ticket>-codex-<k>.txt 2>&1
-     ```
-
-     結束碼不是 0 是指令寫錯了，或 `findings.md` 的回報欄位讀不到，照檔案裡的訊息改正再跑一次。結束碼是 0 時看檔案第一行：
-     - **`ok`**：後面是它的報告，P0、P1 當 Critical，P2 當 Important，P3 當 Minor
-     - **其他**：這次 Codex 不能用 (沒裝、沒登入、額度用完、逾時)，直接略過，只看 reviewer 的報告，不停下來問，也不用記錄
-3. **兩邊都回來才分類**：每一條先讀過它指的程式碼，再照 [findings.md](findings.md)〈分類與處理〉的表歸類，那份檔案講 SDD 的段落在這裡不適用。結果寫進 `<ticket>-findings-<k>.md`，分成「要修」與「不修」，誤報、裁決不修與沒修的 Minor 都寫出理由，它的表說記進 ledger 的也寫在這裡。屬於後面 ticket 的問題，在那張 ticket 留言，這張不修
-4. **一次修完**：在進度檔補一列 `todo` 單位「修第 `<k>` 輪 findings」，把 findings 檔交給實作者一次修完，叫不回來時派一個新的。沒有要修的就跳到第 6 步
-5. **re-review 只看修正的範圍**：`<k>` 加一，請原本的 reviewer (叫不回來時派一個新的) 看 `git diff <修正前的 commit>..HEAD`，逐條回答「要修」的修好了沒有，以及這次修正有沒有弄壞新的東西。這一輪修的有 Codex 提的，才讓 Codex 也加入，指令同上，`--base` 換成修正前的 commit，再加上 `--findings <上一輪的 findings 檔>`
-6. **還有沒修好的或新弄壞的**：回到第 3 小步，先查證、分類再派修。修了三輪還沒好就停下來，檢查是前提、測試還是給實作者的指示錯了，從錯的那個改起，因為第四輪多半還是在同一個錯的方向上修
-
-**完成判準**：最後一份 findings 檔的每一條「要修」都由 re-review 確認修好了，每一條「不修」都有理由。
+**完成判準**：最後一輪的 findings 檔「要修」是空的，每一輪「不修」的都有理由。
 
 ## 6. 併入 integration branch 最新的內容，測試綠了才 merge 回去
 
