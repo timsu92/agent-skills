@@ -1,9 +1,9 @@
 ---
-name: closing-a-plan
+name: closing-a-ticket
 description: Checks whether a finished plan's execution invalidated anything upstream of it, harvests the decisions worth recording, and writes the outcome back to the plan's ticket before closing it. Use after a plan's final review is clean and before finishing-a-development-branch; also when execution diverged from what the spec or manual describes.
 ---
 
-# Closing a Plan
+# Closing a Ticket
 
 Review 問的是「程式碼有沒有做到說好的事」。這支問相反方向：**說好的事需不需要改。**
 

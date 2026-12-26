@@ -94,7 +94,7 @@ git -C <integration branch 的 worktree> merge --no-ff <ticket branch>
 
 ## 7. 收尾：寫交接留言，通知每一張還開著的 ticket，關掉這張
 
-1. **對照上游**：做出來的東西跟 spec、manual 寫的不一樣，或做了難以逆轉的決定時，照 `problem-router:closing-a-plan`〈2. 上游漂移〉與〈4. ADR 收成〉處理，它說的 plan 與 ledger 換成 ticket 與進度檔。要改檔案時在 ticket 的 branch 改，再做一次第 6 步
+1. **對照上游**：做出來的東西跟 spec、manual 寫的不一樣，或做了難以逆轉的決定時，照 `problem-router:closing-a-ticket`〈2. 上游漂移〉與〈4. ADR 收成〉處理，它說的 plan 與 ledger 換成 ticket 與進度檔。要改檔案時在 ticket 的 branch 改，再做一次第 6 步
 2. **通知下游**：列出同一份 spec 底下**每一張**還開著的 ticket，不管是不是被這張擋住，逐張讀它的本文。前提被這張改掉的，在那張留言，寫明什麼變了、在哪個 commit、影響它的哪一條。看過哪幾張、哪幾張留了言，在進度檔記一列
 3. **交接留言**：留在這張 ticket 上，讓之後接手或寫 PR 的人不用翻程式就知道：
    - 做到什麼程度，commit 範圍

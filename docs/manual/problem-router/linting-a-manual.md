@@ -4,7 +4,7 @@
 
 被要求檢查、稽核或健檢 manual 時，manual 比上次健檢長了一大截時，以及某一頁看起來過期或跟另一頁矛盾時，模型會自己叫它，你也可以直接叫。[`problem-router`](problem-router.md) 分流時遇到這幾種情況也會轉給它。
 
-「manual 跟實作不一致」也是 [`closing-a-plan`](closing-a-plan.md) 的觸發條件。一份 plan 剛做完、要看它動到的範圍時用那支，要掃整份 manual 時用這支。
+「manual 跟實作不一致」也是 [`closing-a-ticket`](closing-a-ticket.md) 的觸發條件。一份 plan 剛做完、要看它動到的範圍時用那支，要掃整份 manual 時用這支。
 
 ## 會動到什麼
 

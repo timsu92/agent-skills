@@ -6,7 +6,7 @@
 
 - [`setup-problem-router`](setup-problem-router.md)：一個 repo 第一次用這套流程之前跑一次，由人打指令
 - [`problem-router`](problem-router.md)：每件工作的入口，開始一個功能、一次調查或修一個 bug 時用
-- [`closing-a-plan`](closing-a-plan.md)：一份 plan 做完、合回去之前，檢查它有沒有讓 spec、manual 或之後的 ticket 失真
+- [`closing-a-ticket`](closing-a-ticket.md)：一份 plan 做完、合回去之前，檢查它有沒有讓 spec、manual 或之後的 ticket 失真
 - [`linting-a-manual`](linting-a-manual.md)：manual 長大了一截或某頁看起來過期時，健檢整份 manual
 - [`upgrade-problem-router`](upgrade-problem-router.md)：plugin 更新之後，把已經設定過的 repo 帶到新版，由人打指令
 

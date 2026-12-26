@@ -1,4 +1,4 @@
-# closing-a-plan
+# closing-a-ticket
 
 ## 什麼時候用
 
@@ -27,7 +27,7 @@
 
 ## 維護注意
 
-- `superpowers:subagent-driven-development` 改了 ledger 的位置或 `Ruling:` 的格式時，`closing-a-plan` 的 `SKILL.md`〈五項判斷〉的〈1. 回填〉會找不到東西。problem-router 在 `pausing.md`〈不暫停的裁決〉把 `Ruling:` 擴充成三段，所以 `superpowers:subagent-driven-development` 的格式一變，要看這個擴充還接不接得上
+- `superpowers:subagent-driven-development` 改了 ledger 的位置或 `Ruling:` 的格式時，`closing-a-ticket` 的 `SKILL.md`〈五項判斷〉的〈1. 回填〉會找不到東西。problem-router 在 `pausing.md`〈不暫停的裁決〉把 `Ruling:` 擴充成三段，所以 `superpowers:subagent-driven-development` 的格式一變，要看這個擴充還接不接得上
 - `superpowers:writing-plans` 改了 header 的格式時，三個欄位可能不再被寫進 plan
 - `SKILL.md`〈五項判斷〉的〈2. 上游漂移〉逐段掃 spec 的 Implementation Decisions 與 Testing Decisions，是 `mattpocock-skills:to-spec` 範本的小標題。〈3. 下游失效〉讀 ticket 的 What to build 與 acceptance criteria，是 `mattpocock-skills:to-tickets` 範本的，以及 plan 的 `Interfaces: Consumes` 與 Global Constraints，是 `superpowers:writing-plans` 範本的。上游改了這些名稱，這兩節就對不到
 - `SKILL.md`〈五項判斷〉的〈5. 回寫 tracker〉收的 ledger 行是 `problem-router` 的 `findings.md` 定的形狀 (`誤報：`、`minor (deferred)`、`minor (unfixed)`、`Task final:`)，而 `spec-layer.md`〈收尾〉的 PR 靠 `Task final:` 前綴找出 spec 層的項目，改其中一處時三處一起改

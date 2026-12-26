@@ -53,7 +53,7 @@ Testing Decisions 就是 `mattpocock-skills:tdd` 要求「先跟人確認」的 
 `to-tickets` 發布完、進 ticket 迴圈之前，向人要兩項授權，一次問完：
 
 - **merge**：每張 ticket 的 `superpowers:finishing-a-development-branch` 直接選「Merge back to <base-branch> locally」，merge 回 integration branch，不再逐張詢問
-- **關 ticket**：每張 ticket 的 `problem-router:closing-a-plan` 收尾時照〈關 issue〉關掉它
+- **關 ticket**：每張 ticket 的 `problem-router:closing-a-ticket` 收尾時照〈關 issue〉關掉它
 
 `superpowers:subagent-driven-development` 把「merge 進共用分支」列為四種停止情況之一，沒有這份授權，每張 ticket 收尾時都會照 [pausing.md](pausing.md) 暫停。授權以 comment 留在 spec issue 上。SDD 的 ledger 在每份 plan 收尾後就刪了，spec issue 才是之後每張 ticket 的 controller 都讀得到的地方。
 

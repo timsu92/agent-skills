@@ -44,7 +44,7 @@ tracker 是本地 markdown 時，同一個檔案裡 `## Agent skills` 區塊對 
 
 - **mattpocock-skills**：`mattpocock-skills:wayfinder`、`mattpocock-skills:grill-with-docs`、`mattpocock-skills:grilling`、`mattpocock-skills:domain-modeling`、`mattpocock-skills:to-spec`、`mattpocock-skills:to-tickets`、`mattpocock-skills:implement`、`mattpocock-skills:tdd`、`mattpocock-skills:code-review`、`mattpocock-skills:pr`、`mattpocock-skills:prototype`、`mattpocock-skills:research`、`mattpocock-skills:diagnosing-bugs`
 - **superpowers**：`superpowers:writing-plans`、`superpowers:subagent-driven-development`、`superpowers:test-driven-development`、`superpowers:finishing-a-development-branch`、`superpowers:systematic-debugging`，以及 `superpowers:brainstorming` 目錄裡的 `visual-companion.md`（只借這一份檔案，brainstorming 本身不進 pipeline）
-- `problem-router:closing-a-plan`
+- `problem-router:closing-a-ticket`
 - `problem-router:linting-a-manual`
 - `problem-router:upgrade-problem-router`
 
