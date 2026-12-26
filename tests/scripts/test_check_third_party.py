@@ -124,12 +124,9 @@ class PureFunctionTests(unittest.TestCase):
                           ("sub", "o/r6", OLD, None, "tools/sub")])
         self.assertEqual(found[2].clone_url, "https://github.com/o/r3.git")
 
-    def test_replace_once(self):
-        self.assertEqual(ctp.replace_once(f'"sha": "{OLD}"', OLD, NEW), f'"sha": "{NEW}"')
+    def test_repin_fails_when_the_pin_is_not_written_out(self):
         with self.assertRaises(ValueError):
-            ctp.replace_once("nothing here", OLD, NEW)
-        with self.assertRaises(ValueError):
-            ctp.replace_once(f"{OLD} {OLD}", OLD, NEW)
+            ctp.repin(r'{"plugins": [{"name": "ext", "source": {"ref": "v\u0031"}}]}', "ext", "ref", "v2")
 
     def test_branch_name(self):
         self.assertEqual(ctp.branch_name("anatomy"), "third-party/anatomy")
@@ -476,6 +473,24 @@ class SubdirRunTests(RunTestCase):
         self.assertEqual(written["plugins"][1]["source"], {**SUBDIR, "ref": "v1.2.0"})
         self.assertIn(f"compare/{OLD}...{NEWER}", gh.created[0][2])
         self.assertIn("> Digging", gh.created[0][2])
+
+    def test_entries_that_share_a_pin_each_get_their_own_pr(self):
+        mkt = self.root / ".claude-plugin/marketplace.json"
+        releases = {"o/ext": [{"tag": "v1.2.0", "sha": NEWER, "url": "u"}, {"tag": "v1.1.0", "sha": OLD}]}
+        for field, old, new, gh in (
+                ("sha", OLD, NEW, FakeGh(heads={"ext": NEWER, "ext2": NEWER}, folder=self.folder())),
+                ("ref", "v1.1.0", "v1.2.0", FakeGh(releases=releases, folder=self.folder()))):
+            with self.subTest(field=field):
+                def text(*pins):
+                    # Not laid out like json.dumps, to see that nothing else is rewritten.
+                    entries = [f'{{"name":"{name}", "description": "{old}",\n   "source": '
+                               + json.dumps({**SUBDIR, field: pin}) + "}" for name, pin in zip(("ext", "ext2"), pins)]
+                    return '{"plugins": [' + ",\n\n".join(entries) + "]}"
+
+                mkt.write_text(text(old, old))
+                self.assertEqual(self.run_main(gh), 0)
+                self.assertEqual([(branch, files[".claude-plugin/marketplace.json"]) for branch, files in gh.pushed],
+                                 [("third-party/ext", text(new, old)), ("third-party/ext2", text(old, new))])
 
     def test_track_keeps_the_folder(self):
         self.set_source()

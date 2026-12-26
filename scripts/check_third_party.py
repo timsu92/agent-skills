@@ -112,11 +112,16 @@ def find_third_party(marketplace: dict) -> list[ThirdParty]:
     return [tp for tp in found if tp and (tp.sha or tp.ref)]
 
 
-def replace_once(text: str, old: str, new: str) -> str:
-    count = text.count(old)
-    if count != 1:
-        raise ValueError(f"expected {old} exactly once, found it {count} times")
-    return text.replace(old, new)
+def repin(text: str, name: str, field: str, new: str) -> str:
+    """marketplace.json with one field of `name`'s source changed and every other byte kept."""
+    wanted = json.loads(text)
+    source = next(p for p in wanted["plugins"] if p["name"] == name)["source"]
+    old, source[field] = json.dumps(source[field]), new
+    for m in re.finditer(re.escape(old), text):
+        changed = text[:m.start()] + json.dumps(new) + text[m.end():]
+        if json.loads(changed) == wanted:
+            return changed
+    raise ValueError(f"{name}: cannot find {old} in {MARKETPLACE}")
 
 
 def _owner_repo(source: dict) -> str:
@@ -505,10 +510,6 @@ def _require_ahead(compare: dict, old: str, new: str) -> dict:
     return compare
 
 
-def _source_field(text: str, field: str, old: str, new: str) -> str:
-    return replace_once(text, f'"{field}": "{old}"', f'"{field}": "{new}"')
-
-
 def check_third_party(gh, args) -> bool:
     ok = True
     text = (args.root / MARKETPLACE).read_text()
@@ -547,8 +548,7 @@ def check_third_party(gh, args) -> bool:
                 # The branch head moves with every commit elsewhere in the repo,
                 # so pinning it would push an open PR again each week.
                 head = target = folder.head
-            files = {MARKETPLACE: _source_field(text, "ref", tp.ref, target) if release
-                     else _source_field(text, "sha", old, head)}
+            files = {MARKETPLACE: repin(text, tp.name, "ref" if release else "sha", target)}
         except Exception as exc:  # report every entry, fail the run at the end
             print(f"{tp.name}: ERROR {exc}", file=sys.stderr)
             ok = False
