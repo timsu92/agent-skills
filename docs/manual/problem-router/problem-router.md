@@ -21,7 +21,8 @@
 - 每一組 ticket 從長期主線開一條 integration branch，每張 ticket 再開自己的分支與 worktree，做完在本機 merge 回 integration branch。一組都做完就 push 並開一個 PR，裁決與完整的 review 報告放在 PR 的留言。merge 進長期主線由你按，之後還開著的 issue 與留著的 worktree 由在場的 agent 收拾，沒有 agent 在場時等下一份 spec 開工才收。worktree 裡有只存在那裡的東西 (例如沒 commit 的改動、submodule 裡沒 push 的 commit、`.env`)，或進度檔已經被你刪掉時，它會留著，要自己刪。submodule 是淺層的 (`shallow = true`)，或上游有不在任何 branch 上的 tag 時，也可能每次都留著，因為離線分不出那個 commit 是抓來的還是只有你這裡有
 - 在主 checkout 的根目錄建 `.problem-router/`，放進度檔、review 的報告，以及實測與 demo 用的 prototype，裡面有一個內容是 `*` 的 `.gitignore`，所以不會出現在 `git status`。這些檔案不會自動刪，PR 都 merge 之後可以整個資料夾刪掉，還沒 merge 時刪掉的話，中斷的工作就接不回來
 - 改到 manual 描述的行為時，在同一條分支改 manual
-- 談需求時當場更新 `GLOSSARY.md` 與新增 ADR。某則 ADR 的決定被取代時，舊的檔案會刪掉，舊的做法與放棄的理由寫在新的那則，全文從 git 找
+- 談需求時不改 repo 裡的檔案，談定的事先記在 `.problem-router/prototypes/<主題>/NOTES.md`，`GLOSSARY.md` 與 ADR 由實作的 ticket 在自己的分支改，所以你在 PR 裡看得到。某則 ADR 的決定被取代時，舊的檔案會刪掉，舊的做法與放棄的理由寫在新的那則，全文從 git 找
+- 用 `mattpocock-skills:wayfinder` 時，每張 map 從長期主線開一條 `map/<編號>-<slug>` 分支與 worktree，manual、ADR 與 `GLOSSARY.md` 都 commit 在那裡，等第一組 ticket 開工時併進它的分支，隨那個 PR 進長期主線
 - 談需求時會自己寫小腳本實測，不先問你。要花錢、會動到別人的系統或收不回來的實驗才會先問
 - 每個 review 點在背景跑一次 Codex，一次最久 50 分鐘，花的是你的 Codex 用量
 - Codex 在 container 裡與 sandbox 起不來的 host 上不用 sandbox (Codex 限制自己能讀寫什麼的隔離機制)，以你的身分跑，沒有寫入限制，也不要求核准，理由見 [ADR 0002](../../adr/0002-bypass-codex-sandbox-that-cannot-start.md)
@@ -48,6 +49,7 @@
 - 那五支 `mattpocock-skills` 改成模型也能觸發，或別支改成只有人能觸發 (`SKILL.md`〈Step 1：分岔〉)
 - `mattpocock-skills:implement` 改了 commit 的時機，或最後不再跑 `mattpocock-skills:code-review` (`SKILL.md`〈小變更〉第 3 步)，因為給使用者貼上的那一行覆寫了這兩件事
 - `mattpocock-skills:grilling` 改了事實由誰查、查的時候其他題目等不等 (`clarify.md` 第 4 步的覆寫)。1.3.1 的原文寫了不等，1.3.2 拿掉那一句，所以覆寫要在兩種寫法下都說得通
+- `mattpocock-skills:domain-modeling` 不再當場改 `GLOSSARY.md` 與 ADR，或會改別的檔案 (`clarify.md` 第 4 步的覆寫，以及貼給使用者的那一行)
 - `mattpocock-skills:domain-modeling` 的 `ADR-FORMAT.md` 改了決定被取代時怎麼做 (`clarify.md`〈ADR 被取代時，寫新的、刪掉舊的〉)。1.3.1 用 `status` 標記，從 1.3.2 起跟我們一樣刪掉舊的
 - `mattpocock-skills:wayfinder` 改了票的類型，或 prototype 票不再叫 `mattpocock-skills:prototype` (`clarify.md` 的 wayfinder 那一節)
 - `pstack:poteto-mode` 的 `playbooks/prototype.md` 搬走、改名或改了步驟 (`clarify.md` 的 prototype 那一節)。檔案還在不在由 `scripts/check_pstack.py` 檢查，步驟改了要自己看。覆寫的是原文的 control skill、scratch dir，以及做完接 Feature 或 architect

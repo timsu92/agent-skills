@@ -36,17 +36,13 @@ description: Routes a task into the right skill and carries it from idea to PR, 
 | 壞了、報錯、變慢 | [debugging.md](debugging.md) |
 | manual 長大了一截，或某頁看起來過期了 | `problem-router:linting-a-manual` |
 | 霧很大：要好幾份 spec，或還看不到終點 | [clarify.md](clarify.md)〈`/mattpocock-skills:wayfinder`〉 |
-| 其他 | [clarify.md](clarify.md) 從第 1 步走，先讀懂程式才開始問，問完照下面的尺寸表分流 |
+| 其他 | [clarify.md](clarify.md) 從第 1 步走 |
 
-`wayfinder`、`grill-with-docs`、`to-spec`、`to-tickets`、`implement` 這幾支 mattpocock-skills 只有人打得動。流程走到它們時停下來，給使用者可以直接貼上的完整一行，連這條流程的覆寫一起寫進去，等人執行。每一行都寫在用到它的那一步，`<…>` 先換成實際的內容再給：
-
-- **`wayfinder`、`grill-with-docs`**：[clarify.md](clarify.md)
-- **`to-spec`、`to-tickets`**：[spec-layer.md](spec-layer.md)
-- **`implement`**：下面的〈小變更〉
+`wayfinder`、`grill-with-docs`、`to-spec`、`to-tickets`、`implement` 這幾支 mattpocock-skills 只有人打得動。流程走到它們時停下來，給使用者可以直接貼上的完整一行，連這條流程的覆寫一起寫進去，等人執行。每一行都寫在用到它的那一步，`<…>` 先換成實際的內容再給。
 
 ## 尺寸
 
-釐清層結束時 (人確認了共識，談定的做法依賴的外部行為也都實測過)，挑一個尺寸，用白話講出來。人可以推翻。
+釐清層結束時，也就是 [clarify.md](clarify.md) 第 5 步的完成判準達到時，挑一個尺寸，用白話講出來。人可以推翻。
 
 | 尺寸 | 描述住在哪 | 接下來 |
 |---|---|---|

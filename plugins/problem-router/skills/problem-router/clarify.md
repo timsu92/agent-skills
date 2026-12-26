@@ -2,15 +2,17 @@
 
 新的需求照下面六步走。要好幾份 spec 或還看不到終點的，改走〈`/mattpocock-skills:wayfinder`〉。
 
+**這六步不改 repo 裡的檔案，談定的事都記在主 checkout 的 `.problem-router/prototypes/<主題>/NOTES.md`**，由實作的 ticket 在自己的 branch 改，因為它的 worktree 從長期主線分出來，看不到主 checkout 沒有 commit 的改動。一個需求一個資料夾，用 [progress-file.md](progress-file.md)〈檔案都在主 checkout 的 `.problem-router/`，不進版控〉的指令建，其中 `mkdir` 那一行換成 `mkdir -p "$main/.problem-router/prototypes/<主題>"`。壓縮之後或換 session 接著談時，先讀 `NOTES.md`。
+
 ## 1. 需求很短、做得好不好要內行人才看得出來時，先用 `pstack:sharpen` 改寫
 
-需求已經夠具體就跳過。改寫後的需求不另外停下來給使用者確認，後面幾步直接照它做，到第 4 步再一起給使用者看，並標出哪幾項是改寫時加上的，使用者才知道可以拿掉。
+需求已經夠具體就跳過。改寫完直接照它做後面幾步，到第 4 步再給使用者看。
 
 使用者的描述可以指好幾種不同的問題時，先做〈使用者卡在概念時，先停下來弄懂再問〉的 `pstack:reframe`，再回到這裡。
 
 ## 2. 用 `pstack:how` 讀懂這次會動到的部分
 
-問它現在的行為在哪裡決定、資料怎麼流過去、誰在呼叫、改了會影響誰。這次要做的東西跟現有的程式完全無關時才跳過。
+問它現在的行為在哪裡決定、資料怎麼流過去、誰在呼叫、改了會影響誰。結果自己用，不照原文整份貼給使用者。一眼看得完的自己讀，不派 subagent。這次要做的東西跟現有的程式完全無關時才跳過。
 
 ## 3. 文件沒寫原因、或寫的跟程式對不上時，用 `pstack:why` 翻歷史
 
@@ -20,13 +22,11 @@
 
 ## 4. 請使用者打 `/mattpocock-skills:grill-with-docs`，把決策問完
 
-先用幾句話說出改寫後的需求，以及讀到的、會影響決策的事，再給這一行，然後停下來等：
+先用幾句話說出改寫後的需求，標出哪幾項是改寫時加上的、可以拿掉，再說讀到的、會影響決策的事。沒有任何問題要使用者決定時，說完就接著做第 5 步。有的話再給這一行，停下來等：
 
 ```
-/mattpocock-skills:grill-with-docs <需求，一兩句>。照 problem-router 的 clarify.md 第 4 步：查得到或跑得出來的事不要問我，只有要等那個答案的問題先留著，其他照問，要什麼樣子的問題先做 demo 給我挑，問完接著做第 5 步
+/mattpocock-skills:grill-with-docs <需求，一兩句>。照 problem-router 的 clarify.md 第 4 步：查得到或跑得出來的事不要問我，只有要等那個答案的問題先留著，其他照問，要什麼樣子的問題先做 demo 給我挑，談定的事只記進 NOTES.md，先不改 GLOSSARY.md 與 ADR，問完接著做第 5 步
 ```
-
-讀完之後一個要使用者決定的問題都沒有，就跳到第 5 步。
 
 **完成判準**：每個決策都問過了，派出去查與跑的事實都回來了，使用者確認雙方的理解一致。
 
@@ -40,7 +40,13 @@
 
 很快就有答案的，自己先查完、跑完再出題。要等比較久的派 subagent 在背景做，只有答案要靠它的題目等，同一輪的其他題目照問，結果回來之後，等它的題目排進下一輪。
 
-要花錢、會動到別人的系統，或做了收不回來的實驗，先問再跑。
+### 覆寫 `mattpocock-skills:domain-modeling`：每一輪答完就寫進 `NOTES.md`
+
+原文要當場改 `GLOSSARY.md` 與 ADR，這裡改成記下來：
+
+- 談定的決策與理由，還沒答的題目，還在等的實測
+- `GLOSSARY.md` 要加或要改的詞
+- 要寫成 ADR 的決策。取代既有的 ADR 時，寫明是哪一則、裡面還有哪些決定有效
 
 ### 使用者卡在概念時，先停下來弄懂再問
 
@@ -55,37 +61,43 @@
 
 列出談定的做法要靠別人的東西 (平台、函式庫、命令列工具、API) 怎麼反應才成立，一條一個假設，還沒親眼看過的都照〈prototype：跑過或看過才下結論〉跑一次。文件寫了、或印象中是這樣都不算看過，因為這種前提錯了，往往要到程式寫完才會發現。
 
-- **結果推翻了談定的決策**：帶著結果重問受影響的那幾題，其他的不動
+- **結果推翻了談定的決策**：帶著結果重問受影響的那幾題，並改掉 `NOTES.md` 裡的紀錄，其他的不動
 - **沒有辦法跑**，例如沒有帳號：寫明還沒測、為什麼、錯了會影響什麼，並告訴使用者
 
 **完成判準**：每個假設都寫得出怎麼測的、看到什麼，或為什麼還沒測。
 
 ## 6. 挑尺寸，把結論帶進 spec 或 issue
 
-照 [SKILL.md](SKILL.md)〈尺寸〉挑，需要 spec 的接 [spec-layer.md](spec-layer.md)。第 5 步的結果寫進 spec 的「依賴的外部行為」一節，沒有 spec 的寫進那張 issue。
+照 [SKILL.md](SKILL.md)〈尺寸〉挑，需要 spec 的接 [spec-layer.md](spec-layer.md)。`NOTES.md` 記的全部寫進 spec，沒有 spec 的寫進那張 issue，因為實作者只讀這兩種：
+
+- **第 5 步的結果**：放 spec 的「依賴的外部行為」一節
+- **`GLOSSARY.md` 與 ADR 的改動**：寫成實作那個決定的 ticket 要做的事。取代 ADR 的，註明照 problem-router 的 `clarify.md`〈ADR 被取代時，寫新的、刪掉舊的〉
+
+當場直接做、沒有 ticket 的，跟那次的改動一起 commit。
 
 ## prototype：跑過或看過才下結論
 
 | 題目問的是 | 做什麼 | 誰下結論 |
 |---|---|---|
 | 實際上會怎樣：系統行為、效能、時序、相容性 | 回答得了它的最小腳本，看真的輸出 | agent |
-| 要什麼樣子：畫面、輸出的格式、操作的方式 | 兩三個差很多的版本，擺在一起比 | 使用者挑 |
+| 要什麼樣子：畫面、輸出的格式、操作的方式 | 兩三個差很多的版本，用切換鈕一次看一個，純文字的直接列在訊息裡 | 使用者挑 |
 
-做法照 pstack 的 `skills/poteto-mode/playbooks/prototype.md`。它是 `pstack:poteto-mode` 裡的一份檔案，不是獨立的 skill，所以只讀這一份，不用讀 poteto-mode 本身。跟原文不同的地方：
+做法照 pstack 的 `skills/poteto-mode/playbooks/prototype.md`。只讀這一份，不用讀 `pstack:poteto-mode` 本身。跟原文不同的地方：
 
-- **放在主 checkout 的 `.problem-router/prototypes/<主題>/`**：不 commit。資料夾照 [progress-file.md](progress-file.md)〈檔案都在主 checkout 的 `.problem-router/`，不進版控〉建
-- **不寫測試**：成品的測試由實作它的 ticket 寫
+- **放在 `.problem-router/prototypes/<主題>/`**：跟 `NOTES.md` 同一個資料夾，不 commit
+- **先問再跑的只有三種**：要花錢、會動到別人的系統、做了收不回來
+- **成品的測試由實作它的 ticket 寫**
 - **截圖與操作用手上有的瀏覽器工具**：原文的 control skill 沒有裝。截不了圖就告訴使用者怎麼打開
 - **結論帶回原本在問的那一題**：不接原文的 Feature 與 architect
 
-**結論寫在受影響的 ticket、spec 或 ADR**：怎麼跑的、看到什麼、使用者挑了哪一個與為什麼、prototype 在哪個資料夾。prototype 之後會刪掉，而實作者只讀得到寫下來的。ticket 已經開了就寫成留言。spec 與 ticket 都還沒有時，先寫在那個資料夾的 `NOTES.md`，對話被壓縮之後才找得回來。
+**結論寫在受影響的 ticket、spec 或 ADR**：怎麼跑的、看到什麼、使用者挑了哪一個與為什麼、在哪個資料夾，因為 prototype 之後會刪掉。ticket 已經開了就寫成留言，都還沒有時先寫進 `NOTES.md`。
 
 ## ADR 被取代時，寫新的、刪掉舊的
 
-先寫新的 ADR，在 Considered Options 寫上舊的做法與後來為什麼放棄，再刪掉舊的檔案，因為留著時讀到它的人會照過期的決定做，而全文在 git 裡找得到。先寫再刪，新的編號才不會跟舊的重複。
+由實作那個決定的 ticket 在自己的 branch 做，wayfinder 的在 map 的 branch 做。先寫新的 ADR，在 Considered Options 寫上舊的做法與後來為什麼放棄，再刪掉舊的檔案，因為留著時讀到它的人會照過期的決定做，而全文在 git 裡找得到。先寫再刪，新的編號才不會跟舊的重複。`mattpocock-skills:domain-modeling` 的格式要用 `status` 標記時，也照這裡刪掉。
 
 - **只有一部分被取代**：還有效的決定搬進新的 ADR，舊的一樣刪掉
-- **指到舊 ADR 的地方**：manual、程式碼註解與其他 ADR 改指到新的，凍結的 ticket 與 spec 不改
+- **指到舊 ADR 的地方**：manual 與程式碼註解改指到新的，其他 ADR 只換連結、內文不動，ticket 與 spec 不改
 
 ## `/mattpocock-skills:wayfinder`
 
@@ -93,12 +105,14 @@
 
 ```
 /mattpocock-skills:wayfinder <想做到什麼，一兩句>。照 problem-router 的 clarify.md〈`/mattpocock-skills:wayfinder`〉畫 map，查得到或跑得出來的事不要問我
-/mattpocock-skills:wayfinder <map 的編號> <票的編號，沒有指定就拿掉>。照 problem-router 的 clarify.md〈`/mattpocock-skills:wayfinder`〉解這張票，答案也寫進 manual
+/mattpocock-skills:wayfinder <map 的編號> <票的編號，沒有指定就拿掉>。照 problem-router 的 clarify.md〈`/mattpocock-skills:wayfinder`〉解這張票，答案也寫進 map 那條 branch 的 manual
 ```
 
 照 skill 原文執行，加上以下幾條。map 與子票的標籤照 [SKILL.md](SKILL.md)〈種類標籤〉貼。
 
-**grilling 與 prototype 照這份檔案做。** 畫 map 與 grilling 票的提問照第 4 步的覆寫。prototype 票原文叫的是 `mattpocock-skills:prototype`，這裡改照〈prototype：跑過或看過才下結論〉，結論寫在那張票的 resolution comment。
+**grilling 與 prototype 照這份檔案做。** 畫 map 與 grilling 票的提問照第 4 步對 `mattpocock-skills:grilling` 的覆寫。prototype 票原文叫的是 `mattpocock-skills:prototype`，這裡改照〈prototype：跑過或看過才下結論〉，結論寫在那張票的 resolution comment。
+
+**manual、ADR 與 `GLOSSARY.md` 當場寫，寫在這張 map 自己的 branch。** 畫 map 的 session 從長期主線開 `map/<map 的編號>-<slug>` 與它的 worktree，把 branch 名稱寫進 map 的 Notes，之後每個 session 都在那裡寫，結束前 commit。Notes 沒有寫的就補開一條。程式碼與註解不在這裡改，要改的寫進票的答案，由之後的 ticket 改。
 
 **Charting 時一併立 manual 骨架。** map 的 destination 就是這次要寫的 manual 範圍，所以在同一個 session 產出目錄結構與每章一段 introduction，內文留空。之後每張票收尾時往裡面填。骨架先立，manual 才會有敘事線，一票一票 bottom-up 填出來的東西會是散片。
 
@@ -116,10 +130,10 @@
 
 ticket 的 resolution comment 主要連 ADR (精確、單一決策，一眼看完)，次要連 manual 章節。map 的 Decisions-so-far 那一行連 manual 章節。
 
-**map 清空之後**，也就是沒有開著的票，〈Not yet specified〉也空了，替每一份 spec 做第 5 步，再接 [spec-layer.md](spec-layer.md) 寫 spec。
+**map 清空之後**，也就是沒有開著的票，〈Not yet specified〉也空了，替每一份 spec 做第 5 步，再接 [spec-layer.md](spec-layer.md) 寫 spec，並在每一份 spec 寫明：開工的 branch 從長期主線分出來之後，先把 map 的 branch 併進去。這時刪掉 map 的 worktree，branch 留著。
 
 ## `mattpocock-skills:research`
 
 被 wayfinder 派出去，也可以單獨叫。它追 primary source：官方文件、規範原文、原始碼。
 
-產物落在 manual，因為文獻調查的結論本來就是 manual 的 related work 與 method 素材。要跑起來才知道的用〈prototype：跑過或看過才下結論〉，兩者不混。
+產物落在 manual，因為文獻調查的結論本來就是 manual 的 related work 與 method 素材。wayfinder 的寫在 map 的 branch，六步裡的先記進 `NOTES.md`，由 ticket 寫。要跑起來才知道的用〈prototype：跑過或看過才下結論〉，兩者不混。
