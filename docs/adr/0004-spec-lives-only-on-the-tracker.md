@@ -9,7 +9,7 @@
 
 ## Consequences
 
-- 更新 issue 的本文會整份覆寫，兩個 session 同時改會蓋掉對方的，所以只有跟使用者討論出 spec 的那個主 session 可以改
+- 更新 issue 的本文會整份覆寫，兩個 session 同時改會蓋掉對方的，所以只有主 session 可以改，也就是現在跟使用者對話、負責這份 spec 的那一個，原本的不在時由接手的擔任
 - git 的歷史看不到 spec 改過什麼，所以每次修改都在 spec issue 留一則留言，寫改了什麼、為什麼
 - Codex 讀不到 tracker，所以呼叫它之前要先把 issue 的本文與留言存成檔案給它。存下來的是當下的副本，之後的修改要重新存才看得到
 - tracker 是本地 markdown 時，issue 本身就是 repo 裡的檔案，全文寫在那個檔案，同樣不另外寫一份

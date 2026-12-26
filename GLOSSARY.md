@@ -41,7 +41,7 @@ _Avoid_: 影響範圍 (那是 PR 的一節，寫 diff 以外可能跟著變的�
 ## 角色
 
 **主 session**:
-從前期討論一路跟下來、跟使用者說話的那個 session，也是唯一會改 spec 的。只有一組 ticket 時它是 owner，有好幾組時它是總機。
+現在跟使用者對話、負責一份 spec 的那個 session，也是唯一會改 spec 的。原本的不在時由接手的擔任，一次只有一個。只有一組 ticket 時它是 owner，有好幾組時它是總機。
 _Avoid_: 主 agent、coordinator
 
 **owner**:

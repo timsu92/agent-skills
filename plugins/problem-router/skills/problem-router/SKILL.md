@@ -32,7 +32,7 @@ description: Routes a task into the right skill and carries it from idea to PR, 
 | 這件事的形狀 | 去哪 |
 |---|---|
 | 做到一半的工作，主 checkout 的 `.problem-router/progress/` 有它的進度檔 | [progress-file.md](progress-file.md)〈壓縮之後或換 session 接手：先讀進度檔，再動手〉 |
-| tracker 上已經有寫好的 ticket，要把它做完 | 照 [ticket-layer.md](ticket-layer.md) 的七步做，再接 [spec-layer.md](spec-layer.md)〈收尾〉開 PR。底下有好幾張 ticket 的 spec 從 [spec-layer.md](spec-layer.md)〈授權〉開始 |
+| tracker 上已經有寫好的 ticket，要把它做完 | 照 [ticket-layer.md](ticket-layer.md) 的七步做，再接 [spec-layer.md](spec-layer.md)〈收尾〉開 PR。底下有好幾張 ticket 的 spec 從 [spec-layer.md](spec-layer.md)〈授權〉開始。底下沒有 ticket、也沒貼 `ticket` 的 spec 還沒走完 spec 層，從它的〈架構〉開始，寫好了就接下一步 |
 | 壞了、報錯、變慢 | [debugging.md](debugging.md) |
 | manual 長大了一截，或某頁看起來過期了 | `problem-router:linting-a-manual` |
 | 霧很大：要好幾份 spec，或還看不到終點 | `/mattpocock-skills:wayfinder` |
@@ -113,7 +113,7 @@ ADR      ──→ ticket、spike（證據來源）
 
 ticket、ADR、spike 的內文都凍結，spec 做完之後也凍結，做完之前由主 session 更新，manual 持續修訂。凍結的指向活的，讀者跟過去看到的永遠是現況。manual 的連結只往 ADR 與規範走，這樣它不會累積一堆指向舊決策的線。
 
-ticket 與 spec issue 的**狀態、依賴與〈待決問題〉節**是活的，ticket 的〈會改的檔案〉也是。frontier 由「blocker 都已關閉」算出來，而暫停的 ticket 靠〈待決問題〉裡還沒打勾的那一行辨認，見 [pausing.md](pausing.md)〈暫停的 ticket 在 tracker 上〉。ticket 要補充時留 comment，內文不動。
+ticket 與 spec issue 的**狀態、依賴與〈待決問題〉節**是活的，ticket 的〈會改的檔案〉也是。frontier 由「blocker 都已解開」算出來，而暫停的 ticket 靠〈待決問題〉裡還沒打勾的那一行辨認，見 [pausing.md](pausing.md)〈暫停的 ticket 在 tracker 上〉。ticket 要補充時留 comment，內文不動。
 
 ## manual 的原則
 
