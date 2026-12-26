@@ -10,6 +10,8 @@
 
 ## 一組只有一張 ticket 時，ticket 的 branch 兼當 integration branch
 
+分組寫這一組要等別組時，不照這一節，做到一半才要等的也一樣：照 [spec-layer.md](spec-layer.md)〈ticket 迴圈〉等到那一組，再照〈開 integration branch〉另開一條當 `<base>`，名稱最後一段用原本的組名，把那一組的 branch 併進去。直接併進 ticket branch 的話，`git diff <base>...HEAD` 會混進那一組的改動。
+
 七步照走，只有這幾處不同：
 
 - **`<base>`** 是 `origin/<長期主線>`，ticket branch 直接從它分出來。第 1、2、6 步用它之前先 `git fetch origin`，因為本機的長期主線可能是舊的。沒有 remote 時用本機的長期主線、不 fetch，remote 叫別的名字就換成那個名字。本機有還沒 push 的 commit 時先告訴使用者，因為新的 worktree 裡不會有它們
@@ -63,7 +65,7 @@ git worktree add --no-track <path> -b <ticket branch> <base>   # --no-track：�
 
 - **架構一節要改**：請主 session 照 [spec-layer.md](spec-layer.md)〈只有主 session 改 spec issue，每次修改留一則留言〉改，你就是主 session 時自己改
 - **改了清單外的檔案**：由 owner 更新那張 ticket 的「會改的檔案」，這一節是本文凍結的例外。它跟架構一節的檔案清單不同時以它為準，架構那邊不用跟著改
-- **別張正在改同一個狀態、函式或文件的同一節**：這張把那一張列為 blocker，worktree 留著，解開之後接著做。那一張在別組時，還要請主 session 在架構一節的分組寫上要等那一組，因為 [spec-layer.md](spec-layer.md)〈ticket 迴圈〉只等分組裡寫明的
+- **別張正在改同一個狀態、函式或文件的同一節**：這張等那一張，worktree 留著。同一組的列為 blocker，別組的請主 session 照 [spec-layer.md](spec-layer.md)〈分組寫回 spec issue 的架構一節〉寫上這張要等那一組。等到之後先把 `<base>` 併進來，把那一張的交接留言轉告實作者，再接著做
 
 ## 4. review 之前先清理註解
 

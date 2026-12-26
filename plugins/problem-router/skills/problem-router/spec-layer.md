@@ -98,7 +98,9 @@ ticket 寫端到端的行為與 acceptance criteria，加上連回 spec、manual
 
 ### 分組寫回 spec issue 的架構一節
 
-一組一列，寫組名 (怎麼取見 [progress-file.md](progress-file.md))、照順序排的 ticket、跟別組的關係 (要等哪一組，或沒有)，以及這一組的版本號。之後的 session 靠它知道有哪幾組、各從哪張開始。
+一組一列，寫組名 (怎麼取見 [progress-file.md](progress-file.md))、照順序排的 ticket、跟別組的關係 (哪一張要等哪一組，或沒有)，以及這一組的版本號。之後的 session 靠它知道有哪幾組、各從哪張開始。
+
+跨組的依賴只寫在這裡，不列成 ticket 的 blocker。寫上之前先看那一組有沒有直接或間接在等這一組，有的話由主 session 決定誰先做，不然兩邊會一直等下去。
 
 **完成判準**：每條 user story 與「怎麼證明做完」的每一列都有 ticket 做，除了上面「不算同一組」的情況，沒有兩組改到同一個狀態或函式，每組第一張是骨架 (只拆檔的那一組除外)，分組已經寫回 spec issue。
 
@@ -122,13 +124,13 @@ git fetch origin
 git worktree add --no-track <path> -b <integration branch> origin/<長期主線>
 ```
 
-開好在進度檔記一列 `worktree`。沒有 `origin`，或本機的長期主線有還沒 push 的 commit 時，照 [ticket-layer.md](ticket-layer.md)〈一組只有一張 ticket 時，ticket 的 branch 兼當 integration branch〉的 `<base>` 那一項。一組只有一張 ticket 時不開 integration branch，也見那一節。
+開好在進度檔記一列 `worktree`。沒有 `origin`，或本機的長期主線有還沒 push 的 commit 時，照 [ticket-layer.md](ticket-layer.md)〈一組只有一張 ticket 時，ticket 的 branch 兼當 integration branch〉的 `<base>` 那一項。一組只有一張 ticket、又不用等別組時，不開 integration branch，也見那一節。
 
 ## ticket 迴圈
 
 每張 ticket 照 [ticket-layer.md](ticket-layer.md) 走完七步，每關掉或暫停一張就查一次 frontier：
 
-**frontier**：這一組裡還開著、每個 blocker 都已解開、而且〈待決問題〉沒有未打勾那一行的 ticket。同一組的 blocker 關閉就算解開。別組的要等那一組做完並驗收過，先把它的 branch 併進這一組的 integration branch 再開工，不等使用者 merge。暫停的 ticket 不在 frontier 裡，辨認方式見 [pausing.md](pausing.md)〈暫停的 ticket 在 tracker 上〉。
+**frontier**：這一組裡還開著、同一組的 blocker 都已關閉、分組寫它要等的組都做完並驗收過、而且〈待決問題〉沒有未打勾那一行的 ticket。要等別組的，開工前先把那一組的 branch 併進這一組的 integration branch，不等使用者 merge。暫停的 ticket 不在 frontier 裡，辨認方式見 [pausing.md](pausing.md)〈暫停的 ticket 在 tracker 上〉。
 
 frontier 空了而這一組還有開著的 ticket，要先看剩下的是不是都是暫停的 ticket 或被它們擋住的 ticket。是的話照 [pausing.md](pausing.md)〈session 什麼時候停〉停下來，列出待決問題。不是的話，在等分組裡寫明的那一組就繼續等，其他的代表依賴圖有環或某個 blocker 在別的 spec，請主 session 照 [pausing.md](pausing.md) 把問題寫在 spec issue 上。
 

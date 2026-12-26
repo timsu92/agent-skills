@@ -61,7 +61,7 @@
 - `ticket-layer.md` 第 5 步寫出 `codex-review.py review` 的 `--base`、`--spec`、`--findings` 三個參數，先看結束碼 (不是 0 就是呼叫錯了，改正再跑)，再以輸出第一行是不是 `ok` 判斷 Codex 能不能用，也抄了 `codex-review.md` 的等級對應 (P0、P1 是 Critical，P2 是 Important，P3 是 Minor)
 - `spec-layer.md`〈開工對帳〉靠進度檔的 `worktree` 列認出哪些 worktree 是這條流程開的，那一列的寫法在 `progress-file.md`
 - `spec-layer.md` 的架構一節用檔名指到 `external-models.md`，怎麼叫 Codex 與 Gemini 只寫在那裡
-- `spec-layer.md` 規定的架構一節是 `ticket-layer.md` 第 1 步檢查前提與測試切入點的依據，第 3 步也用小標題指到〈只有主 session 改 spec issue，每次修改留一則留言〉與〈ticket 迴圈〉，節名改了要一起改
+- `spec-layer.md` 規定的架構一節是 `ticket-layer.md` 第 1 步檢查前提與測試切入點的依據，它也用小標題指到〈只有主 session 改 spec issue，每次修改留一則留言〉、〈分組寫回 spec issue 的架構一節〉與〈開 integration branch〉，節名改了要一起改
 - `ticket-layer.md` 第 7 步看 `worktree-leftovers.sh` 有沒有輸出決定能不能刪 worktree，也寫了被忽略的檔案標 `!!`
 - `ticket-layer.md` 用小標題指到別的檔案，也就是 `findings.md`〈分類與處理〉與〈派 reviewer 時附上的回報欄位〉、`closing-a-plan` 的〈2. 上游漂移〉與〈4. ADR 收成〉。`validate.py` 只檢查檔案在不在，不檢查〈〉裡的小標題，所以改標題時要自己找
 - `SKILL.md`〈小變更〉、`spec-layer.md`〈收尾〉與 `progress-file.md` 用第幾步指到 `ticket-layer.md`，`progress-file.md` 也寫了〈收尾〉有四步，增減步驟時一起改
