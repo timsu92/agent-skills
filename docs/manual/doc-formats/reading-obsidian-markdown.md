@@ -2,9 +2,9 @@
 
 ## 什麼時候用
 
-agent 要打開一份 markdown (manual、spec、README、changelog、筆記) 來回答問題時自動觸發，不需要人打指令，使用者只說「讀 X.md」時也會。跟著連到標題或 block id 的連結去讀時同樣觸發，而已經知道檔案很短時不觸發。檔案不必放在 Obsidian vault 裡。
+agent 要打開一份 markdown (manual、spec、README、changelog、筆記) 來回答問題時會自動觸發，不需要人打指令，使用者說「讀 X.md」時最容易觸發。跟著連到標題或 block id 的連結去讀時也適用，而已經知道檔案很短時不觸發。檔案不必放在 Obsidian vault 裡。
 
-要改文件時不一定會自動觸發，因為 agent 可能直接用 grep 找到要改的地方。想確定它先看目錄，就在請求裡點名 `reading-obsidian-markdown`。
+自動觸發不是每次都會發生。回答問題時，如果請求只說「照 X.md，…」而沒有叫它讀，agent 可能直接用 grep 找答案，要改文件時也可能直接用 grep 找到要改的地方。想確定它先看目錄，就在請求裡點名 `reading-obsidian-markdown`。
 
 [`writing-obsidian-markdown`](writing-obsidian-markdown.md) 管的是寫與改。改一份長文件時的分工是先用這支找到該改的章節，再照那支的寫法改。
 

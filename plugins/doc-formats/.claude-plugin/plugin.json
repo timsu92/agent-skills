@@ -1,7 +1,7 @@
 {
   "name": "doc-formats",
   "version": "0.2.0",
-  "description": "Techniques for document formats: Obsidian-flavoured markdown, checking draw.io diagrams without seeing them, and generating PDFs programmatically.",
+  "description": "Techniques for document formats: writing Obsidian-flavoured markdown, reading a long markdown file by its outline, checking draw.io diagrams without seeing them, and generating PDFs programmatically.",
   "author": {
     "name": "timsu92"
   },
