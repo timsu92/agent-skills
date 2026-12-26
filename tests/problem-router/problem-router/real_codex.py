@@ -16,6 +16,7 @@ The exit code is 1 when a check failed. A check that can't run here (no login, n
 to do about it, and is no failure.
 """
 import argparse
+import contextlib
 import ctypes
 import errno
 import importlib.util
@@ -25,6 +26,7 @@ import platform
 import re
 import shlex
 import shutil
+import signal
 import struct
 import subprocess
 import sys
@@ -51,7 +53,9 @@ def load(path):
 codex_review, external_model = load(CODEX_REVIEW), load(EXTERNAL_MODEL)
 
 REAL_CODEX = shutil.which("codex")
-FREE_TIMEOUT, PAID_TIMEOUT = 120, 15 * 60  # seconds one run of a script may take
+# Seconds one run of a script may take. A script ends by itself within TOTAL_LIMIT.
+FREE_TIMEOUT, PAID_TIMEOUT = 120, external_cli.TOTAL_LIMIT + 60
+STOP_TIMEOUT = 10  # seconds that what was told to stop, or still writes to the work folder, gets
 DENY_NAMESPACES = "--deny-user-namespaces"
 # Reports in docs/spikes/, by file name without `.md`.
 REVIEW, INSIDE, COMPARE, PROBE = ("2026-11-18-codex-review-cli", "2026-11-18-inside-codex-env",
@@ -238,7 +242,7 @@ class Place:
 
     def __init__(self, model=None, real_login=False, exec_args=(), probe_passes=False):
         self.model = model
-        self.root = Path(tempfile.mkdtemp(prefix="real-codex-"))
+        self.root = Path(tempfile.mkdtemp())
         self.repo, self.home = self.root / "repo", self.root / "home"
         for folder in (self.repo, self.home / ".codex", self.root / "bin", self.root / "tmp", self.root / "config"):
             folder.mkdir(parents=True)
@@ -257,11 +261,7 @@ class Place:
         self.write("bin/codex", "#!/bin/sh\n%s[ \"$1\" = exec ] || exec %s \"$@\"\nshift\nexec %s exec %s \"$@\"\n" % (
             '[ "$1" = sandbox ] && exit 0\n' if probe_passes else "", shlex.quote(REAL_CODEX), shlex.quote(REAL_CODEX),
             shlex.join(added))).chmod(0o755)
-        try:
-            self.git("init", "-q", "-b", "main")
-        except BaseException:  # `with` cleans up only after this has returned
-            self.__exit__()
-            raise
+        self.git("init", "-q", "-b", "main")
 
     def __enter__(self):
         return self
@@ -292,12 +292,12 @@ class Place:
         if not sandbox_starts:
             argv = (sys.executable, __file__, DENY_NAMESPACES, *argv)
         process = subprocess.Popen(list(map(str, argv)), cwd=self.repo, env=self.env, stdin=subprocess.DEVNULL,
-                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace")
+                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace",
+                                   start_new_session=True)
         try:
             stdout, stderr = process.communicate(timeout=timeout)
         except BaseException as error:
-            process.terminate()  # and not kill, because the scripts stop Codex when they get SIGTERM
-            process.communicate()
+            stop(process)
             if isinstance(error, subprocess.TimeoutExpired):
                 raise Changed("`%s` didn't end within %d s" % (" ".join(map(str, argv[:4])), timeout))
             raise
@@ -315,6 +315,36 @@ class Place:
 
     def answer(self, *arguments, prompt=b"hi", **options):
         return self.run(*self.answer_command(*arguments, prompt=prompt), **options)
+
+
+def stop(process):
+    """End a process that leads a group, and that group. Whatever left the group may keep the pipes open."""
+    with contextlib.suppress(ProcessLookupError, PermissionError):
+        # Not SIGKILL yet: Codex isn't in the group of the script that runs it, and SIGTERM has the script stop it.
+        os.killpg(process.pid, signal.SIGTERM)
+    try:
+        process.communicate(timeout=STOP_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        external_cli.kill_group(process)
+        process.wait()
+    process.stdout.close()
+    process.stderr.close()
+
+
+@contextlib.contextmanager
+def work_folder():
+    """Have all temporary folders of this run in one, which is deleted however the run ends."""
+    tempfile.tempdir = folder = tempfile.mkdtemp(prefix="real-codex-")
+    try:
+        yield
+    finally:
+        tempfile.tempdir = None
+        give_up = time.monotonic() + STOP_TIMEOUT
+        while os.path.exists(folder) and time.monotonic() < give_up:
+            shutil.rmtree(folder, ignore_errors=True)
+            time.sleep(0.1)  # a `git` that Codex started may outlive it and still write there
+        if os.path.exists(folder):
+            print("could not delete " + folder, file=sys.stderr)
 
 
 SPEC = "docs/spec.md#part"
@@ -1010,7 +1040,8 @@ def main():
     paid = [entry["name"] for entry in chosen if entry["paid"]]
     print("These use up some of your Codex usage, each with one question to a real model at low effort: %s. Use --free "
           "to leave them out." % ", ".join(paid) if paid else "None of this uses up Codex usage.", flush=True)
-    results = [run_check(entry) for entry in chosen]
+    with external_cli.stopping_codex_on_termination(), work_folder():
+        results = [run_check(entry) for entry in chosen]
     print("\n%d ok, %d failed, %d skipped" % tuple(results.count(kind) for kind in ("ok", "FAIL", "skip")))
     return 1 if "FAIL" in results else 0
 
