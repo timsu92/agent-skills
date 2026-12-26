@@ -32,11 +32,11 @@
 | `mattpocock-skills:diagnosing-bugs` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意)、[`problem-router:setup-problem-router`](problem-router/setup-problem-router.md#維護注意) |
 | `mattpocock-skills:domain-modeling` | [`problem-router:setup-problem-router`](problem-router/setup-problem-router.md#維護注意) |
 | `mattpocock-skills:grill-with-docs` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意)、[`problem-router:setup-problem-router`](problem-router/setup-problem-router.md#維護注意) |
-| `mattpocock-skills:grilling` | [`problem-router:setup-problem-router`](problem-router/setup-problem-router.md#維護注意) |
+| `mattpocock-skills:grilling` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意)、[`problem-router:setup-problem-router`](problem-router/setup-problem-router.md#維護注意) |
 | `mattpocock-skills:implement` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意)、[`problem-router:setup-problem-router`](problem-router/setup-problem-router.md#維護注意) |
 | `mattpocock-skills:implement-spec` | [`problem-router:setup-problem-router`](problem-router/setup-problem-router.md#維護注意) |
 | `mattpocock-skills:pr` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意)、[`problem-router:setup-problem-router`](problem-router/setup-problem-router.md#維護注意) |
-| `mattpocock-skills:prototype` | [`problem-router:setup-problem-router`](problem-router/setup-problem-router.md#維護注意) |
+| `mattpocock-skills:prototype` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意)、[`problem-router:setup-problem-router`](problem-router/setup-problem-router.md#維護注意) |
 | `mattpocock-skills:research` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意)、[`problem-router:setup-problem-router`](problem-router/setup-problem-router.md#維護注意) |
 | `mattpocock-skills:setup-matt-pocock-skills` | [`problem-router:setup-problem-router`](problem-router/setup-problem-router.md#維護注意) |
 | `mattpocock-skills:tdd` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意)、[`problem-router:setup-problem-router`](problem-router/setup-problem-router.md#維護注意) |
