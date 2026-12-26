@@ -131,6 +131,44 @@ class ThirdPartySourceTests(RepoTestCase):
         self.assertError("plugin 'ext': sha must be a full 40-character commit")
 
 
+class SubdirSourceTests(RepoTestCase):
+    """A third-party plugin that lives in a folder of somebody else's repo."""
+
+    def ext(self, **source):
+        def edit(d):
+            fields = {"source": "git-subdir", "url": "https://github.com/o/mono.git", "path": "tools/ext", **source}
+            d["plugins"][1]["source"] = {k: v for k, v in fields.items() if v is not None}
+        self.edit_json(self.claude_mkt, edit)
+
+    def test_pinned_folder_passes(self):
+        for pin in ({"sha": "a" * 40}, {"ref": "v1.1.0"}):
+            with self.subTest(pin=pin):
+                self.ext(**pin)
+                self.assertNoErrors()
+
+    def test_exactly_one_of_ref_and_sha(self):
+        self.ext(ref="v1.1.0", sha="a" * 40)
+        self.assertError("plugin 'ext': set either ref (follow releases) or sha (follow the branch), not both")
+        self.ext()
+        self.assertError("plugin 'ext': set either ref (follow releases) or sha (follow the branch)")
+
+    def test_path_must_name_a_folder_inside_the_repo(self):
+        for path in (None, "", ".", "/tools/ext", "../ext", "tools/../ext", "./tools/ext", "tools/ext/"):
+            with self.subTest(path=path):
+                self.ext(sha="a" * 40, path=path)
+                self.assertError("plugin 'ext': path must be a folder inside the repo")
+
+    def test_url_the_weekly_check_cannot_follow(self):
+        for url in (None, "o/mono", "git@github.com:o/mono.git", "https://gitlab.com/o/mono.git"):
+            with self.subTest(url=url):
+                self.ext(sha="a" * 40, url=url)
+                self.assertError("plugin 'ext': url must be https://github.com/<owner>/<repo>.git")
+
+    def test_path_on_a_whole_repo_source(self):
+        self.ext(source="url", sha="a" * 40)
+        self.assertError("plugin 'ext': path needs source git-subdir")
+
+
 class ManifestTests(RepoTestCase):
     def test_manifest_name_must_match_dir(self):
         self.edit_json(self.plugin / ".claude-plugin/plugin.json", lambda d: d.update(name="q"))
