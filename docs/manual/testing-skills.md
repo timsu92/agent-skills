@@ -35,17 +35,18 @@
 ### 三件不能做的事
 
 - **不要在裡面打 `/logout` 或 `/login`**：登入檔只有一份，登出會把你平常的 session 也一起登出
-- **不要把下面兩個變數 `export` 到別的 shell**：它們只給測試的程式用
+- **不要 `export` 下面兩個變數**：寫在每一個 `claude` 指令前面，因為指令分開執行時 (例如 agent 的每一次工具呼叫) `export` 不會留到下一次，那一次就會改到你平常的 `~/.claude`
 - **不要開跳過權限詢問的模式**：換的只有設定目錄，它跟平常的 session 一樣改得到這台機器上的檔案。用一般模式，只允許測試 repo 用得到的指令，其他的停下來由你看過再按
 
 ### 準備設定目錄
 
 ```bash
-export CLAUDE_CONFIG_DIR=<新的空資料夾> CLAUDE_SECURESTORAGE_CONFIG_DIR=$HOME/.claude
-claude auth status | grep loggedIn      # 要是 true。完整的輸出有 email，不要貼到別處
-claude plugin marketplace add anthropics/claude-plugins-official   # problem-router 的依賴在那裡
-claude plugin marketplace add <agent-skills 的 worktree>
-claude plugin install <plugin>@timsu92
+# 要是 true。完整的輸出有 email，不要貼到別處
+CLAUDE_CONFIG_DIR=<新的空資料夾> CLAUDE_SECURESTORAGE_CONFIG_DIR=$HOME/.claude claude auth status | grep loggedIn
+# problem-router 的依賴在這個 marketplace
+CLAUDE_CONFIG_DIR=<新的空資料夾> CLAUDE_SECURESTORAGE_CONFIG_DIR=$HOME/.claude claude plugin marketplace add anthropics/claude-plugins-official
+CLAUDE_CONFIG_DIR=<新的空資料夾> CLAUDE_SECURESTORAGE_CONFIG_DIR=$HOME/.claude claude plugin marketplace add <agent-skills 的 worktree>
+CLAUDE_CONFIG_DIR=<新的空資料夾> CLAUDE_SECURESTORAGE_CONFIG_DIR=$HOME/.claude claude plugin install <plugin>@timsu92
 ```
 
 只設第一個變數的話會變成沒登入。從本機資料夾加進來的 marketplace，skill 的文字直接從那個 worktree 讀，所以改完文字不用重裝，開新的 session 就會讀到。
@@ -72,7 +73,7 @@ claude plugin install <plugin>@timsu92
 
 操作 tmux 的做法 (自己的 server、指定目標、送文字與按鍵、等訊號、收尾) 照 `tools:tmux` 這支 skill，也就是 `plugins/tools/skills/tmux/SKILL.md` ([manual 頁](tools/tmux.md))，下面只寫 Claude Code 特有的地方：
 
-1. 在測試 repo 裡啟動 `claude --model <模型> --permission-mode default --settings <設定檔>`。新的設定目錄預設是 auto 模式，所以要明寫 `default`。從 Claude Code 裡面開時，tmux 用 `env -i` 只帶 `HOME`、`USER`、`PATH`、`SHELL`、`LANG`、`TERM`，再用 `new-session -e` 給上面兩個變數，因為外層 session 的 `CLAUDE_CODE_*` 變數 (含它的訊息通道) 會一起繼承下去
+1. 在測試 repo 裡啟動 `claude --model <模型> --permission-mode default --settings <設定檔>`，前面一樣寫上那兩個變數。新的設定目錄預設是 auto 模式，所以要明寫 `default`。從 Claude Code 裡面開時，tmux 用 `env -i` 只帶 `HOME`、`USER`、`PATH`、`SHELL`、`LANG`、`TERM`，兩個變數改用 `new-session -e` 給，因為外層 session 的 `CLAUDE_CODE_*` 變數 (含它的訊息通道) 會一起繼承下去
 2. 視窗開高一點，例如 `-x 220 -y 160`，不然長的指令在權限詢問裡會被截掉，看不到全部就不該按
 3. 第一次用新的設定目錄會先問配色與安全說明，都按 `Enter`。接著問信不信任這個資料夾，只有測試 repo 是你自己建的才送 `Down` 移到「Yes, I trust this folder」，讀畫面確認之後再送 `Enter`
 4. 送出那句話，文字與 `Enter` 分兩次送
