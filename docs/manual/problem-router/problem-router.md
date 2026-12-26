@@ -69,13 +69,13 @@
 **Codex CLI 的行為**：Codex CLI 不在每週檢查裡，要自己留意它改版，而單元測試用假的 `codex` 跑，真的 CLI 變了也不會紅。所以另外有一支指令對真的 Codex 逐項檢查下面這些行為，它要手動執行，CI 不會跑到它：
 
 ```bash
-python3 tests/problem-router/problem-router/real_codex.py --free   # 不花用量的項目，約 30 秒
+python3 tests/problem-router/problem-router/real_codex.py --free   # 不花用量的項目，約 40 秒
 python3 tests/problem-router/problem-router/real_codex.py          # 全部，最後兩項各問真的模型一次，會花 Codex 用量
 ```
 
 - **什麼時候跑**：Codex CLI 改版時，以及改了 `external-model.py` 的預設型號時跑全部。改了 `codex-review.py`、`external-model.py` 或 `external_cli.py` 傳給 Codex 的參數，或改了怎麼讀 Codex 的輸出時，跑 `--free` 就夠
 - **在哪裡跑**：在 Codex 的 sandbox 起得來而且登入了 ChatGPT 的機器上跑。`machine-approvals` 與 `machine-harmless` 兩項要把 `/etc/codex/` 換成測試用的內容再開 sandbox，Ubuntu 24.04 的 AppArmor 不讓它這樣開，所以在那裡會略過，並印出在 container 裡跑的指令。不花用量的項目由本機的一個假模型回答真的 Codex，用的是暫存的設定資料夾，只有查用量重置時間與連接器的兩項用到你的登入。沒有一項會登入、登出或改你的 `~/.codex/config.toml`
-- **怎麼看結果**：它先印 Codex 的版本，再印每一項是 `ok`、`FAIL` 還是 `skip`。`FAIL` 附上看到了什麼，以及哪支腳本的哪個部分靠這個行為，結束碼是 1。`skip` 是這台機器缺了那一項要的東西，例如沒有登入，它會說要做什麼，不算失敗
+- **怎麼看結果**：它先印 Codex 的版本，再印每一項是 `ok`、`FAIL` 還是 `skip`。`FAIL` 附上看到了什麼，以及哪支腳本的哪個部分靠這個行為，結束碼是 1。`skip` 是這台機器現在跑不了那一項，例如沒有登入、登入過期、連不上 OpenAI 或用量用完，它會說原因與要做什麼，不算失敗
 - **哪一項查什麼**：`--list` 列出每一項查的行為、靠它的腳本，以及它最早記在哪一份實測報告，最後列出刻意不查的行為與理由。腳本開始依賴 Codex 的新行為時，在同一個檔案加一項
 
 `codex-review.py` 依賴的是下面這幾項，其中登入檢查、`codex sandbox`、用量上限、`codex app-server` 與兩個環境變數 `external-model.py` 也靠它們：
