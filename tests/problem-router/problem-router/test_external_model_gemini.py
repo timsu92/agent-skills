@@ -7,10 +7,10 @@ import importlib.util
 import io
 import json
 import os
-import re
 import select
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import tempfile
@@ -165,7 +165,7 @@ class ContentTests(GeminiCase):
     def test_messages_of_another_conversation_are_not_the_answer(self):
         other = {"event": "step_update", "step_update": {"conversation_id": "c-2", "step_index": 99, "step_type": "agent_response",
                                                          "text_delta": "something else\n"}}
-        result = self.run_cli()
+        self.run_cli()
         stream = subprocess.run([str(self.bin / "agy"), "--no-server"], input=b"x", capture_output=True, check=True).stdout.decode()
         lines = stream.splitlines()
         result = self.run_cli(runs=[{"stdout": "\n".join([*lines[:-1], json.dumps(other), "not json", "[1]", "{}", lines[-1]])}])
@@ -801,7 +801,6 @@ class RealSandboxTests(RealSandboxCase):
                 self.assertEqual(tried["in folder"], [])
 
     def test_a_program_that_listens_outside_cannot_be_reached(self):
-        import socket
         with socket.socket(socket.AF_UNIX) as server:
             path = str(self.tmp / "socket")
             server.bind(path)
