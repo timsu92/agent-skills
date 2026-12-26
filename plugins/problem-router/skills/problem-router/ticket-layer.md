@@ -6,7 +6,7 @@
 
 **完成判準**：每個單位都是 `done` 或 `dropped`，review 的每條 finding 都有歸類而且要修的都修好了，併入最新內容之後的完整測試是綠的，ticket 上有交接留言。
 
-下面的 `<base>` 是這一組的 integration branch。每做完一步、每做一個裁決，都照 [progress-file.md](progress-file.md)〈其他的列〉在進度檔記一列。壓縮之後或新的 session 接手時，先照它的〈壓縮之後或換 session 接手〉找出該接哪一步。
+下面的 `<base>` 是這一組的 integration branch。每做完一步、每做一個裁決，都先照 [progress-file.md](progress-file.md)〈其他的列〉在進度檔記一列，再往下做。壓縮之後或新的 session 接手時，先照它的〈壓縮之後或換 session 接手〉找出該接哪一步。
 
 ## 一組只有一張 ticket 時，ticket 的 branch 兼當 integration branch
 
@@ -44,7 +44,7 @@ ticket 是開工之前一次切好的。之後別張 ticket 或使用者改掉�
 git worktree add --no-track <path> -b <ticket branch> <base>   # --no-track：之後 push 才不會送進長期主線
 ```
 
-接著照 [progress-file.md](progress-file.md)〈單位的列〉把這張要做的單位一次列完，一個一列 `todo`。每一條驗收條件都要有單位涵蓋，ticket 改到 manual 描述的行為時，更新 manual 也是一個單位。
+開好先在進度檔記一列 `worktree`，再照 [progress-file.md](progress-file.md)〈單位的列〉把這張要做的單位一次列完，一個一列 `todo`。每一條驗收條件都要有單位涵蓋，ticket 改到 manual 描述的行為時，更新 manual 也是一個單位。
 
 ## 3. 派一個新的 subagent 實作整張 ticket
 
@@ -55,7 +55,7 @@ git worktree add --no-track <path> -b <ticket branch> <base>   # --no-track：�
 - 第 1 步的結論：哪些前提不成立、實際情況是什麼、改成怎麼做
 - worktree 的路徑、`log.sh` 與進度檔的完整路徑、單位的編號
 
-它回報之後，owner 自己看過才往下：每個單位在進度檔有 `done`，`git log` 有對應的 commit，worktree 是乾淨的，再跑一次完整測試。回報裡的數字與行為，要寫進交接留言、PR 或告訴使用者的，自己跑一次核對。做到一半停掉的 (例如用量用完)，派一個新的實作者從進度檔接著做。
+它回報之後，owner 自己看過才往下：每個單位在進度檔有 `done`，`git log` 有對應的 commit，worktree 是乾淨的，再跑一次完整測試。回報裡的數字與行為，要寫進交接留言、PR 或告訴使用者的，自己跑一次核對。它做的決定與理由、跟 ticket 不一樣的地方、沒做到或沒測到的事，各補一列裁決再記這一步做完，因為這些只寫在回報裡，換 session 就讀不到了。做到一半停掉的 (例如用量用完)，派一個新的實作者從進度檔接著做。
 
 它回報需要決定的事時，owner 照 [pausing.md](pausing.md)〈什麼會暫停〉判斷，不用問人的就裁決並記一列，再叫它繼續。
 
@@ -107,7 +107,7 @@ git -C <integration branch 的 worktree> merge --no-ff <ticket branch>
    - 裁決、誤報與沒修的 Minor，一條一行，寫理由
    - Codex 的輸出檔裡有 `codex-review.py: codex ran without its sandbox` 開頭的那一行時，寫「Codex 在這台機器上沒有 sandbox」，告訴使用者這一組做完時也說一次
 4. **關 ticket**：照 [spec-layer.md](spec-layer.md)〈關 issue〉。一組只有一張 ticket 時，這一項與下一項都等 PR merge 才做
-5. **刪 worktree**：先看它的 `git status`，有沒 commit 的改動就留著，告訴使用者。乾淨的才 `git worktree remove <path>`，有 submodule 時要加 `--force`，而它不會擋下沒 commit 的改動
+5. **刪 worktree**：先跑 `bash <這支 skill 的資料夾>/worktree-leftovers.sh <path>`，它列出只存在那裡、刪掉就救不回來的東西。有輸出就留著，告訴使用者列出了什麼，只剩 `!!` 開頭而且都能重新產生的 (例如 `__pycache__/`) 不算。可以刪才 `git worktree remove <path>`，git 因為有 submodule 而拒絕時加 `--force`
 
 做完回到 [spec-layer.md](spec-layer.md)〈ticket 迴圈〉取下一張，這一組都做完了就進〈收尾〉。
 

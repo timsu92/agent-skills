@@ -72,10 +72,11 @@ bash <pstack>/skills/show-me-your-work/scripts/log.sh <主 checkout>/.problem-ro
 
 ## 其他的列：接手、步驟與裁決
 
-phase 寫一個詞，例如 `premise`、`review`，不寫編號，所以這些列不算單位。下面三種一定要記，其他的事會改變後面怎麼做才記。
+phase 寫一個詞，例如 `premise`、`review`，不寫編號，所以這些列不算單位。下面四種一定要記，其他的事會改變後面怎麼做才記。
 
 - **`start`**：每次接手寫一列，也就是壓縮之後，以及新的 session 開始做這一組時。decision 寫從哪個單位或哪一步接著做，evidence 寫 worktree 與現在的 commit，result 寫 `open`
-- **`step`**：[ticket-layer.md](ticket-layer.md) 的七步與 [spec-layer.md](spec-layer.md)〈收尾〉的四步，每做完一步寫一列，因為單位都 `done` 之後，接手的人只能從這裡知道做到哪一步。decision 寫哪一步，例如 `#73 第 5 步做完`、`收尾第 1 步做完`，result 寫接下來是哪一步，例如 `next: 第 6 步`
+- **`worktree`**：每開好一個 worktree 寫一列，decision 寫 `git worktree list` 印的完整路徑，evidence 寫 branch，result 寫 `open`。之後收拾時靠它認出哪些是這條流程開的
+- **`step`**：[ticket-layer.md](ticket-layer.md) 的七步與 [spec-layer.md](spec-layer.md)〈收尾〉的四步，每做完或跳過一步先寫一列，才開始下一步，不把好幾步合成一列，因為單位都 `done` 之後，接手的人只能從這裡知道做到哪一步，漏記的那一步會重做。decision 寫哪一步，例如 `#73 第 5 步做完`、`收尾第 1 步做完`，result 寫接下來是哪一步，例如 `next: 第 6 步`
 - **裁決**：不問人、自己做的決定。decision 寫採用的做法，why 寫考慮過的其他做法與不選的理由，result 寫後續要注意的事
 
 ## 壓縮之後或換 session 接手：先讀進度檔，再動手
@@ -92,9 +93,9 @@ phase 寫一個詞，例如 `premise`、`review`，不寫編號，所以這些�
    - 那個 worktree 的 ticket 還有 `todo`：最前面那個 `todo` 的
    - 沒有 `todo`：最後一列 `step` 的下一步留下的，例如第 4 步的註解清理
 4. 壓縮之前派出去的 subagent 與背景的 Codex 可能還在跑。先確認它們結束了沒有，還在跑就等，不要另派一個做同樣的事。Codex 的輸出檔是空的就是沒跑完，已經停掉的重跑一次
-5. 寫一列 `start`，再當這一組的 owner，程式由派出去的實作者寫，只有小變更是自己寫。〈待決問題〉還有沒打勾的 ticket 是暫停的，使用者回答之前不動它。其他的從最後一列 `step` 的下一步接著做：
+5. 寫一列 `start`，再當這一組的 owner，程式由派出去的實作者寫，只有小變更是自己寫。〈待決問題〉還有沒打勾的 ticket 是暫停的，使用者回答之前不動它。其他的從最後一列 `step` 的下一步接著做，一列都沒有就從第 1 步：
    - **那一步在哪裡**：七步的照 [ticket-layer.md](ticket-layer.md)，好幾張 ticket 時每一張看它自己的最後一列。〈收尾〉的照 [spec-layer.md](spec-layer.md)
    - **那一步還有 `todo`**：從第一個 `todo` 做起，再做那一步剩下的，例如修完 findings 接 re-review
-   - **那一步是 review**：先看 `reviews/<組名>/` 裡已經有哪些報告，有的不重跑
+   - **那一步是 review**：`reviews/<組名>/` 裡同一張 ticket (整個 PR 的是 `final`)、同一輪、已經寫完的報告才不重跑。第 `<k>` 輪的 findings 修完之後，要的是第 `<k>` 加一輪的報告
 
 **完成判準**：每個單位都知道最後的狀態，`done` 的沒有重做，暫停的 ticket 沒有動，`start` 那一列已經寫了。
