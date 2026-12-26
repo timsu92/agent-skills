@@ -102,6 +102,7 @@ def restrictive_rules(value):
 # `allowed_permission_profiles` and `otel.headers_helper` let a run write files. Check too that the model can still
 # read files: without `shell_tool`, or when each command needs an approval, it answers blind and the status is `ok`.
 HARMLESS_FEATURES = ("code_mode_host", "respect_system_proxy", "shell_tool", "unified_exec", "view_image")
+NEEDED_FEATURES = dict.fromkeys(("code_mode_host", "shell_tool"), only(True))
 SAFE_SETTINGS = {
     **dict.fromkeys(("model", "model_reasoning_effort", "model_reasoning_summary", "model_verbosity", "service_tier",
                      "web_search", "allowed_web_search_modes", "developer_instructions",
@@ -129,7 +130,7 @@ SAFE_SETTINGS = {
     "notify": only([]),
     "hooks": anything,  # they run only when a feature turns them on
     "features": {**dict.fromkeys(HARMLESS_FEATURES, only(True, False)),
-                 **dict.fromkeys(("code_mode_host", "shell_tool"), only(True)),
+                 **NEEDED_FEATURES,
                  **dict.fromkeys((*CLOSED_FEATURES, "browser_use", "browser_use_external", "browser_use_full_cdp_access",
                                   "computer_use", "goals", "in_app_browser", "in_app_updates", "memories", "multi_agent",
                                   "plugin_sharing", "remote_plugin", "shell_snapshot", "workspace_dependencies"),
@@ -140,7 +141,7 @@ CLOSED_IN_CONFIG = {
     **dict.fromkeys(("notify", "approval_policy", "approvals_reviewer", "sandbox_mode"), anything),
     "projects": {"*": {"trust_level": scalar}},
     "mcp_servers": {"*": lambda server: isinstance(server, dict)},
-    "features": {"*": anything},
+    "features": {**NEEDED_FEATURES, "*": anything},
 }
 
 

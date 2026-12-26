@@ -447,6 +447,8 @@ class MachineSettingsTests(ModelCase):
                                   ("requirements.toml", "features.shell_tool = false", "features.shell_tool"),
                                   ("managed_config.toml", "features.shell_tool = false", "features.shell_tool"),
                                   ("requirements.toml", "features.code_mode_host = false", "features.code_mode_host"),
+                                  ("config.toml", "features.shell_tool = false", "features.shell_tool"),
+                                  ("config.toml", "features.code_mode_host = false", "features.code_mode_host"),
                                   ("requirements.toml", 'rules.prefix_rules = [{pattern = [{token = "x"}], decision = "allow"}]',
                                    "rules.prefix_rules"),
                                   ("requirements.toml", "features.codex_hooks = true", "features.codex_hooks"),
