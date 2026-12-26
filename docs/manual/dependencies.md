@@ -46,7 +46,9 @@
 
 ### pstack
 
-我們的 skill 都沒有直接引用它。
+| `pstack` 的 skill | 我們用到它的 skill |
+|---|---|
+| `pstack:show-me-your-work` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意) |
 
 ### superpowers
 

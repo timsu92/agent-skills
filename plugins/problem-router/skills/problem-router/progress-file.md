@@ -1,0 +1,93 @@
+# 進度檔：做到哪裡只看這一份
+
+一組 ticket 一份進度檔，一列一件事，只往後加，不改也不刪舊的列。session 被壓縮、或換一個 session 接手時，靠它知道哪些做完了、接著做哪一個，不靠記憶，也不靠摘要。
+
+寫的人是這一組的 owner 與它派出去的 subagent，大家寫同一份。
+
+## 檔案都在主 checkout 的 `.problem-router/`，不進版控
+
+放在主 checkout 而不是 worktree，因為 worktree 刪掉時裡面的檔案會跟著消失。
+
+```
+<主 checkout>/.problem-router/
+├── .gitignore               內容只有一行 *，所以不用改 repo 自己的 .gitignore
+├── progress/<組名>.tsv      進度檔
+├── reviews/                 存給 Codex 讀的 ticket 與 spec、每一輪 review 的報告與 findings
+└── prototypes/              實測與 demo 用的 prototype，整份 spec 結束才刪
+```
+
+**組名**是這一組的 integration branch 名稱最後一個 `/` 之後的部分，例如 `spec/75-main-flow` 的進度檔是 `75-main-flow.tsv`。一組只有一張 ticket 或小變更時沒有另開 integration branch，用 ticket branch 的名稱，例如 `ticket/12-csv-export` 是 `12-csv-export.tsv`。
+
+在 repo 的任何一個 worktree 或 submodule 裡都可以這樣找到主 checkout，並建好資料夾：
+
+```bash
+main=$(git worktree list --porcelain | sed -n '1{s/^worktree //;s#/\.git/.*##;p;}')
+mkdir -p "$main"/.problem-router/{progress,reviews}
+[ -e "$main/.problem-router/.gitignore" ] || echo '*' > "$main/.problem-router/.gitignore"
+echo "$main"
+```
+
+## 用 pstack 的 `log.sh` 寫，先找出它裝在哪裡
+
+`log.sh` 屬於 `pstack:show-me-your-work`，在 pstack 安裝路徑的 `skills/show-me-your-work/scripts/log.sh`。安裝路徑帶版本號，所以每個 session 查一次：
+
+```bash
+# Claude Code
+claude plugin list --json | python3 -c 'import json,sys; print(next(p["installPath"] for p in json.load(sys.stdin) if p["id"].startswith("pstack@")))'
+# Codex
+ls -d "${CODEX_HOME:-$HOME/.codex}"/plugins/cache/*/pstack/*/
+```
+
+找不到就是沒有裝，請使用者執行 `claude plugin install pstack@timsu92` 或 `codex plugin add pstack@timsu92`。
+
+## 寫一列：六個參數，路徑都寫完整
+
+```bash
+bash <pstack>/skills/show-me-your-work/scripts/log.sh <主 checkout>/.problem-router/progress/<組名>.tsv '<phase>' '<decision>' '<why>' '<evidence>' '<result>'
+```
+
+- **兩個路徑都直接寫出來**：同一個指令的文字裡要看得到 `log.sh` 這個檔名與進度檔的完整路徑，所以路徑不放進變數，`log.sh` 也不包進別的腳本或函式。使用者可能有 hook 在讀這份檔案 (例如依剩下的單位決定什麼時候換帳號)，它靠指令的文字分辨這一次是不是寫入、寫的是哪一份
+- **六個參數都要給**：時間由 `log.sh` 自己加。沒有證據可指時寫 `none`
+- **證據是指標**：commit、檔案路徑或連結，不貼內容
+
+## 單位的列：開工時列出，做完並驗證過才標 `done`
+
+**單位**是做完、驗證過、能單獨 commit 的一小步，一張 ticket 通常有好幾個。
+
+| 參數 | 寫什麼 |
+|---|---|
+| phase | 編號 `<ticket>.<第幾個>`，例如 `#73.2`。第一個字不能是 `=`、`+`、`-`、`@`，因為 `log.sh` 會在它前面加單引號，編號就對不上了 |
+| decision | 這個單位做什麼 |
+| why | 它對到哪一條驗收條件，或為什麼需要它 |
+| evidence | `done` 時寫 commit |
+| result | 第一個詞是狀態，後面接 `: ` 與說明 |
+
+狀態只有三種：
+
+- **`todo`**：還沒做，包括做完又被退回重做的
+- **`done`**：做完、驗證過、commit 了，說明寫怎麼驗證的，例如 `done: 完整測試綠，用真的檔案匯出過一次`
+- **`dropped`**：決定不做，說明寫理由
+
+同一個編號有好幾列時，以最後一列為準。做到一半多出來的工作先補一列 `todo`，編號接著往下數。
+
+## 其他的列：接手、裁決與重要的決定
+
+phase 寫階段的名稱，例如 `premise`、`review`、`merge`，這些列不算單位。會改變後面怎麼做的事才記，不記每個動作。
+
+- **`start`**：每次接手寫一列，也就是壓縮之後，以及新的 session 開始做這一組時。decision 寫從哪個單位接著做，evidence 寫 worktree 與現在的 commit，result 寫 `open`
+- **裁決**：不問人、自己做的決定。decision 寫採用的做法，why 寫考慮過的其他做法與不選的理由，result 寫後續要注意的事
+
+## 壓縮之後或換 session 接手：先讀進度檔，再動手
+
+1. 照上面找到主 checkout，列出 `progress/`，挑出這一組的那一份，整份讀過
+2. 用下面的指令看每個單位最後的狀態：
+
+   ```bash
+   awk -F'\t' '$2 ~ /\.[0-9]+$/ && $6 ~ /^(todo|done|dropped)/ {last[$2]=$2 "\t" $6 "\t" $3} END {for (u in last) print last[u]}' <進度檔> | sort -V
+   ```
+
+3. 對照 worktree 的 `git status` 與 `git log`。有 commit 而沒有 `done` 的單位，驗證過就補一列 `done`，不重做。還沒 commit 的改動屬於最前面那個 `todo`，看過內容再接著做
+4. 壓縮之前派出去的 subagent 可能還在跑。先確認它結束了沒有，還在跑就等它回報，不要另派一個做同樣的單位
+5. 寫一列 `start`，再從第一個 `todo` 接著做
+
+**完成判準**：每個單位都知道最後的狀態，`done` 的沒有重做，`start` 那一列已經寫了。
