@@ -2,6 +2,11 @@
 
 已經設定過的 repo 在 problem-router 更新之後要配合做的事，不論原本照哪一版設定，都見 [upgrade-problem-router 的遷移項目](plugins/problem-router/skills/upgrade-problem-router/migrations.md)。
 
+## 2026-12-27
+
+- **problem-router 0.4.8**：新的 agent `problem-router:external-model`，把一個問題檔原樣交給 Claude 以外的模型，等到結束，把回答一字不差存成檔案，只回報狀態與路徑。任何 agent 都能派，超過 10 分鐘的問題也等得到。目前只能問 Codex，而且只能要它回答，改不到任何檔案，Gemini 與寫檔的模式會回報 `blocked`。它背後是新的腳本 `external-model.py`，第一行是 `ok`、`skipped <原因>` 或 `blocked <原因>`，回答檔只有在 `ok` 時才存在。Codex 沒裝、沒登入、用量用完、逾時或跑失敗都只是略過，sandbox 起不來則是 `blocked no-sandbox`，不會改成不用 sandbox 跑。`/etc/codex/` 裡給整台機器的設定，能從指令列關掉的 (`config.toml` 的 MCP server、`notify`、信任的資料夾、模型核准與打開的功能) 會先關掉再跑，確定無害的 (例如型號、sandbox 與核准的方式、遙測) 照樣載入，出現其他項目或讀不懂時回報 `blocked machine-settings` 並指出是哪個檔案的哪一項。型號與思考程度預設是 GPT Astra 與 `high`，可以在 `~/.config/problem-router/external-models.json` 改，也可以在派的時候指定。怎麼派寫在 `problem-router` 的 `external-models.md`。已經設定過的 repo 不用改什麼 (#85)
+- **problem-router 0.4.8**：`codex-review.py` 啟動與停掉 Codex、檢查登入與 sandbox、時間上限、等用量重置的部分移到同一個資料夾的 `external_cli.py`，跟 `external-model.py` 共用。指令、參數、輸出與結束碼不變。已經設定過的 repo 不用改什麼 (#85)
+
 ## 2026-12-12
 
 - **doc-formats 0.1.5**：`writing-obsidian-markdown` 補上數學式的寫法。Obsidian 用 MathJax 渲染，行內寫 `$...$`，區塊寫獨立成行的 `$$...$$`，不寫在 inline code 裡，因為讀者會看到原始碼而不是公式。數學的東西 (公式、變數、上下標、希臘字母、集合、不等式) 用 LaTeX，指令、檔名、識別字、暫存器名稱與程式裡的運算式 (`rd = rs1 | rs2`) 仍用 inline code。表格儲存格裡的公式不能寫裸的 `|` (會切開儲存格)，也不能寫 `\|` (儲存格不壞，但在數學裡是雙線 ‖)，要用 `\vert`、`\lvert x \rvert` 或 `\mid`，原本「公式裡的 `|` 也寫 `\|`」的那句因此改掉。不是數學的 `$` 一律寫 `\$`，因為單獨的金額 `$5` 是安全的，但同一段有公式時它會跟公式的 `$` 錯位配對，把中間整段吞成數學式。這些行為是在真的 Obsidian 的閱讀模式裡量到的。已經設定過的 repo 不用改什麼 (#70)

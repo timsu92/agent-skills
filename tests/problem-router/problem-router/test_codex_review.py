@@ -24,6 +24,7 @@ spec = importlib.util.spec_from_file_location("codex_review", SCRIPT)
 assert spec and spec.loader
 codex_review = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(codex_review)
+external_cli = sys.modules["external_cli"]
 
 FALLBACK = 'project_doc_fallback_filenames=["CLAUDE.md"]'
 BYPASS = "--dangerously-bypass-approvals-and-sandbox"
@@ -512,7 +513,7 @@ class LimitCase(ReviewCase):
             slept[0] += seconds
 
         clock = types.SimpleNamespace(time=lambda: now, sleep=sleep, monotonic=lambda: time.monotonic() + slept[0])
-        with mock.patch.object(codex_review, "time", clock):
+        with mock.patch.object(external_cli, "time", clock):
             return self.run_cli(*args, env=environ, **options)
 
     def reviews(self, result):
@@ -600,7 +601,7 @@ class UsageLimitTests(LimitCase):
                 self.assertEqual(len(self.reviews(result)), 1)
 
     def test_an_app_server_that_never_answers_is_skipped_within_its_limit(self):
-        with mock.patch.object(codex_review, "APP_SERVER_TIMEOUT", 0.5):
+        with mock.patch.object(external_cli, "APP_SERVER_TIMEOUT", 0.5):
             result = self.run_limited(env={"FAKE_CODEX_APP_SERVER_HANG": "1"})
         self.assertEqual(result.out, "skipped rate-limited\n")
         self.assertEqual(self.sleeps, [])
@@ -617,7 +618,7 @@ class UsageLimitTests(LimitCase):
     def test_the_app_server_is_killed_whether_it_answers_fails_or_hangs(self):
         for name, env in (("answers", {}), ("hangs", {"FAKE_CODEX_APP_SERVER_HANG": "1"}),
                           ("fails", {"FAKE_CODEX_APP_SERVER_EXIT": "3"})):
-            with self.subTest(name), mock.patch.object(codex_review, "APP_SERVER_TIMEOUT", 0.5):
+            with self.subTest(name), mock.patch.object(external_cli, "APP_SERVER_TIMEOUT", 0.5):
                 result = self.run_limited(env=env)
                 self.assertEqual(len(self.server_runs(result)), 1)
                 self.assertGone([int(pid) for pid in self.pidfile.read_text().split()])
@@ -749,7 +750,7 @@ class TimeoutTests(LimitCase):
     def test_a_retry_that_times_out_after_a_wait_is_skipped_timeout_not_rate_limited(self):
         # The default reset is 10 minutes away, so the wait is 630 s and 2 s of the total are left after it.
         with mock.patch.object(codex_review, "TOTAL_LIMIT", 10 * MINUTE + 30 + 2.0), \
-                mock.patch.object(codex_review, "MIN_RETRY_TIME", 0.5):
+                mock.patch.object(external_cli, "MIN_RETRY_TIME", 0.5):
             result = self.run_limited(sequence=[{"exit": 1, "stderr": LIMIT_MESSAGE},
                                                 {"exit": 1, "stderr": LIMIT_MESSAGE, "sleep": 30}])
         self.assertEqual(result.out, "skipped timeout\n")
@@ -780,7 +781,7 @@ class TimeoutTests(LimitCase):
     def test_the_retry_gets_only_what_is_left_of_the_total(self):
         for retry_sleep, status in ((30, "skipped timeout"), (0, "ok")):
             with self.subTest(retry_sleep), mock.patch.object(codex_review, "TOTAL_LIMIT", 40 * MINUTE + 3.0), \
-                    mock.patch.object(codex_review, "MIN_RETRY_TIME", 1.5):
+                    mock.patch.object(external_cli, "MIN_RETRY_TIME", 1.5):
                 self.sleeps.clear()
                 result = self.run_limited(rate_limits=limits(window(39 * MINUTE + 30)),
                                           sequence=[{"exit": 1, "stderr": LIMIT_MESSAGE},
@@ -801,10 +802,10 @@ class TimeoutTests(LimitCase):
         self.assertEqual(codex_review.REVIEW_TIMEOUT, 30 * 60)
         self.assertEqual(codex_review.LOGIN_TIMEOUT, 60)
         self.assertEqual(codex_review.SANDBOX_PROBE_TIMEOUT, 60)
-        self.assertEqual(codex_review.APP_SERVER_TIMEOUT, 60)
+        self.assertEqual(external_cli.APP_SERVER_TIMEOUT, 60)
         self.assertEqual(codex_review.TOTAL_LIMIT, 50 * 60)
-        self.assertEqual(codex_review.MIN_RETRY_TIME, 10 * 60)
-        self.assertEqual(codex_review.RETRY_MARGIN, 30)
+        self.assertEqual(external_cli.MIN_RETRY_TIME, 10 * 60)
+        self.assertEqual(external_cli.RETRY_MARGIN, 30)
         self.assertFalse(hasattr(codex_review, "MAX_WAIT"))
 
 
@@ -876,7 +877,7 @@ class TerminationTests(LimitCase):
         `second`, the first kill_group also gets that signal sent just before it runs. Returns main()'s
         result and every child started, whose pipes are kept open as the wrapper's own would be until
         it exits. The children are killed when the test ends."""
-        real_popen, real_kill_group = subprocess.Popen, codex_review.kill_group
+        real_popen, real_kill_group = subprocess.Popen, external_cli.kill_group
         started, seconds_sent = [], []
 
         def popen(argv, *args, **kwargs):
@@ -901,7 +902,7 @@ class TerminationTests(LimitCase):
         self.addCleanup(stop_leftovers)
         try:
             with mock.patch.object(codex_review.subprocess, "Popen", popen), \
-                    mock.patch.object(codex_review, "kill_group", kill_group):
+                    mock.patch.object(external_cli, "kill_group", kill_group):
                 result = self.run_limited(env=stage_env)
         except BaseException:
             stop_leftovers()
@@ -916,7 +917,7 @@ class TerminationTests(LimitCase):
         # The child may be stopped before it gets to record its pid, so its Popen tells.
         self.assertTrue(self.wait_until(lambda: all(process.poll() is not None for process in started), seconds=5),
                         "codex is still running after the wrapper exited")
-        self.assertIsNone(codex_review.held_signals, "the wrapper still holds signals back")
+        self.assertIsNone(external_cli.held_signals, "the wrapper still holds signals back")
 
     def test_a_signal_as_codex_starts_still_stops_it(self):
         # The signal lands after the child exists but before Popen has returned it to the wrapper,
@@ -943,7 +944,7 @@ class TerminationTests(LimitCase):
     def test_a_signal_during_a_timeout_cleanup_ends_the_wrapper(self):
         # Codex ran over its time and is being killed when the signal comes: Codex is still killed,
         # and the wrapper then ends on the signal instead of going on with `skipped timeout`.
-        real_kill_group = codex_review.kill_group
+        real_kill_group = external_cli.kill_group
         started = []
 
         def kill_group(process):
@@ -953,7 +954,7 @@ class TerminationTests(LimitCase):
 
         env = {"PATH": self.path_with_fake, "FAKE_CODEX_LOG": str(self.log), "FAKE_CODEX_EXEC_SLEEP": "10"}
         with mock.patch.dict(os.environ, env, clear=True), \
-                mock.patch.object(codex_review, "kill_group", kill_group), \
+                mock.patch.object(external_cli, "kill_group", kill_group), \
                 codex_review.stopping_codex_on_termination():
             with self.assertRaises(SystemExit) as stopped:
                 codex_review.run_bounded([str(FAKES / "codex"), "exec", "review"], 0.5,
@@ -962,7 +963,7 @@ class TerminationTests(LimitCase):
         self.assertIsInstance(stopped.exception.__context__, subprocess.TimeoutExpired)
         self.assertEqual(len(started), 1)
         self.assertEqual(started[0].returncode, -signal.SIGKILL)
-        self.assertIsNone(codex_review.held_signals)
+        self.assertIsNone(external_cli.held_signals)
 
 
 PROMPT_LEAD = "請比較兩種做法，"
@@ -1378,7 +1379,7 @@ class SandboxProbeTests(CompareCase):
             return real(argv, *args, **kwargs)
 
         for name in self.COMMANDS:
-            with self.subTest(name), mock.patch.object(codex_review, "run_bounded", refuse_the_probe):
+            with self.subTest(name), mock.patch.object(external_cli, "run_bounded", refuse_the_probe):
                 result = self.run_command(name)
                 self.assertEqual(result.out.splitlines()[:1], ["ok"])
                 self.assertReadOnly(self.runs(result)[0])
@@ -1459,7 +1460,7 @@ class InContainerTests(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         # The file systemd leaves for a container manager's name, at a path the test controls.
         self.systemd_file = Path(tmp.name) / "container"
-        patch = mock.patch.object(codex_review, "SYSTEMD_CONTAINER", str(self.systemd_file))
+        patch = mock.patch.object(external_cli, "SYSTEMD_CONTAINER", str(self.systemd_file))
         patch.start()
         self.addCleanup(patch.stop)
         # No Docker or Podman marker, even when the tests themselves run inside a container, where
