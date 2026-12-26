@@ -281,13 +281,17 @@ NO_USERS = "我們的 skill 都沒有直接引用它。"
 
 
 def plugin_parts(manifest: dict, files: list[str]) -> dict[str, str]:
-    """What `<plugin>:<name>` can refer to: skill or agent name -> its path in the plugin."""
-    agents = {m.group(1): f for f in files if (m := re.fullmatch(r"agents/([^/]+)\.md", f))}
+    """What `<plugin>:<name>` can refer to: skill or agent name -> its path in the plugin.
+
+    Claude Code loads skills/<name>/ even when the manifest lists skills, and
+    the list is the only way to find the ones nested deeper.
+    """
+    parts = {m.group(1): f for f in files if (m := re.fullmatch(r"agents/([^/]+)\.md", f))}
+    parts |= {m.group(1): f"skills/{m.group(1)}" for f in files
+              if (m := re.fullmatch(r"skills/([^/]+)/SKILL\.md", f))}
     if isinstance(manifest.get("skills"), list):
-        # Skills nested by category, as in mattpocock-skills, are only found through this list.
-        return agents | {PurePosixPath(p).name: PurePosixPath(p).as_posix() for p in manifest["skills"]}
-    return agents | {m.group(1): f"skills/{m.group(1)}" for f in files
-                     if (m := re.fullmatch(r"skills/([^/]+)/SKILL\.md", f))}
+        parts |= {PurePosixPath(p).name: PurePosixPath(p).as_posix() for p in manifest["skills"]}
+    return parts
 
 
 def skill_change(skill: str, paths: dict[str, str], files: list[dict]) -> str:

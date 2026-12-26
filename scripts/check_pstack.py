@@ -43,7 +43,8 @@ def check_content(tp: ThirdParty, installed: Path) -> list[str]:
 
 def check_names(ours: Path, installed: Path) -> list[str]:
     files = [f.relative_to(installed).as_posix() for f in installed.rglob("*.md")]
-    parts = plugin_parts({}, files)
+    manifest = installed / ".claude-plugin/plugin.json"
+    parts = plugin_parts(json.loads(manifest.read_text()) if manifest.is_file() else {}, files)
     return [f"{NAME}:{name}: not in this version, but {who} names it"
             for who, names in sorted(skill_usage(ours, NAME).items()) for name in sorted(names - parts.keys())]
 

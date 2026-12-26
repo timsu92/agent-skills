@@ -188,11 +188,11 @@ class PureFunctionTests(unittest.TestCase):
         self.assertEqual(ctp.skill_change("grill", paths, files), "沒有修改")
         self.assertEqual(ctp.skill_change("gone", paths, files), "新版沒有這個 skill")
 
-    def test_plugin_parts_follow_the_manifest_list_or_the_skills_folder(self):
+    def test_plugin_parts_come_from_the_manifest_list_and_the_skills_folder(self):
         files = ["skills/how/SKILL.md", "skills/how/references/x.md", "skills/deep/er/SKILL.md", "agents/critic.md"]
         self.assertEqual(ctp.plugin_parts({}, files), {"how": "skills/how", "critic": "agents/critic.md"})
         self.assertEqual(ctp.plugin_parts({"skills": ["./skills/deep/er"]}, files),
-                         {"er": "skills/deep/er", "critic": "agents/critic.md"})
+                         {"er": "skills/deep/er", "how": "skills/how", "critic": "agents/critic.md"})
 
 
 class RunTestCase(unittest.TestCase):

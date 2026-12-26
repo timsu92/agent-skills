@@ -88,6 +88,17 @@ class PstackTests(unittest.TestCase):
         self.assertError("pstack:gone")
         self.assertFalse(any("pstack:how" in e for e in self.errors()))
 
+    def test_a_nested_skill_counts_when_the_manifest_lists_it(self):
+        for name, text in {"skills/deep/dig/SKILL.md": "dig",
+                           ".claude-plugin/plugin.json": '{"skills": ["./skills/deep/dig"]}'}.items():
+            for folder in (self.upstream / FOLDER, self.installed):
+                (folder / name).parent.mkdir(parents=True)
+                (folder / name).write_text(text)
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "nest a skill")
+        self.name_in_our_skill("Follow `pstack:how`, then `pstack:dig`.")
+        self.assertEqual(self.errors(), [])
+
     def test_the_page_that_maps_cursor_names_moved(self):
         page = self.installed / "docs/harness/claude-code.md"
         page.rename(page.with_name("claude.md"))
