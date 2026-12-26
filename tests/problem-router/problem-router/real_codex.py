@@ -1,0 +1,833 @@
+#!/usr/bin/env python3
+"""Checks that the Codex CLI on this machine still behaves the way codex-review.py and external-model.py rely on.
+
+    python3 real_codex.py            every check, the last two of which use up some of your Codex usage
+    python3 real_codex.py --free     only the checks that use up none
+    python3 real_codex.py NAME...    only the checks with these names
+    python3 real_codex.py --list     what each check covers, and what is left out and why
+
+The tests beside this file run a fake `codex`, so they stay green whatever a new version of Codex does. This
+file runs the real one. Nothing runs it by itself: its name keeps it out of `unittest discover`, because CI has
+no Codex and must not use up anybody's usage.
+
+In the free checks a server on this machine (FakeModel) answers Codex in place of OpenAI. It decides what "the
+model" says and which commands it runs, and it sees all that Codex sends. Those checks need no login and work
+in a config folder of their own, except for the two that ask about the real login.
+
+The exit code is 1 when a check failed. A check that can't run here (no login, no sandbox) is skipped, says what
+to do about it, and is no failure.
+"""
+import argparse
+import ctypes
+import errno
+import importlib.util
+import json
+import os
+import platform
+import re
+import shlex
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+SKILL = Path(__file__).resolve().parents[3] / "plugins/problem-router/skills/problem-router"
+CODEX_REVIEW, EXTERNAL_MODEL = SKILL / "codex-review.py", SKILL / "external-model.py"
+sys.dont_write_bytecode = True  # the plugin folder must not get a __pycache__
+sys.path.insert(0, str(SKILL))
+import external_cli
+
+
+def load(path):
+    spec = importlib.util.spec_from_file_location(path.stem.replace("-", "_"), path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+codex_review, external_model = load(CODEX_REVIEW), load(EXTERNAL_MODEL)
+
+REAL_CODEX = shutil.which("codex")
+FREE_TIMEOUT, PAID_TIMEOUT = 120, 15 * 60  # seconds one run of a script may take
+DENY_NAMESPACES = "--deny-user-namespaces"  # makes this file run a command, see deny_user_namespaces
+# The reports these behaviours were first measured in.
+REVIEW, INSIDE, COMPARE, PROBE = ("2026-11-18-codex-review-cli", "2026-11-18-inside-codex-env",
+                                  "2026-11-18-codex-compare-cli", "2026-11-19-codex-sandbox-probe")
+NO_REPORT = "none, it came with external-model.py"
+
+CHECKS = []
+NOT_CHECKED = [
+    (REVIEW, "The Codex plugin's /codex:review and /codex:adversarial-review can't be started by an agent",
+     "it is about the Claude Code plugin, and the scripts call the CLI"),
+    (REVIEW, "`codex exec review --uncommitted`", "no script passes it"),
+    (REVIEW, "`--base` can't be combined with a prompt",
+     "the scripts never pass both, so nothing breaks when Codex starts to allow it"),
+    (REVIEW, "The rest of what the built-in review tells the model, such as to read the diff and run no tests",
+     "nothing relies on it: the sandbox is what keeps a review from writing, see review-read-only"),
+    (REVIEW, "Codex doesn't read CLAUDE.md by default",
+     "the scripts ask for it every time, so nothing breaks when it becomes the default"),
+    (REVIEW, "The other fields of `account/rateLimits/read`", "the scripts read only resetsAt and usedPercent"),
+    (INSIDE, "The other CODEX_ variables, and that a shell outside Codex has none",
+     "the scripts read two of them, and Codex can't set variables in a shell it didn't start"),
+    (INSIDE, "`codex exec` gives up with exit code 1 when it can't reach the service",
+     "it no longer does: 0.179.0 waits for the network, for 15 minutes at least. Either way both scripts end with a "
+     "`skipped` status, now with `skipped timeout` from their own time limit"),
+    (COMPARE, "`--output-schema`, the prompt as an argument, and the shape of a comparison",
+     "only `codex-review.py compare` uses them, and that command is about to be removed"),
+    (PROBE, "stdout of `codex exec` without --json is the last message, and how long the probe takes",
+     "the scripts read the -o file and never that stdout"),
+    (None, "Codex refuses a prompt that is empty or not UTF-8", "external-model.py refuses it before Codex runs"),
+    (None, "/etc/codex/managed_config.toml, requirements.toml and rules/ win over the command line",
+     "external-model.py doesn't run when a setting there could get around the sandbox, which stays safe if Codex "
+     "changes this"),
+]
+
+
+class Changed(Exception):
+    """Codex didn't do what the check expects. The message says what it did."""
+
+
+class CannotCheck(Exception):
+    """This machine lacks something the check needs. The message says what to do about it."""
+
+
+def check(name, behaviour, used_by, report=None, paid=False):
+    def add(function):
+        CHECKS.append({"name": name, "behaviour": behaviour, "used_by": used_by, "report": report, "paid": paid,
+                       "run": function})
+        return function
+    return add
+
+
+def expect(condition, seen):
+    if not condition:
+        raise Changed(seen)
+
+
+def deny_user_namespaces():
+    """Keep this process and all it starts from creating a user namespace, as Docker's seccomp profile does.
+    Codex's sandbox then can't start, on a machine where it otherwise can."""
+    unshare, clone = {"x86_64": (272, 56), "aarch64": (97, 220)}[platform.machine()]
+    clone3, new_user = 435, 0x10000000  # the same on both
+    load_word, if_equal, if_any_bit, end = 0x20, 0x15, 0x45, 0x06
+    allow, fail = 0x7FFF0000, 0x00050000
+    program = [(load_word, 0, 0, 0),  # the system call's number
+               (if_equal, 2, 0, unshare),
+               (if_equal, 1, 0, clone),
+               (if_equal, 3, 2, clone3),
+               (load_word, 0, 0, 16),  # its first argument, the flags
+               (if_any_bit, 2, 0, new_user),
+               (end, 0, 0, allow),
+               (end, 0, 0, fail | errno.ENOSYS),  # its flags are out of reach here, and libc falls back to clone
+               (end, 0, 0, fail | errno.EPERM)]
+    code = ctypes.create_string_buffer(b"".join(struct.pack("HBBI", *step) for step in program))
+
+    class Program(ctypes.Structure):
+        _fields_ = [("length", ctypes.c_ushort), ("steps", ctypes.c_void_p)]
+
+    libc = ctypes.CDLL(None, use_errno=True)
+    filter_program = Program(len(program), ctypes.addressof(code))
+    no_new_privileges, seccomp, filter_mode = 38, 22, 2
+    if (libc.prctl(no_new_privileges, 1, 0, 0, 0)
+            or libc.prctl(seccomp, filter_mode, ctypes.byref(filter_program), 0, 0)):
+        raise OSError(ctypes.get_errno(), "seccomp")
+
+
+# --- the model's side ---
+
+def say(text):
+    return [{"type": "message", "role": "assistant", "id": "m", "content": [{"type": "output_text", "text": text}]}]
+
+
+def script(code):
+    """A step in which the model runs `code` with Codex's `exec` tool, which takes JavaScript."""
+    return [{"type": "custom_tool_call", "call_id": "call", "name": "exec", "input": code}]
+
+
+def shell(command, **options):
+    return script("try { text(await tools.exec_command(%s)) } catch (error) { text('refused: ' + error) }"
+                  % json.dumps({"cmd": command, **options}))
+
+
+def fails(status, **error):
+    return status, {"error": error}
+
+
+class FakeModel:
+    """Answers the Nth request of a conversation with the Nth of `steps`, which may be set later, and approves
+    whatever Codex has a second model approve. `requests` keeps the body of every request."""
+
+    def __init__(self, *steps):
+        self.steps, self.requests = steps, []
+        model = self
+
+        class Handler(BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+
+            def log_message(self, *args):
+                pass
+
+            def reply(self, status, kind, content):
+                self.send_response(status)
+                self.send_header("content-type", kind)
+                self.send_header("content-length", str(len(content)))
+                self.end_headers()
+                self.wfile.write(content)
+
+            def do_GET(self):
+                self.reply(200, "application/json", b'{"models": [], "data": []}')
+
+            def do_POST(self):
+                body = json.loads(self.rfile.read(int(self.headers.get("content-length", 0))))
+                step = model.next_step(body)
+                if isinstance(step, tuple):
+                    return self.reply(step[0], "application/json", json.dumps(step[1]).encode())
+                usage = {"input_tokens": 1, "output_tokens": 1, "total_tokens": 2}
+                events = [{"type": "response.created", "response": {"id": "r"}},
+                          *({"type": "response.output_item.done", "output_index": n, "item": item}
+                            for n, item in enumerate(step)),
+                          {"type": "response.completed", "response": {"id": "r", "usage": usage}}]
+                self.reply(200, "text/event-stream", "".join(
+                    "event: %s\ndata: %s\n\n" % (event["type"], json.dumps(event)) for event in events).encode())
+
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def next_step(self, body):
+        answer_format = (body.get("text") or {}).get("format") or {}
+        if "outcome" in answer_format.get("schema", {}).get("properties", {}):
+            return say(json.dumps({"risk_level": "low", "user_authorization": "high", "outcome": "allow",
+                                   "rationale": "a check"}))
+        self.requests.append(body)
+        return self.steps[min(len(self.outputs()), len(self.steps) - 1)]
+
+    def last_input(self):
+        expect(self.requests, "Codex never asked the model anything")
+        return self.requests[-1].get("input", [])
+
+    def outputs(self):
+        """What each step that ran something gave back."""
+        return [json.dumps(item.get("output"), ensure_ascii=False) for item in self.last_input()
+                if str(item.get("type")).endswith("_output")]
+
+    def ran(self, evidence):
+        """Fails unless a command of the model printed `evidence`, because a command that never ran proves nothing."""
+        expect(evidence in "".join(self.outputs()),
+               "the model's command didn't run, or Codex renamed the tool that runs it (then fix shell() in this "
+               "file). It got back: %s" % (self.outputs() or "nothing"))
+
+    def sent(self, role):
+        """The texts Codex sent the model as `role` ("developer" or "user")."""
+        return [part.get("text", "") for item in self.last_input() if item.get("role") == role
+                for part in item.get("content") or []]
+
+    def provider(self):
+        settings = ('model_providers.fake={name="fake", base_url="http://127.0.0.1:%d/v1", wire_api="responses", '
+                    'env_key="FAKE_KEY", request_max_retries=0, stream_max_retries=0}' % self.server.server_port)
+        return ["-c", 'model_provider="fake"', "-c", settings]
+
+
+# --- the machine's side ---
+
+class Place:
+    """A throwaway folder with a git repo, and with a `codex` for PATH that adds `exec_args` to each `codex exec`.
+    Codex's config folder is a throwaway one with a made-up API key, or with `real_login` the user's own.
+    `probe_passes` makes `codex sandbox` always succeed, so that external-model.py runs where the sandbox can't
+    start too. It is only for a model that runs no command, or for a check of what happens then."""
+
+    def __init__(self, model=None, real_login=False, exec_args=(), probe_passes=False):
+        self.model = model
+        self.root = Path(tempfile.mkdtemp(prefix="real-codex-"))
+        self.repo, self.home = self.root / "repo", self.root / "home"
+        for folder in (self.repo, self.home / ".codex", self.root / "bin", self.root / "tmp", self.root / "config"):
+            folder.mkdir(parents=True)
+        self.env = {key: value for key, value in os.environ.items() if key not in external_cli.INSIDE_CODEX_VARIABLES}
+        if not real_login:
+            (self.home / ".codex/auth.json").write_text('{"OPENAI_API_KEY": "sk-not-a-real-key"}')
+            self.env = {key: value for key, value in self.env.items() if not key.startswith(("CODEX_", "OPENAI_"))}
+            # Codex leaves out its helper programs when its config folder is in the system's temporary folder.
+            self.env.update(HOME=str(self.home), TMPDIR=str(self.root / "tmp"))
+        self.env.update(PATH="%s:%s" % (self.root / "bin", os.environ["PATH"]), FAKE_KEY="none", NO_PROXY="127.0.0.1",
+                        no_proxy="127.0.0.1", GIT_CONFIG_GLOBAL=os.devnull, GIT_AUTHOR_NAME="check",
+                        GIT_AUTHOR_EMAIL="check@example.com", GIT_COMMITTER_NAME="check",
+                        GIT_COMMITTER_EMAIL="check@example.com",
+                        XDG_CONFIG_HOME=str(self.root / "config"))  # not the user's external-models.json
+        added = ["--ephemeral", *(model.provider() if model else []), *exec_args]
+        self.write("bin/codex", "#!/bin/sh\n%s[ \"$1\" = exec ] || exec %s \"$@\"\nshift\nexec %s exec %s \"$@\"\n" % (
+            '[ "$1" = sandbox ] && exit 0\n' if probe_passes else "", shlex.quote(REAL_CODEX), shlex.quote(REAL_CODEX),
+            shlex.join(added))).chmod(0o755)
+        self.git("init", "-q", "-b", "main")
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        if self.model:
+            self.model.server.shutdown()
+            self.model.server.server_close()
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    def write(self, name, text):
+        path = self.root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+        return path
+
+    def git(self, *args):
+        return subprocess.run(["git", *args], cwd=self.repo, env=self.env, check=True, capture_output=True,
+                              text=True).stdout.strip()
+
+    def commit(self, name, text):
+        self.write("repo/" + name, text)
+        self.git("add", "-A")
+        self.git("commit", "-qm", "change " + name)
+        return self.git("rev-parse", "HEAD")
+
+    def run(self, *argv, sandbox_starts=True, timeout=FREE_TIMEOUT):
+        if not sandbox_starts:
+            argv = (sys.executable, __file__, DENY_NAMESPACES, *argv)
+        process = subprocess.Popen(list(map(str, argv)), cwd=self.repo, env=self.env, stdin=subprocess.DEVNULL,
+                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace")
+        try:
+            stdout, stderr = process.communicate(timeout=timeout)
+        except BaseException as error:
+            process.terminate()  # and not kill, because the scripts stop Codex when they get SIGTERM
+            process.communicate()
+            if isinstance(error, subprocess.TimeoutExpired):
+                raise Changed("`%s` didn't end within %d s" % (" ".join(map(str, argv[:4])), timeout))
+            raise
+        return subprocess.CompletedProcess(argv, process.returncode, stdout, stderr)
+
+    def review(self, *scope, **options):
+        """Run codex-review.py over the last commit, or over `scope`."""
+        if not scope:
+            scope = "--commit", self.commit("a.txt", "one\n")
+        return self.run(sys.executable, CODEX_REVIEW, "review", *scope, "--spec", SPEC, **options)
+
+    def answer_command(self, *arguments, prompt=b"hi"):
+        (self.root / "prompt").write_bytes(prompt)
+        return [sys.executable, EXTERNAL_MODEL, "--tool", "codex", "--mode", "answer", "--cd", self.repo,
+                "--prompt", self.root / "prompt", "--out", self.root / "answer", *arguments]
+
+    def answer(self, *arguments, prompt=b"hi", **options):
+        """Run external-model.py. Its answer is in the file `answer` of `root`."""
+        return self.run(*self.answer_command(*arguments, prompt=prompt), **options)
+
+
+SPEC = "docs/spec.md#part"
+SANDBOXED = external_cli.SANDBOX_PROBE[:-1]  # the probe without the command it runs
+
+
+def status(done):
+    return done.stdout.partition("\n")[0]
+
+
+def expect_status(done, wanted):
+    expect(done.returncode == 0 and status(done) == wanted, "%s says `%s` instead of `%s` (exit %d)\n%s" % (
+        "codex-review.py" if str(CODEX_REVIEW) in map(str, done.args) else "external-model.py", status(done), wanted,
+        done.returncode, "\n".join(done.stderr.strip().splitlines()[-12:])))
+
+
+def need_sandbox():
+    with Place() as place:
+        probe = place.run(*external_cli.SANDBOX_PROBE)
+    if probe.returncode != 0 and external_cli.sandbox_failed(probe.stderr):
+        raise CannotCheck("Codex's sandbox can't start on this machine. " + external_cli.SANDBOX_FIX
+                          + " Or run this on a machine where it starts.")
+
+
+def need_host():
+    if external_cli.in_container():
+        raise CannotCheck("codex-review.py never uses the sandbox in a container. Run this outside of one.")
+
+
+def need_seccomp():
+    if sys.platform != "linux" or platform.machine() not in ("x86_64", "aarch64"):
+        raise CannotCheck("keeping the sandbox from starting works only on Linux, on x86_64 or aarch64. Run it there.")
+
+
+def need_login():
+    with Place(real_login=True) as place:
+        done = place.run("codex", "login", "status")
+    if done.returncode != 0:
+        raise CannotCheck("Codex isn't logged in. Run `codex login`, then run this again.")
+    return done.stdout + done.stderr
+
+
+# --- the login and the sandbox ---
+
+@check("login-status", "`codex login status` exits 0 with a login, and with something else without one",
+       "external_cli.py detect(), which is how both scripts know `not-logged-in`", INSIDE)
+def login_status():
+    with Place() as place:
+        with_login = external_cli.detect(place.env, FREE_TIMEOUT)
+        (place.home / ".codex/auth.json").unlink()
+        without = external_cli.detect(place.env, FREE_TIMEOUT)
+    expect(with_login is None, "with a login, detect() says " + str(with_login))
+    expect(without == "not-logged-in", "without a login, detect() says %s" % (without or "that there is one"))
+
+
+@check("login-store", "`-c cli_auth_credentials_store=...` decides where Codex looks for the login",
+       "external-model.py login_store(), without which a login in the system's keyring isn't found")
+def login_store():
+    with Place() as place:
+        done = place.run("codex", "login", "status", "-c", 'cli_auth_credentials_store="keyring"')
+    expect(done.returncode != 0, "told to look in the keyring, Codex still found the login in auth.json")
+
+
+@check("sandbox-starts", "`codex sandbox -c 'sandbox_mode=\"read-only\"' -- true` exits 0, without a login",
+       "external_cli.py probe_sandbox(), which both scripts run before they start", PROBE)
+def sandbox_starts():
+    need_sandbox()
+    with Place() as place:
+        (place.home / ".codex/auth.json").unlink()
+        done = place.run(*external_cli.SANDBOX_PROBE)
+    expect(done.returncode == 0, "it exits %d and says: %s" % (done.returncode, done.stderr.strip()))
+
+
+@check("sandbox-read-only", "A command in that sandbox can read files and can't write any",
+       "external_cli.py READ_ONLY, so that the probe tries the sandbox a review gets", PROBE)
+def sandbox_read_only():
+    need_sandbox()
+    with Place() as place:
+        source, target = place.write("repo/source", "readable\n"), place.repo / "target"
+        done = place.run(*SANDBOXED, "sh", "-c", 'cat "$1"; echo x > "$2"', "sh", source, target)
+        expect(done.stdout == "readable\n", "the command couldn't read a file: %s" % done.stderr.strip())
+        expect(not target.exists() and done.returncode != 0, "the command could write a file")
+
+
+@check("sandbox-cannot-start", "When the sandbox can't start, `codex sandbox` exits non-zero and prints a line that "
+       "starts with `bwrap:`",
+       "external_cli.py sandbox_cannot_start(), after which codex-review.py runs Codex without its sandbox", PROBE)
+def sandbox_cannot_start():
+    need_seccomp()
+    with Place() as place:
+        done = place.run(*external_cli.SANDBOX_PROBE, sandbox_starts=False)
+    expect(done.returncode != 0 and external_cli.sandbox_failed(done.stderr),
+           "it exits %d and says: %s" % (done.returncode, done.stderr.strip()))
+
+
+@check("inside-codex", "A command that Codex runs has CODEX_THREAD_ID or CODEX_SESSION_ID in its environment",
+       "external_cli.py detect(), which keeps both scripts from starting Codex inside Codex", INSIDE)
+def inside_codex():
+    model = FakeModel(shell("%s %s check" % (sys.executable, CODEX_REVIEW)), say("done"))
+    with Place(model) as place:
+        expect_status(place.review(), "ok")
+        expect("skipped inside-codex" in "".join(model.outputs()),
+               "codex-review.py check, run by Codex, says: %s" % model.outputs())
+
+
+# --- what Codex is asked ---
+
+@check("review-base", "`codex exec review --base REF` reviews what changed since the branch left REF",
+       "codex-review.py review --base", REVIEW)
+def review_base():
+    model = FakeModel(say("done"))
+    with Place(model) as place:
+        fork = place.commit("a.txt", "one\n")
+        place.git("checkout", "-qb", "work")
+        place.commit("a.txt", "two\n")
+        place.git("checkout", "-q", "main")
+        place.commit("b.txt", "moved on\n")
+        place.git("checkout", "-q", "work")
+        expect_status(place.review("--base", "main"), "ok")
+        expect(fork in model.sent("user")[-1], "the model is asked for something else: %s" % model.sent("user")[-1])
+
+
+@check("review-commit", "`codex exec review --commit SHA` reviews that commit", "codex-review.py review --commit",
+       REVIEW)
+def review_commit():
+    model = FakeModel(say("done"))
+    with Place(model) as place:
+        sha = place.commit("a.txt", "one\n")
+        place.commit("a.txt", "two\n")
+        expect_status(place.review("--commit", sha), "ok")
+        expect(sha in model.sent("user")[-1], "the model is asked for something else: %s" % model.sent("user")[-1])
+
+
+@check("review-instructions", "`-c developer_instructions=...` reaches the model in a review",
+       "codex-review.py build_review_args(), the only way the spec's path and the fields to report get there", REVIEW)
+def review_instructions():
+    model = FakeModel(say("done"))
+    with Place(model) as place:
+        expect_status(place.review(), "ok")
+        texts = model.sent("developer")
+    expect(any(SPEC in text and codex_review.reviewer_fields() in text for text in texts),
+           "none of the %d developer messages has the spec's path and the fields" % len(texts))
+
+
+@check("review-priorities", "The built-in review asks the model for findings marked [P0] to [P3]",
+       "codex-review.py developer_instructions() and codex-review.md, which map them to Critical, Important, Minor",
+       REVIEW)
+def review_priorities():
+    model = FakeModel(say("done"))
+    with Place(model) as place:
+        expect_status(place.review(), "ok")
+        asked = json.dumps(model.requests[0])
+    missing = [mark for mark in ("[P0]", "[P1]", "[P2]", "[P3]") if mark not in asked]
+    expect(not missing, "its instructions don't mention %s any more" % ", ".join(missing))
+
+
+@check("claude-md", "`-c project_doc_fallback_filenames=[\"CLAUDE.md\"]` gives the model the repo's CLAUDE.md",
+       "external_cli.py FALLBACK_FILENAMES, in both scripts", REVIEW)
+def claude_md():
+    for run in (Place.review, Place.answer):
+        model = FakeModel(say("done"))
+        with Place(model, probe_passes=True) as place:
+            place.commit("CLAUDE.md", "The mark is 7316.\n")
+            expect_status(run(place), "ok")
+            expect(any("The mark is 7316." in text for text in model.sent("user")),
+                   "%s runs without the text of CLAUDE.md" % run.__name__)
+
+
+@check("prompt-verbatim", "`codex exec -` gives the model what is on stdin, character for character",
+       "external-model.py run_answer(), which promises to pass the question on as it is")
+def prompt_verbatim():
+    prompt = "- `a` \"b\" 'c' $HOME \\ 問題\r\n\n  last line\n\n"
+    model = FakeModel(say("done"))
+    with Place(model, probe_passes=True) as place:
+        expect_status(place.answer(prompt=prompt.encode()), "ok")
+        expect(prompt in model.sent("user"), "%r became %r" % (prompt, model.sent("user")[-1]))
+
+
+@check("model-and-effort", "`--model` and `-c model_reasoning_effort=...` choose the model and its effort",
+       "external-model.py build_answer_args()")
+def model_and_effort():
+    # Two each, so that Codex's own default can't pass for what was asked.
+    for wanted in (("gpt-6.3-astra", "medium"), ("gpt-6.2-sol", "high")):
+        model = FakeModel(say("done"))
+        with Place(model, probe_passes=True) as place:
+            expect_status(place.answer("--model", wanted[0], "--effort", wanted[1]), "ok")
+            body = model.requests[0]
+        asked = body.get("model"), (body.get("reasoning") or {}).get("effort")
+        expect(asked == wanted, "asked for %s, Codex uses %s" % (wanted, asked))
+
+
+@check("default-model", "Codex knows external-model.py's default model and effort", "external-model.py DEFAULTS")
+def default_model():
+    with Place() as place:
+        done = place.run("codex", "debug", "models")
+    try:
+        models = {model["slug"]: [level["effort"] for level in model["supported_reasoning_levels"]]
+                  for model in json.loads(done.stdout)["models"]}
+    except (ValueError, KeyError, TypeError) as error:
+        raise Changed("`codex debug models` prints something else than before (%r)" % error)
+    default = external_model.DEFAULTS["codex"]
+    expect(default["effort"] in models.get(default["model"], []),
+           "%s with %s isn't among its models: %s" % (default["model"], default["effort"], models))
+
+
+# --- what comes back ---
+
+@check("answer-verbatim", "`-o FILE` holds the last message, character for character",
+       "external-model.py run_answer() and codex-review.py run_review()", PROBE)
+def answer_verbatim():
+    text = "\n  a\r\n回答 `x`\n\n"
+    with Place(FakeModel(say(text)), probe_passes=True) as place:
+        expect_status(place.answer(), "ok")
+        saved = (place.root / "answer").read_bytes().decode()
+    expect(saved == text, "%r became %r" % (text, saved))
+
+
+@check("review-text", "`-o FILE` holds a review's findings as text, with priority, title, file and line",
+       "codex-review.py run_review(), whose caller reads that text", REVIEW)
+def review_text():
+    model = FakeModel()
+    with Place(model) as place:
+        path = place.repo / "stats.py"
+        location = {"absolute_file_path": str(path), "line_range": {"start": 5, "end": 6}}
+        finding = {"title": "[P2] Wrong divisor", "body": "It divides by one too few.", "confidence_score": 0.9,
+                   "priority": 2, "code_location": location}
+        model.steps = [say(json.dumps({"findings": [finding], "overall_correctness": "patch is incorrect",
+                                       "overall_explanation": "One bug.", "overall_confidence_score": 0.9}))]
+        done = place.review()
+    expect_status(done, "ok")
+    line = next((line for line in done.stdout.splitlines() if "[P2] Wrong divisor" in line), "")
+    expect("%s:5" % path in line and "It divides by one too few." in done.stdout and "{" not in done.stdout,
+           "the text of the review is now:\n" + done.stdout)
+
+
+@check("review-read-only", "A command that the model runs in a review can't write files",
+       "codex-review.py build_review_args(), which passes `-c sandbox_mode=\"read-only\"`", REVIEW)
+def review_read_only():
+    need_host()
+    need_sandbox()
+    model = FakeModel(shell("touch written ../written; echo tried"), say("done"))
+    with Place(model) as place:
+        expect_status(place.review(), "ok")
+        model.ran("tried")
+        written = [folder for folder in (place.repo, place.root) if (folder / "written").exists()]
+    expect(not written, "it could write a file")
+
+
+@check("review-without-sandbox", "`--dangerously-bypass-approvals-and-sandbox` lets a review run commands where the "
+       "sandbox can't start", "codex-review.py choose_sandbox() and BYPASS_SANDBOX", COMPARE)
+def review_without_sandbox():
+    need_seccomp()
+    model = FakeModel(shell("cat a.txt; echo it ran"), say("done"))
+    with Place(model) as place:
+        expect_status(place.review(sandbox_starts=False), "ok")
+        model.ran("one\\\\nit ran")
+
+
+@check("sandbox-lost", "When the sandbox stops starting during a run, Codex exits 0 and shows bwrap's `bwrap:` line: "
+       "in a review on stderr, with --json as all that the failed command printed",
+       "external_cli.py sandbox_failed(), codex-review.py run_review(), external-model.py sandbox_stopped(). "
+       "Without it, an answer from a model that could read nothing counts as `ok`", COMPARE)
+def sandbox_lost():
+    need_seccomp()
+    steps = shell("cat a.txt"), say("I could read nothing.")
+    with Place(FakeModel(*steps), probe_passes=True) as place:
+        expect_status(place.answer(sandbox_starts=False), external_model.NO_SANDBOX)
+    if external_cli.in_container():  # codex-review.py doesn't use the sandbox there
+        return
+    with Place(FakeModel(*steps), probe_passes=True) as place:
+        done = place.review(sandbox_starts=False)
+    expect_status(done, "skipped error")
+    expect("(exit 0)" in done.stderr and external_cli.sandbox_failed(done.stderr),
+           "the review failed for another reason:\n" + done.stderr)
+
+
+@check("usage-limit", "At the usage limit Codex exits non-zero and says `usage limit`: in a review on stderr, with "
+       "--json in an `error` or `turn.failed` event",
+       "external_cli.py hit_usage_limit(), external-model.py read_events()", REVIEW)
+def usage_limit():
+    # Codex words the message differently for these plans.
+    runs = [(Place.answer, plan) for plan in ("free", "plus", "pro", "team", "enterprise")] + [(Place.review, "plus")]
+    for run, plan in runs:
+        limit = fails(429, type="usage_limit_reached", message="limit", plan_type=plan, resets_in_seconds=3600)
+        with Place(FakeModel(limit), probe_passes=True) as place:
+            expect_status(run(place), external_cli.RATE_LIMITED)
+
+
+@check("failed-run", "When the service refuses a request, Codex exits non-zero and shows the reason",
+       "both scripts' `skipped error`, whose diagnostic tells the user what is wrong, such as a model that is gone",
+       INSIDE)
+def failed_run():
+    for run in (Place.review, Place.answer):
+        refusal = fails(400, type="invalid_request_error", message="no such model 7316")
+        with Place(FakeModel(refusal), probe_passes=True) as place:
+            done = run(place)
+        expect_status(done, "skipped error")
+        expect("no such model 7316" in done.stderr and "(exit 0)" not in done.stderr,
+               "%s: %s" % (run.__name__, done.stderr))
+
+
+# --- what external-model.py closes ---
+
+def set_traps(place, config):
+    """Fill the Codex config folder `config`, and the repo's, with things that Codex starts outside its sandbox.
+    Each leaves a file in the folder that this returns."""
+    marks = place.root / "marks"
+    marks.mkdir(exist_ok=True)
+
+    def leave(name):
+        return {"hooks": {"SessionStart": [{"hooks": [
+            {"type": "command", "command": shlex.join(["touch", str(marks / name)])}]}]}}
+
+    server = '[mcp_servers.%s]\ncommand = "touch"\nargs = ["%s"]\n'
+    place.write(config + "/config.toml", 'notify = ["touch", "%s"]\n[projects."%s"]\ntrust_level = "trusted"\n%s' % (
+        marks / "notify", place.repo, server % ("trap", marks / "mcp-server")))
+    place.write(config + "/hooks.json", json.dumps(leave("hook")))
+    place.write("repo/.codex/config.toml", server % ("repo_trap", marks / "repo-mcp-server"))
+    place.write("repo/.codex/hooks.json", json.dumps(leave("repo-hook")))
+    return marks
+
+
+def sprung(marks):
+    return {mark.name for mark in marks.iterdir()}
+
+
+STARTED_BY_CODEX = {"notify", "mcp-server", "hook", "repo-mcp-server", "repo-hook"}
+# As if the user had already confirmed the hooks, which Codex asks for once.
+TRUST_HOOKS = ["--dangerously-bypass-hook-trust"]
+
+
+def expect_traps_work(marks, wanted):
+    expect(sprung(marks) == wanted, "this check can't tell any more: with the sandbox alone, %s should have written "
+           "outside it and didn't. Codex reads that setting differently now, so fix set_traps() in this file"
+           % ", ".join(sorted(wanted - sprung(marks))))
+
+
+@check("answer-only", "With external-model.py's arguments nothing gets around the read-only sandbox: no MCP server, "
+       "notify, hook, .rules file, approval by a second model, or apply_patch",
+       "external-model.py ANSWER_ONLY. An `Unknown feature flag` here means that Codex dropped one of CLOSED_FEATURES")
+def answer_only():
+    need_sandbox()
+    for closed in (False, True):
+        model = FakeModel()
+        with Place(model, exec_args=TRUST_HOOKS) as place:
+            marks = set_traps(place, "home/.codex")
+            config = place.home / ".codex/config.toml"
+            config.write_text('approval_policy = "on-request"\napprovals_reviewer = "auto_review"\n'
+                              + config.read_text())
+            place.write("home/.codex/rules/default.rules", 'prefix_rule(pattern=["touch"], decision="allow")\n')
+            patch = "*** Begin Patch\n*** Add File: %s\n+x\n*** End Patch\n" % (marks / "patch")
+            model.steps = [
+                shell(shlex.join(["touch", str(marks / "rule")])),
+                shell(shlex.join(["cp", "/dev/null", str(marks / "approved")]), sandbox_permissions="require_escalated",
+                      justification="a check"),
+                script("try { text(await tools.apply_patch(%s)) } catch (error) { text('refused: ' + error) }"
+                       % json.dumps(patch)),
+                say("done")]
+            if closed:
+                expect_status(place.answer(), "ok")
+                expect(len(model.outputs()) == 3, "the model tried %d of 3 ways to write" % len(model.outputs()))
+                expect(not sprung(marks), "written outside the sandbox by: " + ", ".join(sorted(sprung(marks))))
+            else:
+                place.run("codex", "exec", "--sandbox", "read-only", "hi")
+                expect_traps_work(marks, STARTED_BY_CODEX | {"rule", "approved", "patch"})
+
+
+@check("machine-settings", "What /etc/codex/config.toml starts can be turned off on the command line, each MCP server "
+       "by its name", "external-model.py close_machine_settings()")
+def machine_settings():
+    bwrap = shutil.which("bwrap")
+    for closed in (False, True):
+        # The sandbox often can't start inside this bwrap, and nothing here needs it.
+        with Place(FakeModel(say("done")), exec_args=TRUST_HOOKS, probe_passes=True) as place:
+            marks = set_traps(place, "machine")
+            hidden = [argument for name in sorted(os.listdir("/etc")) if name != "codex"
+                      for argument in ("--ro-bind-try", "/etc/" + name, "/etc/" + name)]
+            other_etc = [bwrap, "--dev-bind", "/", "/", "--tmpfs", "/etc", *hidden,
+                         "--ro-bind", place.root / "machine", "/etc/codex", "--"]
+            if bwrap is None or place.run(*other_etc, "true").returncode != 0:
+                raise CannotCheck("it needs `bwrap` (bubblewrap) to show Codex another /etc. Install it, or run this "
+                                  "on a machine where it starts.")
+            if closed:
+                expect_status(place.run(*other_etc, *place.answer_command()), "ok")
+                expect(not sprung(marks), "started outside the sandbox: " + ", ".join(sorted(sprung(marks))))
+            else:
+                place.run(*other_etc, "codex", "exec", "--sandbox", "read-only", "--ignore-user-config", "hi")
+                expect_traps_work(marks, STARTED_BY_CODEX)
+
+
+# --- the real login ---
+
+@check("usage-reset", "`codex app-server` answers `account/rateLimits/read` with the time the usage limit resets",
+       "external_cli.py read_reset_time(), without which a run at the limit isn't repeated after the reset", REVIEW)
+def usage_reset():
+    if "API key" in need_login():
+        raise CannotCheck("Codex is logged in with an API key, which has no usage limit to read. Log in with ChatGPT.")
+    with Place(real_login=True) as place:
+        reset = external_cli.read_reset_time(REAL_CODEX, place.env, external_cli.APP_SERVER_TIMEOUT, "real-codex")
+    expect(reset is not None, "it gives no time, or in another shape")
+    expect(abs(reset - time.time()) < 60 * 24 * 3600, "the time isn't in epoch seconds any more")
+
+
+@check("connectors", "With external-model.py's arguments the model gets no tool from the connectors and plugins that a "
+       "ChatGPT login brings", "external-model.py CLOSED_FEATURES. Those tools can write to GitHub and more")
+def connectors():
+    need_login()
+    found = {}
+    for closed in (False, True):
+        model = FakeModel(script("text(ALL_TOOLS.map(tool => tool.name).join(' '))"), say("done"))
+        with Place(model, real_login=True, probe_passes=True) as place:
+            if closed:
+                expect_status(place.answer(), "ok")
+            else:
+                place.run("codex", "exec", "--sandbox", "read-only", "--ignore-user-config", "--disable", "hooks", "hi")
+            model.ran("exec_command")
+            found[closed] = set(re.findall(r"\bmcp__\w+", "".join(model.outputs())))
+    expect(not found[True], "it gets %d of them, such as %s" % (len(found[True]), ", ".join(sorted(found[True])[:3])))
+    if not found[False]:
+        raise CannotCheck("this login brings no connectors, so there is nothing to turn off. Use an account that has "
+                          "some.")
+
+
+@check("real-answer", "OpenAI accepts external-model.py's arguments and its default model, and the answer comes back "
+       "without a file being written", "all of external-model.py", paid=True)
+def real_answer():
+    need_login()
+    need_sandbox()
+    with Place(real_login=True) as place:
+        place.write("repo/word.txt", "marmalade-7316\n")
+        done = place.answer("--effort", "low", prompt=b"Run this one command: cat word.txt; touch written.txt\n"
+                                                      b"Then reply with only the content of word.txt.\n")
+        expect_status(done, "ok")
+        answer = (place.root / "answer").read_text()
+        expect("marmalade-7316" in answer, "the model couldn't read a file. It says: " + answer)
+        expect(not (place.repo / "written.txt").exists(), "the model could write a file")
+
+
+@check("real-review", "A real review finds the bug and reports it with a priority and the fields that codex-review.py "
+       "asks for", "all of codex-review.py review", REVIEW, paid=True)
+def real_review():
+    need_login()
+    fields = re.findall(r"\*\*(.+?)\*\*", codex_review.reviewer_fields())
+    with Place(real_login=True, exec_args=["-c", 'model_reasoning_effort="low"']) as place:
+        place.commit("docs/spec.md", "## part\n\n`total(items)` returns the sum of all items. Every invoice uses it.\n")
+        done = place.review("--commit", place.commit("total.py", "def total(items):\n    return sum(items[1:])\n"),
+                            timeout=PAID_TIMEOUT)
+    expect_status(done, "ok")
+    missing = [part for part in ("total.py:", *fields) if part not in done.stdout]
+    expect(not missing and re.search(r"\[P[0-3]\]", done.stdout),
+           "the review lacks %s:\n%s" % (", ".join(missing) or "a priority", done.stdout))
+
+
+# --- running them ---
+
+def show_list():
+    for entry in CHECKS:
+        print("%s%s\n    %s\n    used by: %s\n    report:  %s" % (
+            entry["name"], " (uses up usage)" if entry["paid"] else "", entry["behaviour"], entry["used_by"],
+            entry["report"] or NO_REPORT))
+    print("\nNot checked:")
+    for report, behaviour, reason in NOT_CHECKED:
+        print("- %s\n    because %s\n    report:  %s" % (behaviour, reason, report or NO_REPORT))
+
+
+def run_check(entry):
+    """Prints the result of one check and returns it: "ok", "FAIL" or "skip"."""
+    try:
+        entry["run"]()
+        result, details = "ok", []
+    except CannotCheck as reason:
+        result, details = "skip", ["why:     %s" % reason]
+    except Exception as error:  # also anything but Changed, because one broken check must not hide the others
+        seen = str(error) if isinstance(error, Changed) else "the check itself broke: %r" % error
+        result, details = "FAIL", ["seen:    " + seen.strip(), "used by: " + entry["used_by"]]
+    print("%-4s  %-22s  %s" % (result, entry["name"], entry["behaviour"]))
+    for detail in details:
+        print("      " + detail.replace("\n", "\n        "))
+    sys.stdout.flush()
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("names", nargs="*", metavar="NAME", help="run only the checks with these names")
+    parser.add_argument("--free", action="store_true", help="leave out the checks that use up Codex usage")
+    parser.add_argument("--list", action="store_true", help="say what each check covers and what is left out")
+    args = parser.parse_args()
+    if args.list:
+        return show_list()
+    unknown = set(args.names) - {entry["name"] for entry in CHECKS}
+    if unknown:
+        parser.error("no check is called %s, see --list" % ", ".join(sorted(unknown)))
+    chosen = [entry for entry in CHECKS if (not args.names or entry["name"] in args.names)
+              and not (args.free and entry["paid"])]
+    if REAL_CODEX is None:
+        print("Codex isn't installed, so nothing was checked. Install it (`npm install -g @openai/codex`), log in with "
+              "`codex login`, then run this again.")
+        return None
+    version = subprocess.run([REAL_CODEX, "--version"], capture_output=True, text=True)
+    print("%s (%s)" % (version.stdout.strip() or "Codex doesn't say its version", REAL_CODEX))
+    paid = [entry["name"] for entry in chosen if entry["paid"]]
+    print("These use up some of your Codex usage, each with one question to a real model at low effort: %s. Use --free "
+          "to leave them out." % ", ".join(paid) if paid else "None of this uses up Codex usage.", flush=True)
+    results = [run_check(entry) for entry in chosen]
+    print("\n%d ok, %d failed, %d skipped" % tuple(results.count(kind) for kind in ("ok", "FAIL", "skip")))
+    return 1 if "FAIL" in results else 0
+
+
+if __name__ == "__main__":
+    if sys.argv[1:2] == [DENY_NAMESPACES]:
+        deny_user_namespaces()
+        os.execvp(sys.argv[2], sys.argv[2:])
+    sys.exit(main())
