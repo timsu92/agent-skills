@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import tomllib
 import types
 import unittest
 from pathlib import Path
@@ -23,6 +24,7 @@ assert spec and spec.loader
 external_model = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(external_model)
 external_cli = sys.modules["external_cli"]
+MACHINE_FOLDER = external_model.MACHINE_FOLDER  # ModelCase puts a folder of its own there
 
 # What a shell, an argument list or a text-mode file would change.
 AWKWARD = "- 開頭是減號 \"雙引號\" '單引號' `反引號` $HOME $(whoami) \\n %s {x}\n第二行\r\n\n最後一行"
@@ -57,7 +59,8 @@ class Result:
 
 
 class ModelCase(unittest.TestCase):
-    """Run the script only with environ(), which hides the user's own codex, login and settings."""
+    """Run the script only with environ(), which hides the user's own codex, login and settings. run_cli
+    also has self.machine stand in for /etc/codex."""
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -75,6 +78,10 @@ class ModelCase(unittest.TestCase):
         self.stdin = self.tmp / "stdin.jsonl"
         self.pidfile = self.tmp / "pids"
         self.path_with_fake = os.pathsep.join([str(FAKES), os.path.dirname(shutil.which("python3") or sys.executable)])
+        self.machine = self.tmp / "etc-codex"
+        machine = mock.patch.object(external_model, "MACHINE_FOLDER", str(self.machine))
+        machine.start()
+        self.addCleanup(machine.stop)
         # The fake must be what PATH finds, never a real codex.
         self.assertEqual(shutil.which("codex", path=self.path_with_fake), str(FAKES / "codex"))
 
@@ -305,6 +312,7 @@ class AnswerOnlyTests(ModelCase):
                 pairs = list(zip(call, call[1:]))
                 self.assertIn(("--sandbox", "read-only"), pairs)
                 self.assertIn(("-c", 'approval_policy="never"'), pairs)
+                self.assertIn(("-c", "notify=[]"), pairs)
                 self.assertIn("--ignore-user-config", call)
                 self.assertIn("--ignore-rules", call)
                 for feature in ("hooks", "apps", "plugins", "image_generation"):
@@ -348,6 +356,97 @@ class AnswerOnlyTests(ModelCase):
                 (folder / "config.toml").write_text("model = 'x'\ncli_auth_credentials_store = 'keyring'\n[mcp_servers.x]\n")
                 call = self.exec_call(self.run_cli(**env))
                 self.assertIn(("-c", 'cli_auth_credentials_store="keyring"'), list(zip(call, call[1:])))
+
+
+class MachineSettingsTests(ModelCase):
+    """What /etc/codex sets is still in force with --ignore-user-config and --ignore-rules."""
+
+    def write(self, name, text):
+        path = self.machine / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+        return path
+
+    def overrides(self, name):
+        """The value of `name` in the command line's -c arguments, or None."""
+        call = self.exec_call(self.run_cli())
+        found = [tomllib.loads(value) for flag, value in zip(call, call[1:]) if flag == "-c" and value.startswith(name + "=")]
+        self.assertLessEqual(len(found), 1, call)
+        return found[0][name] if found else None
+
+    def assertBlocked(self, *named):
+        result = self.run_cli()
+        self.assertStatus(result, "blocked machine-settings")
+        self.assertEqual(self.execs(result), [])
+        for word in named:
+            self.assertIn(str(word), result.err)
+
+    def test_the_folder_is_the_one_codex_reads(self):
+        self.assertEqual(MACHINE_FOLDER, "/etc/codex")
+
+    def test_every_mcp_server_there_is_turned_off_by_name_and_no_folder_is_trusted(self):
+        self.assertIsNone(self.overrides("mcp_servers"))
+        self.assertIsNone(self.overrides("projects"))
+        self.write("config.toml", '[mcp_servers.one]\ncommand = "x"\nenabled = true\n[mcp_servers."二 \\"q\\" .x"]\nurl = "y"\n'
+                                  '[projects."/srv/a.b"]\ntrust_level = "trusted"\n[projects."/c"]\n')
+        self.write("managed_config.toml", '[mcp_servers.three]\ncommand = "x"\n')
+        off = {"enabled": False}
+        self.assertEqual(self.overrides("mcp_servers"), {"one": off, '二 "q" .x': off, "three": off})
+        self.assertEqual(self.overrides("projects"), {folder: {"trust_level": "untrusted"} for folder in ("/srv/a.b", "/c")})
+
+    def test_what_the_command_line_cannot_turn_off_blocks_the_run_and_is_named(self):
+        for name, text, named in (("managed_config.toml", 'notify = ["x"]', "notify"),
+                                  ("managed_config.toml", '[mcp_servers.one]\ncommand = "x"\nenabled = true', "mcp_servers.one"),
+                                  ("managed_config.toml", '[projects."/a"]\ntrust_level = "trusted"', "projects./a"),
+                                  ("managed_config.toml", "[features]\nhooks = true", "features.hooks"),
+                                  ("managed_config.toml", "[features]\nconnectors = true", "features.connectors"),
+                                  ("requirements.toml", "[features]\napps = true", "features.apps"),
+                                  ("requirements.toml", "features.plugins = true", "features.plugins"),
+                                  ("requirements.toml", "features.image_generation = true", "features.image_generation"),
+                                  ("rules/default.rules", 'prefix_rule(pattern=["touch"])', "default.rules")):
+            with self.subTest(name, named=named):
+                path = self.write(name, text)
+                self.assertBlocked(path, named)
+                path.unlink()
+
+    def test_machine_settings_that_start_nothing_do_not_stop_the_run(self):
+        self.write("config.toml", 'model = "x"\nnotify = ["x"]\nfeatures.hooks = true\n')
+        self.write("managed_config.toml", 'model = "x"\nnotify = []\nsandbox_mode = "workspace-write"\nfeatures.hooks = false\n'
+                                          'mcp_servers.one = {command = "x", enabled = false}\nfeatures.view_image = true\n'
+                                          'projects."/a".trust_level = "untrusted"\n')
+        self.write("requirements.toml", 'allowed_sandbox_modes = ["read-only"]\nmcp_servers.x.identity.command = "x"\n')
+        self.write("rules/README.md", "none yet")
+        self.assertStatus(self.run_cli(), "ok")
+
+    def test_a_machine_file_that_cannot_be_understood_blocks_the_run_and_is_named(self):
+        for name in ("config.toml", "managed_config.toml", "requirements.toml"):
+            path = self.write(name, "x = 1\ny = = 2\n")
+            with self.subTest(name, wrong="syntax"):
+                self.assertBlocked(path, "line 2")
+            path.write_bytes(b'x = "caf\xe9"\n')
+            with self.subTest(name, wrong="not UTF-8"):
+                self.assertBlocked(path)
+            path.unlink()
+            path.mkdir()
+            with self.subTest(name, wrong="not a file"):
+                self.assertBlocked(path)
+            path.rmdir()
+            path.write_text("")
+            with self.subTest(name, wrong="a Python without tomllib"), mock.patch.dict(sys.modules, {"tomllib": None}):
+                self.assertBlocked(path, "Python 3.11")
+            path.unlink()
+        rules = self.write("rules", "a file where the folder belongs")
+        self.assertBlocked(rules)
+
+    @unittest.skipIf(os.geteuid() == 0, "root can read anything")
+    def test_a_machine_file_that_may_not_be_read_blocks_the_run_and_is_named(self):
+        path = self.write("config.toml", "")
+        path.chmod(0)
+        self.assertBlocked(path)
+
+    def test_without_machine_settings_an_old_python_is_no_obstacle(self):
+        with mock.patch.dict(sys.modules, {"tomllib": None}):
+            self.assertStatus(self.run_cli(), "ok")
 
 
 class OutFileTests(ModelCase):

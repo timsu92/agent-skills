@@ -14,7 +14,8 @@ stdout is one line, the status, and the exit code is 0 for every status:
     ok                                                          the answer is in --out
     skipped inside-codex | not-installed | not-logged-in        this tool can't be used here
     skipped rate-limited | timeout | error                      this run gave no answer
-    blocked no-sandbox | unsupported-tool | unsupported-mode    what was asked for can't be done here
+    blocked no-sandbox | machine-settings                       it can't be kept from changing files here
+    blocked unsupported-tool | unsupported-mode                 what was asked for can't be done yet
 
 What there is to say about the reason goes to stderr. A wrong argument or a broken settings file is no
 status but exit code 2.
@@ -55,13 +56,17 @@ TOOLS = ("codex", "gemini")
 SETTINGS_KEYS = ("model", "effort")
 ANSWER_TIMEOUT = 30 * 60  # seconds the first run may take
 NO_SANDBOX = "blocked no-sandbox"
+MACHINE_SETTINGS = "blocked machine-settings"
+MACHINE_FOLDER = "/etc/codex"  # Codex's settings for every user of this machine
 # Codex's sandbox holds only the commands the model runs. Each of these closes a way around it: what the user's
 # config.toml starts (MCP servers, notify), the .rules files that let a command run outside, hooks.json, the
 # connectors and plugins a ChatGPT login brings (they can write to GitHub and more), the image tool, which
 # saves files, and asking for approval to leave the sandbox, which a config can have a model grant.
-ANSWER_ONLY = ["--sandbox", "read-only", "--ignore-user-config", "--ignore-rules", "--disable", "hooks",
-               "--disable", "apps", "--disable", "plugins", "--disable", "image_generation",
-               "-c", 'approval_policy="never"']
+# MACHINE_FOLDER is still in force with all of them, see close_machine_settings.
+CLOSED_FEATURES = ("hooks", "apps", "plugins", "image_generation")
+ANSWER_ONLY = ["--sandbox", "read-only", "--ignore-user-config", "--ignore-rules",
+               *(argument for feature in CLOSED_FEATURES for argument in ("--disable", feature)),
+               "-c", 'approval_policy="never"', "-c", "notify=[]"]
 
 
 def said(message):
@@ -78,6 +83,65 @@ def login_store():
         return []
     found = re.search(r"""^\s*cli_auth_credentials_store\s*=\s*["'](\w+)["']""", config, re.MULTILINE)
     return ["-c", 'cli_auth_credentials_store="%s"' % found[1]] if found else []
+
+
+def read_machine_file(name):
+    """One of MACHINE_FOLDER's TOML files as a dict, empty when there is no such file. Raises ValueError."""
+    path = os.path.join(MACHINE_FOLDER, name)
+    try:
+        with open(path, "rb") as file:
+            import tomllib  # here, so that a Python before 3.11 fails only on a machine that has such a file
+            return tomllib.load(file)
+    except FileNotFoundError:
+        return {}
+    except ImportError:
+        raise ValueError("%s: reading it needs Python 3.11 or later" % path)
+    except (OSError, ValueError) as error:
+        raise ValueError("%s: %s" % (path, error))
+
+
+def machine_rules():
+    """The paths of MACHINE_FOLDER's .rules files. Raises ValueError."""
+    folder = os.path.join(MACHINE_FOLDER, "rules")
+    try:
+        return [os.path.join(folder, name) for name in sorted(os.listdir(folder)) if name.endswith(".rules")]
+    except FileNotFoundError:
+        return []
+    except OSError as error:
+        raise ValueError("%s: %s" % (folder, error))
+
+
+def tables(settings, name):
+    """The tables in settings[name], by name. Codex itself refuses to start with anything else there."""
+    found = settings.get(name)
+    return {key: value for key, value in found.items() if isinstance(value, dict)} if isinstance(found, dict) else {}
+
+
+def override(name, keys, setting):
+    """A `-c` argument that adds `setting` to each of the tables `keys` in the table `name`."""
+    each = ", ".join("%s={%s}" % (json.dumps(key, ensure_ascii=False), setting) for key in keys)
+    return ["-c", "%s={%s}" % (name, each)] if keys else []
+
+
+def close_machine_settings():
+    """(the arguments that close the ways around the sandbox which MACHINE_FOLDER opens, those they can't close)
+
+    The command line wins over config.toml there, but managed_config.toml and requirements.toml win over the
+    command line, and --ignore-rules leaves the rules there on. A trusted folder counts because it has Codex
+    load the project's own MCP servers. Raises ValueError for a file that can't be understood."""
+    config, managed, requirements = map(read_machine_file, ("config.toml", "managed_config.toml", "requirements.toml"))
+    servers, folders = tables(managed, "mcp_servers"), tables(managed, "projects")
+    left = ["managed_config.toml: notify"] if managed.get("notify") else []
+    left += ["managed_config.toml: mcp_servers." + name for name, server in servers.items() if server.get("enabled")]
+    left += ["managed_config.toml: projects." + name for name, folder in folders.items()
+             if folder.get("trust_level") == "trusted"]
+    for file, settings in (("managed_config.toml", managed), ("requirements.toml", requirements)):
+        features = settings.get("features")
+        left += ["%s: features.%s" % (file, name) for name in (*CLOSED_FEATURES, "connectors")  # an old name of apps
+                 if isinstance(features, dict) and features.get(name)]
+    return ([*override("mcp_servers", {**tables(config, "mcp_servers"), **servers}, "enabled=false"),
+             *override("projects", {**tables(config, "projects"), **folders}, 'trust_level="untrusted"')],
+            [os.path.join(MACHINE_FOLDER, setting) for setting in left] + machine_rules())
 
 
 def build_answer_args(folder, model, effort):
@@ -147,6 +211,14 @@ def ask_codex(folder, prompt, model, effort):
     reason = detect(os.environ, min(LOGIN_TIMEOUT, time_left(deadline)))
     if reason:
         return "skipped " + reason, b"", ""
+    try:
+        closing, left = close_machine_settings()
+    except ValueError as error:
+        return MACHINE_SETTINGS, b"", said("can't tell whether Codex's settings for this whole machine let it change "
+                                           "files outside its sandbox. %s" % error)
+    if left:
+        return MACHINE_SETTINGS, b"", said("Codex's settings for this whole machine may let it change files outside "
+                                           "its sandbox, and this mode can't turn these off:\n" + "\n".join(left))
     timeout = min(SANDBOX_PROBE_TIMEOUT, time_left(deadline))
     try:
         probe = probe_sandbox(timeout)
@@ -157,7 +229,7 @@ def ask_codex(folder, prompt, model, effort):
     if probe.returncode != 0:
         return NO_SANDBOX, b"", said("codex's sandbox can't start here, and this mode never runs without it. %s\n%s"
                                      % (SANDBOX_FIX, probe.stderr.strip()))
-    argv = build_answer_args(folder, model, effort)
+    argv = build_answer_args(folder, model, effort) + closing
     return run_within_limits(lambda timeout: run_answer(argv, prompt, timeout), os.environ, ANSWER_TIMEOUT,
                              deadline, PROGRAM)
 
