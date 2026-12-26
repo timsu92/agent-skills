@@ -1,25 +1,65 @@
-# 釐清層：釐清要解決什麼
+# 釐清層：查得到、跑得出來的自己做，只有決策問使用者
 
-## `/mattpocock-skills:grill-with-docs`
+新的需求照下面六步走。要好幾份 spec 或還看不到終點的，改走〈`/mattpocock-skills:wayfinder`〉。
 
-wayfinder 以外的事都從這裡進來。全文一行：呼叫 `mattpocock-skills:grilling` 加 `mattpocock-skills:domain-modeling`。前者一輪問一整個 frontier，每題附建議答案。後者當場更新 `GLOSSARY.md`，並在決策通過三判準時提 ADR：難以逆轉、不解釋會被誤讀、有真實取捨。
+## 1. 需求很短、做得好不好要內行人才看得出來時，先用 `pstack:sharpen` 改寫
 
-`GLOSSARY.md` 只裝詞彙表。實作細節屬於 manual。
+它把需求改得更深而不是更大：內行人會多看什麼、從哪一份原始資料開始、用什麼方法、拿什麼證明結果是對的。後面幾步都照改寫後的需求做，等第 4 步再一起給使用者看，不另外停下來確認。需求已經夠具體就跳過。
 
-**結束條件**沿用 grilling 原文：frontier 清空，人確認雙方達成共識。這一刻就是人核准了描述，接著照 SKILL.md 的尺寸表分流。
+使用者的描述可以指好幾種不同的問題時，先做〈使用者卡在概念時，先停下來弄懂再問〉的 `pstack:reframe`，再回到這裡。
 
-## grilling 過程中的 spike、prototype、visual companion
+## 2. 用 `pstack:how` 讀懂這次會動到的部分
 
-grilling 原文把**事實**交給 agent 查，**決策**交給人。有些事實紙上推不出來，要跑起來才知道。某一題卡在這種事實上時，先判斷它是哪一種：
+問它現在的行為在哪裡決定、資料怎麼流過去、誰在呼叫、改了會影響誰。這次要做的東西跟現有的程式完全無關時才跳過。
 
-| 這題要的答案 | 做法 | 產物住在哪 |
+## 3. 文件沒寫原因、或寫的跟程式對不上時，用 `pstack:why` 翻歷史
+
+先看 ADR、manual 與程式碼註解，裡面沒有答案才翻。它從 commit 與 PR 的討論找出當初為什麼這樣做、放棄過什麼做法。
+
+**完成判準**：說得出現在的行為在哪裡決定、改了會影響誰。每個文件與程式對不上的地方，都查到了原因，或確定紀錄裡沒有寫。
+
+## 4. 請使用者打 `/mattpocock-skills:grill-with-docs`，把決策問完
+
+先用幾句話說出改寫後的需求，以及讀到的、會影響決策的事，再給這一行，然後停下來等：
+
+```
+/mattpocock-skills:grill-with-docs <需求，一兩句>。照 problem-router 的 clarify.md 第 4 步：查得到或跑得出來的事不要問我，只有要等那個答案的問題先留著，其他照問，要什麼樣子的問題先做 demo 給我挑，問完接著做第 5 步
+```
+
+讀完之後一個要使用者決定的問題都沒有，就跳到第 5 步。
+
+**完成判準**：每個決策都問過了，派出去查與跑的事實都回來了，使用者確認雙方的理解一致。
+
+### 使用者卡在概念時，先停下來弄懂再問
+
+使用者接連在問名詞的意思，或前後的回答互相矛盾時，不出新的題目。說出看起來卡在哪個概念，建議先把它弄懂，使用者同意就挑一種做：
+
+- **不懂現有的東西怎麼運作**：`pstack:teach`，它會自己用到 how 與 why。它要求用英文寫，這裡用使用者的語言
+- **說不清楚自己要的是什麼，或描述可以指好幾種問題**：`pstack:reframe`，它教這件事在行內的說法，再用那些詞改寫需求
+
+弄懂之後，先重問互相矛盾的那幾題，再接著問剩下的。
+
+## 5. 談定的做法依賴的外部行為，每一個都實測過
+
+外部行為是別人的東西會怎麼反應，例如平台、函式庫、命令列工具、API 與作業系統。把談定的做法成立所需要的假設列出來，一條一個，還沒親眼看過的都照〈prototype：答案要跑或要看才知道時，做一個用完就丟的〉跑一次。文件寫了、或印象中是這樣，都還不算看過，因為這種前提錯了，往往要到程式寫完才會發現。
+
+- **結果推翻了談定的決策**：帶著結果重問受影響的那幾題，其他的不動
+- **沒有辦法跑**，例如沒有帳號：寫明還沒測、為什麼、錯了會影響什麼，並告訴使用者
+
+**完成判準**：每個假設都寫得出怎麼測的、看到什麼，或為什麼還沒測。
+
+## 6. 挑尺寸，把結論帶進 spec 或 issue
+
+照 [SKILL.md](SKILL.md)〈尺寸〉挑，需要 spec 的接 [spec-layer.md](spec-layer.md)。第 5 步的結果寫進 spec 的「依賴的外部行為」一節，沒有 spec 的寫進那張 issue。
+
+## prototype：答案要跑或要看才知道時，做一個用完就丟的
+
+| 題目問的是 | 做什麼 | 誰下結論 |
 |---|---|---|
-| 實際上會怎樣：系統行為、效能數字、相容性 | spike | `docs/agents/workflow.md` 規定的 spike 位置，留重跑腳本與數據 |
-| 設計感覺對不對：狀態模型、UI 長相 | `mattpocock-skills:prototype` | 照它原文，丟棄式 branch 加 issue 上的 pointer |
+| 實際上會怎樣：系統行為、效能、時序、相容性 | 回答得了它的最小腳本，看真的輸出 | agent |
+| 要什麼樣子：畫面、輸出的格式、操作的方式 | 兩三個差很多的版本，擺在一起比 | 使用者挑 |
 
-兩種都算「agent 在查的事實」，所以只有依賴它的題目等它，同一輪其他題目照問。結果帶回 grilling 再往下問。
-
-**visual companion**：某一題用看的比用讀的好懂時（UI mockup、架構圖、兩個方向並排比較），讀 `superpowers:brainstorming` 目錄裡的 `visual-companion.md`，照它開瀏覽器展示。判準是它自己那一句：「would the user understand this better by seeing it than reading it?」只借這一份檔案，brainstorming 本身不進這條 pipeline。
+做法照 pstack 的 `skills/poteto-mode/playbooks/prototype.md`。它是 `pstack:poteto-mode` 裡的一份檔案，不是獨立的 skill，所以只讀這一份，不用讀 poteto-mode 本身。
 
 ## `/mattpocock-skills:wayfinder`
 
@@ -69,4 +109,4 @@ ticket 的 resolution comment 主要連 ADR（精確、單一決策，一眼看�
 
 被 wayfinder 派出去，也可以單獨叫。它追 primary source：官方文件、規範原文、原始碼。
 
-產物落在 manual，因為文獻調查的結論本來就是 manual 的 related work 與 method 素材。spike 的位置留給**實測**（跑起來、量出來的東西），兩者不混。
+產物落在 manual，因為文獻調查的結論本來就是 manual 的 related work 與 method 素材。要跑起來才知道的用〈prototype：答案要跑或要看才知道時，做一個用完就丟的〉，兩者不混。
