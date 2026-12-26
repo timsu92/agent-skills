@@ -40,24 +40,24 @@ leftovers() {
     done
   } | sort -u | while IFS= read -r folder; do
     # --work-tree: the one in the submodule's config may be gone, and git would stop there.
-    # FETCH_HEAD: a shallow submodule's commit is fetched by its id, so no remote branch holds it.
-    git --git-dir="$folder" --work-tree=. log --oneline --decorate -n 5 --all HEAD \
-      --not --remotes $(cut -f1 "$folder/FETCH_HEAD" 2>/dev/null) 2>&1 |
+    git --git-dir="$folder" --work-tree=. log --oneline --decorate -n 5 --all HEAD --not --remotes 2>&1 |
       while IFS= read -r line; do printf '%s: %s\n' "${folder#"$modules"/}" "$line"; done
   done
 
-  git status --porcelain --ignored --untracked-files=normal --ignore-submodules=none
-  git submodule --quiet foreach --recursive '
-    git status --porcelain --ignored --untracked-files=normal |
-      while IFS= read -r line; do printf "%s: %s\n" "$displaypath" "$line"; done'
-  # `git status` does not show files in the folder of a submodule that is not initialised.
-  git submodule status --recursive | sed -n 's/^-[^ ]* //p' | while IFS= read -r path; do
-    [ ! -d "$path" ] || find "$path" -mindepth 1 -maxdepth 1
-  done
+  # Ignored files last: there can be thousands, and a reader who sees only the beginning must not miss the rest.
+  {
+    git status --porcelain --ignored --untracked-files=normal --ignore-submodules=none
+    git submodule --quiet foreach --recursive '
+      git status --porcelain --ignored --untracked-files=normal |
+        while IFS= read -r line; do printf "%s: %s\n" "$displaypath" "$line"; done'
+    # `git status` does not show files in the folder of a submodule that is not initialised.
+    git submodule status --recursive | sed -n 's/^-[^ ]* //p' | while IFS= read -r path; do
+      [ ! -d "$path" ] || find "$path" -mindepth 1 -maxdepth 1
+    done
+  } | LC_ALL=C awk '/^(.*: )?!! / { ignored = ignored $0 "\n"; next } { print } END { printf "%s", ignored }'
 }
 
 found=$(leftovers "$@" 2>&1)
 [ -z "$found" ] && exit 0
-# Ignored files last: there can be thousands, and a reader who sees only the beginning must not miss the rest.
-printf '%s\n' "$found" | LC_ALL=C awk '/^([^ ]+: )?!! / { ignored = ignored $0 "\n"; next } { print } END { printf "%s", ignored }'
+printf '%s\n' "$found"
 exit 1

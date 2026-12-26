@@ -90,7 +90,10 @@ class WorktreeLeftoversTest(unittest.TestCase):
         self.assertEqual(self.check(work).stdout.splitlines(), ["?? new.txt", "lib: ?? new.txt"])
 
     def test_lists_commits_first_and_ignored_files_last(self):
+        git(self.repo, "submodule", "--quiet", "add", str(self.tmp / "lib.git"), "a lib")
+        commit(self.repo, "add a lib")
         work = self.worktree()
+        (work / "a lib/run.log").write_text("x\n")
         (work / "lib/lib.txt").write_text("2\n")
         commit(work / "lib", "fix: !! only here")
         (work / ".env").write_text("x\n")
@@ -98,7 +101,7 @@ class WorktreeLeftoversTest(unittest.TestCase):
         (work / "lib/new.txt").write_text("x\n")
         lines = self.check(work).stdout.splitlines()
         self.assertIn("only here", lines[0])
-        self.assertEqual(sorted(lines[-2:]), ["!! .env", "lib: !! run.log"])
+        self.assertEqual(sorted(lines[-3:]), ["!! .env", "a lib: !! run.log", "lib: !! run.log"])
         self.assertIn("lib: ?? new.txt", lines)
 
     def test_lists_a_commit_of_the_worktree_itself_that_is_on_no_branch(self):
@@ -129,6 +132,15 @@ class WorktreeLeftoversTest(unittest.TestCase):
         git(work / "lib", "checkout", "-q", "-b", "fix")
         self.commit_only_in_the_submodule(work)
         self.assertRegex(self.check(work).stdout, r"\Alib: [0-9a-f]+ \(HEAD -> fix\) only here\n\Z")
+
+    def test_lists_a_submodule_commit_after_switching_away_and_back(self):
+        work = self.worktree()
+        self.commit_only_in_the_submodule(work)
+        for switch in (("--detach", "main"), ("ticket/1",)):
+            git(work, "checkout", "-q", *switch)
+            git(work, "submodule", "--quiet", "update")
+        self.assertEqual(git(work, "status", "--porcelain"), "")
+        self.assert_lists(work, "only here")
 
     def test_lists_a_submodule_commit_that_is_on_no_branch(self):
         work = self.worktree()
@@ -213,7 +225,7 @@ class WorktreeLeftoversTest(unittest.TestCase):
             self.assertIn(f"only in {path}", output)
         self.assertNotIn("fatal", output)
 
-    def test_prints_nothing_for_an_untouched_shallow_submodule(self):
+    def test_lists_an_untouched_shallow_submodule_because_no_remote_branch_holds_its_commit(self):
         lib = self.tmp / "lib"
         git(self.repo, "submodule", "--quiet", "add", f"file://{self.tmp}/lib.git", "shallow")
         git(self.repo, "config", "-f", ".gitmodules", "submodule.shallow.shallow", "true")
@@ -222,11 +234,7 @@ class WorktreeLeftoversTest(unittest.TestCase):
         commit(lib, "second")
         git(lib, "push", "-q", str(self.tmp / "lib.git"), "main")
         work = self.worktree()
-        self.assertNotEqual(git(work / "shallow", "log", "--oneline", "HEAD", "--not", "--remotes"), "")
-        self.assert_nothing(work)
-        (work / "shallow/lib.txt").write_text("3\n")
-        commit(work / "shallow", "only here")
-        self.assert_lists(work, "only here")
+        self.assert_lists(work, "shallow: ")
 
     def test_lists_a_submodule_commit_that_only_a_tag_points_to(self):
         work = self.worktree()
