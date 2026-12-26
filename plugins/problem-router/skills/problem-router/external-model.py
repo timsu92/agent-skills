@@ -82,8 +82,8 @@ def only(*values):
     return lambda value: value in values
 
 
-def includes(wanted):
-    return lambda value: isinstance(value, list) and wanted in value
+def includes(*wanted):
+    return lambda value: isinstance(value, list) and any(one in value for one in wanted)
 
 
 def exporter(value):
@@ -99,15 +99,15 @@ def restrictive_rules(value):
 # What MACHINE_FOLDER's files may hold for the run to go ahead: a check for each setting's value, "*" for any name.
 # Everything else blocks the run, also what a later Codex adds, because managed_config.toml and requirements.toml
 # win over the command line. Before you add a setting, try it with the real Codex as the manual describes: even
-# `allowed_permission_profiles` and `otel.headers_helper` let a run write files.
-HARMLESS_FEATURES = ("respect_system_proxy", "shell_tool", "unified_exec", "view_image")
+# `allowed_permission_profiles` and `otel.headers_helper` let a run write files. Check too that the model can still
+# read files: without `shell_tool`, or when each command needs an approval, it answers blind and the status is `ok`.
+HARMLESS_FEATURES = ("code_mode_host", "respect_system_proxy", "shell_tool", "unified_exec", "view_image")
 SAFE_SETTINGS = {
     **dict.fromkeys(("model", "model_reasoning_effort", "model_reasoning_summary", "model_verbosity", "service_tier",
                      "web_search", "allowed_web_search_modes", "developer_instructions",
                      "additional_developer_instructions", "check_for_update_on_startup", "cli_auth_credentials_store",
                      "forced_login_method", "forced_chatgpt_workspace_id", "allowed_login_methods",
-                     "allowed_chatgpt_workspaces", "enforce_residency", "allowed_approval_policies",
-                     "allow_managed_hooks_only"), scalar),
+                     "allowed_chatgpt_workspaces", "enforce_residency", "allow_managed_hooks_only"), scalar),
     "models": {"new_thread": {"model": scalar, "model_reasoning_effort": scalar, "service_tier": scalar}},
     "analytics": {"enabled": scalar},
     "feedback": {"enabled": scalar},
@@ -115,6 +115,7 @@ SAFE_SETTINGS = {
     "otel": {**dict.fromkeys(("environment", "log_user_prompt", "log_agent_responses"), scalar),
              **dict.fromkeys(("exporter", "trace_exporter", "metrics_exporter"), exporter)},
     "approval_policy": only("never", "on-request"),
+    "allowed_approval_policies": includes("never", "on-request"),
     "approvals_reviewer": only("user"),
     "allowed_approvals_reviewers": includes("user"),
     "sandbox_mode": only("read-only", "workspace-write"),
@@ -128,6 +129,7 @@ SAFE_SETTINGS = {
     "notify": only([]),
     "hooks": anything,  # they run only when a feature turns them on
     "features": {**dict.fromkeys(HARMLESS_FEATURES, only(True, False)),
+                 **dict.fromkeys(("code_mode_host", "shell_tool"), only(True)),
                  **dict.fromkeys((*CLOSED_FEATURES, "browser_use", "browser_use_external", "browser_use_full_cdp_access",
                                   "computer_use", "goals", "in_app_browser", "in_app_updates", "memories", "multi_agent",
                                   "plugin_sharing", "remote_plugin", "shell_snapshot", "workspace_dependencies"),
@@ -196,9 +198,9 @@ def unknown(settings, safe):
     return names
 
 
-def override(name, keys, value):
-    """A `-c` argument that sets each of `keys` in the table `name` to `value`, and leaves its other keys alone."""
-    each = ", ".join(json.dumps(key, ensure_ascii=False) + "=" + value for key in keys)
+def override(name, keys, setting):
+    """A `-c` argument that adds `setting` to each of the tables `keys` in the table `name`."""
+    each = ", ".join("%s={%s}" % (json.dumps(key, ensure_ascii=False), setting) for key in keys)
     return ["-c", "%s={%s}" % (name, each)] if keys else []
 
 
@@ -216,13 +218,17 @@ def close_machine_settings():
             for name in unknown(settings, safe)] + machine_rules()
     if left:
         return [], left
-    # An older name of a feature still works and wins over --disable, so whatever is on there is turned off.
+    # An older name of a feature still works after the current one is disabled, so each is disabled by the name it
+    # has there.
     features = [name for name, value in config.get("features", {}).items()
                 if value is not False and name not in HARMLESS_FEATURES]
     servers = {**config.get("mcp_servers", {}), **managed.get("mcp_servers", {})}
-    return [*override("mcp_servers", servers, "{enabled=false}"),
-            *override("projects", config.get("projects", {}), '{trust_level="untrusted"}'),
-            *override("features", features, "false")], []
+    # Without `never` Codex takes the first policy that is allowed, and `untrusted` has it refuse every command.
+    policies = requirements.get("allowed_approval_policies", ["never"])
+    return [*override("mcp_servers", servers, "enabled=false"),
+            *override("projects", config.get("projects", {}), 'trust_level="untrusted"'),
+            *("--disable=" + name for name in features),
+            *([] if "never" in policies else ["-c", 'approval_policy="on-request"'])], []
 
 
 def build_answer_args(folder, model, effort):
@@ -311,7 +317,8 @@ def ask_codex(folder, prompt, model, effort):
                                            "files outside its sandbox. %s" % error)
     if left:
         return MACHINE_SETTINGS, b"", said("Codex's settings for this whole machine have some that this mode can't turn off "
-                                           "and doesn't know to be harmless. They may let Codex change files:\n"
+                                           "and doesn't know to be harmless. They may let Codex change files or keep it from "
+                                           "reading any:\n"
                                            + "\n".join(left))
     timeout = min(SANDBOX_PROBE_TIMEOUT, time_left(deadline))
     try:

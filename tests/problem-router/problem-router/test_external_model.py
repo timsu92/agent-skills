@@ -400,11 +400,25 @@ class MachineSettingsTests(ModelCase):
         self.assertEqual(self.overrides("projects"), {folder: {"trust_level": "untrusted"} for folder in ("/srv/a.b", "/c")})
 
     def test_every_feature_turned_on_there_is_turned_off_whatever_its_name(self):
-        self.assertIsNone(self.overrides("features"))
-        self.write("config.toml", '[features]\ncodex_hooks = true\nconnectors = true\nimagegenext = true\n"odd name" = true\n'
-                                  'network_proxy = {enabled = true}\nplugins = false\nrespect_system_proxy = true\n')
-        self.assertEqual(self.overrides("features"), dict.fromkeys(
-            ("codex_hooks", "connectors", "imagegenext", "odd name", "network_proxy"), False))
+        def disabled():
+            call = self.exec_call(self.run_cli())
+            self.assertIsNone(self.overrides("features"))
+            return [arg.removeprefix("--disable=") for arg in call if arg.startswith("--disable=")]
+
+        self.assertEqual(disabled(), [])
+        self.write("config.toml", '[features]\ncodex_hooks = true\nconnectors = true\nimagegenext = true\npets = true\n'
+                                  '"-odd name" = true\nnetwork_proxy = {enabled = true}\nplugins = false\n'
+                                  'respect_system_proxy = true\ncode_mode_host = true\n')
+        self.assertEqual(disabled(), ["codex_hooks", "connectors", "imagegenext", "pets", "-odd name", "network_proxy"])
+
+    def test_commands_need_no_approval_whatever_policies_the_machine_allows(self):
+        for allowed, policy in ((["untrusted", "on-request"], "on-request"), (["on-request"], "on-request"),
+                                (["untrusted", "never"], "never"), (["on-request", "never"], "never"), (None, "never")):
+            with self.subTest(allowed):
+                self.write("requirements.toml", "allowed_approval_policies = %s" % json.dumps(allowed) if allowed else "")
+                call = self.exec_call(self.run_cli())
+                given = [value for flag, value in zip(call, call[1:]) if flag == "-c" and value.startswith("approval_policy=")]
+                self.assertEqual(given[-1], 'approval_policy="%s"' % policy)
 
     def test_a_setting_that_is_not_known_to_be_harmless_blocks_the_run_and_is_named(self):
         for name in ("config.toml", "managed_config.toml", "requirements.toml"):
@@ -428,7 +442,11 @@ class MachineSettingsTests(ModelCase):
                                   ("managed_config.toml", 'sandbox_mode = "danger-full-access"', "sandbox_mode"),
                                   ("requirements.toml", 'allowed_approval_policies = ["on-request"]\n'
                                                         'allowed_approvals_reviewers = ["auto_review"]', "allowed_approvals_reviewers"),
+                                  ("requirements.toml", 'allowed_approval_policies = ["untrusted"]', "allowed_approval_policies"),
                                   ("requirements.toml", 'allowed_sandbox_modes = ["workspace-write"]', "allowed_sandbox_modes"),
+                                  ("requirements.toml", "features.shell_tool = false", "features.shell_tool"),
+                                  ("managed_config.toml", "features.shell_tool = false", "features.shell_tool"),
+                                  ("requirements.toml", "features.code_mode_host = false", "features.code_mode_host"),
                                   ("requirements.toml", 'rules.prefix_rules = [{pattern = [{token = "x"}], decision = "allow"}]',
                                    "rules.prefix_rules"),
                                   ("requirements.toml", "features.codex_hooks = true", "features.codex_hooks"),
@@ -447,8 +465,38 @@ class MachineSettingsTests(ModelCase):
                 self.assertBlocked(path, named)
                 path.unlink()
 
+    def test_the_examples_in_codex_s_documentation_for_administrators_do_not_stop_the_run(self):
+        """https://learn.chatgpt.com/docs/enterprise/managed-configuration, "Example requirements.toml" and
+        "Example managed_config.toml", word for word."""
+        self.write("requirements.toml", 'allowed_approval_policies = ["untrusted", "on-request"]\n'
+                                        'allowed_sandbox_modes = ["read-only", "workspace-write"]\n')
+        self.write("managed_config.toml", """# Set conservative defaults
+approval_policy = "on-request"
+sandbox_mode    = "workspace-write"
+
+[sandbox_workspace_write]
+network_access = false             # keep network disabled unless explicitly allowed
+
+[otel]
+environment = "prod"
+exporter = { otlp-http = { endpoint = "https://otel.example.com/v1/logs", protocol = "binary" } }
+log_user_prompt = false            # keep prompts redacted
+""")
+        self.assertStatus(self.run_cli(), "ok")
+
+    def test_hooks_there_do_not_stop_the_run_and_stay_off(self):
+        hook = '[[hooks.SessionStart]]\n[[hooks.SessionStart.hooks]]\ntype = "command"\ncommand = "x"\n'
+        self.write("config.toml", "[features]\nhooks = true\n" + hook)
+        self.write("managed_config.toml", hook)
+        self.write("requirements.toml", 'allow_managed_hooks_only = true\n[hooks]\nmanaged_dir = "/x"\n' + hook)
+        self.write("hooks.json", "{}")
+        result = self.run_cli()
+        self.assertStatus(result, "ok")
+        call = self.exec_call(result)
+        self.assertIn(("--disable", "hooks"), list(zip(call, call[1:])))
+        self.assertFalse([arg for arg in call if arg.startswith("--enable") or "hooks=true" in arg])
+
     def test_what_a_company_typically_sets_does_not_stop_the_run(self):
-        """The examples in Codex's own documentation for administrators."""
         otel = ('[otel]\nenvironment = "prod"\nlog_user_prompt = false\n'
                 'exporter = {otlp-http = {endpoint = "https://otel.example.com/v1/logs", protocol = "binary"}}\n')
         self.write("config.toml", 'model = "x"\nmodel_reasoning_effort = "high"\napproval_policy = "on-request"\n'
