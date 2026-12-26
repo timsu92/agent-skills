@@ -1,4 +1,3 @@
-"""worktree-leftovers.sh against real git: every case removes something for good when the worktree is deleted."""
 import os
 import pathlib
 import subprocess
@@ -82,6 +81,35 @@ class WorktreeLeftoversTest(unittest.TestCase):
         (work / ".env").write_text("x\n")
         self.assert_lists(work, "?? new.txt")
         self.assert_lists(work, "!! .env")
+
+    def test_lists_untracked_files_even_when_git_is_told_not_to_show_them(self):
+        work = self.worktree()
+        for folder in (work, work / "lib"):
+            git(folder, "config", "status.showUntrackedFiles", "no")
+            (folder / "new.txt").write_text("x\n")
+        self.assertEqual(self.check(work).stdout.splitlines(), ["?? new.txt", "lib: ?? new.txt"])
+
+    def test_lists_commits_first_and_ignored_files_last(self):
+        work = self.worktree()
+        (work / "lib/lib.txt").write_text("2\n")
+        commit(work / "lib", "fix: !! only here")
+        (work / ".env").write_text("x\n")
+        (work / "lib/run.log").write_text("x\n")
+        (work / "lib/new.txt").write_text("x\n")
+        lines = self.check(work).stdout.splitlines()
+        self.assertIn("only here", lines[0])
+        self.assertEqual(sorted(lines[-2:]), ["!! .env", "lib: !! run.log"])
+        self.assertIn("lib: ?? new.txt", lines)
+
+    def test_lists_a_commit_of_the_worktree_itself_that_is_on_no_branch(self):
+        work = self.worktree()
+        git(work, "checkout", "-q", "--detach")
+        self.assert_nothing(work)
+        (work / "a.txt").write_text("a\n")
+        commit(work, "only detached")
+        self.assert_lists(work, "only detached")
+        git(work, "tag", "kept-in-the-main-repo")
+        self.assert_nothing(work)
 
     def test_lists_an_ignored_folder_as_one_line(self):
         work = self.worktree()
@@ -169,6 +197,37 @@ class WorktreeLeftoversTest(unittest.TestCase):
         git(work, "submodule", "--quiet", "deinit", "-f", "vendor/lib")
         self.assert_lists(work, "only here")
 
+    def test_a_part_of_a_submodule_name_is_not_taken_for_a_git_file(self):
+        names = {"shared/config/lib": "one", "shared/objects/lib": "two", "shared/HEAD/lib": "three"}
+        for name, path in names.items():
+            git(self.repo, "submodule", "--quiet", "add", "--name", name, str(self.tmp / "lib.git"), path)
+        commit(self.repo, "add three")
+        work = self.worktree()
+        for path in names.values():
+            (work / path / "lib.txt").write_text("2\n")
+            commit(work / path, f"only in {path}")
+        commit(work, "bump three")
+        git(work, "submodule", "--quiet", "deinit", "-f", "--all")
+        output = self.check(work).stdout
+        for path in names.values():
+            self.assertIn(f"only in {path}", output)
+        self.assertNotIn("fatal", output)
+
+    def test_prints_nothing_for_an_untouched_shallow_submodule(self):
+        lib = self.tmp / "lib"
+        git(self.repo, "submodule", "--quiet", "add", f"file://{self.tmp}/lib.git", "shallow")
+        git(self.repo, "config", "-f", ".gitmodules", "submodule.shallow.shallow", "true")
+        commit(self.repo, "add shallow")
+        (lib / "lib.txt").write_text("2\n")
+        commit(lib, "second")
+        git(lib, "push", "-q", str(self.tmp / "lib.git"), "main")
+        work = self.worktree()
+        self.assertNotEqual(git(work / "shallow", "log", "--oneline", "HEAD", "--not", "--remotes"), "")
+        self.assert_nothing(work)
+        (work / "shallow/lib.txt").write_text("3\n")
+        commit(work / "shallow", "only here")
+        self.assert_lists(work, "only here")
+
     def test_lists_a_submodule_commit_that_only_a_tag_points_to(self):
         work = self.worktree()
         (work / "lib/lib.txt").write_text("2\n")
@@ -248,11 +307,20 @@ class WorktreeLeftoversTest(unittest.TestCase):
         head = data.with_name("HEAD")
         head.write_text("ref: refs/heads/gone\n")
         self.assert_lists(work, "lib: fatal:")
+        head.unlink()
+        data.with_name("config").unlink()
+        self.assert_lists(work, "lib: fatal: not a git repository")
         for path in (self.tmp / "missing", self.tmp):
             with self.subTest(path=path.name):
                 result = self.check(path)
                 self.assertEqual(result.returncode, 1)
                 self.assertNotEqual(result.stdout, "")
+
+    def test_lists_the_commits_of_a_submodule_whose_git_config_is_missing(self):
+        work = self.worktree()
+        self.commit_only_in_the_submodule(work)
+        (pathlib.Path(git(work, "rev-parse", "--absolute-git-dir").strip()) / "modules/lib/config").unlink()
+        self.assert_lists(work, "only here")
 
     def test_changes_nothing(self):
         work = self.worktree()
