@@ -9,7 +9,7 @@
 派 `problem-router:external-model` 時在指示裡給這幾項，路徑都寫絕對路徑：
 
 ```text
-工具：codex
+工具：<codex 或 gemini>
 模式：answer
 資料夾：<外部模型在哪個資料夾裡工作，通常是 repo 或 worktree 的根目錄>
 問題檔：<路徑>
@@ -18,8 +18,14 @@
 
 要換型號或思考程度時再加 `型號：<名稱>`、`思考程度：<程度>`，只對這一次有效。
 
-- **工具**：目前只有 `codex`，`gemini` 還不能用
+- **工具**：`codex` 或 `gemini`。要在 repo 裡到處找線索的問題給 `codex`，因為它能搜尋，`gemini` 只能讀檔
 - **模式**：`answer` 只回答，外部模型讀得到檔案但改不到任何檔案。`write` 是在指定的資料夾裡寫檔，還不能用
+
+`gemini` 另外有這些限制，寫問題檔時要配合：
+
+- **不能搜尋，也不能列目錄**：腳本給它一份資料夾裡的檔案清單，它照清單逐一打開，所以在問題裡直接寫出要讀哪些檔案。清單不含 git 忽略的檔案，但問題寫出路徑時它讀得到。檔案太多時清單只留最靠近頂層的，這時把「資料夾」指到更小的範圍
+- **讀不到「資料夾」以外、放在家目錄、`/tmp` 或 `/run` 裡的檔案**：scratchpad 與別的 worktree 也在內，所以要它讀的 issue 先存進「資料夾」底下不會被 commit 的地方，或直接貼進問題檔。「資料夾」也不能是整個家目錄
+- **問題檔最多 180000 位元組**：再長的話，腳本不會送出去
 
 ## 等第二則通知
 
@@ -32,16 +38,17 @@
 | 狀態 | 意思 | 你做什麼 |
 |---|---|---|
 | `ok` | 回答在回答檔裡 | 讀回答檔。它是另一個模型的意見，照平常查證過才採用 |
-| `skipped not-installed`、`skipped not-logged-in` | 這台機器沒有裝這個工具，或沒有登入 | 略過，這個 session 不再派 |
-| `skipped inside-codex` | 你自己就跑在 Codex 裡 | 略過，這個 session 不再派 |
-| `blocked no-sandbox` | Codex 的沙箱在這台機器起不來，而沒有沙箱就擋不住它改檔案，所以沒有跑 | 略過，這個 session 不再派 |
-| `blocked machine-settings` | 這台機器給所有使用者的 Codex 設定 (`/etc/codex/`) 裡有不能確定無害的項目，可能讓它改得到檔案或讀不到檔案，或那裡的設定檔讀不懂，所以沒有跑。附上的訊息指出是哪個檔案的哪一項 | 略過，這個 session 不再派 |
-| `skipped rate-limited`、`skipped timeout` | 這一次額度用完或太久沒回 | 略過，下次需要時照常派 |
+| `skipped not-installed`、`skipped not-logged-in` | 這台機器沒有裝這個工具，或沒有登入 | 略過，這個 session 不再派這個工具 |
+| `skipped inside-codex` | 你自己就跑在 Codex 裡，而指定的工具也是 `codex` | 略過，這個 session 不再派這個工具 |
+| `blocked no-sandbox` | 這個工具的沙箱在這台機器起不來，而沒有沙箱就擋不住它改檔案，所以沒有跑 | 略過，這個 session 不再派這個工具 |
+| `blocked machine-settings` | 這台機器給所有使用者的 Codex 設定 (`/etc/codex/`) 裡有不能確定無害的項目，可能讓它改得到檔案或讀不到檔案，或那裡的設定檔讀不懂，所以沒有跑。附上的訊息指出是哪個檔案的哪一項 | 略過，這個 session 不再派 `codex` |
+| `skipped rate-limited` | 額度用完，而且重置的時間不明或太晚。Gemini 的額度常以週計，一等就是好幾天 | 略過，附上的訊息寫的重置時間到之前不再派這個工具，沒寫就下次需要時照常派 |
+| `skipped timeout` | 這一次太久沒回 | 略過，下次需要時照常派 |
 | `skipped error` | 這一次跑失敗，原因在附上的訊息裡 | 略過，下次需要時照常派。訊息說型號或思考程度不能用時，把訊息轉告使用者，換成能用的之前不再派，因為每一次都會這樣失敗 |
-| `blocked unsupported-tool`、`blocked unsupported-mode` | 這個工具或模式還不能用 | 略過。想要的話可以換成上面寫著能用的再派一次，不是必須 |
-| `failed` | 參數或型號設定檔寫錯，或 agent 的 Bash 指令被拒絕、沒有跑完，所以沒有回答 | 參數錯就照附上的訊息改正再派一次。設定檔錯或指令被拒絕就把訊息轉告使用者，由使用者改設定或放行，這一次略過 |
+| `blocked unsupported-mode` | 這個模式還不能用 | 略過。想要的話可以換成上面寫著能用的再派一次，不是必須 |
+| `failed` | 參數或型號設定檔寫錯，例如問題檔太長或「資料夾」是整個家目錄，或 agent 的 Bash 指令被拒絕、沒有跑完，所以沒有回答 | 參數錯就照附上的訊息改正再派一次。設定檔錯或指令被拒絕就把訊息轉告使用者，由使用者改設定或放行，這一次略過 |
 
-**略過**是當作沒有外部意見，繼續做自己的事，不停下來問使用者。`blocked` 跟 `skipped` 一樣，要轉告使用者的訊息也是寫在回覆裡就往下做，不等回答。使用者指名要問外部模型時，在回覆裡說一聲這次沒有問到與原因。
+**略過**是當作沒有外部意見，繼續做自己的事，不停下來問使用者。想要的話可以改派另一個工具，不是必須。`blocked` 跟 `skipped` 一樣，要轉告使用者的訊息也是寫在回覆裡就往下做，不等回答。使用者指名要問外部模型時，在回覆裡說一聲這次沒有問到與原因。
 
 額度用完而且很快就重置時，腳本會自己等到重置再問一次，所以 `rate-limited` 是已經等過或不值得等的結果。
 
@@ -49,12 +56,13 @@
 
 ## 型號設定
 
-使用者把常用的型號與思考程度寫在 `~/.config/problem-router/external-models.json` (有設 `XDG_CONFIG_HOME` 時在那底下)，你只在使用者要求時才改它。每一項都可以省略，省略的用腳本的預設，也就是 Codex 用 GPT Astra 與 `high`。`gemini` 的寫法跟 `codex` 一樣：
+使用者把常用的型號與思考程度寫在 `~/.config/problem-router/external-models.json` (有設 `XDG_CONFIG_HOME` 時在那底下)，你只在使用者要求時才改它。每一項都可以省略，省略的用腳本的預設，也就是下面這一份：
 
 ```json
 {
-  "codex": {"model": "gpt-6.3-astra", "effort": "high"}
+  "codex": {"model": "gpt-6.3-astra", "effort": "high"},
+  "gemini": {"model": "gemini-4-hydrogen", "effort": "high"}
 }
 ```
 
-派工時指定的優先於這個檔案。Codex 有哪些型號、各支援哪些思考程度，用 `codex debug models` 查。
+派工時指定的優先於這個檔案。有哪些型號、各支援哪些思考程度，Codex 用 `codex debug models` 查，Gemini 用 `agy models` 查。`agy models` 列出的名稱結尾帶著思考程度，例如 `gemini-4-hydrogen-low`，要拆成型號 `gemini-4-hydrogen` 與程度 `low` 分開寫，因為型號裡的程度跟另外給的不一樣時 `agy` 不會跑。

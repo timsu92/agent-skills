@@ -1,6 +1,6 @@
 ---
 name: external-model
-description: Puts one question to a model outside Claude and saves the answer to a file. Use for a second opinion from another model family. Give it the tool (`codex`), the mode (`answer`, which can read files and change none), the folder to work in, a file holding the question, and the file for the answer, every path absolute. It hands back the status and the answer's path, not the answer. problem-router's external-models.md explains each status.
+description: Puts one question to a model outside Claude and saves the answer to a file. Use for a second opinion from another model family. Give it the tool (`codex` or `gemini`), the mode (`answer`, which can read files and change none), the folder to work in, a file holding the question, and the file for the answer, every path absolute. It hands back the status and the answer's path, not the answer. problem-router's external-models.md explains each status.
 model: haiku
 tools: Bash, Read
 background: true

@@ -20,6 +20,6 @@ plugin 裡還有一個 agent `problem-router:external-model`，任何 agent 都�
   - `upgrade-problem-router` 的 `version-record.md`，`problem-router` 的 `SKILL.md` 與 `setup-problem-router` 的 Step 4 照它讀寫版本記錄
   - `setup-problem-router` 的 `pending-questions.md` 與 `local-tracker.md`，`upgrade-problem-router` 的 `migrations.md` 照它們改 repo
 - **上游的覆寫**：好幾支 skill 覆寫 `superpowers` 與 `mattpocock-skills` 的預設，上游一改，覆寫就可能失效或變成多餘。每週檢查在依賴出新版時開的 PR (見[依賴圖與升級矩陣](../dependencies.md)) 要連同每支 skill 頁的〈維護注意〉一起看，覆寫最多的在 [`problem-router` 的維護注意](problem-router.md#維護注意)
-- **Codex CLI**：它是選用的外部工具，不在每週檢查裡，改版時要重測什麼見 [`problem-router` 的維護注意](problem-router.md#維護注意)
+- **Codex CLI 與 Gemini 的 `agy`**：它們是選用的外部工具，不在每週檢查裡，改版時要重測什麼見 [`problem-router` 的維護注意](problem-router.md#維護注意)
 - **與 `doc-formats` 的一致**：錨點的寫法與缺 PyMuPDF 時的 `uv` 退路兩處要跟 `doc-formats` 保持一致，見 [`linting-a-manual` 的維護注意](linting-a-manual.md#維護注意)
 - **測試**：`tests/problem-router/` 只測 `codex-review.py`、`external-model.py` 與 `check-links.py` 三支腳本，其他檔案都是給 agent 讀的 markdown，只有 `scripts/validate.py` 的結構檢查。它不檢查 `agents/` 底下的 frontmatter，那要用 `claude plugin validate`，CI 也會跑
