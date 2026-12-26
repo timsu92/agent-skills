@@ -1,6 +1,7 @@
 import contextlib
 import io
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -20,7 +21,7 @@ class FakeGh:
     """Records every write; reads come from the dicts set up by each test."""
 
     def __init__(self, heads=None, prs=None, compare_error=None, official=None, versions=None, skills=None,
-                 status="ahead", foreign=False, files=None, releases=None, failing=None):
+                 status="ahead", foreign=False, files=None, releases=None, failing=None, folder=None):
         self.status = status
         self.foreign = foreign
         self.comments: list[tuple[int, str]] = []
@@ -30,6 +31,7 @@ class FakeGh:
         self.failing = failing  # owner_repo whose compare raises; None means every repo
         self.files = files or ["SKILL.md", "kit/print.mjs"]
         self.releases_by_repo = releases or {}
+        self.folder = folder  # the FolderChange of every entry with a path
         self.official = official or {}
         self.versions = versions or {}
         self.skills = skills or {}
@@ -51,6 +53,9 @@ class FakeGh:
                         {"sha": NEWER, "commit": {"message": "Fix bug"}}],
             "files": [{"filename": f} for f in self.files],
         }
+
+    def folder_change(self, tp, old, new):
+        return self.folder
 
     def open_pr(self, branch):
         return self.prs.get(branch)
@@ -109,19 +114,19 @@ class PureFunctionTests(unittest.TestCase):
             {"name": "g", "source": {"source": "github", "repo": "o/r3", "sha": OLD}},
             {"name": "nosha", "source": {"source": "url", "url": "https://github.com/o/r4.git"}},
             {"name": "rel", "source": {"source": "url", "url": "https://github.com/o/r5.git", "ref": "v1"}},
+            {"name": "sub", "source": {"source": "git-subdir", "url": "https://github.com/o/r6.git",
+                                       "path": "tools/sub", "sha": OLD}},
         ]}
         found = ctp.find_third_party(marketplace)
-        self.assertEqual([(t.name, t.owner_repo, t.sha, t.ref) for t in found],
-                         [("u1", "o/r1", OLD, None), ("u2", "o/r2", OLD, None), ("g", "o/r3", OLD, None),
-                          ("rel", "o/r5", None, "v1")])
+        self.assertEqual([(t.name, t.owner_repo, t.sha, t.ref, t.path) for t in found],
+                         [("u1", "o/r1", OLD, None, None), ("u2", "o/r2", OLD, None, None),
+                          ("g", "o/r3", OLD, None, None), ("rel", "o/r5", None, "v1", None),
+                          ("sub", "o/r6", OLD, None, "tools/sub")])
         self.assertEqual(found[2].clone_url, "https://github.com/o/r3.git")
 
-    def test_replace_once(self):
-        self.assertEqual(ctp.replace_once(f'"sha": "{OLD}"', OLD, NEW), f'"sha": "{NEW}"')
+    def test_repin_fails_when_the_pin_is_not_written_out(self):
         with self.assertRaises(ValueError):
-            ctp.replace_once("nothing here", OLD, NEW)
-        with self.assertRaises(ValueError):
-            ctp.replace_once(f"{OLD} {OLD}", OLD, NEW)
+            ctp.repin(r'{"plugins": [{"name": "ext", "source": {"ref": "v\u0031"}}]}', "ext", "ref", "v2")
 
     def test_branch_name(self):
         self.assertEqual(ctp.branch_name("anatomy"), "third-party/anatomy")
@@ -175,11 +180,19 @@ class PureFunctionTests(unittest.TestCase):
         self.assertFalse(ctp.is_major_bump("nightly", "v2.0.0"))
 
     def test_skill_change(self):
-        compare = {"files": [{"filename": "skills/engineering/tdd/SKILL.md"}]}
-        paths = {"tdd": "skills/engineering/tdd", "grill": "skills/grill"}
-        self.assertEqual(ctp.skill_change("tdd", paths, compare), "有修改")
-        self.assertEqual(ctp.skill_change("grill", paths, compare), "沒有修改")
-        self.assertEqual(ctp.skill_change("gone", paths, compare), "新版沒有這個 skill")
+        files = [{"filename": "skills/engineering/tdd/SKILL.md"}, {"filename": "agents/critic.md"},
+                 {"filename": "skills/grilling/SKILL.md"}]
+        paths = {"tdd": "skills/engineering/tdd", "grill": "skills/grill", "critic": "agents/critic.md"}
+        self.assertEqual(ctp.skill_change("tdd", paths, files), "有修改")
+        self.assertEqual(ctp.skill_change("critic", paths, files), "有修改")
+        self.assertEqual(ctp.skill_change("grill", paths, files), "沒有修改")
+        self.assertEqual(ctp.skill_change("gone", paths, files), "新版沒有這個 skill")
+
+    def test_plugin_parts_come_from_the_manifest_list_and_the_skills_folder(self):
+        files = ["skills/how/SKILL.md", "skills/how/references/x.md", "skills/deep/er/SKILL.md", "agents/critic.md"]
+        self.assertEqual(ctp.plugin_parts({}, files), {"how": "skills/how", "critic": "agents/critic.md"})
+        self.assertEqual(ctp.plugin_parts({"skills": ["./skills/deep/er"]}, files),
+                         {"er": "skills/deep/er", "how": "skills/how", "critic": "agents/critic.md"})
 
 
 class RunTestCase(unittest.TestCase):
@@ -336,6 +349,247 @@ class ReleaseTrackingTests(RunTestCase):
         self.assertEqual(self.run_main(gh), 1)
 
 
+FOLDER = "tools/ext"
+SUBDIR = {"source": "git-subdir", "url": URL, "path": FOLDER}
+
+
+class SubdirRunTests(RunTestCase):
+    def setUp(self):
+        super().setUp()
+        self.set_source(sha=OLD)
+        (self.root / "plugins/local/skills/s/SKILL.md").write_text(
+            "---\nname: s\ndescription: d\n---\nFollow `ext:how`, `ext:why` and `ext:gone`, ask `ext:critic`.\n")
+
+    def set_source(self, **pin):
+        mkt = self.root / ".claude-plugin/marketplace.json"
+        data = json.loads(mkt.read_text())
+        data["plugins"][1]["source"] = {**SUBDIR, **pin}
+        mkt.write_text(json.dumps(data, indent=2) + "\n")
+
+    def folder(self, **changes):
+        fields = {
+            "head": NEW,
+            "commits": [{"sha": NEW, "commit": {"message": "Teach how to dig"}}],
+            "files": [{"filename": "skills/how/SKILL.md"}, {"filename": "agents/critic.md"}],
+            "parts": {"how": "skills/how", "why": "skills/why", "idle": "skills/idle", "critic": "agents/critic.md"},
+            "old_version": "0.1.0", "new_version": "0.2.0", **changes}
+        return ctp.FolderChange(**fields)
+
+    def unchanged(self):
+        return self.folder(head=NEWER, commits=[], files=[])
+
+    def output(self, gh, *extra):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            status = ctp.main(["--root", str(self.root), *extra], gh)
+        return status, out.getvalue()
+
+    def test_commits_outside_the_folder_open_no_pr(self):
+        gh = FakeGh(heads={"ext": NEWER}, folder=self.unchanged())
+        status, out = self.output(gh)
+        self.assertEqual(status, 0)
+        self.assertEqual((gh.pushed, gh.created, gh.edited), ([], [], []))
+        self.assertIn(FOLDER, out)
+
+    def test_a_change_that_was_reverted_opens_no_pr(self):
+        gh = FakeGh(heads={"ext": NEWER}, folder=self.folder(files=[]))
+        self.assertTrue(gh.folder.commits)
+        self.assertEqual(self.run_main(gh), 0)
+        self.assertEqual((gh.pushed, gh.created, gh.edited), ([], [], []))
+
+    def test_change_in_the_folder_pins_the_commit_that_made_it(self):
+        gh = FakeGh(heads={"ext": NEWER}, folder=self.folder())
+        self.assertEqual(self.run_main(gh), 0)
+        written = json.loads(gh.pushed[0][1][".claude-plugin/marketplace.json"])
+        self.assertEqual(written["plugins"][1]["source"], {**SUBDIR, "sha": NEW})
+        self.assertIn("bump ext to bbbbbbb", gh.created[0][1])
+        self.assertEqual(ctp.read_target(gh.created[0][2]), NEW)
+
+    def test_later_commits_outside_the_folder_leave_the_open_pr_alone(self):
+        gh = FakeGh(heads={"ext": NEWER}, folder=self.folder(), prs={"third-party/ext": (7, NEW)})
+        self.assertEqual(self.run_main(gh), 0)
+        self.assertEqual((gh.pushed, gh.created, gh.edited), ([], [], []))
+
+    def test_pr_lists_what_happened_to_each_part_we_use(self):
+        gh = FakeGh(heads={"ext": NEWER}, folder=self.folder())
+        self.run_main(gh)
+        body = gh.created[0][2]
+        self.assertIn("| `ext:gone` | 新版沒有這個 skill | `local:s` |", body)
+        self.assertIn("| `ext:how` | 有修改 | `local:s` |", body)
+        self.assertIn("| `ext:critic` | 有修改 | `local:s` |", body)
+        self.assertIn("| `ext:why` | 沒有修改 | `local:s` |", body)
+        self.assertNotIn("ext:idle", body)
+
+    def test_pr_says_so_when_no_skill_of_ours_names_it(self):
+        (self.root / "plugins/local/skills/s/SKILL.md").write_text("---\nname: s\ndescription: d\n---\n")
+        gh = FakeGh(heads={"ext": NEWER}, folder=self.folder())
+        self.run_main(gh)
+        self.assertIn(ctp.NO_USERS, gh.created[0][2])
+
+    def test_pstack_pr_says_log_sh_has_not_run_and_how_to_run_it(self):
+        command = "gh pr checkout third-party/pstack && bash scripts/docker_test.sh"
+        mkt = self.root / ".claude-plugin/marketplace.json"
+        for name, says_so in (("ext", False), ("pstack", True)):
+            with self.subTest(name=name):
+                mkt.write_text(mkt.read_text().replace('"name": "ext"', f'"name": "{name}"'))
+                gh = FakeGh(heads={name: NEWER}, folder=self.folder())
+                self.run_main(gh)
+                body = gh.created[0][2]
+                self.assertEqual(command in body, says_so)
+                self.assertEqual("`log.sh` (寫進度檔的腳本) 還沒執行過" in body, says_so)
+
+    def test_pr_lists_only_commits_and_files_of_the_folder(self):
+        gh = FakeGh(heads={"ext": NEWER}, folder=self.folder(), files=["other/README.md"])
+        self.run_main(gh)
+        body = gh.created[0][2]
+        self.assertIn("Teach how to dig", body)
+        self.assertIn("- `skills/how/SKILL.md`", body)
+        self.assertNotIn("Add printing", body)
+        self.assertNotIn("other/README.md", body)
+        self.assertIn(f"https://github.com/o/ext/commits/{NEW}/{FOLDER}", body)
+
+    def test_same_version_warns_that_installed_copies_stay_behind(self):
+        for old, new, warns in (("0.1.0", "0.1.0", True), ("0.1.0", "0.2.0", False), (None, None, False)):
+            with self.subTest(old=old, new=new):
+                gh = FakeGh(heads={"ext": NEWER}, folder=self.folder(old_version=old, new_version=new))
+                self.run_main(gh)
+                self.assertEqual("[!WARNING]" in gh.created[0][2], warns)
+
+    def test_a_long_file_list_is_cut_to_fit_a_pr_body(self):
+        files = [{"filename": f"skills/how/references/a-rather-long-file-name-{i:04}.md"} for i in range(2000)]
+        gh = FakeGh(heads={"ext": NEWER}, folder=self.folder(files=files))
+        self.run_main(gh)
+        self.assertLess(len(gh.created[0][2]), 65536)
+        self.assertIn("另外 1700 個檔案", gh.created[0][2])
+
+    def test_release_without_a_change_in_the_folder_opens_no_pr(self):
+        self.set_source(ref="v1.1.0")
+        releases = {"o/ext": [{"tag": "v1.2.0", "sha": NEWER}, {"tag": "v1.1.0", "sha": OLD}]}
+        gh = FakeGh(releases=releases, folder=self.unchanged())
+        self.assertEqual(self.run_main(gh), 0)
+        self.assertEqual(gh.created, [])
+
+    def test_release_with_a_change_in_the_folder_pins_the_release(self):
+        self.set_source(ref="v1.1.0")
+        releases = {"o/ext": [{"tag": "v1.2.0", "sha": NEWER, "body": "Digging", "url": "u"},
+                              {"tag": "v1.1.0", "sha": OLD}]}
+        gh = FakeGh(releases=releases, folder=self.folder())
+        self.assertEqual(self.run_main(gh), 0)
+        written = json.loads(gh.pushed[0][1][".claude-plugin/marketplace.json"])
+        self.assertEqual(written["plugins"][1]["source"], {**SUBDIR, "ref": "v1.2.0"})
+        self.assertIn(f"compare/{OLD}...{NEWER}", gh.created[0][2])
+        self.assertIn("> Digging", gh.created[0][2])
+
+    def test_entries_that_share_a_pin_each_get_their_own_pr(self):
+        mkt = self.root / ".claude-plugin/marketplace.json"
+        releases = {"o/ext": [{"tag": "v1.2.0", "sha": NEWER, "url": "u"}, {"tag": "v1.1.0", "sha": OLD}]}
+        for field, old, new, gh in (
+                ("sha", OLD, NEW, FakeGh(heads={"ext": NEWER, "ext2": NEWER}, folder=self.folder())),
+                ("ref", "v1.1.0", "v1.2.0", FakeGh(releases=releases, folder=self.folder()))):
+            with self.subTest(field=field):
+                def text(*pins):
+                    # Not laid out like json.dumps, to see that nothing else is rewritten.
+                    entries = [f'{{"name":"{name}", "description": "{old}",\n   "source": '
+                               + json.dumps({**SUBDIR, field: pin}) + "}" for name, pin in zip(("ext", "ext2"), pins)]
+                    return '{"plugins": [' + ",\n\n".join(entries) + "]}"
+
+                mkt.write_text(text(old, old))
+                self.assertEqual(self.run_main(gh), 0)
+                self.assertEqual([(branch, files[".claude-plugin/marketplace.json"]) for branch, files in gh.pushed],
+                                 [("third-party/ext", text(new, old)), ("third-party/ext2", text(old, new))])
+
+    def test_track_keeps_the_folder(self):
+        self.set_source()
+        self.assertEqual(self.run_main(FakeGh(heads={"ext": NEWER}), "--track", "ext"), 0)
+        data = json.loads((self.root / ".claude-plugin/marketplace.json").read_text())
+        self.assertEqual(data["plugins"][1]["source"], {**SUBDIR, "sha": NEWER})
+
+
+class FolderChangeTests(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.repo = Path(self._tmp.name) / "upstream"
+        self.git("init", "-q", "-b", "main", str(self.repo), cwd=None)
+        self.old = self.commit("start", {
+            f"{FOLDER}/.claude-plugin/plugin.json": '{"name": "ext", "version": "0.1.0"}',
+            f"{FOLDER}/skills/how/SKILL.md": "how", f"{FOLDER}/skills/why/SKILL.md": "why",
+            f"{FOLDER}/agents/critic.md": "critic", "tools/extra/skills/other/SKILL.md": "other", "README.md": "r"})
+
+    def git(self, *args, cwd="repo"):
+        where = ["-C", str(self.repo)] if cwd else []
+        return subprocess.run(["git", *where, "-c", "user.name=t", "-c", "user.email=t@example.com",
+                               "-c", "commit.gpgsign=false", *args],
+                              check=True, capture_output=True, text=True).stdout.strip()
+
+    def commit(self, message, files):
+        for name, text in files.items():
+            path = self.repo / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text)
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", message)
+        return self.git("rev-parse", "HEAD")
+
+    def change(self, old=None, new="main", path=FOLDER):
+        tp = ctp.ThirdParty("ext", "o/ext", self.repo.as_uri(), self.old, path=path)
+        return ctp.Gh(self.repo).folder_change(tp, old or self.old, self.git("rev-parse", new))
+
+    def test_only_the_folder_counts(self):
+        first = self.commit("Change how", {f"{FOLDER}/skills/how/SKILL.md": "how 2", "README.md": "r2"})
+        second = self.commit("Change critic", {f"{FOLDER}/agents/critic.md": "critic 2",
+                                              f"{FOLDER}/.claude-plugin/plugin.json": '{"version": "0.2.0"}'})
+        self.commit("Change a neighbour", {"tools/extra/skills/other/SKILL.md": "other 2"})
+        change = self.change()
+        self.assertEqual(change.head, second)
+        self.assertEqual([(c["sha"], c["commit"]["message"]) for c in change.commits],
+                         [(first, "Change how"), (second, "Change critic")])
+        self.assertEqual([f["filename"] for f in change.files],
+                         [".claude-plugin/plugin.json", "agents/critic.md", "skills/how/SKILL.md"])
+        self.assertEqual(change.parts, {"how": "skills/how", "why": "skills/why", "critic": "agents/critic.md"})
+        self.assertEqual((change.old_version, change.new_version), ("0.1.0", "0.2.0"))
+
+    def test_commits_elsewhere_change_nothing(self):
+        self.commit("Change a neighbour", {"tools/extra/skills/other/SKILL.md": "other 2"})
+        self.assertEqual(self.change().files, [])
+
+    def test_a_change_that_was_reverted_changes_nothing(self):
+        self.commit("Change how", {f"{FOLDER}/skills/how/SKILL.md": "how 2"})
+        self.commit("Undo it", {f"{FOLDER}/skills/how/SKILL.md": "how"})
+        self.assertEqual(self.change().files, [])
+
+    def test_merged_branch_pins_the_merge_not_the_branch_commit(self):
+        self.git("checkout", "-q", "-b", "topic")
+        topic = self.commit("Change how", {f"{FOLDER}/skills/how/SKILL.md": "how 2"})
+        self.git("checkout", "-q", "main")
+        pinned = self.commit("Change a neighbour", {"tools/extra/skills/other/SKILL.md": "other 2"})
+        self.git("merge", "-q", "--no-ff", "-m", "Merge topic", "topic")
+        merge = self.git("rev-parse", "HEAD")
+        self.commit("Change the readme", {"README.md": "r3"})
+        change = self.change(old=pinned)
+        self.assertEqual(change.head, merge)
+        self.assertEqual([c["sha"] for c in change.commits], [topic])
+
+    def test_removed_skill_is_no_longer_a_part(self):
+        self.git("rm", "-q", "-r", f"{FOLDER}/skills/why")
+        self.commit("Drop why", {})
+        change = self.change()
+        self.assertNotIn("why", change.parts)
+        self.assertEqual([f["filename"] for f in change.files], ["skills/why/SKILL.md"])
+
+    def test_a_folder_that_moved_away_is_an_error(self):
+        self.git("mv", FOLDER, "tools/moved")
+        self.commit("Move it", {})
+        with self.assertRaises(RuntimeError):
+            self.change()
+
+    def test_plugin_without_a_manifest_has_no_version(self):
+        self.commit("Change a skill", {"tools/extra/skills/other/SKILL.md": "other 2"})
+        change = self.change(path="tools/extra")
+        self.assertEqual((change.old_version, change.new_version), (None, None))
+        self.assertEqual(change.parts, {"other": "skills/other"})
+
+
 class TrackCommandTests(RunTestCase):
     def source(self):
         return json.loads((self.root / ".claude-plugin/marketplace.json").read_text())["plugins"][1]["source"]
@@ -349,6 +603,14 @@ class TrackCommandTests(RunTestCase):
     def test_track_pins_branch_head_without_releases(self):
         gh = FakeGh(heads={"ext": NEWER})
         self.assertEqual(self.run_main(gh, "--track", "ext"), 0)
+        self.assertEqual(self.source(), {"source": "url", "url": URL, "sha": NEWER})
+
+    def test_track_pins_a_new_entry_that_only_has_a_url(self):
+        mkt = self.root / ".claude-plugin/marketplace.json"
+        data = json.loads(mkt.read_text())
+        data["plugins"][1]["source"] = {"source": "url", "url": URL}
+        mkt.write_text(json.dumps(data, indent=2) + "\n")
+        self.assertEqual(self.run_main(FakeGh(heads={"ext": NEWER}), "--track", "ext"), 0)
         self.assertEqual(self.source(), {"source": "url", "url": URL, "sha": NEWER})
 
     def test_track_unknown_name_fails(self):

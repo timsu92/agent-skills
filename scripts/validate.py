@@ -21,9 +21,9 @@ import re
 import subprocess
 import sys
 import urllib.parse
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
-from check_third_party import NO_USERS, skill_usage, skill_users
+from check_third_party import GITHUB_URL, NO_USERS, skill_usage, skill_users
 
 CLAUDE_MARKETPLACE = Path(".claude-plugin/marketplace.json")
 MANIFEST = Path(".claude-plugin/plugin.json")
@@ -180,13 +180,28 @@ def _check_third_party_source(where: str, source: dict) -> list[str]:
     Both agents install `sha` and ignore `ref` when both are set, so a second
     field could only disagree with the one that counts.
     """
+    errors = _check_subdir(where, source)
     has_ref, has_sha = bool(source.get("ref")), bool(source.get("sha"))
     if has_ref == has_sha:
-        return [f"{where}: set either ref (follow releases) or sha (follow the branch)"
-                + (", not both" if has_ref else "")]
-    if has_sha and not FULL_SHA.fullmatch(source["sha"]):
-        return [f"{where}: sha must be a full 40-character commit"]
-    return []
+        errors.append(f"{where}: set either ref (follow releases) or sha (follow the branch)"
+                      + (", not both" if has_ref else ""))
+    elif has_sha and not FULL_SHA.fullmatch(source["sha"]):
+        errors.append(f"{where}: sha must be a full 40-character commit")
+    return errors
+
+
+def _check_subdir(where: str, source: dict) -> list[str]:
+    if source.get("source") != "git-subdir":
+        return [f"{where}: path needs source git-subdir, any other source installs the whole repo"] \
+            if "path" in source else []
+    errors = []
+    path = PurePosixPath(source.get("path") or ".")
+    if path.is_absolute() or ".." in path.parts or not path.parts or str(path) != source["path"]:
+        errors.append(f"{where}: path must be a folder inside the repo, written like tools/plugin")
+    if not GITHUB_URL.match(source.get("url") or ""):
+        # Claude Code also takes owner/repo here, but clones it over SSH, and the weekly check skips it silently.
+        errors.append(f"{where}: url must be https://github.com/<owner>/<repo>.git for the weekly check to follow it")
+    return errors
 
 
 def check_skill(skill_dir: Path) -> list[str]:

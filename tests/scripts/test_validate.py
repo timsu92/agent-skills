@@ -131,6 +131,42 @@ class ThirdPartySourceTests(RepoTestCase):
         self.assertError("plugin 'ext': sha must be a full 40-character commit")
 
 
+class SubdirSourceTests(RepoTestCase):
+    def ext(self, **source):
+        def edit(d):
+            fields = {"source": "git-subdir", "url": "https://github.com/o/mono.git", "path": "tools/ext", **source}
+            d["plugins"][1]["source"] = {k: v for k, v in fields.items() if v is not None}
+        self.edit_json(self.claude_mkt, edit)
+
+    def test_pinned_folder_passes(self):
+        for pin in ({"sha": "a" * 40}, {"ref": "v1.1.0"}):
+            with self.subTest(pin=pin):
+                self.ext(**pin)
+                self.assertNoErrors()
+
+    def test_exactly_one_of_ref_and_sha(self):
+        self.ext(ref="v1.1.0", sha="a" * 40)
+        self.assertError("plugin 'ext': set either ref (follow releases) or sha (follow the branch), not both")
+        self.ext()
+        self.assertError("plugin 'ext': set either ref (follow releases) or sha (follow the branch)")
+
+    def test_path_must_name_a_folder_inside_the_repo(self):
+        for path in (None, "", ".", "/tools/ext", "../ext", "tools/../ext", "./tools/ext", "tools/ext/"):
+            with self.subTest(path=path):
+                self.ext(sha="a" * 40, path=path)
+                self.assertError("plugin 'ext': path must be a folder inside the repo")
+
+    def test_url_the_weekly_check_cannot_follow(self):
+        for url in (None, "o/mono", "git@github.com:o/mono.git", "https://gitlab.com/o/mono.git"):
+            with self.subTest(url=url):
+                self.ext(sha="a" * 40, url=url)
+                self.assertError("plugin 'ext': url must be https://github.com/<owner>/<repo>.git")
+
+    def test_path_on_a_whole_repo_source(self):
+        self.ext(source="url", sha="a" * 40)
+        self.assertError("plugin 'ext': path needs source git-subdir")
+
+
 class ManifestTests(RepoTestCase):
     def test_manifest_name_must_match_dir(self):
         self.edit_json(self.plugin / ".claude-plugin/plugin.json", lambda d: d.update(name="q"))
@@ -343,6 +379,22 @@ class DependencyMatrixTests(RepoTestCase):
         self.set_dependencies(["dep@market", "idle@market"])
         self.write_page(self.TABLES + "\n### idle\n\n我們的 skill 都沒有直接引用它。\n")
         self.assertNoErrors()
+
+    def test_a_dependency_from_this_marketplace_gets_a_table_too(self):
+        self.set_dependencies(["ext"])
+        write(self.plugin / "skills/a/SKILL.md", skill_md("a", "Read ext:how, then follow ext:why.\n"))
+        write(self.plugin / "skills/b/SKILL.md", skill_md("b", "Follow ext:why.\n"))
+        tables = (
+            "### ext\n"
+            "\n"
+            "| `ext` 的 skill | 我們用到它的 skill |\n"
+            "|---|---|\n"
+            "| `ext:how` | [`p:a`](p/a.md#維護注意) |\n"
+            "| `ext:why` | [`p:a`](p/a.md#維護注意)、`p:b` |\n")
+        self.write_page(tables)
+        self.assertNoErrors()
+        self.write_page(tables.replace("、`p:b`", ""))
+        self.assertEqual(len(self.page_errors()), 1)
 
     def test_a_plugin_level_file_links_the_plugin_page(self):
         write(self.plugin / "README.md", "Needs dep:build.\n")
