@@ -24,7 +24,7 @@ spec = importlib.util.spec_from_file_location("codex_review", SCRIPT)
 assert spec and spec.loader
 codex_review = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(codex_review)
-external_cli = sys.modules["external_cli"]  # the shared module codex-review.py imports from its own folder
+external_cli = sys.modules["external_cli"]
 
 FALLBACK = 'project_doc_fallback_filenames=["CLAUDE.md"]'
 BYPASS = "--dangerously-bypass-approvals-and-sandbox"

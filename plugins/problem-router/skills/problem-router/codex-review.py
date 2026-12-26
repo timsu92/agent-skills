@@ -47,8 +47,8 @@ import tempfile
 import time
 from pathlib import Path
 
-# The folder of this script holds the shared module. Python adds that folder itself only when it runs the
-# script directly and without safe-path mode, and it must not leave a __pycache__ in an installed plugin.
+# Python adds this script's folder to its path by itself only when it runs the script directly and without
+# safe-path mode. Bytecode is off because an installed plugin must not get a __pycache__.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.dont_write_bytecode = True
 from external_cli import (FALLBACK_FILENAMES, LOGIN_TIMEOUT, RATE_LIMITED, READ_ONLY, SANDBOX_FIX,
@@ -56,7 +56,7 @@ from external_cli import (FALLBACK_FILENAMES, LOGIN_TIMEOUT, RATE_LIMITED, READ_
                           run_bounded, run_within_limits, sandbox_cannot_start, sandbox_failed,
                           stopping_codex_on_termination, time_left)
 
-UNAVAILABLE = ("not-installed", "not-logged-in")  # the reasons the controller stops the session for
+UNAVAILABLE = ("not-installed", "not-logged-in")
 # The fields every reviewer reports are written once, in findings.md beside this script.
 FINDINGS = Path(__file__).resolve().with_name("findings.md")
 FIELDS_HEADING = "## 派 reviewer 時附上的回報欄位"
@@ -193,7 +193,6 @@ def run_review(argv, timeout):
 
 
 def codex_status(timeout):
-    """The status when Codex can't be used, or None when it can (see detect)."""
     reason = detect(os.environ, timeout)
     return reason and ("unavailable " if reason in UNAVAILABLE else "skipped ") + reason
 

@@ -22,7 +22,7 @@ spec = importlib.util.spec_from_file_location("external_model", SCRIPT)
 assert spec and spec.loader
 external_model = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(external_model)
-external_cli = sys.modules["external_cli"]  # the shared module external-model.py imports from its own folder
+external_cli = sys.modules["external_cli"]
 
 # What a shell, an argument list or a text-mode file would change.
 AWKWARD = "- 開頭是減號 \"雙引號\" '單引號' `反引號` $HOME $(whoami) \\n %s {x}\n第二行\r\n\n最後一行"
@@ -32,7 +32,6 @@ MINUTE = 60
 
 
 def events(*lines):
-    """What `codex exec --json` prints on stdout, one event per line."""
     return "".join(json.dumps(line, ensure_ascii=False) + "\n" for line in lines)
 
 
@@ -43,22 +42,21 @@ def failure(message):
 
 
 def command(output, exit_code):
-    """The event of one command the model ran."""
     return events({"type": "item.completed", "item": {
         "type": "command_execution", "command": "sh -c x", "aggregated_output": output, "exit_code": exit_code}})
 
 
 @dataclasses.dataclass
 class Result:
-    code: object  # main()'s return value, or the SystemExit code
+    code: object
     out: str
     err: str
-    calls: list  # argv of each fake `codex` call, program name left out
-    prompts: list  # what each `codex exec` read on stdin
+    calls: list
+    prompts: list
 
 
 class ModelCase(unittest.TestCase):
-    """Runs main() with the fake `codex` first on PATH, in an environment and a home of its own."""
+    """Run the script only with environ(), which hides the user's own codex, login and settings."""
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -102,7 +100,6 @@ class ModelCase(unittest.TestCase):
         return Result(code, out.getvalue(), err.getvalue(), self.read_lines(self.log), self.read_lines(self.stdin))
 
     def run_steps(self, *steps, **env):
-        """Each step is what one `codex exec` does (see the fake's FAKE_CODEX_EXEC_SEQUENCE)."""
         return self.run_cli(FAKE_CODEX_EXEC_SEQUENCE=json.dumps(steps), **env)
 
     def read_lines(self, path):
@@ -117,13 +114,12 @@ class ModelCase(unittest.TestCase):
         return calls[0]
 
     def assertStatus(self, result, status):
-        """stdout is the status and nothing else, and --out is there exactly when the status is ok."""
         self.assertEqual((result.code, result.out), (0, status + "\n"), result.err)
         self.assertEqual(self.answer.exists(), status == "ok")
 
     def assertUsageError(self, result, *named):
         self.assertEqual((result.code, result.out), (2, ""))
-        self.assertEqual(result.calls, [])  # not even the login check
+        self.assertEqual(result.calls, [])
         for word in named:
             self.assertIn(word, result.err)
 
@@ -213,7 +209,6 @@ class TimeAndLimitTests(ModelCase):
         self.sleeps = []
 
     def run_limited(self, *steps, reset_in):
-        """The clock and the sleep of external_cli are replaced, so nothing here waits."""
         slept = [0.0]
 
         def sleep(seconds):
@@ -283,8 +278,6 @@ class TimeAndLimitTests(ModelCase):
 
 
 class AnswerOnlyTests(ModelCase):
-    """The mode that may change no file but --out."""
-
     def test_codex_runs_read_only_with_every_way_around_the_sandbox_closed_in_a_container_too(self):
         for markers in ((), ("/",)):  # in_container() says no, and yes
             with self.subTest(markers), mock.patch.object(external_cli, "CONTAINER_MARKERS", markers):

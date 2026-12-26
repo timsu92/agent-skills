@@ -14,16 +14,17 @@ stdout is one line, the status, and the exit code is 0 for every status:
     ok                                                          the answer is in --out
     skipped inside-codex | not-installed | not-logged-in        this tool can't be used here
     skipped rate-limited | timeout | error                      this run gave no answer
-    blocked no-sandbox | unsupported-tool | unsupported-mode    the mode asked for can't be done here
+    blocked no-sandbox | unsupported-tool | unsupported-mode    what was asked for can't be done here
 
 What there is to say about the reason goes to stderr. A wrong argument or a broken settings file is no
 status but exit code 2.
 
-An existing --out is removed before anything runs, so afterwards the file is there only when the status
-is `ok`.
+An existing --out is removed before anything runs, so after a status the file is there only when that is
+`ok`. A wrong argument leaves an existing --out alone.
 
---model and --effort win over the settings file, $XDG_CONFIG_HOME/problem-router/external-models.json
-(~/.config when that variable is unset), which wins over the defaults below. Each part may be left out:
+--model and --effort win over the settings file, $XDG_CONFIG_HOME/problem-router/external-models.json (in
+~/.config when that variable is unset or no absolute path), which wins over DEFAULTS below. Each part may be
+left out:
 
     {"codex": {"model": "...", "effort": "..."}, "gemini": {"model": "...", "effort": "..."}}
 
@@ -40,8 +41,8 @@ import tempfile
 import time
 from pathlib import Path
 
-# The folder of this script holds the shared module. Python adds that folder itself only when it runs the
-# script directly and without safe-path mode, and it must not leave a __pycache__ in an installed plugin.
+# Python adds this script's folder to its path by itself only when it runs the script directly and without
+# safe-path mode. Bytecode is off because an installed plugin must not get a __pycache__.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.dont_write_bytecode = True
 from external_cli import (FALLBACK_FILENAMES, LOGIN_TIMEOUT, RATE_LIMITED, SANDBOX_FIX, SANDBOX_PROBE_TIMEOUT,
@@ -80,7 +81,6 @@ def login_store():
 
 
 def build_answer_args(folder, model, effort):
-    """The `codex` command line for a question, without the output file. The question comes on stdin."""
     return ["codex", "exec", "--json", "--skip-git-repo-check", "--cd=" + os.path.abspath(folder),
             "--model=" + model, "-c", "model_reasoning_effort=" + json.dumps(effort, ensure_ascii=False),
             "-c", FALLBACK_FILENAMES, *ANSWER_ONLY, *login_store()]
@@ -108,8 +108,7 @@ def read_events(stdout):
 
 
 def run_answer(argv, prompt, timeout):
-    """Run the Codex command `argv` with `prompt` on stdin for up to `timeout` seconds and return (status,
-    the answer as bytes, a diagnostic for stderr). The answer is what Codex wrote to its -o file."""
+    """Returns what run_within_limits asks of `run`, with the answer as bytes, so that it is saved as it came."""
     with tempfile.TemporaryDirectory() as tmp:
         last_message = Path(tmp) / "last-message"
         try:
@@ -133,8 +132,8 @@ def run_answer(argv, prompt, timeout):
 
 
 def ask_codex(folder, prompt, model, effort):
-    """Codex's answer to `prompt`, as run_answer returns it. It runs only in a sandbox that starts, inside a
-    container too, because the sandbox is what keeps this mode from changing files."""
+    """Never runs Codex without its sandbox, inside a container either, because the sandbox is what keeps
+    this mode from changing files."""
     deadline = time.monotonic() + TOTAL_LIMIT
     reason = detect(os.environ, min(LOGIN_TIMEOUT, time_left(deadline)))
     if reason:
@@ -162,8 +161,8 @@ def settings_path():
 
 
 def read_settings(path):
-    """The settings file as a dict, {} when there is none. Raises ValueError saying what is wrong with it,
-    names it doesn't know included, because a setting that is silently ignored looks like one that works."""
+    """Raises ValueError for an unknown name too, because a setting that is silently ignored looks like one
+    that works."""
     try:
         text = path.read_text(encoding="utf-8")
     except FileNotFoundError:
@@ -199,7 +198,8 @@ def existing_folder(value):
 
 
 def out_problem(out, prompt):
-    """Why `out` can't be where the answer goes, or None. Checked before the old file there is removed."""
+    """Why `out` can't be where the answer goes, or None. Call it before the old --out is removed, which may
+    be the prompt file."""
     folder = os.path.dirname(os.path.abspath(out))
     if os.path.exists(out) and not os.path.isfile(out):
         return "--out is not a regular file: %s" % out

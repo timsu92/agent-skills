@@ -1,4 +1,3 @@
-"""What holds for every script that imports external_cli.py from its own folder."""
 import json
 import os
 import shutil

@@ -1,9 +1,6 @@
-"""What codex-review.py and external-model.py, both beside this file, share: running another model's
-command-line tool and stopping everything it started, the time limits, whether Codex is installed,
-logged in and able to start its sandbox, and waiting for its usage limit to reset.
+"""What codex-review.py and external-model.py, both beside this file, share.
 
-Every diagnostic starts with the name of the script that is running, so the functions that write one
-take that name as `program`.
+A diagnostic written here starts with the name of the script that runs, which its caller gives as `program`.
 """
 import argparse
 import contextlib
@@ -112,7 +109,7 @@ def stop_group(process):
 def run_bounded(argv, timeout, input=None, **options):
     """subprocess.run that, over `timeout` seconds, kills the whole process group and raises
     TimeoutExpired. Codex starts children of its own, which would keep a pipe open and
-    outlive a plain kill of Codex alone. `input`, when given, is what the command reads on stdin."""
+    outlive a plain kill of Codex alone."""
     if input is not None:
         options["stdin"] = subprocess.PIPE
     process = start_in_own_session(argv, **options)
@@ -132,8 +129,8 @@ def time_left(deadline):
 
 
 def detect(env, timeout):
-    """Why Codex can't be used (`inside-codex`, `not-installed`, `not-logged-in` or `timeout`), or None
-    when it can. `codex login status` may take `timeout` seconds."""
+    """Why Codex can't be used, or None when it can. Both scripts print the reason as it is in their
+    status line, after `skipped` or `unavailable`."""
     if any(env.get(name) for name in INSIDE_CODEX_VARIABLES):
         return "inside-codex"
     codex = shutil.which("codex", path=env.get("PATH", ""))
@@ -168,25 +165,22 @@ def in_container():
 
 def sandbox_failed(stderr):
     """Codex's sandbox (bwrap) couldn't start, as on Ubuntu 24.04 without an AppArmor profile
-    for it, or in a Docker container. Codex then exits 0 with prose saying its `git diff` was
-    blocked, which is no review. It echoes bwrap's own line, `bwrap: No permissions to create a
-    new namespace, ...`, to stderr, so only a line that starts with `bwrap:` counts."""
+    for it, or in a Docker container. Codex then exits 0 with prose saying its commands were
+    blocked, which is no review and no answer. bwrap's own line is `bwrap: No permissions to
+    create a new namespace, ...`, so only a line that starts with `bwrap:` counts."""
     return any(line.lstrip().startswith("bwrap:") for line in stderr.splitlines())
 
 
 def probe_sandbox(timeout):
-    """Run `true` in Codex's read-only sandbox, which costs no model run and needs no login. Returns the
-    CompletedProcess with its stderr, and raises TimeoutExpired or OSError like run_bounded."""
+    """Run `true` in Codex's read-only sandbox, which costs no model run. Raises TimeoutExpired or OSError."""
     return run_bounded(SANDBOX_PROBE, timeout, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                        stderr=subprocess.PIPE, text=True, errors="replace")
 
 
 def sandbox_cannot_start(timeout):
-    """True when probe_sandbox fails (a non-zero exit) with a stderr line that starts with
-    `bwrap:` (see sandbox_failed), which is Codex's sandbox not starting here. Exit 0 means
-    `true` ran inside it, so a `bwrap:` line then is no failure. Anything else, a sandbox that starts,
-    another failure, a timeout, a `codex` that can't be run, is False, and the run itself then
-    decides as it always did. The probe may take `timeout` seconds."""
+    """True only when probe_sandbox exits non-zero with a `bwrap:` line (see sandbox_failed), because
+    codex-review.py then runs Codex without its sandbox. After exit 0 `true` ran inside it, so a
+    `bwrap:` line is no failure. Any other failure is False, and the run itself then decides."""
     try:
         done = probe_sandbox(timeout)
     except (subprocess.TimeoutExpired, OSError):
@@ -200,10 +194,9 @@ def joined(*diagnostics):
 
 def hit_usage_limit(exit_code, stderr, text):
     """A failed run whose stderr or text says `usage limit`, in any case. The match is loose on
-    purpose, because Codex words the limit in several ways, most of them never seen for real. A
-    failed run about code that handles usage limits can match too, and then the worst case is one
-    limits query, then a wait that leaves at least MIN_RETRY_TIME of TOTAL_LIMIT and one retry,
-    never a wrong `ok`."""
+    purpose, because Codex words the limit in several ways. The worst a false match costs is one
+    limits query, a wait that leaves at least MIN_RETRY_TIME of TOTAL_LIMIT and one retry, never a
+    wrong `ok`."""
     return exit_code != 0 and "usage limit" in (stderr + "\n" + text).lower()
 
 
@@ -233,9 +226,9 @@ def choose_reset_time(result):
 
 def ask_limits(process, timeout, client):
     """Send `initialize`, `initialized` and `account/rateLimits/read` to a running
-    `codex app-server`, as a client named `client`, and return the `result` of the answer to the
-    last, or None when it errors, closes or says nothing within `timeout` seconds. The server also
-    sends notifications of its own, which are skipped."""
+    `codex app-server` and return the `result` of the answer to the last, or None when it
+    errors, closes or says nothing within `timeout` seconds. The server also sends
+    notifications of its own, which are skipped."""
     deadline = time.monotonic() + timeout
     for message in ({"id": 1, "method": "initialize", "params": {"clientInfo": {"name": client, "version": "0"}}},
                     {"method": "initialized"},
@@ -284,12 +277,10 @@ def read_reset_time(codex_path, env, timeout, client):
 
 
 def run_within_limits(run, env, first_limit, deadline, program):
-    """`run(timeout)` starts Codex for up to `timeout` seconds and returns (status, text, a diagnostic for
-    stderr). It is called once with up to `first_limit` seconds. When that is `skipped rate-limited`, read when
-    the limit resets (within APP_SERVER_TIMEOUT), wait for that when at least MIN_RETRY_TIME would be left after
-    the wait, and call it once more with all that is left until `deadline` (a time.monotonic() value).
-    Returns what the last call did, or `skipped rate-limited` when the reset can't be read or leaves
-    too little time. The retry's `skipped timeout` stays as it is."""
+    """Call `run(timeout)`, which returns (status, text, a diagnostic for stderr), with up to `first_limit`
+    seconds. After a usage limit, wait for the reset and call it once more with all that is left until
+    `deadline` (a time.monotonic() value), but only when that is at least MIN_RETRY_TIME. The retry's
+    `skipped timeout` stays as it is."""
     status, text, diagnostic = run(min(first_limit, time_left(deadline)))
     if status != RATE_LIMITED:
         return status, text, diagnostic
