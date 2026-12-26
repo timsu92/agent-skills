@@ -72,7 +72,7 @@ class _Reader:
         self.literal = literal   # finds, in a line, the end of the open code, HTML, comment or formula
         self.inside = inside
         self.width = width       # the indent that keeps a line in the item or the footnote
-        self.marker = marker     # the last character of the item's marker
+        self.marker = marker
         self.table = table       # in a table: whether its lines start with a `|`
         self.paragraph = []      # the lines of the open paragraph, or in an item a U+3000 line that may start one
 
