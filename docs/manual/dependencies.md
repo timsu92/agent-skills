@@ -79,4 +79,4 @@
 
 合併這個 PR 代表確認新版本能用。
 
-`pstack` 不寫進 `tested-dependencies.json`，因為那份檔案記的是釘不住的依賴測到哪一版，而 `pstack` 已經釘在 `.claude-plugin/marketplace.json`，兩邊都寫遲早會對不起來。它出新版時由每週檢查當成第三方項目開 PR，說明裡一樣有上面第一項的對照，而合併之後新版才會送到各台機器上。升級時要看什麼，見 [pstack 的維護注意](pstack/index.md#維護注意)。
+`pstack` 不寫進 `tested-dependencies.json`，因為那份檔案記的是釘不住的依賴測到哪一版，而 `pstack` 已經釘在 `.claude-plugin/marketplace.json`，兩邊都寫遲早會對不起來。它出新版時由每週檢查當成第三方項目開 PR，說明裡一樣有上面第一項的對照，而合併之後新版才會送到各台機器上。沒開這個 marketplace 自動更新的機器要另外更新 `pstack`，因為只更新 `problem-router` 不會換掉已經裝好的依賴。更新的指令與升級時要看什麼，見 [pstack 的維護注意](pstack/index.md#維護注意)。

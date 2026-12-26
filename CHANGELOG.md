@@ -4,7 +4,7 @@
 
 ## 2026-12-26
 
-- **problem-router 0.5.0**：安裝 `problem-router` 會一起裝上第三方的 `pstack` (來自 cursor/plugins，MIT，作者 Lauren Tan)，版本釘在 marketplace 上測過的 commit，所以上游更新不會直接送到機器上，要等每週檢查開的 PR 合併。已經裝過的機器執行 `claude plugin update problem-router@timsu92` 就會補裝，而 Codex 不會自動帶上依賴，要執行 `codex plugin add pstack@timsu92`。每週檢查與 `validate.py` 認得只裝上游 repo 某個資料夾的第三方項目，只有那個資料夾有變動時才開 PR，並列出我們用到的 skill 哪些改了。`check_third_party.py --track` 也能用在還沒寫 `ref` 或 `sha` 的新項目 (#76)
+- **problem-router 0.5.0**：安裝 `problem-router` 會一起裝上第三方的 `pstack` (來自 cursor/plugins，MIT，作者 Lauren Tan)，版本釘在 marketplace 上測過的 commit，所以上游更新不會直接送到機器上，要等每週檢查開的 PR 合併。已經裝過而沒開自動更新的機器，先執行 `claude plugin marketplace update timsu92` 再執行 `claude plugin update problem-router@timsu92` 就會補裝，而 Codex 不會自動帶上依賴，要執行 `codex plugin add pstack@timsu92`。每週檢查與 `validate.py` 認得只裝上游 repo 某個資料夾的第三方項目，只有那個資料夾有變動時才開 PR，並列出我們用到的 skill 哪些改了。`check_third_party.py --track` 也能用在還沒寫 `ref` 或 `sha` 的新項目 (#76)
 
 ## 2026-12-12
 

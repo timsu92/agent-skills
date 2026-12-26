@@ -23,4 +23,5 @@
 - **Claude Code 對照檔是 `docs/harness/claude-code.md`**：它把 skill 裡 Cursor 的工具、subagent 與模型名稱對到 Claude Code，改了就會影響每一支 skill 怎麼被照著做，所以升級時要看它的差異。`scripts/check_pstack.py` 只檢查檔案還在原位，看不出內容對不對
 - **鎖住的 skill 不能用 Skill 工具叫**：frontmatter 有 `disable-model-invocation: true` 的都會被拒絕，所以我們的 skill 要 agent 找出安裝路徑，直接讀 `skills/<名稱>/SKILL.md`。上游換了資料夾的排法時這條路會斷，點名到的每一支由 `scripts/check_pstack.py` 檢查還在不在
 - **版本號沒變就送不到**：Claude Code 比對上游 `.claude-plugin/plugin.json` 的 `version` 決定要不要更新，所以上游改了內容卻沒調版本號時，合併升級 PR 之後只有第一次安裝的機器會拿到新內容。PR 會警告這種情況，等上游調了版本號再合併，各台機器才會一致
+- **只更新 `problem-router` 不會換掉已經裝好的 pstack**：合併升級 PR 之後，沒開 `timsu92` 自動更新的機器要依序執行 `claude plugin marketplace update timsu92` 與 `claude plugin update pstack@timsu92`，少了前一個指令時 Claude Code 讀的是本機的舊清單，會說已經是最新版。第三方 marketplace 的自動更新預設是關的，而沒更新到的機器會留在舊版，所以我們的 skill 點名新版才有的 skill 時，那些機器會找不到它。開了自動更新的機器不用做事，Claude Code 會在 session 送出第一則訊息後的十分鐘內自己更新
 - **Codex 不會自己更新**：跟 [anatomy](../anatomy/index.md#維護注意) 一樣，marketplace 換了釘選之後要重新執行 `codex plugin add pstack@timsu92`
