@@ -3,9 +3,10 @@
 
 Usage: python3 scripts/check_pstack.py [--no-upstream-code] DIR
 
-DIR is where Claude Code or Codex installed pstack. Our skills find LOG_SH and
-CURSOR_NAMES by path, and the progress file has the columns in LOG_HEADER, so
-when a new pstack changes one of them, changing it here alone is not enough.
+DIR is where Claude Code or Codex installed pstack. Our skills find LOG_SH,
+CURSOR_NAMES and PROTOTYPE by path, and the progress file has the columns in
+LOG_HEADER, so when a new pstack changes one of them, changing it here alone is
+not enough.
 
 --no-upstream-code skips the one check that runs a file of pstack, log.sh.
 """
@@ -24,6 +25,7 @@ from check_third_party import MARKETPLACE, ThirdParty, find_third_party, plugin_
 NAME = "pstack"
 LOG_SH = "skills/show-me-your-work/scripts/log.sh"
 CURSOR_NAMES = "docs/harness/claude-code.md"
+PROTOTYPE = "skills/poteto-mode/playbooks/prototype.md"
 LOG_HEADER = ["ts", "phase", "decision", "why", "evidence", "result"]
 
 
@@ -50,7 +52,7 @@ def check_names(ours: Path, installed: Path) -> list[str]:
 
 
 def check_paths(installed: Path) -> list[str]:
-    return [f"{path}: missing" for path in (CURSOR_NAMES, LOG_SH) if not (installed / path).is_file()]
+    return [f"{path}: missing" for path in (CURSOR_NAMES, LOG_SH, PROTOTYPE) if not (installed / path).is_file()]
 
 
 def run_log_sh(installed: Path) -> list[str]:
