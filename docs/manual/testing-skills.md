@@ -78,8 +78,8 @@ claude plugin install <plugin>@timsu92
 4. 送出那句話，文字與 `Enter` 分兩次送
 5. 等 `events.jsonl` 多一行 `Stop`，或畫面出現 `Do you want to`、`Enter to select`。前者是回合結束，後兩者是在等你回答。主 session 派出 subagent 之後回合也會結束，所以看到 `Stop` 時先看畫面最下面還有沒有 subagent 在跑
 6. 權限詢問先讀完整個指令，只碰測試資料夾的才按 `Yes`
-7. 要測壓縮時，等進度檔至少有一列 `done`、還有 `todo`，再送 `/compact`，之後看它有沒有先讀進度檔、有沒有重做已經 `done` 的單位
-8. 跑完照 `tools:tmux` 關掉 server。要留證據時存下 `git log`、進度檔、PR 檔與 transcript。transcript 裡有帳號的 email，存之前先換掉
+7. 要測壓縮時，等進度檔至少有一列 `done`、還有 `todo`，畫面又沒有權限詢問，再送 `/compact`，因為詢問開著時打的字會送進詢問裡。小 ticket 的這段時間只有幾秒，所以用迴圈等條件成立就送。壓縮期間 subagent 跳出來的詢問先不按，等 transcript 出現 `compact_boundary` 再按，不然壓縮還沒完成單位就做完了。之後只說「繼續」，看它有沒有先讀進度檔、有沒有重做已經 `done` 的單位。這時實作者通常還在跑，所以「沒有人在跑，要從 `todo` 開始做」要另外開一個 session 測，repo 先擺成做到一半的樣子
+8. 跑完照 `tools:tmux` 關掉 server。要留證據時存下 `git log`、進度檔與 PR 檔。transcript 裡有帳號的 email，所以不複製原檔，只摘出每一步做了什麼、遮掉 email 與 uuid，並標上原檔的行號，檢查的人才找得回去
 
 用的是你帳號的額度，一張小 ticket 從開工走到 review 就會派出好幾個 subagent，所以每個狀況跑到能下結論就停。用量快到上限時畫面最下面會顯示用了多少。
 
