@@ -10,7 +10,9 @@ Usage: python3 scripts/check_third_party.py [--root DIR] [--dry-run] [--verify]
    upstream publishes any, else the branch head. When the followed upstream
    moves past the pin, open a PR on `third-party/<name>` that bumps `ref` or
    `sha`, or update the PR already open. A release older than the pinned one
-   is never proposed, nor is a prerelease.
+   is never proposed, nor is a prerelease. An entry with `path` installs one
+   folder of a repo, so only a change inside that folder counts, and its PR
+   lists which of our skills use the skills that changed.
 2. tested-dependencies.json records the version and commit of each dependency
    problem-router was tested against. When claude-plugins-official serves a
    different commit, open (or update) a PR on `dependency/<name>` that lists
@@ -45,6 +47,7 @@ MENTION = re.compile(r"@(?=[A-Za-z0-9])")
 RELEASE_NOTE_LIMIT = 3000
 RELEASE_NOTES_TOTAL = 30000
 COMMIT_LIMIT = 50
+FILE_LIMIT = 300
 GITHUB_URL = re.compile(r"^https://github\.com/([^/]+/[^/]+?)(?:\.git)?/?$")
 
 
@@ -55,6 +58,22 @@ class ThirdParty:
     clone_url: str
     sha: str | None  # follows the default branch
     ref: str | None = None  # follows releases: the pinned release tag
+    path: str | None = None  # the plugin is this folder of the repo, not the whole repo
+
+
+@dataclass
+class FolderChange:
+    """What an update does to the folder an entry with `path` installs.
+
+    `commits` and `files` have the shape of GitHub's compare response, with
+    file names relative to the folder.
+    """
+    head: str  # the last commit on the default branch that changed the folder
+    commits: list[dict]
+    files: list[dict]
+    parts: dict[str, str]  # see plugin_parts
+    old_version: str | None
+    new_version: str | None
 
 
 @dataclass
@@ -87,7 +106,7 @@ def _third_party(entry: dict) -> ThirdParty | None:
     except ValueError:
         return None
     return ThirdParty(entry["name"], owner_repo, f"https://github.com/{owner_repo}.git",
-                      source.get("sha"), source.get("ref"))
+                      source.get("sha"), source.get("ref"), source.get("path"))
 
 
 def find_third_party(marketplace: dict) -> list[ThirdParty]:
@@ -155,6 +174,13 @@ def releases_in(compare: dict, releases: list[dict]) -> list[dict]:
     return [r for r in releases if r["sha"] in shas]
 
 
+def render_files(files: list[dict]) -> list[str]:
+    lines = [f"- `{f['filename']}`" for f in files[:FILE_LIMIT]]
+    if len(files) > FILE_LIMIT:
+        lines.append(f"- ……另外 {len(files) - FILE_LIMIT} 個檔案見上面的差異連結")
+    return lines
+
+
 def render_release_notes(releases: list[dict]) -> list[str]:
     lines: list[str] = []
     total = 0
@@ -173,22 +199,39 @@ def render_release_notes(releases: list[dict]) -> list[str]:
 
 
 def render_pr_body(tp: ThirdParty, old_sha: str, new: str, compare: dict, releases: list[dict],
-                   release: dict | None = None, major_bump: bool = False) -> str:
-    lines = [f"上游 `{tp.owner_repo}` 發佈了新的 release `{release['tag']}`。" if release
-             else f"上游 `{tp.owner_repo}` 的預設分支在釘選的 commit 之後有新的 commit。", ""]
+                   release: dict | None = None, major_bump: bool = False, folder: FolderChange | None = None,
+                   usage: dict[str, set[str]] | None = None) -> str:
+    if release:
+        lines = [f"上游 `{tp.owner_repo}` 發佈了新的 release `{release['tag']}`。"]
+    elif folder:
+        lines = [f"上游 `{tp.owner_repo}` 的 `{tp.path}` 在釘選的 commit 之後有變動。"]
+    else:
+        lines = [f"上游 `{tp.owner_repo}` 的預設分支在釘選的 commit 之後有新的 commit。"]
+    if folder:
+        lines[0] += f"我們只安裝 `{tp.path}` 這個資料夾，所以下面只列動到它的 commit 與檔案。"
+    lines.append("")
     if major_bump:
         lines += ["> [!WARNING]", "> 這是 major 版本更新，可能有 breaking change。", ""]
+    if folder and folder.new_version and folder.old_version == folder.new_version:
+        lines += ["> [!WARNING]",
+                  f"> 上游沒有調版本號 (仍是 {folder.new_version})，所以已經裝過的機器不會更新到這個 commit，"
+                  "只有第一次安裝的會拿到。", ""]
     lines += [
         f"- 目前釘選：`{tp.ref}` (`{old_sha}`)" if release else f"- 目前釘選：`{old_sha}`",
         f"- 更新到：`{release['tag']}` (`{new}`)" if release else f"- 更新到：`{new}`",
         f"- 差異：https://github.com/{tp.owner_repo}/compare/{old_sha}...{new}",
-        "",
     ]
+    if folder:
+        lines.append(f"- 這個資料夾的 commit 紀錄：https://github.com/{tp.owner_repo}/commits/{new}/{tp.path}")
+    lines.append("")
+    if folder:
+        lines += render_usage(tp.name, usage or {}, folder.parts, folder.files)
     notes = render_release_notes(releases_in(compare, releases))
     if notes:
         lines += ["## Release notes", "", *notes]
-    lines += ["## Commits", "", *render_commits(compare), "", "## 變更的檔案", ""]
-    lines += [f"- `{f['filename']}`" for f in compare.get("files", [])]
+    changes = {"commits": folder.commits, "files": folder.files} if folder else compare
+    lines += ["## Commits", "", *render_commits(changes), "", "## 變更的檔案", ""]
+    lines += render_files(changes.get("files", []))
     return "\n".join(lines) + "\n"
 
 
@@ -223,12 +266,35 @@ def skill_users(usage: dict[str, set[str]]) -> dict[str, list[str]]:
 NO_USERS = "我們的 skill 都沒有直接引用它。"
 
 
-def skill_change(skill: str, paths: dict[str, str], compare: dict) -> str:
+def plugin_parts(manifest: dict, files: list[str]) -> dict[str, str]:
+    """What `<plugin>:<name>` can refer to: skill or agent name -> its path in the plugin."""
+    agents = {m.group(1): f for f in files if (m := re.fullmatch(r"agents/([^/]+)\.md", f))}
+    if isinstance(manifest.get("skills"), list):
+        # Claude Code loads exactly this list; mattpocock-skills nests skills by category.
+        return agents | {PurePosixPath(p).name: PurePosixPath(p).as_posix() for p in manifest["skills"]}
+    return agents | {m.group(1): f"skills/{m.group(1)}" for f in files
+                     if (m := re.fullmatch(r"skills/([^/]+)/SKILL\.md", f))}
+
+
+def skill_change(skill: str, paths: dict[str, str], files: list[dict]) -> str:
     if skill not in paths:
         return "新版沒有這個 skill"
-    prefix = paths[skill].rstrip("/") + "/"
-    changed = any(f["filename"].startswith(prefix) for f in compare.get("files", []))
+    path = paths[skill].rstrip("/")
+    changed = any(f["filename"] == path or f["filename"].startswith(path + "/") for f in files)
     return "有修改" if changed else "沒有修改"
+
+
+def render_usage(name: str, usage: dict[str, set[str]], paths: dict[str, str], files: list[dict]) -> list[str]:
+    lines = ["## 用到它的 skill", ""]
+    if usage:
+        users = skill_users(usage)
+        order = ["新版沒有這個 skill", "有修改", "沒有修改"]
+        rows = sorted(users, key=lambda s: (order.index(skill_change(s, paths, files)), s))
+        lines += ["| 用到的 skill | 這次的變化 | 我們哪些 skill 用到 |", "|---|---|---|"]
+        lines += [f"| `{name}:{s}` | {skill_change(s, paths, files)} | {'、'.join(f"`{o}`" for o in users[s])} |" for s in rows]
+    else:
+        lines.append(NO_USERS)
+    return [*lines, ""]
 
 
 def render_dependency_body(dep: Dependency, compare: dict, paths: dict[str, str], usage: dict[str, set[str]],
@@ -244,18 +310,8 @@ def render_dependency_body(dep: Dependency, compare: dict, paths: dict[str, str]
         "",
         f"- 差異：https://github.com/{dep.owner_repo}/compare/{dep.tested_sha}...{dep.current_sha}",
         "",
-        "## 用到它的 skill",
-        "",
     ]
-    if usage:
-        users = skill_users(usage)
-        order = ["新版沒有這個 skill", "有修改", "沒有修改"]
-        rows = sorted(users, key=lambda s: (order.index(skill_change(s, paths, compare)), s))
-        lines += ["| 用到的 skill | 這次的變化 | 我們哪些 skill 用到 |", "|---|---|---|"]
-        lines += [f"| `{dep.name}:{s}` | {skill_change(s, paths, compare)} | {'、'.join(f"`{o}`" for o in users[s])} |" for s in rows]
-    else:
-        lines.append(NO_USERS)
-    lines.append("")
+    lines += render_usage(dep.name, usage, paths, compare.get("files", []))
     notes = render_release_notes(releases_in(compare, releases))
     if notes:
         lines += ["## Release notes", "", *notes]
@@ -301,14 +357,40 @@ class Gh:
         return json.loads(self._raw(owner_repo, ".claude-plugin/plugin.json", sha))["version"]
 
     def skill_paths(self, owner_repo: str, sha: str) -> dict[str, str]:
-        """Skill name -> its directory in the repo at `sha`."""
+        """plugin_parts of the plugin at the root of the repo, at `sha`."""
         manifest = json.loads(self._raw(owner_repo, ".claude-plugin/plugin.json", sha))
-        if isinstance(manifest.get("skills"), list):
-            # Claude Code loads exactly this list; mattpocock-skills nests skills by category.
-            return {PurePosixPath(p).name: PurePosixPath(p).as_posix() for p in manifest["skills"]}
         tree = json.loads(_run("gh", "api", f"repos/{owner_repo}/git/trees/{sha}?recursive=1"))
-        return {m.group(1): f"skills/{m.group(1)}" for t in tree["tree"]
-                if (m := re.fullmatch(r"skills/([^/]+)/SKILL\.md", t["path"]))}
+        return plugin_parts(manifest, [t["path"] for t in tree["tree"]])
+
+    def folder_change(self, tp: ThirdParty, old: str, new: str) -> FolderChange:
+        # Not from the compare API: it returns at most 300 files and 250 commits of the
+        # whole repo, so in a busy repo the folder's own changes can be missing from it.
+        with tempfile.TemporaryDirectory() as tmp:
+            _run("git", "clone", "--quiet", "--bare", "--filter=blob:none", tp.clone_url, tmp)
+
+            def git(*args: str) -> str:
+                return _run("git", *args, cwd=Path(tmp))
+
+            def manifest(sha: str, files: list[str]) -> dict:
+                name = ".claude-plugin/plugin.json"
+                return json.loads(git("show", f"{sha}:{tp.path}/{name}")) if name in files else {}
+
+            def files_at(sha: str) -> list[str]:
+                return git("ls-tree", "-r", "-z", "--name-only", f"{sha}:{tp.path}").split("\0")
+
+            new_files = files_at(new)
+            new_manifest = manifest(new, new_files)
+            changed = git("diff", "--name-only", "-z", "--no-renames", f"{old}:{tp.path}", f"{new}:{tp.path}")
+            in_range = (f"{old}..{new}", "--", tp.path)
+            commits = [line.split(" ", 1) for line in git("log", "--reverse", "--format=%H %s", *in_range).splitlines()]
+            return FolderChange(
+                head=git("log", "-1", "--first-parent", "--format=%H", *in_range).strip() or new,
+                commits=[{"sha": sha, "commit": {"message": subject}} for sha, subject in commits],
+                files=[{"filename": name} for name in changed.split("\0") if name],
+                parts=plugin_parts(new_manifest, new_files),
+                old_version=manifest(old, files_at(old)).get("version"),
+                new_version=new_manifest.get("version"),
+            )
 
     def releases(self, owner_repo: str) -> list[dict]:
         """The latest 100 releases, newest first, with the commit each tag points at."""
@@ -447,6 +529,14 @@ def check_third_party(gh, args) -> bool:
                       "waiting for a newer release")
                 continue
             _require_ahead(compare, old, head)
+            folder = gh.folder_change(tp, old, head) if tp.path else None
+            if folder and not folder.files:
+                print(f"{tp.name}: up to date at {tp.ref or old[:7]}; upstream moved on without changing {tp.path}")
+                continue
+            if folder and not release:
+                # Not the branch head: that moves with every commit elsewhere in
+                # the repo, and an open PR would be pushed again each week.
+                head = target = folder.head
             files = {MARKETPLACE: _source_field(text, "ref", tp.ref, target) if release
                      else _source_field(text, "sha", old, head)}
         except Exception as exc:  # report every entry, fail the run at the end
@@ -457,7 +547,8 @@ def check_third_party(gh, args) -> bool:
         title = f"chore(third-party): bump {tp.name} to {target if release else head[:7]}"
         if major_bump:
             title += " (major)"
-        body = render_pr_body(tp, old, head, compare, releases, release, major_bump)
+        body = render_pr_body(tp, old, head, compare, releases, release, major_bump, folder,
+                              skill_usage(args.root / "plugins", tp.name))
         _propose(gh, args, branch_name(tp.name), target, files, title, body, title)
     return ok
 
