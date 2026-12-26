@@ -2983,6 +2983,101 @@
     "1: # T",
     "9: ## Next"
    ]
+  },
+  {
+   "name": "ref-title-in-single-quotes",
+   "content": "# T\n\n[a]: b 'x y'\ntext\n---\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "4: ## text",
+    "7: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "ref-title-in-parentheses",
+   "content": "# T\n\n[a]: b (x y)\ntext\n---\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "4: ## text",
+    "7: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "ref-space-after",
+   "content": "# T\n\n[a]: b  \ntext\n---\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "4: ## text",
+    "7: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "ref-tab-after",
+   "content": "# T\n\n[a]: b\t\ntext\n---\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "4: ## text",
+    "7: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "math-indented-two",
+   "content": "# T\n\n  $$\n# x\n  $$\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "7: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "math-indented-three-closer-unindented",
+   "content": "# T\n\n   $$\n# x\n$$\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "7: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "comment-space-after-close-then-text-dashes",
+   "content": "# T\n\n%%\n# x\n%%  \ntext\n---\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "6: ## text",
+    "9: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "comment-space-after-close-then-lone-tag",
+   "content": "# T\n\n%%\nx\n%% \n<b>\n# H\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "9: ## Next"
+   ],
+   "check_links_differs": true
+  },
+  {
+   "name": "comment-space-after-close-then-equals",
+   "content": "# T\n\n%%\nx\n%% \n===\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "8: ## Next"
+   ]
+  },
+  {
+   "name": "table-indented-header",
+   "content": "# T\n\n  | a | b |\n|---|---|\ntext\n---\n\n## Next\n",
+   "headings": [
+    "1: # T",
+    "5: ## text",
+    "8: ## Next"
+   ],
+   "check_links_differs": true
   }
  ],
  "gaps": [
