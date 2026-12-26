@@ -1,6 +1,6 @@
 {
  "obsidian": "1.16.2",
- "how": "Each case is a page and `headings`, the lines a real Obsidian reads as its headings: line number, level and text. Read from metadataCache headings in an isolated Obsidian profile. `check_links_differs` marks the pages on which check-links.py in problem-router reads other headings than Obsidian. `gaps` are the pages on which md-outline.py differs from Obsidian on purpose. Re-measure with measure_headings.mjs, which sits next to this file.",
+ "how": "Each case is a page and `headings`, the lines a real Obsidian reads as its headings: line number, level and text. `check_links_differs` marks the pages on which check-links.py in problem-router reads other headings than Obsidian. `gaps` are the pages on which md-outline.py differs from Obsidian on purpose. Re-measure with measure_headings.mjs, which sits next to this file.",
  "cases": [
   {
    "name": "fence-bullet",
@@ -1866,7 +1866,7 @@
   {
    "name": "item-then-version-heading",
    "content": "# T\n\n- a\n\n1.4.0 / 2026-01-31\n---\n\n## Next\n",
-   "why": "Obsidian takes a line that starts like `1.4.0` into the list above it, blank line or not. A changelog written this way would lose every version heading, so the script lists them.",
+   "why": "Obsidian takes a line that starts like `1.4.0` into the list above it, even after a blank line. A changelog written this way would lose every version heading, so the script lists them.",
    "headings": [
     "1: # T",
     "8: ## Next"

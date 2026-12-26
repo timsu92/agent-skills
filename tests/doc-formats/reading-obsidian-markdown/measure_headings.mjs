@@ -5,6 +5,7 @@
 //
 // Needs Obsidian, xvfb-run and node >= 22, see obsidian_harness.mjs for how Obsidian is
 // started (in a profile of its own, so the one you normally use is not touched).
+// Everything in the scratch dir is deleted first.
 //
 // The pages are read from obsidian_headings.json itself. To add one, add an entry with its
 // `name` and `content` there and run this: it fills in `headings`. A page whose headings
@@ -24,7 +25,6 @@ const files = Object.fromEntries(pages.map(c => [c.name + '.md', c.content]));
 if (Object.keys(files).length !== pages.length) throw new Error('two pages have the same name');
 const obsidian = await openObsidian({ work, port: 9363, files });
 
-// runs inside Obsidian: the headings of one page
 const measureOne = name => `(async name => {
   const file = app.vault.getAbstractFileByPath(name + '.md');
   for (let i = 0; i < 50 && !app.metadataCache.getFileCache(file); i++) await new Promise(r => setTimeout(r, 200));
@@ -43,7 +43,7 @@ try {
     }
     page.headings = now;
   }
-  // U+FEFF written out as it was, a raw byte order mark in the file is invisible
+  // keeps U+FEFF escaped, a raw byte order mark in the file is invisible
   fs.writeFileSync(outFile, (JSON.stringify(data, null, 1) + '\n').replace(/\ufeff/g, '\\ufeff'));
   console.log(`${pages.length} pages measured in Obsidian ${data.obsidian}, written to ${outFile}`);
 } finally {

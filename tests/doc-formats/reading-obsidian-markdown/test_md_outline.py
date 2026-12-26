@@ -24,7 +24,6 @@ def load(name, path):
 md_outline = load("md_outline", SCRIPT)
 check_links = load("check_links", REPO / "plugins/problem-router/skills/linting-a-manual/check-links.py")
 MEASURED = json.loads(Path(__file__).with_name("obsidian_headings.json").read_text(encoding="utf-8"))
-# the pages check-links.py is held to, measured in a real Obsidian as well
 SHARED = [case for name in ("obsidian_anchors.json", "obsidian_inline_code.json")
           for case in json.loads((REPO / "tests/problem-router/linting-a-manual" / name)
                                  .read_text(encoding="utf-8"))["cases"]]
@@ -37,7 +36,6 @@ class OutlineCase(unittest.TestCase):
         self.page = Path(tmp.name) / "a.md"
 
     def outline(self, content):
-        """The lines the command prints for a page."""
         self.page.write_bytes(content.encode("utf-8"))
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
@@ -157,11 +155,9 @@ class MeasuredPageTests(OutlineCase):
     """Pages opened in a real Obsidian. The measure_*.mjs scripts next to the JSON files measure them again."""
 
     def starts(self, content):
-        """The printed lines without the end of each section, which Obsidian does not say."""
         return [re.sub(r"^(\d+)-\d+:", r"\1:", line) for line in self.outline(content)]
 
     def headings(self, content):
-        """The level and text of the printed headings, compared the way a link finds them."""
         printed = [line.partition(": ")[2].partition(" ") for line in self.outline(content)]
         return [(len(marks), check_links.heading_key(text)) for marks, _, text in printed]
 
@@ -182,7 +178,7 @@ class MeasuredPageTests(OutlineCase):
                 self.assertIn("## Next", [line.partition(": ")[2] for line in self.outline(case["content"])])
 
     def test_reads_the_same_headings_as_check_links(self):
-        """The rules are written twice, here and in check-links.py. Red when only one of them changes."""
+        """The rules are written twice, in md-outline.py and check-links.py. Red when only one of them changes."""
         pages = SHARED + [case for case in MEASURED["cases"] if not case.get("check_links_differs")]
         self.assertGreater(len(pages), 300)
         for case in pages:
@@ -197,7 +193,7 @@ class MeasuredPageTests(OutlineCase):
                     self.assertNotEqual(self.headings(case["content"]), self.headings_of_check_links(case["content"]))
 
     def test_the_start_line_holds_the_heading_on_the_shared_pages(self):
-        """Those files say which headings a page has, not on which lines."""
+        """Those files store no headings, so there is no line number to compare with, only the page."""
         for case in SHARED:
             lines = case["content"].split("\n")
             for printed in self.outline(case["content"]):

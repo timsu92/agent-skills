@@ -5,19 +5,21 @@
 
 START is the line of the heading, for a heading over `===` or `---` the line of its text. END is the
 line before the next heading of the same or a higher level, or the last line of the file. Lines count
-from 1. The text is the heading as written, so it can be copied into a link anchor. What counts as a
-heading is what Obsidian reads as one, so a `#` line in frontmatter, code, HTML, a comment, a formula,
-a quote or a list item does not.
+from 1. The text is the heading as written, markup included, without the `#`s that may close it.
+
+What counts as a heading is what Obsidian reads as one, so a `#` line in frontmatter, code, HTML, a
+comment, a formula, a quote or a list item does not. One kind is printed that Obsidian reads as part of
+a list: an underlined version such as `1.4.0 / 2026-01-31`, after a list and a blank line.
 """
 import re
 import sys
 from collections import namedtuple
 from pathlib import Path
 
-# These rules are what Obsidian 1.16.2 was measured to do. Several are not CommonMark's, so change one
-# only with a page measured in Obsidian: obsidian_headings.json, next to this script's tests.
-# check-links.py in problem-router reads headings by a copy of its own, since each plugin is installed
-# alone. The tests hold both to the same pages.
+# These rules are what Obsidian was measured to do. Several are not CommonMark's, so change one only with
+# a page measured in Obsidian: obsidian_headings.json, next to this script's tests.
+# check-links.py in problem-router has its own version of them, since each plugin is installed alone, so
+# a change here may be needed there too. The tests compare the two.
 ATX_HEADING = re.compile(r"(#{1,6})(?:[ \t]+(.*))?$")
 CLOSING_HASHES = re.compile(r"(?:^|[ \t]+)#+$")
 SETEXT_UNDERLINE = re.compile(r"(?:=+|-+)$")
@@ -30,7 +32,7 @@ UNTIL_BLANK = re.compile(r"^[ \t]*$")
 COMMENT = re.compile(r"%%(?!%)(?!.*%%)")
 COMMENT_END = re.compile("%%")
 MATH = re.compile(r"(\$\$+)[^$]*$")
-# The HTML blocks of CommonMark, each with what a line holds that ends it.
+# CommonMark's HTML blocks, and `</pre>`, which in Obsidian opens one in the middle of a paragraph too.
 HTML_BLOCKS = (
     (re.compile(r"<(?:script|pre|style|textarea)(?:\s|>|$)", re.I), re.compile(r"</(?:script|pre|style|textarea)>", re.I)),
     (re.compile(r"<!--"), re.compile(r"-->")),
@@ -52,7 +54,6 @@ Heading = namedtuple("Heading", "line level text")
 
 
 def html_end(text, may_be_a_lone_tag):
-    """The regex that finds the end of the HTML block `text` opens, or None when it opens none."""
     for start, end in HTML_BLOCKS:
         if start.match(text):
             return end
@@ -60,8 +61,6 @@ def html_end(text, may_be_a_lone_tag):
 
 
 class _Reader:
-    """Follows the blocks of a page only as far as telling a heading from other text needs."""
-
     def __init__(self):
         self.headings = []
         self.after_blank = False
@@ -69,12 +68,11 @@ class _Reader:
         self._begin()
 
     def _begin(self, literal=None, inside=None, width=0, table=False):
-        """Begin a block, which ends the one before."""
         self.literal = literal   # finds, in a line, the end of the open code, HTML, comment or formula
-        self.inside = inside     # "quote", "item" or "footnote"
+        self.inside = inside
         self.width = width       # the indent that keeps a line in the item or the footnote
         self.table = table
-        self.paragraph = []      # the lines of the open paragraph
+        self.paragraph = []      # the lines of the open paragraph, always empty in a quote, item or footnote
 
     def read(self, number, line):
         over, self.over = self.over, None
@@ -97,8 +95,8 @@ class _Reader:
             if indent >= self.width:
                 return
             if self.after_blank:
-                # Obsidian keeps `1.2.0 / 2026-01-31` in the list above it, underlined or not. Not
-                # followed here: it would drop the version headings of a changelog.
+                # Obsidian keeps a line like `1.4.0 / 2026-01-31` in the list above it. Not followed
+                # here: a changelog would lose its version headings.
                 self.inside = None
         if line.startswith(("    ", "\t")) or (self.paragraph and indent > 3):
             return
@@ -148,7 +146,6 @@ class _Reader:
 
 
 def frontmatter_length(lines):
-    """How many lines the frontmatter at the top takes, 0 when there is none."""
     if lines and lines[0].rstrip("\r") == "---":
         for i, line in enumerate(lines[1:], start=1):
             if line.startswith("---") and not line[3:].strip():
@@ -157,7 +154,6 @@ def frontmatter_length(lines):
 
 
 def outline(text):
-    """The headings of a page as [Heading(line, level, text)], with line numbers from 1."""
     lines = text.lstrip("\ufeff").split("\n")
     skipped = frontmatter_length(lines)
     reader = _Reader()
@@ -167,7 +163,6 @@ def outline(text):
 
 
 def sections(text):
-    """The headings of a page as [(heading, end)], where end is the last line of its section."""
     headings = outline(text)
     last = text.count("\n") + (not text.endswith("\n"))
     return [(heading, next((later.line - 1 for later in headings[i:] if later.level <= heading.level), last))
