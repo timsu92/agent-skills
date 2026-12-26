@@ -41,9 +41,10 @@ def failure(message):
                   {"type": "turn.failed", "error": {"message": message}})
 
 
-def command(output, exit_code):
+def command(output, exit_code, ran="cat notes.txt"):
     return events({"type": "item.completed", "item": {
-        "type": "command_execution", "command": "sh -c x", "aggregated_output": output, "exit_code": exit_code}})
+        "type": "command_execution", "command": "/bin/bash -lc '%s'" % ran, "aggregated_output": output,
+        "exit_code": exit_code}})
 
 
 @dataclasses.dataclass
@@ -185,6 +186,25 @@ class StatusTests(ModelCase):
         result = self.run_steps({"exit": 1, "stderr": "Error: Unknown feature flag: x\n"})
         self.assertIn("Unknown feature flag: x", result.err)
 
+    def test_the_status_is_the_first_line_when_stderr_is_merged_into_stdout(self):
+        """As the agent reads it: both in one file, where stdout is block-buffered."""
+        limited = [{"exit": 1, "stdout": failure(LIMIT)}, {"text": "the answer"}]
+        past = {"rateLimits": {"primary": {"usedPercent": 100, "resetsAt": 1}}}
+        for status, said, env in (("skipped error", "network error", {"FAKE_CODEX_EXEC_EXIT": "1",
+                                                                      "FAKE_CODEX_STDERR": "network error\n"}),
+                                  ("blocked no-sandbox", BWRAP.strip(), {"FAKE_CODEX_SANDBOX_EXIT": "1",
+                                                                         "FAKE_CODEX_SANDBOX_STDERR": BWRAP}),
+                                  ("ok", "codex hit its usage limit", {"FAKE_CODEX_EXEC_SEQUENCE": json.dumps(limited),
+                                                                       "FAKE_CODEX_RATE_LIMITS": json.dumps(past)})):
+            with self.subTest(status):
+                self.log.unlink(missing_ok=True)
+                merged = self.tmp / "merged.txt"
+                with open(merged, "w") as sink:
+                    subprocess.run([str(SCRIPT), *self.argv()], env=self.environ(**env), stdout=sink,
+                                   stderr=subprocess.STDOUT)
+                self.assertEqual(merged.read_text().splitlines()[:1], [status])
+                self.assertIn(said, merged.read_text())
+
     def test_output_that_is_no_event_is_passed_over(self):
         noise = 'not json\n[1]\n"x"\nnull\n{"type": "turn.failed"}\n{"type": "item.completed", "item": 1}\n'
         self.assertStatus(self.run_steps({"text": "the answer", "stdout": noise}), "ok")
@@ -302,16 +322,23 @@ class AnswerOnlyTests(ModelCase):
                     self.assertIn(stderr.strip(), result.err)
 
     def test_a_sandbox_that_breaks_during_the_run_is_blocked_though_codex_exits_0_with_an_answer(self):
-        for name, step in (("a command", {"stdout": command("x\n", 0) + command(BWRAP, 1)}), ("stderr", {"stderr": BWRAP})):
+        for name, step in (("a command", {"stdout": command("x\n", 0) + command(BWRAP, 1) + command("x\n", 0)}),
+                           ("two lines", {"stdout": command("\n" + BWRAP + "\n" + BWRAP, 1)}), ("stderr", {"stderr": BWRAP})):
             with self.subTest(name):
                 result = self.run_steps({"text": "I could not read the files", **step})
                 self.assertStatus(result, "blocked no-sandbox")
 
     def test_an_answer_about_bwrap_is_still_ok(self):
         self.prompt.write_text(BWRAP)
-        stdout = (command(BWRAP, 0) + command("grep: x: No such file\n" + BWRAP, 2)
-                  + events({"type": "item.completed", "item": {"type": "agent_message", "text": BWRAP}}))
-        self.assertStatus(self.run_steps({"text": BWRAP, "stdout": stdout}), "ok")
+        for name, stdout in (("the log was read", command(BWRAP, 0)),
+                             ("another file could not be read", command(BWRAP + "grep: x: Permission denied\n", 2)
+                              + command("grep: x: Permission denied\n" + BWRAP, 2)),
+                             ("the model ran bwrap itself", command(BWRAP, 1, ran="bwrap --ro-bind / / true")),
+                             ("a command failed silently", command("", 1)),
+                             ("the answer quotes it", events({"type": "item.completed", "item": {
+                                 "type": "agent_message", "text": BWRAP}}))):
+            with self.subTest(name):
+                self.assertStatus(self.run_steps({"text": BWRAP, "stdout": stdout}), "ok")
 
     def test_a_login_kept_outside_auth_json_is_still_found_without_the_users_config(self):
         for folder, env in ((self.home / ".codex", {}), (self.tmp / "codex-home", {"CODEX_HOME": str(self.tmp / "codex-home")})):
@@ -347,6 +374,26 @@ class OutFileTests(ModelCase):
                 self.assertUsageError(self.run_cli(argv=self.argv(out=out)), "--out")
                 self.assertEqual(self.prompt.read_text(), "a question\n")
                 self.assertTrue(os.path.lexists(out))
+
+    def test_an_out_that_is_the_settings_file_is_a_usage_error_and_the_settings_survive(self):
+        dotfiles, config = self.tmp / "dotfiles", self.tmp / "config"
+        dotfiles.mkdir()
+        (config / "problem-router").mkdir(parents=True)
+        settings = config / "problem-router/external-models.json"
+        real = dotfiles / "models.json"
+        real.write_text("{}")
+        (self.tmp / "config-link").symlink_to(config)
+        for kind, prepare in (("a file", lambda: os.link(real, settings)), ("a link", lambda: settings.symlink_to(real)),
+                              ("not there yet", lambda: None)):
+            prepare()
+            outs = [settings, self.tmp / "config-link/problem-router/external-models.json"]
+            for out in outs + ([] if kind == "not there yet" else [real]):
+                with self.subTest(kind, out=out):
+                    result = self.run_cli(argv=self.argv(out=out), XDG_CONFIG_HOME=str(config))
+                    self.assertUsageError(result, "--out", "settings")
+                    self.assertEqual(real.read_text(), "{}")
+                    self.assertEqual(os.path.lexists(settings), kind != "not there yet")
+            settings.unlink(missing_ok=True)
 
     def test_an_out_that_cannot_be_a_file_is_a_usage_error(self):
         pipe = self.tmp / "pipe"

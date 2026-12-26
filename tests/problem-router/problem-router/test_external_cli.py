@@ -1,6 +1,8 @@
 import json
 import os
+import select
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -45,6 +47,26 @@ class InstalledCopyTests(ScriptCase):
                     done = self.run_script(installed, script, *args, command=command, **env)
                     self.assertEqual((done.returncode, done.stdout, done.stderr), (0, "ok\n", ""))
                     self.assertEqual(sorted(os.listdir(installed)), files)
+
+
+class StoppingTests(ScriptCase):
+    def test_what_codex_started_is_stopped_along_with_it(self):
+        fifo = self.tmp / "fifo"
+        os.mkfifo(fifo)
+        for script, *args in (REVIEW, ANSWER):
+            with self.subTest(script):
+                # The end of the FIFO is the child's end: a killed child that nobody reaped still has a pid.
+                reader = os.open(fifo, os.O_RDONLY | os.O_NONBLOCK)
+                self.addCleanup(os.close, reader)
+                process = subprocess.Popen([str(SKILL / script), *args], cwd=self.tmp, stdout=subprocess.DEVNULL,
+                                           env={**self.env, "FAKE_CODEX_CHILD": str(fifo), "FAKE_CODEX_EXEC_SLEEP": "30"})
+                self.addCleanup(process.kill)
+                self.assertTrue(select.select([reader], [], [], 20)[0], "the fake codex started no child")
+                self.assertEqual(os.read(reader, 100), b"started\n")
+                process.send_signal(signal.SIGTERM)
+                process.wait(timeout=20)
+                self.assertTrue(select.select([reader], [], [], 10)[0], "the child still runs")
+                self.assertEqual(os.read(reader, 100), b"")
 
 
 class CallerNameTests(ScriptCase):

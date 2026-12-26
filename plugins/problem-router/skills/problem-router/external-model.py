@@ -86,11 +86,20 @@ def build_answer_args(folder, model, effort):
             "-c", FALLBACK_FILENAMES, *ANSWER_ONLY, *login_store()]
 
 
+def sandbox_stopped(item):
+    """Whether a command the model ran failed because the sandbox didn't start. Then bwrap's message is all it
+    printed. A command that got to run may print such a line too, from a log it read, or from a bwrap that it
+    started itself, and a mistake here throws away a good answer."""
+    lines = [line for line in str(item.get("aggregated_output")).splitlines() if line.strip()]
+    return (bool(item.get("exit_code")) and bool(lines) and all(map(sandbox_failed, lines))
+            and "bwrap" not in str(item.get("command")))
+
+
 def read_events(stdout):
-    """(the error messages, the first line each failed command printed) in what `codex exec --json` printed,
-    each as one text. The question, the answer and the rest of a command's output are left out on
-    purpose: they may quote the very words that a usage limit or a broken sandbox is recognised by."""
-    errors, failed = [], []
+    """(the error messages as one text, whether the sandbox stopped a command) in what `codex exec --json`
+    printed. The question, the answer and what commands print are left out of the text on purpose: they may
+    quote the very words that a usage limit is recognised by."""
+    errors, stopped = [], False
     for line in stdout.splitlines():
         try:
             event = json.loads(line)
@@ -102,9 +111,9 @@ def read_events(stdout):
         if event.get("type") in ("error", "turn.failed") and isinstance(source, dict):
             errors.append(str(source.get("message")))
         item = event.get("item")
-        if isinstance(item, dict) and item.get("type") == "command_execution" and item.get("exit_code"):
-            failed += str(item.get("aggregated_output")).lstrip().splitlines()[:1]
-    return "\n".join(dict.fromkeys(errors)), "\n".join(failed)
+        if isinstance(item, dict) and item.get("type") == "command_execution":
+            stopped = stopped or sandbox_stopped(item)
+    return "\n".join(dict.fromkeys(errors)), stopped
 
 
 def run_answer(argv, prompt, timeout):
@@ -120,10 +129,10 @@ def run_answer(argv, prompt, timeout):
             return "skipped error", b"", said("could not run codex: %s" % error)
         answer = last_message.read_bytes() if last_message.exists() else b""
     stderr = done.stderr.decode(errors="replace")
-    errors, failed = read_events(done.stdout.decode(errors="replace"))
+    errors, stopped = read_events(done.stdout.decode(errors="replace"))
     if hit_usage_limit(done.returncode, stderr, errors):
         return RATE_LIMITED, b"", said("codex hit its usage limit")
-    if sandbox_failed(stderr + "\n" + failed):
+    if stopped or sandbox_failed(stderr):
         return NO_SANDBOX, b"", said("codex's sandbox stopped starting while it ran. " + SANDBOX_FIX)
     if done.returncode != 0 or not answer.strip():
         tail = "\n".join(joined(stderr, errors).splitlines()[-20:])
@@ -197,14 +206,21 @@ def existing_folder(value):
     return value
 
 
+def same_file(one, other):
+    """True through links as well, and for two names of a file that doesn't exist yet."""
+    return (os.path.realpath(one) == os.path.realpath(other)
+            or os.path.exists(one) and os.path.exists(other) and os.path.samefile(one, other))
+
+
 def out_problem(out, prompt):
     """Why `out` can't be where the answer goes, or None. Call it before the old --out is removed, which may
-    be the prompt file."""
+    be the prompt file or the settings file."""
     folder = os.path.dirname(os.path.abspath(out))
     if os.path.exists(out) and not os.path.isfile(out):
         return "--out is not a regular file: %s" % out
-    if os.path.exists(out) and os.path.samefile(out, prompt):
-        return "--out is the prompt file itself: %s" % out
+    for name, path in (("prompt", prompt), ("settings", settings_path())):
+        if same_file(out, path):
+            return "--out is the %s file itself: %s" % (name, out)
     if not os.access(folder, os.W_OK | os.X_OK):
         return "--out is in a folder that doesn't exist or can't be written: %s" % folder
     return None
