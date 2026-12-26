@@ -6,9 +6,9 @@
 
 它的觸發條件跟下面四種 skill 重疊，重疊時各自的分工是：
 
-- **`mattpocock-skills:wayfinder`、`grill-with-docs`、`to-spec`、`to-tickets`、`implement`**：這五支只有人能觸發，所以分流落在它們時，它說出要打的全名，例如 `/mattpocock-skills:grill-with-docs`，然後等你打
+- **`mattpocock-skills:wayfinder`、`grill-with-docs`、`to-spec`、`to-tickets`、`implement`**：這五支只有人能觸發，所以流程走到它們時，它給你可以直接貼上的完整一行，然後等你打。自己只打 `/mattpocock-skills:grill-with-docs` 也能用，只是少了這套流程的覆寫，例如能實測的事它可能會來問你
 - **`superpowers` 裡寫計畫、照計畫派工、收尾分支的 skill**：它們在要開始實作或做完時也會自己觸發，但這套流程的 ticket 由 `ticket-layer.md` 的七步從開工帶到開 PR，不另外寫計畫檔
-- **`superpowers:brainstorming`**：它也說開始做新東西之前要用，但這套流程的釐清走 `mattpocock-skills:grill-with-docs`，brainstorming 只被借用目錄裡的 `visual-companion.md`
+- **`superpowers:brainstorming`**：它也說開始做新東西之前要用，但這套流程的釐清走 `clarify.md` 的六步，提問用的是 `mattpocock-skills:grill-with-docs`
 - **[`linting-a-manual`](linting-a-manual.md)**：manual 長大了一截或某頁看起來過期時，它把工作轉給那支
 
 ## 會動到什麼
@@ -19,8 +19,10 @@
 - harness 有推播工具時，暫停一張 ticket 就發一次推播通知
 - 每張做完的 ticket 上多一則交接留言，而同一份 spec 裡前提被它改掉的其他 ticket 上，也各多一則留言
 - 每一組 ticket 從長期主線開一條 integration branch，每張 ticket 再開自己的分支與 worktree，做完在本機 merge 回 integration branch。一組都做完就 push 並開一個 PR，裁決與完整的 review 報告放在 PR 的留言。merge 進長期主線由你按，之後還開著的 issue 與留著的 worktree 由在場的 agent 收拾，沒有 agent 在場時等下一份 spec 開工才收。worktree 裡有只存在那裡的東西 (例如沒 commit 的改動、submodule 裡沒 push 的 commit、`.env`)，或進度檔已經被你刪掉時，它會留著，要自己刪。submodule 是淺層的 (`shallow = true`)，或上游有不在任何 branch 上的 tag 時，也可能每次都留著，因為離線分不出那個 commit 是抓來的還是只有你這裡有
-- 在主 checkout 的根目錄建 `.problem-router/`，放進度檔與 review 的報告，裡面有一個內容是 `*` 的 `.gitignore`，所以不會出現在 `git status`。這些檔案不會自動刪，PR 都 merge 之後可以整個資料夾刪掉，還沒 merge 時刪掉的話，中斷的工作就接不回來
+- 在主 checkout 的根目錄建 `.problem-router/`，放進度檔、review 的報告，以及實測與 demo 用的 prototype，裡面有一個內容是 `*` 的 `.gitignore`，所以不會出現在 `git status`。這些檔案不會自動刪，PR 都 merge 之後可以整個資料夾刪掉，還沒 merge 時刪掉的話，中斷的工作就接不回來
 - 改到 manual 描述的行為時，在同一條分支改 manual
+- 談需求時當場更新 `GLOSSARY.md` 與新增 ADR。某則 ADR 的決定被取代時，舊的檔案會刪掉，舊的做法與放棄的理由寫在新的那則，全文從 git 找
+- 談需求時會自己寫小腳本實測，不先問你。要花錢、會動到別人的系統或收不回來的實驗才會先問
 - 每個 review 點在背景跑一次 Codex，一次最久 50 分鐘，花的是你的 Codex 用量
 - Codex 在 container 裡與 sandbox 起不來的 host 上不用 sandbox (Codex 限制自己能讀寫什麼的隔離機制)，以你的身分跑，沒有寫入限制，也不要求核准，理由見 [ADR 0002](../../adr/0002-bypass-codex-sandbox-that-cannot-start.md)
 
@@ -28,7 +30,7 @@
 
 缺了前三項流程就走不下去，Codex 則是選用的：
 
-- **`pstack`、`superpowers` 與 `mattpocock-skills`**：plugin 的依賴，進度檔就是用 [`pstack`](../pstack/index.md) 的 `log.sh` 寫的。在 Codex 上要自己裝，見 [README 的安裝](../../../README.md#安裝)。點名了哪幾支 skill，見[依賴圖與升級矩陣](../dependencies.md)
+- **`pstack`、`superpowers` 與 `mattpocock-skills`**：plugin 的依賴。談需求時讀程式、翻歷史與做 prototype 照的是 [`pstack`](../pstack/index.md) 的 skill，進度檔也用它的 `log.sh` 寫。在 Codex 上要自己裝，見 [README 的安裝](../../../README.md#安裝)。點名了哪幾支 skill，見[依賴圖與升級矩陣](../dependencies.md)
 - **repo 的設定**：`docs/agents/` 的 `workflow.md`、`issue-tracker.md` (含〈待決問題的操作〉一節)、`triage-labels.md`、`domain.md`，有 manual 的 repo 再加 `manual.md`，以及 tracker 上的 triage、`wayfinder:*` 與種類標籤。缺了它會請你跑 [`setup-problem-router`](setup-problem-router.md)，`workflow.md` 記的版本比 plugin 舊時會提醒你跑 [`upgrade-problem-router`](upgrade-problem-router.md)
 - **Python 3**：跑 `codex-review.py`，只用標準函式庫，在 Claude Code 上也用它讀出 `pstack` 的安裝路徑
 - **Codex CLI (`codex`)**：每個 review 點的第二個 reviewer。沒裝、沒登入、撞到用量上限、逾時或跑失敗時都略過那一次，只剩 subagent reviewer，流程不停，也不通知你。所以登入過期時沒有人會提醒，想確認它有沒有在用，就看 `.problem-router/reviews/` 底下每一組的資料夾裡，檔名有 `codex` 的那幾份，第一行是不是 `ok`
@@ -45,7 +47,11 @@
 - `mattpocock-skills:pr` 拿掉 Summary 那一節的圖與 diff 範例 (`spec-layer.md`〈收尾〉的第 3 步)
 - 那五支 `mattpocock-skills` 改成模型也能觸發，或別支改成只有人能觸發 (`SKILL.md`〈Step 1：分岔〉)
 - `mattpocock-skills:implement` 改了 commit 的時機，或最後不再跑 `mattpocock-skills:code-review` (`SKILL.md`〈小變更〉第 3 步)，因為給使用者貼上的那一行覆寫了這兩件事
-- `superpowers:brainstorming` 搬動或改名了 `visual-companion.md` (`clarify.md` 與 `setup-problem-router` 的 Step 1)
+- `mattpocock-skills:grilling` 改了事實由誰查、查的時候其他題目等不等 (`clarify.md` 第 4 步的覆寫)。1.3.1 的原文寫了不等，1.3.2 拿掉那一句，所以覆寫要在兩種寫法下都說得通
+- `mattpocock-skills:domain-modeling` 的 `ADR-FORMAT.md` 改了決定被取代時怎麼做 (`clarify.md`〈ADR 被取代時，寫新的、刪掉舊的〉)。1.3.1 用 `status` 標記，從 1.3.2 起跟我們一樣刪掉舊的
+- `mattpocock-skills:wayfinder` 改了票的類型，或 prototype 票不再叫 `mattpocock-skills:prototype` (`clarify.md` 的 wayfinder 那一節)
+- `pstack:poteto-mode` 的 `playbooks/prototype.md` 搬走、改名或改了步驟 (`clarify.md` 的 prototype 那一節)。檔案還在不在由 `scripts/check_pstack.py` 檢查，步驟改了要自己看。覆寫的是原文的 control skill、scratch dir，以及做完接 Feature 或 architect
+- `pstack:sharpen`、`how`、`why`、`teach`、`reframe` 改了用途 (`clarify.md` 的第 1 到第 4 步)，因為什麼情況用哪一支是照它們現在的用途寫的
 - `superpowers:subagent-driven-development` 的 `references/fix-loop.md`、`references/cannot-verify.md`，或 `mattpocock-skills:code-review` 的 Standards、Spec sub-agent 改了做法 (`findings.md`)，因為分類加在它們之上，回報欄位也貼進它們的 prompt
 - `superpowers:subagent-driven-development` 改了「只有四種情況會停」的措辭或位置 (`pausing.md`〈覆寫 SDD 的三個地方〉)，它逐處覆寫 `SKILL.md`〈Rulings, not stalls〉、`references/fix-loop.md`〈The breaker〉與 `references/final-review.md` 的原文
 - GitHub、GitLab 的 `Closes` 這類關鍵字不再接受跨 repo 的寫法 (`spec-layer.md`〈引用 issue〉)，依據是 [GitHub](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue) 與 [GitLab](https://docs.gitlab.com/user/project/issues/managing_issues/) 的文件
@@ -58,6 +64,8 @@
 - `ticket-layer.md` 第 7 步看 `worktree-leftovers.sh` 有沒有輸出決定能不能刪 worktree，也寫了被忽略的檔案標 `!!`
 - `ticket-layer.md` 用小標題指到別的檔案，也就是 `findings.md`〈分類與處理〉與〈派 reviewer 時附上的回報欄位〉、`closing-a-plan` 的〈2. 上游漂移〉與〈4. ADR 收成〉。`validate.py` 只檢查檔案在不在，不檢查〈〉裡的小標題，所以改標題時要自己找
 - `SKILL.md`〈小變更〉、`spec-layer.md`〈收尾〉與 `progress-file.md` 用第幾步指到 `ticket-layer.md`，`progress-file.md` 也寫了〈收尾〉有四步，增減步驟時一起改
+- 給使用者貼上的指令裡寫著 `clarify.md` 第幾步、`clarify.md` 的 wayfinder 那一節與 `ticket-layer.md`〈實作者的規則〉，改步驟的編號或標題時，連那幾行指令一起改
+- `clarify.md` 第 6 步寫出 spec 的「依賴的外部行為」一節，名稱在 `spec-layer.md`
 - `codex-review.py review` 讀 `findings.md` 的 `## 派 reviewer 時附上的回報欄位` 底下的 fenced block，標題改了或沒有 fenced block 時，Codex 能用的情況下以結束碼 1 停下，刻意不當成 `skipped error`，因為少了回報欄位的 review 不能默默照跑。兩個檔案也要留在同一個資料夾
 - `compare-schema.json` 不允許多餘的欄位，`implementer`、`reviewer`、`recommendation`、`reason` 都必填，`recommendation` 只能是三個值之一，而腳本只檢查答案是 JSON 物件而且有這四個欄位，不檢查型別與值
 - `ticket-layer.md` 第 7 步、`codex-review.md`〈沒有 sandbox 時的通知〉與 [`closing-a-plan`](closing-a-plan.md) 用 `grep '^codex-review.py: codex ran without its sandbox'` 找的那一行，是 `codex-review.py` 的 `SANDBOX_NOTE` 開頭
