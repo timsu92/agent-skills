@@ -11,32 +11,36 @@
 
 **完成判準**：PR 全部 merge 了的每一張 issue 都讀回來確認是關閉的，留下的 worktree 刪了，或告訴使用者為什麼沒刪。
 
-## `/mattpocock-skills:to-spec`
+## `/mattpocock-skills:to-spec`：spec 全文寫在 tracker 的 issue 上
 
-**spec 的主體是檔案，issue 是追蹤面。** skill 原文的 step 3 說發到 issue tracker，這裡兩邊都留，內容分開：
+請使用者貼這一行：
 
-- **檔案**：完整七段（Problem Statement、Solution、User Stories、Implementation Decisions、Testing Decisions、Out of Scope、Further Notes），這是唯一的事實來源。位置照 `docs/agents/workflow.md` 的檔名慣例
-- **issue**：只放 Problem Statement 與 Solution 兩段，加一條指向檔案的連結，貼 `ready-for-agent`，再照 [SKILL.md](SKILL.md)〈種類標籤〉貼 `spec`
+```
+/mattpocock-skills:to-spec 照 problem-router 的 spec-layer.md：全文發在 issue 上，不另外寫檔案，範本之外多寫「依賴的外部行為」與「怎麼證明做完」兩節，可以寫檔案路徑，測試切入點不用問我，貼 ready-for-agent 與 spec，發完接著做架構
+```
 
-同一段內容只寫一次，issue 與檔案就不會漂移。
+issue 的本文是唯一的一份 spec。範本的七節之外多三節：
 
-**spec 連 manual 與 ADR。** 設計的來由住在 manual，決策的理由住在 ADR，spec 引用它們，不重述。
+- **依賴的外部行為**：這份 spec 要靠別人的東西 (函式庫、平台、命令列工具、規範) 怎麼表現才成立，一列一個假設，寫怎麼測的與測到的結果。還沒測過的先照 [clarify.md](clarify.md) 實測，測完才發 spec，因為前提錯了，寫完程式才發現就要重做
+- **怎麼證明做完**：一列一個要驗證的功能，寫照使用者的方式怎麼操作、看到什麼才算完成，驗收時直接照它做
+- **架構**：發完之後的下一步才寫
 
-### 測試位置分三層定案
-
-skill 原文的 step 2 要求先畫出要測的位置並跟人確認，三條原則照收：**優先用既有的位置，位置越高層越好，數量越少越好，理想是一個。**
-
-只有大方向的位置在 spec 定案，細的往後放：
+**spec 連 manual 與 ADR。** 設計的來由住在 manual，決策的理由住在 ADR，spec 引用它們，不重述。每個決策只寫在一個地方：
 
 | 決策 | 落點 |
 |---|---|
 | 難以逆轉、有真實取捨的設計選擇 | ADR，manual 引用它，spec 再引用 |
 | 大方向行為 | spec 的 Implementation Decisions |
-| 測試從哪一層切入 | spec 的 Testing Decisions（要人點頭） |
+| 模組與介面，也就是測試從哪裡切入 | spec 的架構 |
 | 邊界與錯誤的分類（畸形輸入、缺欄位、格式錯） | ticket 的 acceptance criteria |
-| 那些行為各自怎麼測 | plan 的測試規格 |
 
-Testing Decisions 就是 `mattpocock-skills:tdd` 要求「先跟人確認」的 seam。實作的 subagent 找不到人問，所以 seam 在這裡先定好。
+skill 原文的 step 2 要跟使用者確認測試的位置，這裡不問，因為測試直接從架構一節的公開介面切入。它的三條原則改在定介面時用：**優先用既有的位置，位置越高層越好，數量越少越好，理想是一個。**
+
+### 只有主 session 改 spec issue，每次修改留一則留言
+
+主 session 是跟使用者討論出這份 spec 的那個。更新本文會整份覆寫，兩個 session 同時改就會蓋掉對方的，所以其他 owner 發現 spec 要改時，請主 session 改。
+
+每次修改都先讀回 issue 現在的本文，改好寫回去，再留一則留言，寫改了什麼、為什麼。
 
 ## `/mattpocock-skills:to-tickets`
 

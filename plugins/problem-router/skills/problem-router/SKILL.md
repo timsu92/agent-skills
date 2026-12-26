@@ -97,7 +97,7 @@ ticket 層 ── owner 帶每一張 ticket 走七步
 走到哪一層，讀那一層的檔案：
 
 - **釐清層**：[clarify.md](clarify.md)。grilling 過程中的 spike、prototype、visual companion 也在那裡
-- **spec 層與收尾**：[spec-layer.md](spec-layer.md)。測試位置在這裡定案並要人點頭，PR 怎麼寫也在那裡
+- **spec 層與收尾**：[spec-layer.md](spec-layer.md)。spec 寫什麼、架構怎麼定、ticket 怎麼切都在這裡，PR 怎麼寫也在那裡
 - **ticket 層**：[ticket-layer.md](ticket-layer.md)。它取代 superpowers 裡寫計畫、照計畫派工與收尾分支的那幾支 skill，所以不另外寫計畫檔
 - **做到哪裡**：[progress-file.md](progress-file.md)。每一步都記在進度檔，壓縮或換 session 之後從它接著做
 - **遇到要人決定的事**：[pausing.md](pausing.md)
@@ -111,7 +111,7 @@ manual   ──→ ADR + 規範原文 + 其他 manual
 ADR      ──→ ticket、spike（證據來源）
 ```
 
-spec、ticket、ADR、spike 的內文都凍結，manual 持續修訂。凍結的指向活的，讀者跟過去看到的永遠是現況。manual 的連結只往 ADR 與規範走，這樣它不會累積一堆指向舊決策的線。
+ticket、ADR、spike 的內文都凍結，spec 做完之後也凍結，做完之前由主 session 更新，manual 持續修訂。凍結的指向活的，讀者跟過去看到的永遠是現況。manual 的連結只往 ADR 與規範走，這樣它不會累積一堆指向舊決策的線。
 
 ticket 與 spec issue 的**狀態、依賴與〈待決問題〉節**是活的。frontier 由「blocker 都已關閉」算出來，而暫停的 ticket 靠〈待決問題〉裡還沒打勾的那一行辨認，見 [pausing.md](pausing.md)〈暫停的 ticket 在 tracker 上〉。ticket 要補充時留 comment，內文不動。
 
