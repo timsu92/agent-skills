@@ -43,6 +43,10 @@
 | `mattpocock-skills:to-tickets` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意)、[`problem-router:setup-problem-router`](problem-router/setup-problem-router.md#維護注意) |
 | `mattpocock-skills:wayfinder` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意)、[`problem-router:setup-problem-router`](problem-router/setup-problem-router.md#維護注意) |
 
+### pstack
+
+我們的 skill 都沒有直接引用它。
+
 ### superpowers
 
 | `superpowers` 的 skill | 我們用到它的 skill |

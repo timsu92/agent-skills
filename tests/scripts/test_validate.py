@@ -344,6 +344,22 @@ class DependencyMatrixTests(RepoTestCase):
         self.write_page(self.TABLES + "\n### idle\n\n我們的 skill 都沒有直接引用它。\n")
         self.assertNoErrors()
 
+    def test_a_dependency_from_this_marketplace_gets_a_table_too(self):
+        self.set_dependencies(["ext"])
+        write(self.plugin / "skills/a/SKILL.md", skill_md("a", "Read ext:how, then follow ext:why.\n"))
+        write(self.plugin / "skills/b/SKILL.md", skill_md("b", "Follow ext:why.\n"))
+        tables = (
+            "### ext\n"
+            "\n"
+            "| `ext` 的 skill | 我們用到它的 skill |\n"
+            "|---|---|\n"
+            "| `ext:how` | [`p:a`](p/a.md#維護注意) |\n"
+            "| `ext:why` | [`p:a`](p/a.md#維護注意)、`p:b` |\n")
+        self.write_page(tables)
+        self.assertNoErrors()
+        self.write_page(tables.replace("、`p:b`", ""))
+        self.assertEqual(len(self.page_errors()), 1)
+
     def test_a_plugin_level_file_links_the_plugin_page(self):
         write(self.plugin / "README.md", "Needs dep:build.\n")
         write(self.root / "docs/manual/p/index.md", "# p\n\n## 維護注意\n")
