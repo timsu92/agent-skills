@@ -12,6 +12,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 SKILL = HERE.parents[2] / "plugins/problem-router/skills/problem-router"
 REVIEW = ["codex-review.py", "review", "--base", "main", "--spec", "docs/spec.md"]
+ANSWER = ["external-model.py", "--tool", "codex", "--mode", "answer", "--cd", ".", "--prompt", "question.md",
+          "--out", "answer.md"]
 
 
 class ScriptCase(unittest.TestCase):
@@ -20,9 +22,11 @@ class ScriptCase(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.tmp = Path(tmp.name)
         self.server_log = self.tmp / "server.jsonl"
+        (self.tmp / "question.md").write_text("a question\n")
         self.python = shutil.which("python3") or sys.executable
         self.env = {"PATH": os.pathsep.join([str(HERE / "fakes"), os.path.dirname(self.python)]),
-                    "FAKE_CODEX_LOG": str(self.tmp / "calls.jsonl"),
+                    "FAKE_CODEX_LOG": str(self.tmp / "calls.jsonl"), "FAKE_CODEX_STDIN": str(self.tmp / "stdin.jsonl"),
+                    "FAKE_CODEX_EXEC_TEXT": "the answer", "HOME": str(self.tmp),
                     "FAKE_CODEX_APP_SERVER_LOG": str(self.server_log)}
 
     def run_script(self, folder, script, *args, command=(), **env):
@@ -37,16 +41,17 @@ class InstalledCopyTests(ScriptCase):
         files = sorted(os.listdir(installed))
         for name, command, env in (("directly", (), {}), ("through python3", (self.python,), {}),
                                    ("in safe-path mode", (self.python,), {"PYTHONSAFEPATH": "1"})):
-            with self.subTest(name):
-                done = self.run_script(installed, "codex-review.py", "check", command=command, **env)
-                self.assertEqual((done.returncode, done.stdout, done.stderr), (0, "ok\n", ""))
-                self.assertEqual(sorted(os.listdir(installed)), files)
+            for script, *args in (["codex-review.py", "check"], ANSWER):
+                with self.subTest(name, script=script):
+                    done = self.run_script(installed, script, *args, command=command, **env)
+                    self.assertEqual((done.returncode, done.stdout, done.stderr), (0, "ok\n", ""))
+                    self.assertEqual(sorted(os.listdir(installed)), files)
 
 
 class CallerNameTests(ScriptCase):
     def test_the_limits_query_and_the_diagnostic_carry_the_name_of_the_script_that_ran(self):
         limits = {"rateLimits": {"primary": {"usedPercent": 100, "resetsAt": time.time() + 80 * 60}}}
-        for script, *args in (REVIEW,):
+        for script, *args in (REVIEW, ANSWER):
             with self.subTest(script):
                 self.server_log.unlink(missing_ok=True)
                 done = self.run_script(SKILL, script, *args, FAKE_CODEX_EXEC_EXIT="1",

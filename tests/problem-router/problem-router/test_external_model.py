@@ -1,0 +1,460 @@
+import contextlib
+import dataclasses
+import importlib.util
+import io
+import json
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import types
+import unittest
+from pathlib import Path
+from unittest import mock
+
+HERE = Path(__file__).resolve().parent
+FAKES = HERE / "fakes"
+SCRIPT = HERE.parents[2] / "plugins/problem-router/skills/problem-router/external-model.py"
+spec = importlib.util.spec_from_file_location("external_model", SCRIPT)
+assert spec and spec.loader
+external_model = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(external_model)
+external_cli = sys.modules["external_cli"]  # the shared module external-model.py imports from its own folder
+
+# What a shell, an argument list or a text-mode file would change.
+AWKWARD = "- 開頭是減號 \"雙引號\" '單引號' `反引號` $HOME $(whoami) \\n %s {x}\n第二行\r\n\n最後一行"
+LIMIT = "You\u2019ve hit your usage limit. Upgrade to Pro, or try again at 3:14 PM."
+BWRAP = "bwrap: No permissions to create a new namespace, likely because the kernel does not allow it.\n"
+MINUTE = 60
+
+
+def events(*lines):
+    """What `codex exec --json` prints on stdout, one event per line."""
+    return "".join(json.dumps(line, ensure_ascii=False) + "\n" for line in lines)
+
+
+def failure(message):
+    """The events of a run that fails with `message`, as Codex 0.179.0 printed them."""
+    return events({"type": "turn.started"}, {"type": "error", "message": message},
+                  {"type": "turn.failed", "error": {"message": message}})
+
+
+def command(output, exit_code):
+    """The event of one command the model ran."""
+    return events({"type": "item.completed", "item": {
+        "type": "command_execution", "command": "sh -c x", "aggregated_output": output, "exit_code": exit_code}})
+
+
+@dataclasses.dataclass
+class Result:
+    code: object  # main()'s return value, or the SystemExit code
+    out: str
+    err: str
+    calls: list  # argv of each fake `codex` call, program name left out
+    prompts: list  # what each `codex exec` read on stdin
+
+
+class ModelCase(unittest.TestCase):
+    """Runs main() with the fake `codex` first on PATH, in an environment and a home of its own."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+        self.home = self.tmp / "home"
+        self.work = self.tmp / "work"
+        self.empty = self.tmp / "empty"
+        for folder in (self.home, self.work, self.empty):
+            folder.mkdir()
+        self.prompt = self.tmp / "question.md"
+        self.prompt.write_text("a question\n")
+        self.answer = self.tmp / "answer.md"
+        self.log = self.tmp / "calls.jsonl"
+        self.stdin = self.tmp / "stdin.jsonl"
+        self.pidfile = self.tmp / "pids"
+        self.path_with_fake = os.pathsep.join([str(FAKES), os.path.dirname(shutil.which("python3") or sys.executable)])
+        # The fake must be what PATH finds, never a real codex.
+        self.assertEqual(shutil.which("codex", path=self.path_with_fake), str(FAKES / "codex"))
+
+    def argv(self, tool="codex", mode="answer", cd=None, prompt=None, out=None):
+        return ["--tool", tool, "--mode", mode, "--cd", str(cd or self.work),
+                "--prompt", str(prompt or self.prompt), "--out", str(out or self.answer)]
+
+    def environ(self, installed=True, **env):
+        return {"PATH": self.path_with_fake if installed else str(self.empty), "HOME": str(self.home),
+                "FAKE_CODEX_LOG": str(self.log), "FAKE_CODEX_STDIN": str(self.stdin),
+                "FAKE_CODEX_APP_SERVER_LOG": str(self.tmp / "server.jsonl"),
+                "FAKE_CODEX_PIDFILE": str(self.pidfile), "FAKE_CODEX_EXEC_TEXT": "the answer", **env}
+
+    def run_cli(self, *extra, argv=None, installed=True, **env):
+        for leftover in (self.log, self.stdin, self.pidfile):
+            leftover.unlink(missing_ok=True)
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.dict(os.environ, self.environ(installed, **env), clear=True), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            try:
+                code = external_model.main([*(argv or self.argv()), *extra])
+            except SystemExit as exit_:
+                code = exit_.code
+        return Result(code, out.getvalue(), err.getvalue(), self.read_lines(self.log), self.read_lines(self.stdin))
+
+    def run_steps(self, *steps, **env):
+        """Each step is what one `codex exec` does (see the fake's FAKE_CODEX_EXEC_SEQUENCE)."""
+        return self.run_cli(FAKE_CODEX_EXEC_SEQUENCE=json.dumps(steps), **env)
+
+    def read_lines(self, path):
+        return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+
+    def execs(self, result):
+        return [call for call in result.calls if call[:1] == ["exec"]]
+
+    def exec_call(self, result):
+        calls = self.execs(result)
+        self.assertEqual(len(calls), 1, result.calls)
+        return calls[0]
+
+    def assertStatus(self, result, status):
+        """stdout is the status and nothing else, and --out is there exactly when the status is ok."""
+        self.assertEqual((result.code, result.out), (0, status + "\n"), result.err)
+        self.assertEqual(self.answer.exists(), status == "ok")
+
+    def assertUsageError(self, result, *named):
+        self.assertEqual((result.code, result.out), (2, ""))
+        self.assertEqual(result.calls, [])  # not even the login check
+        for word in named:
+            self.assertIn(word, result.err)
+
+    def assertGone(self):
+        for pid in map(int, self.pidfile.read_text().split()):
+            with self.assertRaises(ProcessLookupError, msg="pid %d is still alive" % pid):
+                os.kill(pid, 0)
+
+
+class ContentTests(ModelCase):
+    def test_the_answer_lands_in_the_out_file_byte_for_byte_and_nowhere_else(self):
+        for text in (AWKWARD, AWKWARD + "\n\n", "\n  indented\n", "ok"):
+            with self.subTest(text):
+                result = self.run_cli(FAKE_CODEX_EXEC_TEXT=text, FAKE_CODEX_STDERR="progress\n")
+                self.assertStatus(result, "ok")
+                self.assertEqual(self.answer.read_bytes(), text.encode())
+                self.assertEqual(result.err, "")
+
+    def test_the_question_reaches_codex_byte_for_byte_on_stdin_and_never_on_the_command_line(self):
+        for text in (AWKWARD, AWKWARD + "\n\n", "--help\n", "長" * 100_000):  # the last is over what one argument may hold
+            with self.subTest(text[:20]):
+                self.prompt.write_bytes(text.encode())
+                result = self.run_cli()
+                self.assertStatus(result, "ok")
+                self.assertEqual(result.prompts, [text])
+                self.assertFalse([arg for arg in self.exec_call(result) if text.strip() in arg])
+
+    def test_codex_works_in_the_given_folder_whether_or_not_it_is_a_git_repo(self):
+        previous = os.getcwd()
+        self.addCleanup(os.chdir, previous)
+        os.chdir(self.tmp)
+        call = self.exec_call(self.run_cli(argv=self.argv(cd="work")))
+        self.assertIn("--cd=" + os.path.join(os.getcwd(), "work"), call)
+        self.assertIn("--skip-git-repo-check", call)
+
+    def test_claude_md_is_a_fallback_instruction_file(self):
+        call = self.exec_call(self.run_cli())
+        self.assertIn('project_doc_fallback_filenames=["CLAUDE.md"]', call)
+
+
+class StatusTests(ModelCase):
+    def test_a_codex_that_cannot_be_used_is_skipped_with_the_reason_and_not_asked(self):
+        for reason, options in (("not-installed", {"installed": False}),
+                                ("not-logged-in", {"FAKE_CODEX_LOGIN_EXIT": "1"}),
+                                ("inside-codex", {"CODEX_THREAD_ID": "019e-abc"})):
+            with self.subTest(reason):
+                result = self.run_cli(**options)
+                self.assertStatus(result, "skipped " + reason)
+                self.assertEqual(self.execs(result), [])
+
+    def test_a_failed_run_or_an_empty_answer_is_skipped_error(self):
+        for name, step in (("fails", {"exit": 1, "text": "half an answer"}), ("empty", {"text": ""}),
+                           ("blank", {"text": " \n\n"})):
+            with self.subTest(name):
+                self.assertStatus(self.run_steps(step), "skipped error")
+        self.assertStatus(self.run_cli(FAKE_CODEX_NO_OUTPUT="1"), "skipped error")
+
+    def test_the_diagnostic_carries_what_codex_said_wherever_it_said_it(self):
+        result = self.run_steps({"exit": 1, "stdout": failure("The model `nope` does not exist")})
+        self.assertStatus(result, "skipped error")
+        self.assertTrue(result.err.startswith("external-model.py: "), result.err)
+        self.assertEqual(result.err.count("The model `nope` does not exist"), 1)
+        result = self.run_steps({"exit": 1, "stderr": "Error: Unknown feature flag: x\n"})
+        self.assertIn("Unknown feature flag: x", result.err)
+
+    def test_output_that_is_no_event_is_passed_over(self):
+        noise = 'not json\n[1]\n"x"\nnull\n{"type": "turn.failed"}\n{"type": "item.completed", "item": 1}\n'
+        self.assertStatus(self.run_steps({"text": "the answer", "stdout": noise}), "ok")
+        self.assertStatus(self.run_steps({"exit": 1, "stdout": noise}), "skipped error")
+
+    def test_an_answer_that_cannot_be_written_is_skipped_error(self):
+        real = Path.write_bytes
+
+        def full_disk(path, data):
+            real(path, data[:3])
+            raise OSError("No space left on device")
+
+        with mock.patch.object(Path, "write_bytes", full_disk):
+            result = self.run_cli()
+        self.assertStatus(result, "skipped error")
+        self.assertIn("No space left on device", result.err)
+
+
+class TimeAndLimitTests(ModelCase):
+    def setUp(self):
+        super().setUp()
+        self.sleeps = []
+
+    def run_limited(self, *steps, reset_in):
+        """The clock and the sleep of external_cli are replaced, so nothing here waits."""
+        slept = [0.0]
+
+        def sleep(seconds):
+            self.sleeps.append(seconds)
+            slept[0] += seconds
+
+        now = 1795000000.0
+        clock = types.SimpleNamespace(time=lambda: now, sleep=sleep, monotonic=lambda: time.monotonic() + slept[0])
+        limits = {"rateLimits": {"primary": {"usedPercent": 100, "resetsAt": now + reset_in}}}
+        with mock.patch.object(external_cli, "time", clock):
+            return self.run_steps(*steps, FAKE_CODEX_RATE_LIMITS=json.dumps(limits))
+
+    def test_a_usage_limit_is_waited_out_and_the_same_question_asked_again(self):
+        self.prompt.write_bytes(AWKWARD.encode())
+        result = self.run_limited({"exit": 1, "stdout": failure(LIMIT)}, {"text": "the answer"}, reset_in=5 * MINUTE)
+        self.assertStatus(result, "ok")
+        self.assertEqual(self.answer.read_text(), "the answer")
+        self.assertEqual(self.sleeps, [5 * MINUTE + 30])
+        self.assertEqual(result.prompts, [AWKWARD, AWKWARD])
+        self.assertIn("external-model.py: codex hit its usage limit, waited 330 s", result.err)
+
+    def test_a_reset_too_late_for_another_run_is_skipped_without_waiting(self):
+        result = self.run_limited({"exit": 1, "stdout": failure(LIMIT)}, reset_in=41 * MINUTE)
+        self.assertStatus(result, "skipped rate-limited")
+        self.assertEqual(self.sleeps, [])
+        self.assertEqual(len(self.execs(result)), 1)
+
+    def test_a_failure_while_the_model_reads_about_usage_limits_is_not_one(self):
+        result = self.run_steps({"exit": 1, "stdout": command("hit your usage limit\n", 0)
+                                 + command("grep: x\nhit your usage limit\n", 1) + failure("network error")})
+        self.assertStatus(result, "skipped error")
+        self.assertFalse([call for call in result.calls if call[:1] == ["app-server"]])
+
+    def test_a_run_over_its_time_is_skipped_timeout_and_killed(self):
+        for module, name in ((external_model, "ANSWER_TIMEOUT"), (external_model, "TOTAL_LIMIT")):
+            with self.subTest(name), mock.patch.object(module, name, 1.0):
+                self.assertStatus(self.run_steps({"text": "late", "sleep": 30}), "skipped timeout")
+                self.assertGone()
+
+    def test_a_login_check_or_a_sandbox_probe_over_its_time_is_skipped_timeout(self):
+        for name, variable in (("LOGIN_TIMEOUT", "FAKE_CODEX_LOGIN_SLEEP"),
+                               ("SANDBOX_PROBE_TIMEOUT", "FAKE_CODEX_SANDBOX_SLEEP")):
+            with self.subTest(name), mock.patch.object(external_model, name, 0.5):
+                result = self.run_cli(**{variable: "30"})
+                self.assertStatus(result, "skipped timeout")
+                self.assertEqual(self.execs(result), [])
+                self.assertGone()
+
+    def test_the_limits_are_30_minutes_for_the_first_run_and_50_in_all(self):
+        self.assertEqual(external_model.ANSWER_TIMEOUT, 30 * 60)
+        self.assertEqual(external_model.TOTAL_LIMIT, 50 * 60)
+
+    def test_stopping_the_script_stops_codex_and_leaves_no_answer(self):
+        self.answer.write_text("an old answer")
+        script = subprocess.Popen([str(SCRIPT), *self.argv()], env=self.environ(FAKE_CODEX_EXEC_SLEEP="60"),
+                                  stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        self.addCleanup(script.stdout.close)
+        self.addCleanup(script.kill)
+        deadline = time.monotonic() + 30
+        while not self.stdin.exists() and time.monotonic() < deadline:
+            time.sleep(0.05)
+        script.send_signal(signal.SIGTERM)
+        self.assertEqual(script.wait(timeout=30), 128 + signal.SIGTERM)
+        self.assertEqual(script.stdout.read(), b"")
+        self.assertFalse(self.answer.exists())
+        self.assertGone()
+
+
+class AnswerOnlyTests(ModelCase):
+    """The mode that may change no file but --out."""
+
+    def test_codex_runs_read_only_with_every_way_around_the_sandbox_closed_in_a_container_too(self):
+        for markers in ((), ("/",)):  # in_container() says no, and yes
+            with self.subTest(markers), mock.patch.object(external_cli, "CONTAINER_MARKERS", markers):
+                call = self.exec_call(self.run_cli())
+                pairs = list(zip(call, call[1:]))
+                self.assertIn(("--sandbox", "read-only"), pairs)
+                self.assertIn(("-c", 'approval_policy="never"'), pairs)
+                self.assertIn("--ignore-user-config", call)
+                self.assertIn("--ignore-rules", call)
+                for feature in ("hooks", "apps", "plugins", "image_generation"):
+                    self.assertIn(("--disable", feature), pairs)
+                self.assertNotIn("--dangerously-bypass-approvals-and-sandbox", call)
+
+    def test_a_sandbox_that_cannot_start_blocks_the_run_in_a_container_too(self):
+        for markers in ((), ("/",)):
+            for stderr in (BWRAP, "sandbox-exec: Operation not permitted\n"):
+                with self.subTest(markers, stderr=stderr), \
+                        mock.patch.object(external_cli, "CONTAINER_MARKERS", markers):
+                    result = self.run_cli(FAKE_CODEX_SANDBOX_EXIT="1", FAKE_CODEX_SANDBOX_STDERR=stderr)
+                    self.assertStatus(result, "blocked no-sandbox")
+                    self.assertEqual(self.execs(result), [])
+                    self.assertIn(stderr.strip(), result.err)
+
+    def test_a_sandbox_that_breaks_during_the_run_is_blocked_though_codex_exits_0_with_an_answer(self):
+        for name, step in (("a command", {"stdout": command("x\n", 0) + command(BWRAP, 1)}), ("stderr", {"stderr": BWRAP})):
+            with self.subTest(name):
+                result = self.run_steps({"text": "I could not read the files", **step})
+                self.assertStatus(result, "blocked no-sandbox")
+
+    def test_an_answer_about_bwrap_is_still_ok(self):
+        self.prompt.write_text(BWRAP)
+        stdout = (command(BWRAP, 0) + command("grep: x: No such file\n" + BWRAP, 2)
+                  + events({"type": "item.completed", "item": {"type": "agent_message", "text": BWRAP}}))
+        self.assertStatus(self.run_steps({"text": BWRAP, "stdout": stdout}), "ok")
+
+    def test_a_login_kept_outside_auth_json_is_still_found_without_the_users_config(self):
+        for folder, env in ((self.home / ".codex", {}), (self.tmp / "codex-home", {"CODEX_HOME": str(self.tmp / "codex-home")})):
+            with self.subTest(env):
+                folder.mkdir()
+                self.assertNotIn("cli_auth", " ".join(self.exec_call(self.run_cli(**env))))
+                (folder / "config.toml").write_text("model = 'x'\ncli_auth_credentials_store = 'keyring'\n[mcp_servers.x]\n")
+                call = self.exec_call(self.run_cli(**env))
+                self.assertIn(("-c", 'cli_auth_credentials_store="keyring"'), list(zip(call, call[1:])))
+
+
+class OutFileTests(ModelCase):
+    def test_an_old_answer_is_gone_whenever_the_status_is_not_ok(self):
+        broken = self.home / ".config/problem-router/external-models.json"
+        for name, run in (("skipped", lambda: self.run_cli(installed=False)),
+                          ("blocked", lambda: self.run_cli(FAKE_CODEX_SANDBOX_EXIT="1")),
+                          ("unsupported tool", lambda: self.run_cli(argv=self.argv(tool="gemini"))),
+                          ("unsupported mode", lambda: self.run_cli(argv=self.argv(mode="write"))),
+                          ("broken settings", lambda: self.run_cli())):
+            with self.subTest(name):
+                if name == "broken settings":
+                    broken.parent.mkdir(parents=True)
+                    broken.write_text("{")
+                self.answer.write_text("an old answer")
+                self.assertNotEqual(run().out, "ok\n")
+                self.assertFalse(self.answer.exists())
+
+    def test_an_out_that_is_the_prompt_file_is_a_usage_error_and_the_question_survives(self):
+        (self.tmp / "link").symlink_to(self.prompt)
+        os.link(self.prompt, self.tmp / "hardlink")
+        for out in (self.prompt, self.tmp / "work/../question.md", self.tmp / "link", self.tmp / "hardlink"):
+            with self.subTest(out):
+                self.assertUsageError(self.run_cli(argv=self.argv(out=out)), "--out")
+                self.assertEqual(self.prompt.read_text(), "a question\n")
+                self.assertTrue(os.path.lexists(out))
+
+    def test_an_out_that_cannot_be_a_file_is_a_usage_error(self):
+        pipe = self.tmp / "pipe"
+        os.mkfifo(pipe)
+        for out, named in ((self.work, self.work), (pipe, pipe), (self.tmp / "missing/answer.md", self.tmp / "missing"),
+                           (self.prompt / "answer.md", self.prompt)):
+            with self.subTest(out):
+                self.assertUsageError(self.run_cli(argv=self.argv(out=out)), "--out", str(named))
+        self.assertTrue(self.work.is_dir() and pipe.exists())
+
+    @unittest.skipIf(os.geteuid() == 0, "root can write anywhere")
+    def test_an_out_in_a_folder_that_cannot_be_written_is_a_usage_error(self):
+        self.work.chmod(0o555)
+        self.addCleanup(self.work.chmod, 0o755)
+        self.assertUsageError(self.run_cli(argv=self.argv(out=self.work / "answer.md")), "--out")
+
+
+class ArgumentTests(ModelCase):
+    def test_a_wrong_argument_is_a_usage_error_that_leaves_an_old_answer_alone(self):
+        empty, latin = self.tmp / "empty.md", self.tmp / "latin.md"
+        empty.write_text(" \n")
+        latin.write_bytes("caf\u00e9".encode("latin-1"))
+        complete = self.argv()
+        cases = [("no " + complete[i], complete[:i] + complete[i + 2:]) for i in range(0, len(complete), 2)]
+        cases += [("tool", self.argv(tool="claude")), ("mode", self.argv(mode="read")),
+                  ("cd", self.argv(cd=self.tmp / "nope")), ("cd is a file", self.argv(cd=self.prompt)),
+                  ("prompt", self.argv(prompt=self.tmp / "nope")), ("prompt is a folder", self.argv(prompt=self.work)),
+                  ("empty prompt", self.argv(prompt=empty)), ("not UTF-8", self.argv(prompt=latin)),
+                  ("empty model", [*complete, "--model", " "]), ("empty effort", [*complete, "--effort", ""])]
+        self.answer.write_text("an old answer")
+        for name, argv in cases:
+            with self.subTest(name):
+                self.assertUsageError(self.run_cli(argv=argv))
+                self.assertEqual(self.answer.read_text(), "an old answer")
+
+    def test_what_is_not_supported_yet_is_blocked_without_calling_codex(self):
+        for status, options in (("blocked unsupported-tool", {"tool": "gemini"}), ("blocked unsupported-mode", {"mode": "write"})):
+            with self.subTest(status):
+                result = self.run_cli(argv=self.argv(**options))
+                self.assertStatus(result, status)
+                self.assertEqual(result.calls, [])
+                self.assertNotEqual(result.err, "")
+
+
+class SettingsTests(ModelCase):
+    DEFAULT = ("gpt-6.3-astra", "high")
+
+    def setUp(self):
+        super().setUp()
+        self.xdg = self.tmp / "xdg"
+        self.file = self.xdg / "problem-router/external-models.json"
+        self.file.parent.mkdir(parents=True)
+
+    def chosen(self, *extra, **env):
+        call = self.exec_call(self.run_cli(*extra, **{"XDG_CONFIG_HOME": str(self.xdg), **env}))
+        model = [arg.removeprefix("--model=") for arg in call if arg.startswith("--model=")]
+        effort = [json.loads(arg.partition("=")[2]) for arg in call if arg.startswith("model_reasoning_effort=")]
+        self.assertEqual((len(model), len(effort)), (1, 1), call)
+        return model[0], effort[0]
+
+    def test_without_a_file_the_defaults_are_used(self):
+        self.assertEqual(self.chosen(), self.DEFAULT)
+
+    def test_the_file_may_set_either_part_or_only_the_other_tool(self):
+        for settings, expected in (({"codex": {"model": "m", "effort": "low"}}, ("m", "low")),
+                                   ({"codex": {"model": "m"}}, ("m", "high")),
+                                   ({"codex": {"effort": "low"}}, (self.DEFAULT[0], "low")),
+                                   ({"gemini": {"model": "g", "effort": "low"}}, self.DEFAULT),
+                                   ({"codex": {}}, self.DEFAULT), ({}, self.DEFAULT)):
+            with self.subTest(settings):
+                self.file.write_text(json.dumps(settings))
+                self.assertEqual(self.chosen(), expected)
+
+    def test_the_command_line_wins_over_the_file_part_by_part(self):
+        self.file.write_text(json.dumps({"codex": {"model": "m", "effort": "low"}}))
+        self.assertEqual(self.chosen("--model", "x"), ("x", "low"))
+        self.assertEqual(self.chosen("--effort", "max"), ("m", "max"))
+        self.assertEqual(self.chosen("--model", "x", "--effort", "max"), ("x", "max"))
+
+    def test_the_file_is_in_the_homes_config_folder_when_xdg_config_home_is_no_absolute_path(self):
+        self.file.write_text(json.dumps({"codex": {"model": "from-xdg"}}))
+        home_file = self.home / ".config/problem-router/external-models.json"
+        home_file.parent.mkdir(parents=True)
+        home_file.write_text(json.dumps({"codex": {"model": "from-home"}}))
+        self.assertEqual(self.chosen()[0], "from-xdg")
+        for value in ("", "relative/folder"):
+            with self.subTest(value):
+                self.assertEqual(self.chosen(XDG_CONFIG_HOME=value)[0], "from-home")
+
+    def test_a_file_that_is_wrong_stops_the_run_and_says_which_file_and_what(self):
+        for text, named in (("{", "line 1"), ("", "JSON"), ("[]", "object"), ('{"codx": {}}', "codx"),
+                            ('{"codex": "m"}', "codex"), ('{"codex": {"modle": "m"}}', "modle"),
+                            ('{"codex": {"model": 5}}', "codex.model"), ('{"codex": {"effort": null}}', "codex.effort"),
+                            ('{"codex": {"model": " "}}', "codex.model"), ('{"gemini": {"model": 5}}', "gemini.model")):
+            with self.subTest(text):
+                self.file.write_text(text)
+                self.assertUsageError(self.run_cli(XDG_CONFIG_HOME=str(self.xdg)), str(self.file), named)
+        self.file.unlink()
+        self.file.mkdir()
+        self.assertUsageError(self.run_cli(XDG_CONFIG_HOME=str(self.xdg)), str(self.file))
+
+
+if __name__ == "__main__":
+    unittest.main()

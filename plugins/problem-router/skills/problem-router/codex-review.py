@@ -51,8 +51,8 @@ from pathlib import Path
 # script directly and without safe-path mode, and it must not leave a __pycache__ in an installed plugin.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.dont_write_bytecode = True
-from external_cli import (FALLBACK_FILENAMES, LOGIN_TIMEOUT, RATE_LIMITED, READ_ONLY, SANDBOX_PROBE_TIMEOUT,
-                          TOTAL_LIMIT, detect, existing_file, hit_usage_limit, in_container, joined, non_empty,
+from external_cli import (FALLBACK_FILENAMES, LOGIN_TIMEOUT, RATE_LIMITED, READ_ONLY, SANDBOX_FIX,
+                          SANDBOX_PROBE_TIMEOUT, TOTAL_LIMIT, detect, existing_file, hit_usage_limit, in_container, joined, non_empty,
                           run_bounded, run_within_limits, sandbox_cannot_start, sandbox_failed,
                           stopping_codex_on_termination, time_left)
 
@@ -68,9 +68,7 @@ COMPARE_PROMPT = ("請比較兩種做法，說明檔是 %s。請先讀它，再�
 BYPASS_SANDBOX = "--dangerously-bypass-approvals-and-sandbox"
 REVIEW_TIMEOUT = 30 * 60  # seconds the first run of a review may take
 SANDBOX_NOTE = ("codex-review.py: codex ran without its sandbox, because its sandbox can't start on this "
-                "machine (`codex sandbox` printed a bwrap error). To let it start, give bwrap an "
-                "AppArmor profile (Ubuntu 24.04 and later), or allow unprivileged user namespaces "
-                "system-wide.")
+                "machine (`codex sandbox` printed a bwrap error). " + SANDBOX_FIX)
 
 
 def fail(message):

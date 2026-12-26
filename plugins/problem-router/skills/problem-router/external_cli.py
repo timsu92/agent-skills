@@ -29,6 +29,8 @@ MIN_RETRY_TIME = 10 * 60  # seconds that must be left for the retry, after the w
 LOGIN_TIMEOUT = 60  # seconds `codex login status` may take
 SANDBOX_PROBE_TIMEOUT = 60  # seconds `codex sandbox` may take
 SANDBOX_PROBE = ["codex", "sandbox", "-c", READ_ONLY, "--", "true"]
+SANDBOX_FIX = ("To let it start, give bwrap an AppArmor profile (Ubuntu 24.04 and later), or allow unprivileged "
+               "user namespaces system-wide.")
 APP_SERVER_TIMEOUT = 60  # seconds the whole limits query may take
 RETRY_MARGIN = 30  # seconds past the reset before the retry
 RATE_LIMITED = "skipped rate-limited"
@@ -107,15 +109,17 @@ def stop_group(process):
         raise SystemExit(128 + held[0])
 
 
-def run_bounded(argv, timeout, **options):
+def run_bounded(argv, timeout, input=None, **options):
     """subprocess.run that, over `timeout` seconds, kills the whole process group and raises
     TimeoutExpired. Codex starts children of its own, which would keep a pipe open and
-    outlive a plain kill of Codex alone."""
+    outlive a plain kill of Codex alone. `input`, when given, is what the command reads on stdin."""
+    if input is not None:
+        options["stdin"] = subprocess.PIPE
     process = start_in_own_session(argv, **options)
     with process:
         try:
             release_held_signal()
-            stdout, stderr = process.communicate(timeout=timeout)
+            stdout, stderr = process.communicate(input, timeout=timeout)
         except BaseException:
             stop_group(process)
             raise
@@ -170,16 +174,21 @@ def sandbox_failed(stderr):
     return any(line.lstrip().startswith("bwrap:") for line in stderr.splitlines())
 
 
+def probe_sandbox(timeout):
+    """Run `true` in Codex's read-only sandbox, which costs no model run and needs no login. Returns the
+    CompletedProcess with its stderr, and raises TimeoutExpired or OSError like run_bounded."""
+    return run_bounded(SANDBOX_PROBE, timeout, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                       stderr=subprocess.PIPE, text=True, errors="replace")
+
+
 def sandbox_cannot_start(timeout):
-    """True when `codex sandbox` fails (a non-zero exit) with a stderr line that starts with
+    """True when probe_sandbox fails (a non-zero exit) with a stderr line that starts with
     `bwrap:` (see sandbox_failed), which is Codex's sandbox not starting here. Exit 0 means
-    `true` ran inside it, so a `bwrap:` line then is no failure. It runs the read-only sandbox around
-    `true`, which costs no model run and needs no login. Anything else, a sandbox that starts, another
-    failure, a timeout, a `codex` that can't be run, is False, and the run itself then decides as it
-    always did. The probe may take `timeout` seconds."""
+    `true` ran inside it, so a `bwrap:` line then is no failure. Anything else, a sandbox that starts,
+    another failure, a timeout, a `codex` that can't be run, is False, and the run itself then
+    decides as it always did. The probe may take `timeout` seconds."""
     try:
-        done = run_bounded(SANDBOX_PROBE, timeout, stdin=subprocess.DEVNULL,
-                           stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, errors="replace")
+        done = probe_sandbox(timeout)
     except (subprocess.TimeoutExpired, OSError):
         return False
     return done.returncode != 0 and sandbox_failed(done.stderr)
