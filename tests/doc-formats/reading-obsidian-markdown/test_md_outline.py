@@ -189,6 +189,27 @@ class MeasuredPageTests(OutlineCase):
             with self.subTest(case["name"]):
                 self.assertEqual(self.headings(case["content"]), self.headings_of_check_links(case["content"]))
 
+    def test_check_links_still_differs_on_the_pages_marked_so(self):
+        """When check-links.py learns one of these, remove the page's `check_links_differs`."""
+        for case in MEASURED["cases"]:
+            if case.get("check_links_differs"):
+                with self.subTest(case["name"]):
+                    self.assertNotEqual(self.headings(case["content"]), self.headings_of_check_links(case["content"]))
+
+    def test_the_start_line_holds_the_heading_on_the_shared_pages(self):
+        """Those files say which headings a page has, not on which lines."""
+        for case in SHARED:
+            lines = case["content"].split("\n")
+            for printed in self.outline(case["content"]):
+                with self.subTest(case["name"], printed=printed):
+                    start, marks, text = re.fullmatch(r"(\d+)-\d+: (#+) ?(.*)", printed).groups()
+                    here, below = lines[int(start) - 1].lstrip("\ufeff"), (lines[int(start):] + [""])[0]
+                    if here.lstrip().startswith("#"):
+                        self.assertEqual(here.split()[0], marks)
+                    else:
+                        self.assertEqual(set(below), {"#": {"="}, "##": {"-"}}[marks])
+                    self.assertIn(text, here)
+
 
 if __name__ == "__main__":
     unittest.main()
