@@ -4,7 +4,7 @@
 
 ## 2026-12-27
 
-- **doc-formats 0.2.0**：新增 `reading-obsidian-markdown`，讓 agent 讀長的 markdown 時先看有哪些章節，再只讀需要的那幾節。它附的 `md-outline.py` 每行印一節，格式是「開始-結束: 標題」，結束是下一個同級或更高級標題的前一行，行號跟 Claude Code 的 Read 工具一致，所以可以直接拿去讀那一段。哪些行算標題照真的 Obsidian 1.16.2 量到的結果，程式碼區塊 (包含寫在清單項目與引用裡的)、frontmatter、HTML 區塊、`%%` 註解、`$$` 數學區塊、引用與清單項目裡的 `#` 都不算，底線式標題 (一行文字下面接 `===` 或 `---`) 算。唯一刻意不同的是清單後面接著 `1.4.0 / 2026-01-31` 這種底線式標題，Obsidian 把它算進清單，腳本仍然列出來，因為很多 CHANGELOG 這樣寫版本標題。量到的 210 頁存成 `tests/doc-formats/reading-obsidian-markdown/obsidian_headings.json`，重測用同一個資料夾的 `measure_headings.mjs`。同一套標題規則在 `problem-router` 的 `check-links.py` 也有一份，測試用同一批頁面比對兩份。已經設定過的 repo 不用改什麼 (#89)
+- **doc-formats 0.2.0**：新增 `reading-obsidian-markdown`，讓 agent 讀 markdown 時先看有哪些章節，再只讀需要的那幾節，以及它們上層各節自己開頭的那幾行。它附的 `md-outline.py` 每行印一節，格式是「開始-結束: 標題」，結束是下一個同級或更高級標題的前一行，行號跟 Claude Code 的 Read 工具一致，所以可以直接拿去讀那一段。哪些行算標題照真的 Obsidian 1.16.2 量到的結果，程式碼區塊 (包含寫在清單項目與引用裡的)、frontmatter、HTML 區塊、`%%` 註解、`$$` 數學區塊、引用與清單項目裡的 `#` 都不算，底線式標題 (一行文字下面接 `===` 或 `---`) 算。刻意不同的有兩個：清單後面接著 `1.4.0 / 2026-01-31` 這種底線式標題，Obsidian 把它算進清單，腳本仍然列出來，因為很多 CHANGELOG 這樣寫版本標題，而單獨的 `\r` 在 Obsidian 算換行，腳本跟 Read 工具一樣不算。量到的 334 頁存成 `tests/doc-formats/reading-obsidian-markdown/obsidian_headings.json`，重測用同一個資料夾的 `measure_headings.mjs`。同一套標題規則在 `problem-router` 的 `check-links.py` 也有一份，測試用同一批頁面比對兩份。兩個 plugin 的測試共用的 `obsidian_harness.mjs`、`obsidian_anchors.json` 與 `obsidian_inline_code.json` 移到 `tests/`，三支量測腳本也不再清空傳入的資料夾，原本資料夾裡有別的檔案時會被刪掉。已經設定過的 repo 不用改什麼 (#89)
 
 ## 2026-12-12
 
