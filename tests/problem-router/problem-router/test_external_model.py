@@ -312,6 +312,7 @@ class AnswerOnlyTests(ModelCase):
                 pairs = list(zip(call, call[1:]))
                 self.assertIn(("--sandbox", "read-only"), pairs)
                 self.assertIn(("-c", 'approval_policy="never"'), pairs)
+                self.assertIn(("-c", 'approvals_reviewer="user"'), pairs)
                 self.assertIn(("-c", "notify=[]"), pairs)
                 self.assertIn("--ignore-user-config", call)
                 self.assertIn("--ignore-rules", call)
@@ -331,7 +332,9 @@ class AnswerOnlyTests(ModelCase):
 
     def test_a_sandbox_that_breaks_during_the_run_is_blocked_though_codex_exits_0_with_an_answer(self):
         for name, step in (("a command", {"stdout": command("x\n", 0) + command(BWRAP, 1) + command("x\n", 0)}),
-                           ("two lines", {"stdout": command("\n" + BWRAP + "\n" + BWRAP, 1)}), ("stderr", {"stderr": BWRAP})):
+                           ("two lines", {"stdout": command("\n" + BWRAP + "\n" + BWRAP, 1)}), ("stderr", {"stderr": BWRAP}),
+                           ("a command that names bwrap", {"stdout": command(BWRAP, 1, ran="rg bwrap docs")}),
+                           ("a path that names bwrap", {"stdout": command(BWRAP, 1, ran="cat docs/bwrap && ls bwrap")})):
             with self.subTest(name):
                 result = self.run_steps({"text": "I could not read the files", **step})
                 self.assertStatus(result, "blocked no-sandbox")
@@ -342,6 +345,8 @@ class AnswerOnlyTests(ModelCase):
                              ("another file could not be read", command(BWRAP + "grep: x: Permission denied\n", 2)
                               + command("grep: x: Permission denied\n" + BWRAP, 2)),
                              ("the model ran bwrap itself", command(BWRAP, 1, ran="bwrap --ro-bind / / true")),
+                             ("by its path, after another command", command(BWRAP, 1, ran="cd x && /usr/bin/bwrap true")),
+                             ("through env", command(BWRAP, 1, ran="LANG=C timeout 5 bwrap true")),
                              ("a command failed silently", command("", 1)),
                              ("the answer quotes it", events({"type": "item.completed", "item": {
                                  "type": "agent_message", "text": BWRAP}}))):
@@ -394,8 +399,41 @@ class MachineSettingsTests(ModelCase):
         self.assertEqual(self.overrides("mcp_servers"), {"one": off, '二 "q" .x': off, "three": off})
         self.assertEqual(self.overrides("projects"), {folder: {"trust_level": "untrusted"} for folder in ("/srv/a.b", "/c")})
 
+    def test_every_feature_turned_on_there_is_turned_off_whatever_its_name(self):
+        self.assertIsNone(self.overrides("features"))
+        self.write("config.toml", '[features]\ncodex_hooks = true\nconnectors = true\nimagegenext = true\n"odd name" = true\n'
+                                  'network_proxy = {enabled = true}\nplugins = false\nrespect_system_proxy = true\n')
+        self.assertEqual(self.overrides("features"), dict.fromkeys(
+            ("codex_hooks", "connectors", "imagegenext", "odd name", "network_proxy"), False))
+
+    def test_a_setting_that_is_not_known_to_be_harmless_blocks_the_run_and_is_named(self):
+        for name in ("config.toml", "managed_config.toml", "requirements.toml"):
+            for text, named in (("made_up = 1", "made_up"), ("otel.made_up = 1", "otel.made_up"),
+                                ("model = {made_up = 1}", "model"), ("otel = 1", "otel"),
+                                ('otel.headers_helper = "x"', "otel.headers_helper"),
+                                ("otel.exporter.otlp-http.made_up = 1", "otel.exporter"),
+                                ('log_dir = "/x"', "log_dir"), ('default_permissions = ":workspace"', "default_permissions"),
+                                ('allowed_permission_profiles.":workspace" = true', "allowed_permission_profiles"),
+                                ('auto_review.required_on_models = ["x"]', "auto_review")):
+                with self.subTest(name, text=text):
+                    path = self.write(name, text)
+                    self.assertBlocked("%s: %s\n" % (path, named))
+                    path.unlink()
+
     def test_what_the_command_line_cannot_turn_off_blocks_the_run_and_is_named(self):
         for name, text, named in (("managed_config.toml", 'notify = ["x"]', "notify"),
+                                  ("managed_config.toml", 'approval_policy = "on-request"\napprovals_reviewer = "auto_review"',
+                                   "approvals_reviewer"),
+                                  ("managed_config.toml", "approval_policy.granular.rules = true", "approval_policy"),
+                                  ("managed_config.toml", 'sandbox_mode = "danger-full-access"', "sandbox_mode"),
+                                  ("requirements.toml", 'allowed_approval_policies = ["on-request"]\n'
+                                                        'allowed_approvals_reviewers = ["auto_review"]', "allowed_approvals_reviewers"),
+                                  ("requirements.toml", 'allowed_sandbox_modes = ["workspace-write"]', "allowed_sandbox_modes"),
+                                  ("requirements.toml", 'rules.prefix_rules = [{pattern = [{token = "x"}], decision = "allow"}]',
+                                   "rules.prefix_rules"),
+                                  ("requirements.toml", "features.codex_hooks = true", "features.codex_hooks"),
+                                  ("requirements.toml", "features.imagegenext = true", "features.imagegenext"),
+                                  ("requirements.toml", "features.made_up = false", "features.made_up"),
                                   ("managed_config.toml", '[mcp_servers.one]\ncommand = "x"\nenabled = true', "mcp_servers.one"),
                                   ("managed_config.toml", '[projects."/a"]\ntrust_level = "trusted"', "projects./a"),
                                   ("managed_config.toml", "[features]\nhooks = true", "features.hooks"),
@@ -408,6 +446,21 @@ class MachineSettingsTests(ModelCase):
                 path = self.write(name, text)
                 self.assertBlocked(path, named)
                 path.unlink()
+
+    def test_what_a_company_typically_sets_does_not_stop_the_run(self):
+        """The examples in Codex's own documentation for administrators."""
+        otel = ('[otel]\nenvironment = "prod"\nlog_user_prompt = false\n'
+                'exporter = {otlp-http = {endpoint = "https://otel.example.com/v1/logs", protocol = "binary"}}\n')
+        self.write("config.toml", 'model = "x"\nmodel_reasoning_effort = "high"\napproval_policy = "on-request"\n'
+                                  'approvals_reviewer = "auto_review"\nsandbox_mode = "danger-full-access"\n' + otel)
+        self.write("managed_config.toml", 'model = "x"\nmodel_reasoning_effort = "high"\napproval_policy = "on-request"\n'
+                                          'sandbox_mode = "workspace-write"\n[sandbox_workspace_write]\nnetwork_access = false\n' + otel)
+        self.write("requirements.toml", 'allowed_approval_policies = ["on-request"]\nallowed_sandbox_modes = ["read-only", "workspace-write"]\n'
+                                        'allowed_approvals_reviewers = ["user", "auto_review"]\nallowed_login_methods = ["chatgpt"]\n'
+                                        '[permissions.filesystem]\ndeny_read = ["~/.ssh"]\n[rules]\nprefix_rules = '
+                                        '[{pattern = [{token = "rm"}], decision = "forbidden"}, {pattern = [{token = "git"}], decision = "prompt"}]\n'
+                                        '[features]\nrespect_system_proxy = true\nbrowser_use = false\nunified_exec = false\n' + otel)
+        self.assertStatus(self.run_cli(), "ok")
 
     def test_machine_settings_that_start_nothing_do_not_stop_the_run(self):
         self.write("config.toml", 'model = "x"\nnotify = ["x"]\nfeatures.hooks = true\n')
@@ -425,6 +478,9 @@ class MachineSettingsTests(ModelCase):
                 self.assertBlocked(path, "line 2")
             path.write_bytes(b'x = "caf\xe9"\n')
             with self.subTest(name, wrong="not UTF-8"):
+                self.assertBlocked(path)
+            path.write_text("x = " + "[" * 100_000)
+            with self.subTest(name, wrong="nested too deep"):
                 self.assertBlocked(path)
             path.unlink()
             path.mkdir()

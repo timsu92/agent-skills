@@ -36,6 +36,7 @@ import argparse
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -57,7 +58,7 @@ SETTINGS_KEYS = ("model", "effort")
 ANSWER_TIMEOUT = 30 * 60  # seconds the first run may take
 NO_SANDBOX = "blocked no-sandbox"
 MACHINE_SETTINGS = "blocked machine-settings"
-MACHINE_FOLDER = "/etc/codex"  # Codex's settings for every user of this machine
+MACHINE_FOLDER = "/etc/codex"
 # Codex's sandbox holds only the commands the model runs. Each of these closes a way around it: what the user's
 # config.toml starts (MCP servers, notify), the .rules files that let a command run outside, hooks.json, the
 # connectors and plugins a ChatGPT login brings (they can write to GitHub and more), the image tool, which
@@ -66,7 +67,79 @@ MACHINE_FOLDER = "/etc/codex"  # Codex's settings for every user of this machine
 CLOSED_FEATURES = ("hooks", "apps", "plugins", "image_generation")
 ANSWER_ONLY = ["--sandbox", "read-only", "--ignore-user-config", "--ignore-rules",
                *(argument for feature in CLOSED_FEATURES for argument in ("--disable", feature)),
-               "-c", 'approval_policy="never"', "-c", "notify=[]"]
+               "-c", 'approval_policy="never"', "-c", 'approvals_reviewer="user"', "-c", "notify=[]"]
+
+
+def anything(value):
+    return True
+
+
+def scalar(value):
+    return not isinstance(value, dict)
+
+
+def only(*values):
+    return lambda value: value in values
+
+
+def includes(wanted):
+    return lambda value: isinstance(value, list) and wanted in value
+
+
+def exporter(value):
+    target = {"endpoint": scalar, "protocol": scalar, "headers": {"*": scalar}}
+    return scalar(value) or not unknown(value, {"otlp-http": target, "otlp-grpc": target})
+
+
+def restrictive_rules(value):
+    return isinstance(value, list) and all(isinstance(rule, dict) and rule.get("decision") in ("prompt", "forbidden")
+                                           for rule in value)
+
+
+# What MACHINE_FOLDER's files may hold for the run to go ahead: a check for each setting's value, "*" for any name.
+# Everything else blocks the run, also what a later Codex adds, because managed_config.toml and requirements.toml
+# win over the command line. Before you add a setting, try it with the real Codex as the manual describes: even
+# `allowed_permission_profiles` and `otel.headers_helper` let a run write files.
+HARMLESS_FEATURES = ("respect_system_proxy", "shell_tool", "unified_exec", "view_image")
+SAFE_SETTINGS = {
+    **dict.fromkeys(("model", "model_reasoning_effort", "model_reasoning_summary", "model_verbosity", "service_tier",
+                     "web_search", "allowed_web_search_modes", "developer_instructions",
+                     "additional_developer_instructions", "check_for_update_on_startup", "cli_auth_credentials_store",
+                     "forced_login_method", "forced_chatgpt_workspace_id", "allowed_login_methods",
+                     "allowed_chatgpt_workspaces", "enforce_residency", "allowed_approval_policies",
+                     "allow_managed_hooks_only"), scalar),
+    "models": {"new_thread": {"model": scalar, "model_reasoning_effort": scalar, "service_tier": scalar}},
+    "analytics": {"enabled": scalar},
+    "feedback": {"enabled": scalar},
+    "history": {"persistence": scalar, "max_bytes": scalar},
+    "otel": {**dict.fromkeys(("environment", "log_user_prompt", "log_agent_responses"), scalar),
+             **dict.fromkeys(("exporter", "trace_exporter", "metrics_exporter"), exporter)},
+    "approval_policy": only("never", "on-request"),
+    "approvals_reviewer": only("user"),
+    "allowed_approvals_reviewers": includes("user"),
+    "sandbox_mode": only("read-only", "workspace-write"),
+    "sandbox_workspace_write": dict.fromkeys(("writable_roots", "network_access", "exclude_tmpdir_env_var",
+                                              "exclude_slash_tmp"), scalar),
+    "allowed_sandbox_modes": includes("read-only"),
+    "permissions": {"filesystem": {"deny_read": scalar}},
+    "rules": {"prefix_rules": restrictive_rules},
+    "projects": {"*": {"trust_level": only("untrusted")}},
+    "mcp_servers": {"*": lambda server: isinstance(server, dict) and not server.get("enabled")},
+    "notify": only([]),
+    "hooks": anything,  # they run only when a feature turns them on
+    "features": {**dict.fromkeys(HARMLESS_FEATURES, only(True, False)),
+                 **dict.fromkeys((*CLOSED_FEATURES, "browser_use", "browser_use_external", "browser_use_full_cdp_access",
+                                  "computer_use", "goals", "in_app_browser", "in_app_updates", "memories", "multi_agent",
+                                  "plugin_sharing", "remote_plugin", "shell_snapshot", "workspace_dependencies"),
+                                 only(False))},
+}
+# The command line wins over config.toml, so ANSWER_ONLY and close_machine_settings take care of these there.
+CLOSED_IN_CONFIG = {
+    **dict.fromkeys(("notify", "approval_policy", "approvals_reviewer", "sandbox_mode"), anything),
+    "projects": {"*": {"trust_level": scalar}},
+    "mcp_servers": {"*": lambda server: isinstance(server, dict)},
+    "features": {"*": anything},
+}
 
 
 def said(message):
@@ -96,12 +169,12 @@ def read_machine_file(name):
         return {}
     except ImportError:
         raise ValueError("%s: reading it needs Python 3.11 or later" % path)
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, RecursionError) as error:
         raise ValueError("%s: %s" % (path, error))
 
 
 def machine_rules():
-    """The paths of MACHINE_FOLDER's .rules files. Raises ValueError."""
+    """Raises ValueError."""
     folder = os.path.join(MACHINE_FOLDER, "rules")
     try:
         return [os.path.join(folder, name) for name in sorted(os.listdir(folder)) if name.endswith(".rules")]
@@ -111,37 +184,45 @@ def machine_rules():
         raise ValueError("%s: %s" % (folder, error))
 
 
-def tables(settings, name):
-    """The tables in settings[name], by name. Codex itself refuses to start with anything else there."""
-    found = settings.get(name)
-    return {key: value for key, value in found.items() if isinstance(value, dict)} if isinstance(found, dict) else {}
+def unknown(settings, safe):
+    """The names of the settings that `safe` (see SAFE_SETTINGS) has no place for, or not with that value."""
+    names = []
+    for name, value in settings.items():
+        allowed = safe.get(name, safe.get("*"))
+        if isinstance(allowed, dict) and isinstance(value, dict):
+            names += [name + "." + inner for inner in unknown(value, allowed)]
+        elif not callable(allowed) or not allowed(value):
+            names.append(name)
+    return names
 
 
-def override(name, keys, setting):
-    """A `-c` argument that adds `setting` to each of the tables `keys` in the table `name`."""
-    each = ", ".join("%s={%s}" % (json.dumps(key, ensure_ascii=False), setting) for key in keys)
+def override(name, keys, value):
+    """A `-c` argument that sets each of `keys` in the table `name` to `value`, and leaves its other keys alone."""
+    each = ", ".join(json.dumps(key, ensure_ascii=False) + "=" + value for key in keys)
     return ["-c", "%s={%s}" % (name, each)] if keys else []
 
 
 def close_machine_settings():
-    """(the arguments that close the ways around the sandbox which MACHINE_FOLDER opens, those they can't close)
+    """(the arguments that close the ways around the sandbox which MACHINE_FOLDER opens, what keeps the run from
+    going ahead)
 
-    The command line wins over config.toml there, but managed_config.toml and requirements.toml win over the
-    command line, and --ignore-rules leaves the rules there on. A trusted folder counts because it has Codex
-    load the project's own MCP servers. Raises ValueError for a file that can't be understood."""
+    --ignore-rules leaves the rules there on. A trusted folder counts because it has Codex load the project's own
+    MCP servers. Raises ValueError for a file that can't be understood."""
     config, managed, requirements = map(read_machine_file, ("config.toml", "managed_config.toml", "requirements.toml"))
-    servers, folders = tables(managed, "mcp_servers"), tables(managed, "projects")
-    left = ["managed_config.toml: notify"] if managed.get("notify") else []
-    left += ["managed_config.toml: mcp_servers." + name for name, server in servers.items() if server.get("enabled")]
-    left += ["managed_config.toml: projects." + name for name, folder in folders.items()
-             if folder.get("trust_level") == "trusted"]
-    for file, settings in (("managed_config.toml", managed), ("requirements.toml", requirements)):
-        features = settings.get("features")
-        left += ["%s: features.%s" % (file, name) for name in (*CLOSED_FEATURES, "connectors")  # an old name of apps
-                 if isinstance(features, dict) and features.get(name)]
-    return ([*override("mcp_servers", {**tables(config, "mcp_servers"), **servers}, "enabled=false"),
-             *override("projects", {**tables(config, "projects"), **folders}, 'trust_level="untrusted"')],
-            [os.path.join(MACHINE_FOLDER, setting) for setting in left] + machine_rules())
+    left = [os.path.join(MACHINE_FOLDER, file) + ": " + name
+            for file, settings, safe in (("config.toml", config, {**SAFE_SETTINGS, **CLOSED_IN_CONFIG}),
+                                         ("managed_config.toml", managed, SAFE_SETTINGS),
+                                         ("requirements.toml", requirements, SAFE_SETTINGS))
+            for name in unknown(settings, safe)] + machine_rules()
+    if left:
+        return [], left
+    # An older name of a feature still works and wins over --disable, so whatever is on there is turned off.
+    features = [name for name, value in config.get("features", {}).items()
+                if value is not False and name not in HARMLESS_FEATURES]
+    servers = {**config.get("mcp_servers", {}), **managed.get("mcp_servers", {})}
+    return [*override("mcp_servers", servers, "{enabled=false}"),
+            *override("projects", config.get("projects", {}), '{trust_level="untrusted"}'),
+            *override("features", features, "false")], []
 
 
 def build_answer_args(folder, model, effort):
@@ -150,13 +231,25 @@ def build_answer_args(folder, model, effort):
             "-c", FALLBACK_FILENAMES, *ANSWER_ONLY, *login_store()]
 
 
+def runs_bwrap(command):
+    """Whether `command`, as Codex reports it (`/bin/bash -lc '...'`), starts bwrap itself. One that only names it,
+    such as `rg bwrap docs`, doesn't."""
+    try:
+        words = shlex.split(command)
+    except ValueError:
+        words = []
+    script = words[2] if len(words) == 3 and re.fullmatch("-l?c", words[1]) else command
+    return bool(re.search(r"(?:^|[;&|({`\n])\s*(?:(?:\w+=\S*|sudo|env|exec|command|time|timeout\s+\S+)\s+)*"
+                          r"(?:[^\s'\"]*/)?bwrap(?:\s|$)", script))
+
+
 def sandbox_stopped(item):
     """Whether a command the model ran failed because the sandbox didn't start. Then bwrap's message is all it
     printed. A command that got to run may print such a line too, from a log it read, or from a bwrap that it
     started itself, and a mistake here throws away a good answer."""
     lines = [line for line in str(item.get("aggregated_output")).splitlines() if line.strip()]
     return (bool(item.get("exit_code")) and bool(lines) and all(map(sandbox_failed, lines))
-            and "bwrap" not in str(item.get("command")))
+            and not runs_bwrap(str(item.get("command"))))
 
 
 def read_events(stdout):
@@ -217,8 +310,9 @@ def ask_codex(folder, prompt, model, effort):
         return MACHINE_SETTINGS, b"", said("can't tell whether Codex's settings for this whole machine let it change "
                                            "files outside its sandbox. %s" % error)
     if left:
-        return MACHINE_SETTINGS, b"", said("Codex's settings for this whole machine may let it change files outside "
-                                           "its sandbox, and this mode can't turn these off:\n" + "\n".join(left))
+        return MACHINE_SETTINGS, b"", said("Codex's settings for this whole machine have some that this mode can't turn off "
+                                           "and doesn't know to be harmless. They may let Codex change files:\n"
+                                           + "\n".join(left))
     timeout = min(SANDBOX_PROBE_TIMEOUT, time_left(deadline))
     try:
         probe = probe_sandbox(timeout)
