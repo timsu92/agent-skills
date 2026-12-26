@@ -1,0 +1,62 @@
+"""What holds for every script that imports external_cli.py from its own folder."""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+SKILL = HERE.parents[2] / "plugins/problem-router/skills/problem-router"
+REVIEW = ["codex-review.py", "review", "--base", "main", "--spec", "docs/spec.md"]
+
+
+class ScriptCase(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+        self.server_log = self.tmp / "server.jsonl"
+        self.python = shutil.which("python3") or sys.executable
+        self.env = {"PATH": os.pathsep.join([str(HERE / "fakes"), os.path.dirname(self.python)]),
+                    "FAKE_CODEX_LOG": str(self.tmp / "calls.jsonl"),
+                    "FAKE_CODEX_APP_SERVER_LOG": str(self.server_log)}
+
+    def run_script(self, folder, script, *args, command=(), **env):
+        return subprocess.run([*command, str(folder / script), *args], env={**self.env, **env}, cwd=self.tmp,
+                              capture_output=True, text=True)
+
+
+class InstalledCopyTests(ScriptCase):
+    def test_a_copy_of_the_skill_folder_runs_from_anywhere_and_leaves_nothing_in_it(self):
+        installed = self.tmp / "cache/problem-router/skills/problem-router"
+        shutil.copytree(SKILL, installed, ignore=shutil.ignore_patterns("__pycache__"))
+        files = sorted(os.listdir(installed))
+        for name, command, env in (("directly", (), {}), ("through python3", (self.python,), {}),
+                                   ("in safe-path mode", (self.python,), {"PYTHONSAFEPATH": "1"})):
+            with self.subTest(name):
+                done = self.run_script(installed, "codex-review.py", "check", command=command, **env)
+                self.assertEqual((done.returncode, done.stdout, done.stderr), (0, "ok\n", ""))
+                self.assertEqual(sorted(os.listdir(installed)), files)
+
+
+class CallerNameTests(ScriptCase):
+    def test_the_limits_query_and_the_diagnostic_carry_the_name_of_the_script_that_ran(self):
+        limits = {"rateLimits": {"primary": {"usedPercent": 100, "resetsAt": time.time() + 80 * 60}}}
+        for script, *args in (REVIEW,):
+            with self.subTest(script):
+                self.server_log.unlink(missing_ok=True)
+                done = self.run_script(SKILL, script, *args, FAKE_CODEX_EXEC_EXIT="1",
+                                       FAKE_CODEX_STDERR="You've hit your usage limit\n",
+                                       FAKE_CODEX_RATE_LIMITS=json.dumps(limits))
+                self.assertEqual(done.stdout, "skipped rate-limited\n")
+                self.assertIn(script + ": codex hit its usage limit, which resets in", done.stderr)
+                first = json.loads(self.server_log.read_text().splitlines()[0])
+                self.assertEqual(first["params"]["clientInfo"]["name"], script.removesuffix(".py"))
+
+
+if __name__ == "__main__":
+    unittest.main()
