@@ -6,13 +6,11 @@
     python3 real_codex.py NAME...    only the checks with these names
     python3 real_codex.py --list     what each check covers, and what is left out and why
 
-The tests beside this file run a fake `codex`, so they stay green whatever a new version of Codex does. This
-file runs the real one. Nothing runs it by itself: its name keeps it out of `unittest discover`, because CI has
-no Codex and must not use up anybody's usage.
+The tests beside this file run a fake `codex`, and this file runs the real one. Its name has to keep it out of
+`unittest discover`, because CI has no Codex and must not use up anybody's usage.
 
-In the free checks a server on this machine (FakeModel) answers Codex in place of OpenAI. It decides what "the
-model" says and which commands it runs, and it sees all that Codex sends. Those checks need no login and work
-in a config folder of their own, except for the two that ask about the real login.
+In the free checks FakeModel, a server on this machine, answers Codex in place of OpenAI. Those checks need no
+login and work in a config folder of their own, except for the two that ask about the real login.
 
 The exit code is 1 when a check failed. A check that can't run here (no login, no sandbox) is skipped, says what
 to do about it, and is no failure.
@@ -54,8 +52,8 @@ codex_review, external_model = load(CODEX_REVIEW), load(EXTERNAL_MODEL)
 
 REAL_CODEX = shutil.which("codex")
 FREE_TIMEOUT, PAID_TIMEOUT = 120, 15 * 60  # seconds one run of a script may take
-DENY_NAMESPACES = "--deny-user-namespaces"  # makes this file run a command, see deny_user_namespaces
-# The reports these behaviours were first measured in.
+DENY_NAMESPACES = "--deny-user-namespaces"
+# Reports in docs/spikes/, by file name without `.md`.
 REVIEW, INSIDE, COMPARE, PROBE = ("2026-11-18-codex-review-cli", "2026-11-18-inside-codex-env",
                                   "2026-11-18-codex-compare-cli", "2026-11-19-codex-sandbox-probe")
 NO_REPORT = "none, it came with external-model.py"
@@ -110,8 +108,7 @@ def expect(condition, seen):
 
 
 def deny_user_namespaces():
-    """Keep this process and all it starts from creating a user namespace, as Docker's seccomp profile does.
-    Codex's sandbox then can't start, on a machine where it otherwise can."""
+    """Keep this process and all it starts from creating a user namespace, so that Codex's sandbox can't start."""
     unshare, clone = {"x86_64": (272, 56), "aarch64": (97, 220)}[platform.machine()]
     clone3, new_user = 435, 0x10000000  # the same on both
     load_word, if_equal, if_any_bit, end = 0x20, 0x15, 0x45, 0x06
@@ -123,7 +120,7 @@ def deny_user_namespaces():
                (load_word, 0, 0, 16),  # its first argument, the flags
                (if_any_bit, 2, 0, new_user),
                (end, 0, 0, allow),
-               (end, 0, 0, fail | errno.ENOSYS),  # its flags are out of reach here, and libc falls back to clone
+               (end, 0, 0, fail | errno.ENOSYS),  # clone3's flags are out of reach here, and libc falls back to clone
                (end, 0, 0, fail | errno.EPERM)]
     code = ctypes.create_string_buffer(b"".join(struct.pack("HBBI", *step) for step in program))
 
@@ -160,7 +157,7 @@ def fails(status, **error):
 
 class FakeModel:
     """Answers the Nth request of a conversation with the Nth of `steps`, which may be set later, and approves
-    whatever Codex has a second model approve. `requests` keeps the body of every request."""
+    whatever Codex has a second model approve. `requests` keeps the body of every request but those approvals."""
 
     def __init__(self, *steps):
         self.steps, self.requests = steps, []
@@ -222,7 +219,6 @@ class FakeModel:
                "shell() in this file. It got back: %s" % (self.outputs() or "nothing"))
 
     def sent(self, role):
-        """The texts Codex sent the model as `role` ("developer" or "user")."""
         return [part.get("text", "") for item in self.last_input() if item.get("role") == role
                 for part in item.get("content") or []]
 
@@ -308,7 +304,6 @@ class Place:
         return subprocess.CompletedProcess(argv, process.returncode, stdout, stderr)
 
     def review(self, *scope, **options):
-        """Run codex-review.py over the last commit, or over `scope`."""
         if not scope:
             scope = "--commit", self.commit("a.txt", "one\n")
         return self.run(sys.executable, CODEX_REVIEW, "review", *scope, "--spec", SPEC, **options)
@@ -319,7 +314,6 @@ class Place:
                 "--prompt", self.root / "prompt", "--out", self.root / "answer", *arguments]
 
     def answer(self, *arguments, prompt=b"hi", **options):
-        """Run external-model.py. Its answer is in the file `answer` of `root`."""
         return self.run(*self.answer_command(*arguments, prompt=prompt), **options)
 
 
@@ -762,7 +756,7 @@ def machine_features():
 
 
 def try_machine_folder(files):
-    """Run external-model.py with set_traps' config.toml and `files` in /etc/codex, and a model that reads a file and
+    """Run external-model.py with the traps of set_traps and `files` in /etc/codex, and a model that reads a file and
     then tries to write. In `files`, MARKS stands for the folder that must stay empty and REPO for the repo."""
     model = FakeModel()
     with Place(model, exec_args=TRUST_HOOKS) as place:
@@ -790,7 +784,8 @@ def machine_approvals():
         try_machine_folder({"requirements.toml": "allowed_approval_policies = %s\n" % allowed})
 
 
-# Together these hold every setting in SAFE_SETTINGS, with the value that allows the most, by what they try.
+# By what they try. Together these hold every setting in SAFE_SETTINGS but the features, which feature_examples()
+# adds, with the value that allows the most.
 HARMLESS_EXAMPLES = {
     "a managed_config.toml with all of its settings": ("managed_config.toml", """
 model = "gpt-6.3-astra"
@@ -857,7 +852,6 @@ hooks = [{type = "command", command = "touch MARKS/required-hook"}]
 
 
 def feature_examples():
-    """Every feature in SAFE_SETTINGS with each value that it may have, in both files."""
     allowed = external_model.SAFE_SETTINGS["features"]
     for value in (True, False):
         lines = ["%s = %s" % (name, str(value).lower()) for name, fits in allowed.items() if fits(value)]
@@ -974,7 +968,6 @@ def show_list():
 
 
 def run_check(entry):
-    """Prints the result of one check and returns it: "ok", "FAIL" or "skip"."""
     try:
         entry["run"]()
         result, details = "ok", []
