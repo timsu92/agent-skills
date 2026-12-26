@@ -35,7 +35,7 @@
 | `skipped not-installed`、`skipped not-logged-in` | 這台機器沒有裝這個工具，或沒有登入 | 略過，這個 session 不再派 |
 | `skipped inside-codex` | 你自己就跑在 Codex 裡 | 略過，這個 session 不再派 |
 | `blocked no-sandbox` | Codex 的沙箱在這台機器起不來，而沒有沙箱就擋不住它改檔案，所以沒有跑 | 略過，這個 session 不再派 |
-| `blocked machine-settings` | 這台機器給所有使用者的 Codex 設定 (`/etc/codex/`) 會在沙箱外啟動東西而且關不掉，或那裡的檔案讀不懂，所以沒有跑。附上的訊息指出是哪個檔案 | 略過，這個 session 不再派 |
+| `blocked machine-settings` | 這台機器給所有使用者的 Codex 設定 (`/etc/codex/`) 裡有不能確定無害的項目，可能讓它改得到檔案或讀不到檔案，或那裡的設定檔讀不懂，所以沒有跑。附上的訊息指出是哪個檔案的哪一項 | 略過，這個 session 不再派 |
 | `skipped rate-limited`、`skipped timeout` | 這一次額度用完或太久沒回 | 略過，下次需要時照常派 |
 | `skipped error` | 這一次跑失敗，原因在附上的訊息裡 | 略過，下次需要時照常派。訊息說型號或思考程度不能用時，把訊息轉告使用者，換成能用的之前不再派，因為每一次都會這樣失敗 |
 | `blocked unsupported-tool`、`blocked unsupported-mode` | 這個工具或模式還不能用 | 略過。想要的話可以換成上面寫著能用的再派一次，不是必須 |

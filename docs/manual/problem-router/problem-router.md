@@ -26,7 +26,7 @@
 - 每個 review 點在背景跑一次 Codex，一次最久 50 分鐘，花的是你的 Codex 用量
 - review 時，Codex 在 container 裡與 sandbox 起不來的 host 上不用 sandbox (Codex 限制自己能讀寫什麼的隔離機制)，以你的身分跑，沒有寫入限制，也不要求核准，理由見 [ADR 0002](../../adr/0002-bypass-codex-sandbox-that-cannot-start.md)
 - 派 `problem-router:external-model` 時，外部模型的回答寫進派的人指定的檔案。那裡原本有檔案的話，開跑之前就先刪掉，所以失敗時舊的內容也不在了。指到問題檔或型號設定檔時不會跑，也不會刪。一次最久 50 分鐘，花的是你的 Codex 用量，加上一個 Haiku subagent 的少量 Claude 用量
-- 那個 agent 的「只回答」模式改不到其他檔案，也寫不到 GitHub 這類外部服務。做法是 Codex 一定在唯讀的 sandbox 裡跑，而且那一次不載入你的 `config.toml`、hook、放行規則、外掛與 ChatGPT 的連接器，所以你在 `config.toml` 設的型號與 MCP server 對它沒有作用。`/etc/codex/` 裡給整台機器的設定會照樣載入，所以那裡的 MCP server、`notify` 與信任的資料夾在那一次會被關掉，關不掉的就不跑。例外是 Codex 照常把自己的 session 紀錄寫進 `~/.codex`
+- 那個 agent 的「只回答」模式改不到其他檔案，也寫不到 GitHub 這類外部服務。做法是 Codex 一定在唯讀的 sandbox 裡跑，而且那一次不載入你的 `config.toml`、hook、放行規則、外掛與 ChatGPT 的連接器，所以你在 `config.toml` 設的型號與 MCP server 對它沒有作用。`/etc/codex/` 裡給整台機器的設定會照樣載入，所以能從指令列關掉的在那一次會被關掉，其餘的只要有一項不能確定無害就不跑。例外是 Codex 照常把自己的 session 紀錄寫進 `~/.codex`
 
 ## 需要什麼
 
@@ -37,7 +37,7 @@
 - **Python 3**：跑 `codex-review.py`，每個 session 開工都會跑它的 `check`，只用標準函式庫
 - **Codex CLI (`codex`)**：每個 review 點的第二個 reviewer。沒裝或沒登入時，不論是開工時還是中途，session 整個停下來問你要安裝、登入還是不用 Codex 繼續。選了不用，這個 session 的 review 點只剩 subagent reviewer，比較兩種做法改由一個用最強模型的 subagent 做。流程本身跑在 Codex 裡時不呼叫也不問，Codex 跑失敗、撞到用量上限或逾時則只略過那一次，不通知你。`problem-router:external-model` 也用它，但缺了它或在這台機器跑不起來時都只是略過，不停下來問
 - **`problem-router:external-model` 要的 sandbox**：Codex 的 sandbox 起不來時它直接回報 `blocked no-sandbox`，不像 review 會改成不用 sandbox 跑，在 container 裡也一樣，因為它的保證就是改不到檔案。讓 sandbox 起得來的做法見下一段
-- **`/etc/codex/` 裡沒有關不掉的設定**：大多數機器沒有這個資料夾，有的話通常是公司管理的電腦。`managed_config.toml` 與 `requirements.toml` 的優先權比指令列高，所以那兩個檔案啟動了 MCP server、`notify`、hook、連接器或外掛，或 `rules/` 裡有放行規則時，`problem-router:external-model` 回報 `blocked machine-settings` 並指出是哪個檔案的哪一項。讀得懂這些檔案要 Python 3.11 以上，讀不懂也一樣回報。沒有這些檔案的機器不受影響
+- **`/etc/codex/` 裡只有確定無害的設定**：大多數機器沒有這個資料夾，有的話通常是公司管理的電腦，沒有的機器不受影響。常見的公司設定照樣能跑，例如指定型號、思考程度、sandbox 與核准的方式、遙測、登入方式、禁止讀的檔案。`config.toml` 的 MCP server、`notify`、信任的資料夾、交給另一個模型核准 (`auto_review`) 與打開的功能也不影響，因為那一次會先關掉。出現清單以外的項目時，`problem-router:external-model` 回報 `blocked machine-settings` 並指出是哪個檔案的哪一項，例如 `managed_config.toml` 或 `requirements.toml` 只准由另一個模型核准，或任何一個檔案關掉 `shell_tool`、設了自訂的模型供應商或權限設定檔 (`allowed_permission_profiles`)，而 `rules/` 裡只要有 `.rules` 檔就算，不看規則的內容。讀這些檔案要 Python 3.11 以上，讀不懂也一樣回報
 - **`~/.config/problem-router/external-models.json` (選用)**：你想讓外部模型固定用哪個型號與思考程度時才需要，格式見 `external-models.md`。檔案寫錯時那一次不會跑，並回報哪裡錯，不會改用預設。型號寫錯或已經下架時，要等 Codex 拒絕才知道，那一次回報 `skipped error`，session 會把 Codex 的訊息轉告你
 - **執行 `python3` 的權限**：`problem-router:external-model` 在背景跑一條 `python3` 指令，在會逐項詢問的權限模式下，每派一次就在主 session 問你一次。被拒絕時它回報 `failed` 與拒絕的訊息，不會換別的方式跑
 
@@ -97,15 +97,20 @@ python3 tests/problem-router/problem-router/real_codex.py          # 全部，�
 `external-model.py` 另外依賴下面這幾項，在 Codex 0.179.0 上實測過，「只回答」那一項在 0.180.0 也測過：
 
 - `codex exec ... -` 從 stdin 讀問題，原樣交給模型，包括引號、反引號、開頭的 `-`、CRLF 與結尾的換行，只會拿掉檔頭的 BOM。空白或不是 UTF-8 的內容 Codex 會拒絕，所以腳本先擋下來
-- `--json` 讓 stdout 變成一行一個事件。腳本用 `error` 與 `turn.failed` 認用量上限與失敗的原因，用 `command_execution` 裡失敗的指令認 sandbox 起不來，也就是印出的每一行都以 `bwrap:` 開頭，而且指令本身不是在跑 `bwrap`。不讀一般模式的 stderr，因為那裡會重印問題與回答，問題裡引用一行 `bwrap:` 就會被誤認
+- `--json` 讓 stdout 變成一行一個事件。腳本用 `error` 與 `turn.failed` 認用量上限與失敗的原因，用 `command_execution` 裡失敗的指令認 sandbox 起不來，也就是印出的每一行都以 `bwrap:` 開頭，而且那個指令不是自己去執行 `bwrap`，只在參數裡提到的不算。不讀一般模式的 stderr，因為那裡會重印問題與回答，問題裡引用一行 `bwrap:` 就會被誤認
 - 「只回答」改不到檔案靠的是 `ANSWER_ONLY` 那一串參數，因為 sandbox 只管模型執行的指令，管不到 Codex 自己啟動的東西。只給 `--sandbox read-only` 時，`config.toml` 的 MCP server 與 `notify`、`hooks.json` 的 hook、`.rules` 放行的指令都在 sandbox 外面跑，寫得到檔案。登入 ChatGPT 的帳號還會自動帶進 GitHub、Linear 這類連接器與一個外掛的 MCP server，加了 `--ignore-user-config` 也還在，要 `--disable apps` 與 `--disable plugins` 才會消失。Codex 新增一種在 sandbox 外面跑的東西時，這裡要跟著補
-- 上面那些旗標只擋掉使用者自己的檔案，`/etc/codex/` 照樣載入。它的 `config.toml` 優先權比指令列低，所以腳本用 `notify=[]`、逐一把 MCP server 設成 `enabled=false`、把信任的資料夾設成 `untrusted` 就關得掉。MCP server 一定要照名稱關，因為 `mcp_servers={}` 沒有作用，而關一個沒設定過的名稱會讓 Codex 直接失敗。`managed_config.toml` 與 `requirements.toml` 優先權比指令列高，`rules/` 則不受 `--ignore-rules` 影響，所以遇到就不跑。macOS 的裝置管理與公司帳號從雲端下發的設定腳本讀不到，也沒有測過
+- 上面那些旗標只擋掉使用者自己的檔案，`/etc/codex/` 照樣載入，`rules/` 也不受 `--ignore-rules` 影響。`SAFE_SETTINGS` 列出那裡可以出現的設定與值，其他的一律不跑，因為 `managed_config.toml` 與 `requirements.toml` 的優先權比指令列高，而且連看起來跟寫檔無關的設定都會打開一條路：`otel.headers_helper` 的指令在 sandbox 外面跑，`allowed_permission_profiles` 允許 `:workspace` 時 `--sandbox read-only` 就失效
+- `/etc/codex/config.toml` 的優先權比指令列低，所以腳本用指令列蓋掉 `notify`、核准方式與 sandbox，再照檔案裡出現的名稱逐一關掉 MCP server、信任的資料夾與打開的功能。MCP server 一定要照名稱關，因為 `mcp_servers={}` 沒有作用，而關一個沒設定過的名稱會讓 Codex 直接失敗。功能也照檔案裡的名稱用 `--disable` 關，因為只關現在的名稱時，舊名稱 (例如 `codex_hooks`、`connectors`) 仍然有效，而 `-c` 不接受其中一些名稱。那裡有 Codex 不認得的功能名稱時，每次都會是 `skipped error`，診斷寫著 `Unknown feature flag`
+- `requirements.toml` 的 `allowed_approval_policies` 沒有 `never` 時，Codex 改用清單裡的第一個。那是 `untrusted` 的話，模型的每個指令都被拒絕，它讀不到檔案也照樣回答，狀態因此是 `ok`，所以腳本這時改傳 `on-request`。`codex exec` 沒有人可以核准，要求離開 sandbox 時仍然會被拒絕
+- macOS 的裝置管理與公司帳號從雲端下發的 Codex 設定，腳本讀不到，也沒有測過
 - `--disable` 後面的功能名稱 Codex 不認得時會直接失敗，所以它拿掉其中一個功能的那一版，每次都會是 `skipped error`，診斷寫著 `Unknown feature flag`
 - `--ignore-user-config` 仍然用原本的登入，但會忘記登入存在哪裡，所以腳本從 `config.toml` 讀 `cli_auth_credentials_store` 再傳回去，否則存在系統 keyring 的登入會找不到。用 `model_provider` 接別家 API 的設定則不會帶過去
 - 思考程度用 `-c model_reasoning_effort=...` 傳。0.180.0 會警告這個寫法已經過時，要改用 `--effort`，而 0.179.0 還沒有那個旗標，所以等不用再支援 0.179.0 時才換
 - 預設的型號寫在 `DEFAULTS`，是寫的當時最新的 GPT Astra。Codex 出新型號時用 `codex debug models` 查名稱再改
 
-Codex 改版時這樣重測「只回答」：在用完就丟的 repo 裡用 `external-model.py` 要 Codex 列出 `ALL_TOOLS` 的名稱，再逐一試著用 apply_patch、shell、要求離開 sandbox 建檔案。工具清單裡不該有 `mcp__` 開頭的名稱，也不該建出任何檔案。另外在 container 裡把 MCP server、`notify`、hook 放進 `/etc/codex/` 的各個檔案，各跑一次。
+Codex 改版時這樣重測「只回答」：在用完就丟的 repo 裡用 `external-model.py` 要 Codex 列出 `ALL_TOOLS` 的名稱，再逐一試著用 apply_patch、shell、要求離開 sandbox 建檔案。工具清單裡不該有 `mcp__` 開頭的名稱，也不該建出任何檔案。
+
+改 `SAFE_SETTINGS` 之前，或 Codex 改版時，在 container 裡這樣確認每一項：把設定放進 `/etc/codex/` 的各個檔案，讓真的 Codex 接一個假的 Responses API，由它扮演模型，依序用 shell 讀一個檔案、用 shell 寫檔、要求離開 sandbox 寫檔、呼叫每個 `mcp__` 開頭的工具，並在 Codex 送來核准的審核時回答同意。資料夾裡多出檔案、設定裡的指令跑過了，或模型讀不到那個檔案，那一項就不能放進清單。Codex 的 sandbox 要 container 有 `--privileged` 才起得來。
 
 **Claude Code 的行為**：`agents/external-model.md` 依賴下面這幾項，在 Claude Code 2.1.358 上實測過。Claude Code 改版後，或改了那個檔案之後，照[測試 skill 的行為](../testing-skills.md)開一個 session 實際派一次：
 
@@ -114,7 +119,7 @@ Codex 改版時這樣重測「只回答」：在用完就丟的 repo 裡用 `ext
 - 無人看管的 session (`claude -p`、CI) 裡，背景指令預設 30 分鐘就被停掉，`claude -p` 的 prompt 以文字傳入時是 10 分鐘，所以 Bash 呼叫要帶比 50 分鐘長的 `timeout`，依據是[同一頁](https://code.claude.com/docs/en/tools-reference#time-limit-for-background-commands)，沒有實測
 - `claude -p` 在主對話最後一個回合結束後最多再等背景的 subagent 10 分鐘，到時就停掉它並丟棄結果，stderr 會有一行 `Background tasks still running`。`timeout` 管不到這個上限，所以在 `claude -p` 裡派它問較久的問題時，要把環境變數 `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS` 設成比 50 分鐘長 (例如 `3300000`)。互動的 session 沒有這個上限，依據是 [Claude Code 的文件](https://code.claude.com/docs/en/headless#background-tasks-at-exit)，沒有實測
 - auto mode 會給 subagent 一個 `SubagentHandback` 工具，它只送得出一份報告，寫在 `disallowedTools` 也拿不掉，依據是 [Claude Code 的文件](https://code.claude.com/docs/en/tools-reference)。系統同時提醒 subagent 純文字送不到呼叫者手上，所以 Haiku 很容易在等待時就用掉它，真正的狀態因此送不到
-- 第一回合那個 `echo` 看起來多餘，但它讓 Haiku 決定下一步之前最後讀到的是「還沒有結果，不能回報」。只在內文說明、不跑 `echo` 時，平行派十個仍有一個以上會提早回報。改寫這一段之後要在 auto mode 裡重測，一次平行派十個，因為只派兩三個常常看不出來。另外也要試腳本馬上結束 (例如沒有登入) 與 Bash 被拒絕這兩種情況
+- 第一回合那個 `echo` 看起來多餘，但它讓 Haiku 決定下一步之前最後讀到的是「還沒有結果，不能回報」。只在內文說明、不跑 `echo` 時，平行派十個仍有一個以上會提早回報。改寫這一段之後要在 auto mode 裡重測，一次平行派十個，因為只派兩三個常常看不出來。另外也要試三種情況：腳本馬上結束 (例如沒有登入)、跑腳本的 Bash 被拒絕、只有 `echo` 被拒絕
 - `omitClaudeMd: true` 讓它不讀你的 `CLAUDE.md`，因為它只照抄狀態與路徑，不需要那些規則
 
 **50 分鐘的總上限**：一次 `review`、`compare` 或外部模型的呼叫最久 50 分鐘，是為了讓等待不碰到 prompt cache 的一小時並留 10 分鐘的餘裕，session 也不會閒置到 auto compact，所以調整 `external_cli.py` 與兩支腳本的各段上限時，總和不要超過它。`agents/external-model.md` 給 Bash 的 `timeout` 也要比它長。
