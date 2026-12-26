@@ -1,118 +1,142 @@
-# ticket 層：一張 ticket 一份 plan
+# ticket 層：owner 帶每一張 ticket 走七步
 
-spec 層的 ticket 迴圈每取出一張 ticket，就照這裡走一遍。五步固定順序：worktree、`superpowers:writing-plans`、`superpowers:subagent-driven-development`、`problem-router:closing-a-plan`、`superpowers:finishing-a-development-branch`。
+**owner** 負責一組 ticket：派 subagent、看結果、做裁決，自己不寫程式。只有一組時，主 session 就是 owner。
 
-**完成判準**：ticket 已關閉並讀回確認，這張的 commit 已在 integration branch 上，integration branch 的完整測試套件是綠的，worktree 已清掉。
+每張 ticket 照順序走這七步：讀 ticket 與留言、開 worktree 並列出單位、派實作者、清理註解、review、併入最新內容並測試、收尾。
 
-新的 session 接手一份已經開工的 plan 或 ledger (包括從暫停的 ticket 接著做) 時，先照 [codex-review.md](codex-review.md)〈開工檢查〉檢查 Codex，並照 spec issue (小變更是它的 issue) 上最新那則 Codex 的 comment 更新 ledger 的 `Override:` 那一行，因為上一個 session 選的「不用 Codex」不帶到這一個。
+**完成判準**：每個單位都是 `done` 或 `dropped`，review 的每條 finding 都有歸類而且要修的都修好了，併入最新內容之後的完整測試是綠的，ticket 上有交接留言。
 
-只有一張 ticket 時，前三步照做，但 SDD 的最終 review 不單獨跑，之後接 [spec-layer.md](spec-layer.md)〈收尾〉，在那裡與 `mattpocock-skills:code-review` 合成一次 review。順序見 SKILL.md〈一張 ticket 時兩層疊成一層〉。
+下面的 `<base>` 是這一組的 integration branch。每做完一步、每做一個裁決，都先照 [progress-file.md](progress-file.md)〈其他的列〉在進度檔記一列，再往下做。壓縮之後或新的 session 接手時，先照它的〈壓縮之後或換 session 接手〉找出該接哪一步。
 
-## Worktree
+## 一組只有一張 ticket 時，ticket 的 branch 兼當 integration branch
 
-每張 ticket 一條 branch、一個 worktree。base 是這份 spec 的 integration branch，只有一張 ticket 時是長期主線。指令與命名見 `docs/agents/workflow.md`。
+七步照走，只有這幾處不同：
 
-`EnterWorktree` 裸呼叫會從 `origin/<default-branch>` 開分支。先指定 base 建好，再讓 harness 接手：
+- **`<base>`** 是 `origin/<長期主線>`，ticket branch 直接從它分出來。第 1、2、6 步用它之前先 `git fetch origin`，因為本機的長期主線可能是舊的。沒有 remote 時用本機的長期主線、不 fetch，remote 叫別的名字就換成那個名字。本機有還沒 push 的 commit 時先告訴使用者，因為新的 worktree 裡不會有它們
+- **第 5 步**的 review 同時是這個 PR 的 final review，所以只做一次
+- **第 6 步**把 `<base>` 併進 ticket branch、跑完測試就停在這裡，因為 merge 進長期主線由使用者按
+- **第 7 步**做完，接 [spec-layer.md](spec-layer.md)〈收尾〉開 PR
+
+## 1. 讀 ticket 與每一則留言，檢查前提還成不成立
+
+ticket 是開工之前一次切好的。之後別張 ticket 或使用者改掉它的前提時，只會在底下留言，本文不動，所以只讀本文會照著過期的內容做。
+
+照 `docs/agents/issue-tracker.md` 的指令讀齊：
+
+- ticket 的本文與**每一則**留言
+- spec 裡這張用得到的段落與架構，以及 spec issue 的每一則留言
+- `<base>` 上現在的程式，先更新到最新再看：ticket 點名的每個檔案、函式與行為，都去看它還在不在、是不是 ticket 說的那樣
+
+前提不成立時分成兩類：
+
+- **只是做法不對**：要解決的問題與使用者得到的功能都不變，例如函式搬走了、改名了、介面換了。照實際情況做，在進度檔記一列裁決，派實作者時告訴它，第 7 步的交接留言也要寫
+- **會改變要解決的問題、或使用者得到的功能**：照 [pausing.md](pausing.md) 暫停這張 ticket 問人。它寫的 controller 就是 owner，它說寫進 ledger 的寫進進度檔
+
+拿不準是哪一類時，當成第二類。
+
+**完成判準**：每一則留言都讀過，ticket 點名的東西都在 `<base>` 上看過，每個不成立的前提都有一列裁決或一個待決問題。
+
+## 2. 從 integration branch 開 worktree，列出這張的單位
+
+每張 ticket 一條 branch、一個 worktree，命名與位置見 `docs/agents/workflow.md`。先指定 base 建好，再讓 harness 的工具接手，因為 `EnterWorktree` 自己建的話會從 `origin/<default-branch>` 分出來：
 
 ```bash
-git worktree add <path> -b <ticket 分支> <base>
+git worktree add --no-track <path> -b <ticket branch> <base>   # --no-track：之後 push 才不會送進長期主線
 ```
 
-含 submodule 的 worktree 刪除要 `--force`。
+開好先在進度檔記一列 `worktree`，再照 [progress-file.md](progress-file.md)〈單位的列〉把這張要做的單位一次列完，一個一列 `todo`。每一條驗收條件都要有單位涵蓋，ticket 改到 manual 描述的行為時，更新 manual 也是一個單位。
 
-## `superpowers:writing-plans`
+## 3. 派一個新的 subagent 實作整張 ticket
 
-照 skill 原文執行，包括它對程式碼步驟的規則：步驟寫簽章與 spec 釘死的值，本體只給簽章與測試決定不了的演算法。下面五處是這條 pipeline 的覆寫。
+一張 ticket 一個實作者，從第一個單位做到最後一個。派工訊息要有：
 
-### 1. header
+- 這份檔案與 `progress-file.md` 的完整路徑，要它先讀〈實作者的規則〉
+- ticket 與 spec 在 tracker 上的位置與讀法，spec 要讀哪幾段。不給存下來的副本，因為副本看不到之後的留言
+- 第 1 步的結論：哪些前提不成立、實際情況是什麼、改成怎麼做
+- worktree 的路徑、`log.sh` 與進度檔的完整路徑、單位的編號
 
-原文的 `**Spec:**` 照填，路徑後面加錨點，指到這張 ticket 實作的那幾段。一份 spec 涵蓋好幾張 ticket，SDD 的 controller 卻把 `**Spec:**` 指到的全文當成 binding，錨點把範圍縮到這一張。另外多兩個欄位：
+它回報之後，owner 自己看過才往下：每個單位在進度檔有 `done`，`git log` 有對應的 commit，worktree 是乾淨的，再跑一次完整測試。回報裡的數字與行為，要寫進交接留言、PR 或告訴使用者的，自己跑一次核對。它做的決定與理由、跟 ticket 不一樣的地方、沒做到或沒測到的事，各補一列裁決再記這一步做完，因為這些只寫在回報裡，換 session 就讀不到了。做到一半停掉的 (例如用量用完)，派一個新的實作者從進度檔接著做。
 
-```markdown
-**Ticket:** #<issue 編號>
-**Base:** <integration branch>
+它回報需要決定的事時，owner 照 [pausing.md](pausing.md)〈什麼會暫停〉判斷，不用問人的就裁決並記一列，再叫它繼續。
+
+## 4. review 之前先清理註解
+
+- 另派一個 subagent 看這張新增或改過的每一條註解與 docstring，逐條問：「刪掉它之後，改這段程式的人會不會做錯？」不會就刪，會就只留下現在的限制那一句。它只改註解，改完跑測試再 commit。`git diff <base>...HEAD` 裡一條都沒有才跳過
+- `zyx:alint` 有裝、而且 repo 有規定要跑時才跑
+
+## 5. 一位獨立 reviewer 加 Codex 同時看，一次修完，再只看修正的範圍
+
+檔案都放在主 checkout 的 `.problem-router/reviews/<組名>/`，檔名以 ticket 編號開頭，`<k>` 是第幾輪，從 1 開始。
+
+1. **存下 ticket 與 spec**：把 ticket 的本文與每一則留言存成 `<ticket>-ticket.md`，spec 存成 `<ticket>-spec.md` (兩者是同一張 issue 時只存一份)，因為 Codex 讀不到 tracker
+2. **同一個回合派出兩邊**：
+   - **reviewer**：一個沒寫過這份程式的新 subagent，不改程式。給它 worktree、`git diff <base>...HEAD`、上面存好的檔案，要它逐條回答驗收條件做到了沒有並附證據，再找做得不對的地方：會出錯的輸入、沒有測到行為的測試、違反 repo 規則的寫法。prompt 最後照原文貼上 [findings.md](findings.md)〈派 reviewer 時附上的回報欄位〉那一段。報告存成 `<ticket>-reviewer-<k>.md`
+   - **Codex**：在 worktree 裡背景執行，最久 50 分鐘，指令沒結束就繼續等
+
+     ```bash
+     python3 <這支 skill 的資料夾>/codex-review.py review --base <base> --spec <ticket 檔> [--spec <spec 檔>] > <上面的資料夾>/<ticket>-codex-<k>.txt 2>&1
+     ```
+
+     結束碼不是 0 是指令寫錯了，或 `findings.md` 的回報欄位讀不到，照檔案裡的訊息改正再跑一次。結束碼是 0 時看檔案第一行：
+     - **`ok`**：後面是它的報告，P0、P1 當 Critical，P2 當 Important，P3 當 Minor
+     - **其他**：這次 Codex 不能用 (沒裝、沒登入、額度用完、逾時)，直接略過，只看 reviewer 的報告，不停下來問，也不用記錄
+3. **兩邊都回來才分類**：每一條先讀過它指的程式碼，再照 [findings.md](findings.md)〈分類與處理〉的表歸類，那份檔案講 SDD 的段落在這裡不適用。結果寫進 `<ticket>-findings-<k>.md`，分成「要修」與「不修」，誤報、裁決不修與沒修的 Minor 都寫出理由，它的表說記進 ledger 的也寫在這裡。屬於後面 ticket 的問題，在那張 ticket 留言，這張不修
+4. **一次修完**：在進度檔補一列 `todo` 單位「修第 `<k>` 輪 findings」，把 findings 檔交給實作者一次修完，叫不回來時派一個新的。沒有要修的就跳到第 6 步
+5. **re-review 只看修正的範圍**：`<k>` 加一，請原本的 reviewer (叫不回來時派一個新的) 看 `git diff <修正前的 commit>..HEAD`，逐條回答「要修」的修好了沒有，以及這次修正有沒有弄壞新的東西。這一輪修的有 Codex 提的，才讓 Codex 也加入，指令同上，`--base` 換成修正前的 commit，再加上 `--findings <上一輪的 findings 檔>`
+6. **還有沒修好的或新弄壞的**：回到第 3 小步，先查證、分類再派修。修了三輪還沒好就停下來，檢查是前提、測試還是給實作者的指示錯了，從錯的那個改起，因為第四輪多半還是在同一個錯的方向上修
+
+**完成判準**：最後一份 findings 檔的每一條「要修」都由 re-review 確認修好了，每一條「不修」都有理由。
+
+## 6. 併入 integration branch 最新的內容，測試綠了才 merge 回去
+
+```bash
+git -C <ticket worktree> merge <base>      # 有衝突在這裡解
+# 在 ticket worktree 跑 docs/agents/workflow.md 的完整測試
+git -C <integration branch 的 worktree> merge --no-ff <ticket branch>
 ```
 
-`problem-router:closing-a-plan` 靠 `**Ticket:**` 回寫 tracker，`superpowers:finishing-a-development-branch` 的 Step 3 靠 `**Base:**` 判定 merge 回哪裡。
+`workflow.md` 標明整份 spec 只跑一次的測試這裡不跑。兩張 ticket 同時要 merge 時一次一張，後到的那張把這一步重做一次。
 
-plan 也逐字帶一份 ticket 的 acceptance criteria。實作 subagent 只讀從 plan 切出來的 task brief，不會去撈 issue，把驗收標準壓在網路與 auth 上太脆。ticket 與 plan 因此重複一段，那是刻意的：ticket 是追蹤面，plan 是執行面，兩邊漂移由 `problem-router:closing-a-plan` 抓。
+## 7. 收尾：寫交接留言，通知每一張還開著的 ticket，關掉這張
 
-### 2. 測試步驟寫測試規格
+1. **對照上游**：做出來的東西跟 spec、manual 寫的不一樣，或做了難以逆轉的決定時，照 `problem-router:closing-a-plan`〈2. 上游漂移〉與〈4. ADR 收成〉處理，它說的 plan 與 ledger 換成 ticket 與進度檔。要改檔案時在 ticket 的 branch 改，再做一次第 6 步
+2. **通知下游**：列出同一份 spec 底下**每一張**還開著的 ticket，不管是不是被這張擋住，逐張讀它的本文。前提被這張改掉的，在那張留言，寫明什麼變了、在哪個 commit、影響它的哪一條。看過哪幾張、哪幾張留了言，在進度檔記一列
+3. **交接留言**：留在這張 ticket 上，讓之後接手或寫 PR 的人不用翻程式就知道：
+   - 做到什麼程度，commit 範圍
+   - 跟 ticket 或 spec 寫的不一樣的地方，包括第 1 步發現不成立的前提，一條一行
+   - 裁決、誤報與沒修的 Minor，一條一行，寫理由
+   - Codex 的輸出檔裡有 `codex-review.py: codex ran without its sandbox` 開頭的那一行時，寫「Codex 在這台機器上沒有 sandbox」，告訴使用者這一組做完時也說一次
+4. **關 ticket**：照 [spec-layer.md](spec-layer.md)〈關 issue〉。一組只有一張 ticket 時，這一項與下一項都等 PR merge 才做
+5. **刪 worktree**：先跑 `bash <這支 skill 的資料夾>/worktree-leftovers.sh <path>`，它列出只存在那裡、刪掉就救不回來的東西。有輸出就留著，告訴使用者列出了什麼，只剩標 `!!` 而且都能重新產生的 (例如 `__pycache__/`) 不算。可以刪才 `git worktree remove <path>`，git 因為有 submodule 而拒絕時加 `--force`
 
-原文要求測試步驟附上測試名稱與斷言的程式碼。這裡改成寫規格，理由是寫 plan 的 agent 還沒看過實作，而實作者看得到真實程式碼，由它寫出的測試才抓得到 plan 沒想到的破綻。
+做完回到 [spec-layer.md](spec-layer.md)〈ticket 迴圈〉取下一張，這一組都做完了就進〈收尾〉。
 
-測試步驟改成四行，四行都要填滿：
+## 實作者的規則
 
-```markdown
-- [ ] **Step 1: Write the failing test**
+寫程式的人讀這一節，也就是第 3 步派出去的實作者，小變更時是主 session 自己。
 
-**行為**：<一句話，這條測試證明什麼能力存在>
-**測試位置**：<從 spec 的 Testing Decisions 抄過來>
-**期望值來源**：<獨立於受測程式碼的來源：手算的 literal、規範條號、已知良好的樣本>
-**必須抓到的破綻**：<三到五個具體的產品碼變異，每一個都該讓這條測試變紅>
-```
+**開工前**自己讀一次 ticket 的本文、每一則留言與指定的 spec 段落。發現派工訊息沒提到的前提不成立時，只是做法不對就照實際情況做並在回報寫明，會改變要解決的問題就停下來回報 owner。
 
-四行分別擋掉一種廢測試：「行為」擋掉測 import，「測試位置」擋掉往內部細節鑽，「期望值來源」擋掉用同一支程式算出期望值的 tautological test，「必須抓到的破綻」是收尾的 mutation check 前移。
+**一次一個單位**，照編號做，前一個 `done` 才開始下一個：
 
-測試位置不在 spec 的 Testing Decisions 上時，實作者回報 `NEEDS_CONTEXT`，controller 照 [pausing.md](pausing.md) 暫停這張 ticket 問人，決定後回填進 spec 的 Testing Decisions 再繼續。
+1. 先寫一條會紅的測試，再寫程式讓它變綠，綠了才寫下一條
+2. 在它實際執行的地方跑一次，例如命令列工具就真的下一次指令、網頁就真的打開操作，因為測試全綠不代表真的能用
+3. 看到測試的結果是綠的，才另外下指令 commit，格式照 `docs/agents/workflow.md`
+4. commit 之後馬上照 `progress-file.md` 補一列 `done`，寫 commit 與怎麼驗證的，再開始下一個單位，因為中途停掉時，接手的人只看得到寫下來的
 
-### 3. manual 的 task 只列主題與對照來源
+**測試的紀律**，主要照 `superpowers:test-driven-development`：
 
-寫 plan 時要寫的行為還不存在，預寫的 manual 內文會描述一個想像中的版本。manual 的 task 改成列出：
+- **測行為，不測實作**：從 spec 架構一節的公開介面切入。沒有架構一節時用現有最高層的介面，不用問使用者
+- **每條新測試寫完，故意弄壞它要保護的行為一次**，確認會變紅，再改回來
+- **期望值來自受測程式以外**：手算的值、規範條號、已知正確的樣本
+- 避開 `mattpocock-skills:tdd` 的三個反模式：**implementation-coupled** (mock 內部協作者、測私有函式，重構就壞)、**tautological** (期望值用受測程式的邏輯算出來，恆真)、**horizontal slicing** (先寫完所有測試再寫實作)
 
-- **要寫的主題**：哪一頁、哪一節，新開還是改寫
-- **對照來源**：每個主題要對照哪段程式碼、哪條規範、哪份 spike 數據
+**對外界的斷言附證據**：規範怎麼規定、函式庫怎麼表現、常數是多少，都附上規範條號、實測輸出或程式碼位置。拿不出證據的先跑一次確認，再照結果做。
 
-實作者看著 HEAD 寫，照 `docs/agents/manual.md`、[單頁規則](../linting-a-manual/page-rules.md) 與 [可讀性規則](../linting-a-manual/readability.md)，寫完照單頁規則的〈連結的方向與斷連結〉跑一次 `check-links.py`。plan 只寫「照這三份寫」，不把規則抄進 plan，因為 plan 是凍結的，抄進去的規則會停在寫 plan 那天的版本。這個 task 排在它描述的程式碼 task 之後。
+**manual**：改到 manual 描述的行為時，在同一條 branch 更新。看著做完的程式寫，照 `docs/agents/manual.md`、[單頁規則](../linting-a-manual/page-rules.md) 與 [可讀性規則](../linting-a-manual/readability.md)，寫完照單頁規則的〈連結的方向與斷連結〉跑一次 `check-links.py`。
 
-### 4. 對外界的斷言附證據
+**發現 ticket 涵蓋、做法卻漏掉的情況**，在這張修完，不寫成已知限制。
 
-plan 裡關於外界的每一句話（規範怎麼規定、kernel 或函式庫怎麼表現、某個 offset 或常數是多少），包括 Global Constraints 裡用來撐決定的理由，都附上證據：規範條號、spike 路徑、實測輸出、程式碼位置。
+**只在指定的 worktree 裡改檔案。** merge、push、開 PR、關 ticket、在 tracker 留言都由 owner 做。要人決定的事回報給 owner，不直接問人。
 
-拿不出證據的標成**假設**，並在用到它的 task 裡加一個先驗證的步驟。驗證推翻假設時，照 `docs/agents/workflow.md` 處理被推翻的決定。
-
-### 5. 用 context pointer，不重述
-
-task 內文需要 spec、manual、ADR 或前一個 task 的內容時，寫出錨點或 commit，不把內容抄進來。SDD 的 task brief 是從 plan 原文切出來的，所以 plan 裡抄一份，就多一份會漂移的副本。
-
-例外是第 1 項的 acceptance criteria。所有 pointer 都指向 repo 裡的檔案或 commit，實作者離線也讀得到。
-
-## `superpowers:subagent-driven-development`
-
-照單全收，五處覆寫，三處值得留意。
-
-**implementer 一律用 sonnet。** 原文〈Model Selection〉依任務複雜度在三個等級之間挑，「需要設計判斷」的任務會用到最強的模型。這條 pipeline 的設計判斷在 spec 與 plan 就做完了，所以 implementer 一律派 sonnet，dispatch 時明寫。唯一的例外是原文的 fix round 4、5：那時 implementer 已經卡住，照原文升一級。reviewer 的模型照原文挑，最終的全 branch review 仍用最強的模型。
-
-**要人決定的事暫停這張 ticket，session 不停。** 原文三處「停下來問人」都照 [pausing.md](pausing.md) 改。SDD 開工時在 ledger 第一行的 plan 識別之後寫一行 `Override: SDD 說停下來問人的地方照 problem-router 的 pausing.md 暫停這張 ticket。Ruling 照 pausing.md〈不暫停的裁決〉三段。派 task reviewer 與最終 reviewer 時附上 problem-router 的 findings.md〈派 reviewer 時附上的回報欄位〉那一段，findings 回來照 findings.md〈分類與處理〉分類之後才處理。分類時有 finding 要比較做法的，照 problem-router 的 codex-review.md〈比較做法〉，進 fix round 1 與最終 review 的 fix wave (只有一張 ticket 時是合成的 review 的 fix dispatch) 之前也要等比較有結果。workspace 裡有 compare-<N>-<k>.md 而 ledger 沒有對應的 compare 那一行，就是比較還沒做完，接著做的方式見該節。ledger 裡標 外觀 的 minor 一律進最後那次 fix wave。task review 照 problem-router 的 codex-review.md 與 task reviewer 同時跑 Codex，輸出在 workspace 的 codex-task-<N>.txt，兩邊都回來 (或 Codex skipped) 才進 fix round 1，Codex 的 P0、P1 當 Critical，P2 當 Important，P3 當 Minor。最終 review 也照 codex-review.md 與最終 reviewer 同時跑 Codex，輸出在 workspace 的 codex-final.txt。修正之後的 re-review 只在那一輪修的 finding 有 Codex 提的才讓 Codex 加入，做法見 problem-router 的 codex-review.md〈re-review〉，清單裡 Codex 提的標 (Codex)，修正者拿到的清單先寫成 workspace 裡的檔案，兩邊都回來 (或 Codex skipped) 才往下。task 的 completion line 寫明被分類成誤報、既有問題、很難發生又很難修、要人決定或不採用的替代做法的條數`，因為壓縮之後 controller 只重讀 ledger，到修正迴圈的 breaker 與最終 review 時，最近的文字是 SDD 原文。這個 session 不用 Codex 時，這一行最後再加 `Codex off for this session`，壓縮之後 controller 才不會再問。spec 只有一張 ticket 時，這一行也再加 `只有一張 ticket，task 迴圈做完不跑 SDD 的最終 review，接 problem-router 的 spec-layer.md〈收尾〉合成的 review，一次 fix dispatch。`，因為壓縮之後 controller 只讀得到 ledger，會照 SDD 原文單獨跑最終 review 與 fix wave，〈收尾〉就多一次 fix dispatch。多張 ticket 時不加。新開的 ledger 照 spec issue (小變更是它的 issue) 上最新那則 Codex 的 comment 抄，已經開著的 ledger 在使用者選的當下補上，做法見 codex-review.md〈開工檢查〉。
-
-**task review 同時跑 Codex。** 派 task reviewer 的同一個回合，在背景啟動 Codex，兩邊都回來才進 fix round 1，做法見 [codex-review.md](codex-review.md)〈task review〉。
-
-**最終 review 與 re-review 同時跑 Codex。** 最終 review 在派最終 reviewer 的同一個回合啟動 Codex，每一輪修正之後的 scoped re-review 只在那一輪修了 Codex 提的 finding 時才讓 Codex 加入，做法見 [codex-review.md](codex-review.md)〈最終 review 與 code-review〉與〈re-review〉。只有一張 ticket 時最終 review 併進 [spec-layer.md](spec-layer.md)〈收尾〉。
-
-**review 回來的 findings 先分類再處理。** task review 與最終 review 的 findings，controller 照 [findings.md](findings.md) 確認並歸類，派這兩種 reviewer 時也附上它〈派 reviewer 時附上的回報欄位〉那一段。SDD 原文把 findings 直接交給修正者，所以 ledger 的 `Override:` 那行也寫了這條。
-
-**ledger 是跨 compaction 存活的東西。** 每個 task 完成、每一輪 fix、每一條裁決都寫進去，收尾要靠它回填。
-
-**task reviewer 對 plan 沒有豁免權。** 它的 calibration 明寫：就算是 plan 明文要求的東西，只要構成缺陷（空斷言的測試、整段重複的邏輯），照樣開單並標記 `plan-mandated`，交 controller 裁決，符合 [pausing.md](pausing.md)〈什麼會暫停〉的才暫停。plan 不替自己的產出打分數。
-
-**workspace 留到 `problem-router:closing-a-plan` 做完才刪。** SDD 原文在最終 review 乾淨後就刪掉 plan 的 workspace，連同 ledger。ticket 迴圈不一定有人讀它最後那則訊息裡的〈Rulings I made〉，`problem-router:closing-a-plan` 要從 ledger 把裁決收進 plan 與 ticket，才算有人看得到。
-
-## 測試的紀律
-
-實作者主要照 `superpowers:test-driven-development` 與它的 `writing-good-tests.md`：Iron Law（先有紅燈測試才寫產品碼）、Gate Function（寫測試前先講出哪個產品碼改動會讓它變紅，而且那是 bug 不是決策）、Mutation Check（收尾前心算變異，每個變異至少要有一條測試接住）。
-
-`mattpocock-skills:tdd` 提供三個反模式的名字，寫進 plan 的測試規格當檢查項：
-
-- **implementation-coupled**：mock 內部協作者、測私有方法、繞過介面從側面驗證。徵兆是重構就壞、但行為沒變
-- **tautological**：期望值用受測程式碼的邏輯算出來，所以恆真
-- **horizontal slicing**：先寫完所有測試再寫實作，測到的是想像中的形狀
-
-## `problem-router:closing-a-plan`
-
-SDD 的最終 review 乾淨之後呼叫它，只有一張 ticket 時是 [spec-layer.md](spec-layer.md)〈收尾〉合成的 review 乾淨之後。它檢查這次執行有沒有讓上游失效，並回寫 tracker、關掉這張 ticket。
-
-## `superpowers:finishing-a-development-branch`
-
-base 是 `**Base:**` 寫的 integration branch。開始之前先把它最新的 tip merge 進這張的分支，並行時別張可能已經先 merge 了，有衝突就在這裡解。然後跑完整測試套件，spec 層才跑的測試這裡不跑。選項依 spec 層的授權直接選「Merge back to <base-branch> locally」，merge 後清掉這張的 worktree，回到 spec 層查下一個 frontier。
-
-merge tip 帶進來的別張改動讓 `problem-router:closing-a-plan` 的結論不成立時（例如兩張改了同一段 manual），回頭補做 `problem-router:closing-a-plan` 受影響的那幾項再 merge。
+**回報**寫：每個單位的 commit、跑了哪些指令與結果 (失敗附輸出)、跟 ticket 或 spec 不一樣的地方、做的決定與理由、沒做到的事。沒有實際跑過的不說成跑過。

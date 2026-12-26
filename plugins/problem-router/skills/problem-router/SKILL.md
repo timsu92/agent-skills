@@ -1,6 +1,6 @@
 ---
 name: problem-router
-description: Routes a task into the right skill and names the overrides that apply along the way. Use when starting a feature, investigation, or bug; when sizing work after grilling; when choosing among wayfinder, grill-with-docs, to-spec, to-tickets, implement, writing-plans, or subagent-driven-development; and before writing a spec, a plan's test steps, a branch's closing sequence, or a spec's PR.
+description: Routes a task into the right skill and carries it from idea to PR, naming the overrides that apply along the way. Use when starting a feature, investigation, or bug; when asked to implement, finish or resume a ticket, issue or spec; when sizing work after grilling; when choosing among wayfinder, grill-with-docs, to-spec, to-tickets, or implement; and before opening a PR for such work.
 ---
 
 # Problem Router
@@ -17,20 +17,28 @@ description: Routes a task into the right skill and names the overrides that app
 
 ## 名稱
 
-**skill 一律寫全名**：`mattpocock-skills:code-review`、`superpowers:writing-plans`。好幾支外掛都有同名的 skill，短名會叫錯。
+**skill 一律寫全名**：`mattpocock-skills:code-review`、`superpowers:test-driven-development`。好幾支外掛都有同名的 skill，短名會叫錯。
 
-**integration branch** 照 `mattpocock-skills:implement-spec` 的用法，指**一份 spec 的整合分支**：從長期主線分出來，spec 底下的每張 ticket 做完 merge 回它。repo 自己的長期分支（例如整個重寫共用的那條）叫**長期主線**，不叫 integration branch。
+**`pstack:<名稱>`** 的 skill 大多鎖成只有人能叫用，Skill 工具會拒絕，所以查出 pstack 的安裝路徑，讀 `skills/<名稱>/SKILL.md` 照做。路徑怎麼查見 [progress-file.md](progress-file.md)〈用 pstack 的 `log.sh` 寫，先找出它裝在哪裡〉。
+
+**組**：會改到同一個狀態或同一批函式的 ticket 分在同一組，由一個 **owner** 負責，做完開一個 PR。一份 spec 有一組或好幾組。
+
+**integration branch**：一組 ticket 一條。從長期主線分出來，這一組的每張 ticket 做完 merge 回它，最後從它開 PR。
+
+**長期主線**：repo 自己的長期分支，例如整個重寫共用的那條，不一定是 default branch。它不叫 integration branch。
 
 ## Step 1：分岔
 
 | 這件事的形狀 | 去哪 |
 |---|---|
+| 做到一半的工作，主 checkout 的 `.problem-router/progress/` 有它的進度檔 | [progress-file.md](progress-file.md)〈壓縮之後或換 session 接手：先讀進度檔，再動手〉 |
+| tracker 上已經有寫好的 ticket，要把它做完 | 照 [ticket-layer.md](ticket-layer.md) 的七步做，再接 [spec-layer.md](spec-layer.md)〈收尾〉開 PR。底下有好幾張 ticket 的 spec 從 [spec-layer.md](spec-layer.md)〈授權〉開始 |
 | 壞了、報錯、變慢 | [debugging.md](debugging.md) |
 | manual 長大了一截，或某頁看起來過期了 | `problem-router:linting-a-manual` |
 | 霧很大：要好幾份 spec，或還看不到終點 | `/mattpocock-skills:wayfinder` |
 | 其他 | `/mattpocock-skills:grill-with-docs`，結束後照下面的尺寸表分流 |
 
-`wayfinder`、`grill-with-docs`、`to-spec`、`to-tickets`、`implement` 這幾支 mattpocock-skills 只有人打得動。判斷結果落在它們時，說出要打哪一支的全名，等人執行。
+`wayfinder`、`grill-with-docs`、`to-spec`、`to-tickets`、`implement` 這幾支 mattpocock-skills 只有人打得動。流程走到它們時停下來，給使用者可以直接貼上的完整一行，連這條流程的覆寫一起寫進去，等人執行。
 
 ## 尺寸
 
@@ -39,33 +47,36 @@ description: Routes a task into the right skill and names the overrides that app
 | 尺寸 | 描述住在哪 | 接下來 |
 |---|---|---|
 | 一兩處，當場講得清 | 請求本身 | 直接做 |
-| 小變更 | 對話 | 走下面的〈小變更〉 |
-| 一份 spec、一張 ticket | spec 檔 | `/mattpocock-skills:to-spec`，跳過 `to-tickets`，spec 層與 ticket 層疊成一層 |
-| 一份 spec、多張 ticket | spec 檔與 tickets | 完整的 spec 層加 ticket 層 |
-| 好幾份 spec | wayfinder 的 map | 每份 spec 各自走上面那一列 |
+| 小變更 | 對話，再寫成一張 issue | 走下面的〈小變更〉 |
+| 一份 spec、一張 ticket | spec | `/mattpocock-skills:to-spec`，跳過 `to-tickets`，spec issue 本身就是 ticket |
+| 一份 spec、一組 ticket | spec 與 tickets | 完整的 spec 層加 ticket 層，主 session 當 owner |
+| 一份 spec、好幾組 ticket | spec 與 tickets | 每一組照上一列走，各有自己的 integration branch、進度檔與 PR |
+| 好幾份 spec | wayfinder 的 map | 每份 spec 各自走上面那幾列 |
 
 做到一半發現變大了，停下來說出來，往上換一級。
 
 ### 小變更
 
-1. 照 `docs/agents/issue-tracker.md` 開一張 issue，寫下對話裡核准的描述，照〈種類標籤〉貼 `ticket`。`mattpocock-skills:code-review` 的 Spec 軸靠它回溯
-2. 先照 [codex-review.md](codex-review.md)〈開工檢查〉檢查 Codex，再從長期主線開一個 worktree，做法見 [ticket-layer.md](ticket-layer.md)〈Worktree〉
-3. 請人打 `/mattpocock-skills:implement` 並帶上 issue 編號。它最後的 `mattpocock-skills:code-review` 跑之前先把做完的改動 commit，因為 Standards 與 Spec 看的是已 commit 的三點 diff，Codex 的 `--base` 與 re-review 的 `FIX_BASE` 也都以 commit 為準。這次 review 照 [spec-layer.md](spec-layer.md)〈收尾〉第 1 步多張 ticket 時的做法跑，也就是同時派 Standards、Spec 與 Codex，分類之後照 `findings 一次處理`，再照 `spec 層 review 的紀錄` 記下沒修的東西，這則紀錄不論 review 報了什麼都要貼。Codex 用 [codex-review.md](codex-review.md)〈最終 review 與 code-review〉的小變更那一列。套用時 spec issue 換成這張 issue，`spec-<spec issue 編號>` 開頭的檔名換成 `issue-<n>` (`<n>` 是這張 issue 的編號)，標題換成 `## 小變更 review 的紀錄`
-4. 改到 manual 描述的行為時，在同一條 branch 更新那幾節 manual
-5. `superpowers:finishing-a-development-branch` 開 PR (tracker 是本地 markdown 時照 [spec-layer.md](spec-layer.md)〈收尾〉第 3 步建 PR 檔)，body 帶 `Closes #N` (issue 不在同一個 repo、或 tracker 是本地 markdown 時照 [spec-layer.md](spec-layer.md)〈引用 issue〉)，Summary 之後加一節 `## 沒有修的 findings`，列紀錄裡的 `Ruling:` (不取每次比較的那一行)、誤報與沒修的其他 Minor，一條一行，指向 `## 小變更 review 的紀錄` 那則 comment，沒有就寫「無」。小變更沒有〈偏離〉，所以裁決也列在這裡。PR 開了之後才修掉其中一條時，照 [spec-layer.md](spec-layer.md)〈收尾〉第 3 步〈沒有修的 findings〉的做法標記，追加的其他內容照同一步的〈額外的項目〉寫。issue 照 [spec-layer.md](spec-layer.md)〈關 issue〉關掉
+小變更是一張沒有 spec 的 ticket，照 [ticket-layer.md](ticket-layer.md) 的七步走，包括它的〈一組只有一張 ticket 時，ticket 的 branch 兼當 integration branch〉。不同的只有誰寫程式，因為改動小，由主 session 自己寫：
 
-結束小變更的報告照 [codex-review.md](codex-review.md)〈沒有 sandbox 時的通知〉，`## 小變更 review 的紀錄` 有那一句就說一次。
+1. 照 `docs/agents/issue-tracker.md` 開一張 issue，寫下對話裡核准的描述，照〈種類標籤〉貼 `ticket`。前提剛在對話裡確認過，所以第 1 步只要看程式現在的樣子
+2. 做第 2 步，開 worktree、列出單位
+3. 第 3 步改成請使用者打這一行：
 
-做的過程中遇到要人決定的事，照 [pausing.md](pausing.md) 暫停，問題寫在步驟 1 開的那張 issue 上。新的 session 接手做到一半的小變更時，先照 [codex-review.md](codex-review.md)〈開工檢查〉檢查 Codex，再從上次停下的那一步接著做。
+   ```
+   /mattpocock-skills:implement <issue 編號>，在 <worktree 路徑> 做，照 problem-router 的 ticket-layer.md〈實作者的規則〉，每個單位做完就 commit，最後不跑 code-review，接著做 problem-router〈小變更〉的第 4 點
+   ```
+
+4. 接著做第 4 步到第 7 步，再照 [spec-layer.md](spec-layer.md)〈收尾〉開 PR
 
 ## 種類標籤
 
 triage 標籤說的是接下來輪到誰，種類標籤說的是這張 issue 是什麼，在 tracker 上篩選 spec 或 ticket 時靠後者。開 issue 的那一步就貼上：
 
 - **`spec`**：`/mattpocock-skills:to-spec` 開的 issue
-- **`ticket`**：`/mattpocock-skills:to-tickets` 開的 issue，以及〈小變更〉的 issue，因為它是一個要實作的單位，只是沒有 spec
-- **兩個都貼**：一份 spec 只有一張 ticket、兩層疊成一層時，spec issue 本身就是那張 ticket，所以在跳過 `/mattpocock-skills:to-tickets` 的那一步替它補貼 `ticket`
-- **只貼 `wayfinder:*`**：`/mattpocock-skills:wayfinder` 的 map 與子票，因為那是探索，不是 spec 或要實作的單位
+- **`ticket`**：`/mattpocock-skills:to-tickets` 開的 issue，以及〈小變更〉的 issue，因為它一樣要實作，只是沒有 spec
+- **兩個都貼**：一份 spec 只有一張 ticket 時，spec issue 本身就是那張 ticket，所以在跳過 `/mattpocock-skills:to-tickets` 的那一步替它補貼 `ticket`
+- **只貼 `wayfinder:*`**：`/mattpocock-skills:wayfinder` 的 map 與子票，因為那是探索，不是 spec，也不用實作
 
 ## 三層
 
@@ -73,36 +84,34 @@ triage 標籤說的是接下來輪到誰，種類標籤說的是這張 issue 是
 釐清層 ── 一件事一次
   /mattpocock-skills:wayfinder、/mattpocock-skills:grill-with-docs
           │ 尺寸表
-spec 層 ── 一份 spec 一條 integration branch，多份 spec 可同時進行
-  開工對帳 → /mattpocock-skills:to-spec → /mattpocock-skills:to-tickets → 授權 → 開 integration branch
-      ┌─ ticket 層：依 frontier，互不搶資源時並行 ─────────────────────────────────────┐
-      │ worktree → superpowers:writing-plans → superpowers:subagent-driven-development │
-      │ → problem-router:closing-a-plan（含回寫 tracker）                              │
-      │ → superpowers:finishing-a-development-branch：merge 回 integration branch      │
-      └────────────────────────────────────────────────────────────────────────────────┘
-  mattpocock-skills:code-review → spec 層的測試 → finishing 開 PR → 關 spec issue
+spec 層 ── 一份 spec 一次
+  開工對帳 → /mattpocock-skills:to-spec → /mattpocock-skills:to-tickets → 授權
+          │ 分成一組或好幾組，每一組一條 integration branch、一個 PR
+ticket 層 ── owner 帶每一張 ticket 走七步
+  1 讀 ticket 與每一則留言，檢查前提 → 2 worktree 與單位 → 3 派實作者 → 4 清理註解
+  → 5 reviewer 加 Codex → 6 併入最新內容並測試 → 7 收尾，通知其他 ticket
+          │ 這一組的 ticket 都做完
+收尾 ── 整個 PR 的 final review → 整份 spec 只跑一次的測試 → 開 PR → 使用者 merge → 關 issue
 ```
 
 走到哪一層，讀那一層的檔案：
 
 - **釐清層**：[clarify.md](clarify.md)。grilling 過程中的 spike、prototype、visual companion 也在那裡
-- **spec 層**：[spec-layer.md](spec-layer.md)。spec 的主體是檔案，測試位置在這裡定案並要人點頭，收尾的 PR 怎麼寫也在那裡
-- **ticket 層**：[ticket-layer.md](ticket-layer.md)。plan 只寫實作者自己做不了的決定，測試步驟寫測試規格
-
-**spec 層與 ticket 層遇到要人決定的事**：讀 [pausing.md](pausing.md)。
-
-**一張 ticket 時兩層疊成一層。** 不開 integration branch，ticket 分支直接從長期主線分出來。兩個檔案的步驟都照做，順序是 SDD 的 task 迴圈、合成的 review、`problem-router:closing-a-plan`、spec 層的測試、`superpowers:finishing-a-development-branch` 開 PR。合成的 review 把 SDD 的最終 review 與 `mattpocock-skills:code-review` 併成一次，SDD 的最終 reviewer、Standards、Spec 與 Codex 四路平行，一次 fix dispatch、一次 re-review，做法見 [spec-layer.md](spec-layer.md)〈收尾〉。`problem-router:closing-a-plan` 排在它之後，看到的才是修完的程式碼，而 ticket 層與 spec 層的兩次 finishing 合成這一次。
+- **spec 層與收尾**：[spec-layer.md](spec-layer.md)。測試位置在這裡定案並要人點頭，PR 怎麼寫也在那裡
+- **ticket 層**：[ticket-layer.md](ticket-layer.md)。它取代 superpowers 裡寫計畫、照計畫派工與收尾分支的那幾支 skill，所以不另外寫計畫檔
+- **做到哪裡**：[progress-file.md](progress-file.md)。每一步都記在進度檔，壓縮或換 session 之後從它接著做
+- **遇到要人決定的事**：[pausing.md](pausing.md)
 
 ## 文件之間的連結是單向的
 
 ```
-spec / plan  ──→ manual 章節 + ADR
-ticket       ──→ ADR（主）+ manual 章節（次）
-manual       ──→ ADR + 規範原文 + 其他 manual
-ADR          ──→ ticket、spike（證據來源）
+spec     ──→ manual 章節 + ADR
+ticket   ──→ ADR（主）+ manual 章節（次）
+manual   ──→ ADR + 規範原文 + 其他 manual
+ADR      ──→ ticket、spike（證據來源）
 ```
 
-spec、plan、ticket、ADR、spike 的內文都凍結，manual 持續修訂。凍結的指向活的，讀者跟過去看到的永遠是現況。manual 的連結只往 ADR 與規範走，這樣它不會累積一堆指向舊決策的線。
+spec、ticket、ADR、spike 的內文都凍結，manual 持續修訂。凍結的指向活的，讀者跟過去看到的永遠是現況。manual 的連結只往 ADR 與規範走，這樣它不會累積一堆指向舊決策的線。
 
 ticket 與 spec issue 的**狀態、依賴與〈待決問題〉節**是活的。frontier 由「blocker 都已關閉」算出來，而暫停的 ticket 靠〈待決問題〉裡還沒打勾的那一行辨認，見 [pausing.md](pausing.md)〈暫停的 ticket 在 tracker 上〉。ticket 要補充時留 comment，內文不動。
 
@@ -115,7 +124,7 @@ manual 是給人讀的 top-down 說明書，用多個 md 檔、以資料夾分�
 3. **Related work**：其他做法、標準怎麼規定、我們偏離在哪
 4. **Method**：設計與實作細節
 
-Method 段落用小標題切細，讓 spec 與 plan 能連到精確的錨點。取捨的完整理由寫進 ADR，manual 在該處引用它一句，敘事就不會被長篇理由打斷。
+Method 段落用小標題切細，讓 spec 與 ticket 能連到精確的錨點。取捨的完整理由寫進 ADR，manual 在該處引用它一句，敘事就不會被長篇理由打斷。
 
 元件由幾個大到各自值得一節的子模組組成時，Method 以子模組分節。每節先用一兩句話點出它負責頁首 Problem 的哪幾項，再說它怎麼做，最後總結它解決了什麼。子模組小到幾句話就講完時，直接寫做法，否則頭尾那兩句只是在重複。
 

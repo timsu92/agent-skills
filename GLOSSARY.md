@@ -8,9 +8,17 @@
 repo 自己長期存在的分支，所有工作最後都回到它，不一定是 default branch。
 _Avoid_: main、default branch
 
+**組**:
+會改到同一個狀態或同一批函式的 ticket，由一個 owner 負責，共用一條 integration branch，做完開一個 PR。一份 spec 有一組或好幾組。
+_Avoid_: 批次、milestone
+
 **integration branch**:
-一份 spec 的整合分支，從長期主線分出來，spec 底下的每張 ticket 做完 merge 回它。
+一組 ticket 的整合分支，從長期主線分出來，這一組的每張 ticket 做完 merge 回它，最後從它開 PR。
 _Avoid_: 用它稱呼長期主線、feature branch
+
+**骨架**:
+一組裡最先做的那張 ticket，做出這一組共用的函式並接上真的呼叫者，後面的 ticket 都接在它上面。
+_Avoid_: prototype (那是用完就丟的)、stub
 
 **小變更**:
 不寫 spec、只開一張 issue 的改動，描述住在核准它的對話裡，做完開一個 PR。
@@ -18,18 +26,28 @@ _Avoid_: hotfix、小修
 
 ## 角色
 
-**controller**:
-執行一份 plan 的那個 session，派出 implementer 與 reviewer、讀它們的回報、做裁決。
+**owner**:
+負責一組 ticket 的 session，派出實作者與 reviewer、讀它們的回報、做裁決，自己不寫程式。只有一組時，就是跟使用者討論的那個 session。
 _Avoid_: 主 agent、orchestrator
 
-**coordinator**:
-一份 spec 有好幾張 ticket 並行時，開這份 spec 的那個 session，負責派票、查 frontier 與 spec 層的收尾，自己不跑 ticket 層。
-_Avoid_: 主 controller、dispatcher
+**總機**:
+有好幾組 ticket 時，跟使用者討論並開出各個 owner 的那個 session，負責回答 owner 決定不了的事，自己不帶組。
+_Avoid_: dispatcher、主 owner
+
+## 進度
+
+**進度檔**:
+一組 ticket 的工作紀錄，放在主 checkout 的 `.problem-router/progress/`，一列一件事，只往後加。session 壓縮或換人接手之後，從它知道做到哪裡。
+_Avoid_: ledger、日誌
+
+**單位**:
+做完、驗證過、能單獨 commit 的一小步，一張 ticket 開工時在進度檔列出好幾個。
+_Avoid_: task、步驟
 
 ## review
 
 **review 點**:
-流程裡固定會做一次 review 的位置，共有四個：ticket 層的 task review、ticket 層最終 review、spec 層的 code-review，以及小變更的 code-review。修正之後只看修正範圍的 re-review 不算另一個 review 點，它是所屬 review 點修正之後的那一次，視情況讓 Codex 加入。
+流程裡固定會做一次 review 的位置，共有兩個：每張 ticket (含小變更) 的 review，以及每個 PR 的 final review，一組只有一張 ticket 時兩個合成一次。修正之後只看修正範圍的 re-review 不算另一個 review 點，它是所屬 review 點修正之後的那一次，視情況讓 Codex 加入。
 _Avoid_: review 階段、checkpoint
 
 **finding**:
@@ -47,7 +65,7 @@ _Avoid_: 卡住、blocked (那是 ticket 之間的依賴)
 _Avoid_: open question、TODO
 
 **裁決**:
-controller 不問人、自己做的決定，回報時連同考慮過的其他做法一起呈現。
+owner 不問人、自己做的決定，回報時連同考慮過的其他做法一起呈現。
 _Avoid_: 暫定答案
 
 ## 升級

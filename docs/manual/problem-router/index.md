@@ -2,7 +2,7 @@
 
 ## 用途
 
-這個 plugin 在 `superpowers` 與 `mattpocock-skills` 之上，把一件工作依規模分成釐清、spec、ticket 三層走到 PR，並覆寫兩者沿路不適用的預設。五支 skill 依使用的時機各管一段：
+這個 plugin 在 `pstack`、`superpowers` 與 `mattpocock-skills` 之上，把一件工作依規模分成釐清、spec、ticket 三層走到 PR，並覆寫它們沿路不適用的預設。五支 skill 依使用的時機各管一段：
 
 - [`setup-problem-router`](setup-problem-router.md)：一個 repo 第一次用這套流程之前跑一次，由人打指令
 - [`problem-router`](problem-router.md)：每件工作的入口，開始一個功能、一次調查或修一個 bug 時用
@@ -17,7 +17,7 @@
   - `linting-a-manual` 的 `page-rules.md` 與 `readability.md`，`problem-router` 的 `SKILL.md`、`clarify.md`、`ticket-layer.md` 連到它們，`setup-problem-router` 的 Step 5 引用 `page-rules.md`〈未完成的地方標在內文〉，`upgrade-problem-router` 的 `migrations.md` 逐節讀它們
   - `upgrade-problem-router` 的 `version-record.md`，`problem-router` 的 `SKILL.md` 與 `setup-problem-router` 的 Step 4 照它讀寫版本記錄
   - `setup-problem-router` 的 `pending-questions.md` 與 `local-tracker.md`，`upgrade-problem-router` 的 `migrations.md` 照它們改 repo
-- **上游的覆寫**：好幾支 skill 覆寫 `superpowers` 與 `mattpocock-skills` 的預設，上游一改，覆寫就可能失效或變成多餘。每週檢查在依賴出新版時開的 PR (見[依賴圖與升級矩陣](../dependencies.md)) 要連同每支 skill 頁的〈維護注意〉一起看，覆寫最多的在 [`problem-router` 的維護注意](problem-router.md#維護注意)
+- **上游的覆寫**：好幾支 skill 覆寫 `pstack`、`superpowers` 與 `mattpocock-skills` 的預設，上游一改，覆寫就可能失效或變成多餘。每週檢查在依賴出新版時開的 PR (見[依賴圖與升級矩陣](../dependencies.md)) 要連同每支 skill 頁的〈維護注意〉一起看，覆寫最多的在 [`problem-router` 的維護注意](problem-router.md#維護注意)
 - **Codex CLI**：它是選用的外部工具，不在每週檢查裡，改版時要重測什麼見 [`problem-router` 的維護注意](problem-router.md#維護注意)
 - **與 `doc-formats` 的一致**：錨點的寫法與缺 PyMuPDF 時的 `uv` 退路兩處要跟 `doc-formats` 保持一致，見 [`linting-a-manual` 的維護注意](linting-a-manual.md#維護注意)
-- **測試**：`tests/problem-router/` 只測 `codex-review.py` 與 `check-links.py` 兩支腳本，其他檔案都是給 agent 讀的 markdown，只有 `scripts/validate.py` 的結構檢查
+- **測試**：`tests/problem-router/` 只測 `codex-review.py` 與 `check-links.py` 兩支腳本，其他檔案都是給 agent 讀的 markdown，只有 `scripts/validate.py` 的結構檢查。改了步驟之後 agent 會不會照著做，要開真的 session 跑一次，見[測試 skill 的行為](../testing-skills.md)
