@@ -25,8 +25,8 @@
 - 改到 manual 描述的行為時，在同一條分支改 manual
 - 每個 review 點在背景跑一次 Codex，一次最久 50 分鐘，花的是你的 Codex 用量
 - review 時，Codex 在 container 裡與 sandbox 起不來的 host 上不用 sandbox (Codex 限制自己能讀寫什麼的隔離機制)，以你的身分跑，沒有寫入限制，也不要求核准，理由見 [ADR 0002](../../adr/0002-bypass-codex-sandbox-that-cannot-start.md)
-- 派 `problem-router:external-model` 時，外部模型的回答寫進派的人指定的檔案。那裡原本有檔案的話，開跑之前就先刪掉，所以失敗時舊的內容也不在了。一次最久 50 分鐘，花的是你的 Codex 用量，加上一個 Haiku subagent 的少量 Claude 用量
-- 那個 agent 的「只回答」模式改不到其他檔案，也寫不到 GitHub 這類外部服務。做法是 Codex 一定在唯讀的 sandbox 裡跑，而且那一次不載入你的 `config.toml`、hook、放行規則、外掛與 ChatGPT 的連接器，所以你在 `config.toml` 設的型號與 MCP server 對它沒有作用。例外是 Codex 照常把自己的 session 紀錄寫進 `~/.codex`
+- 派 `problem-router:external-model` 時，外部模型的回答寫進派的人指定的檔案。那裡原本有檔案的話，開跑之前就先刪掉，所以失敗時舊的內容也不在了。指到問題檔或型號設定檔時不會跑，也不會刪。一次最久 50 分鐘，花的是你的 Codex 用量，加上一個 Haiku subagent 的少量 Claude 用量
+- 那個 agent 的「只回答」模式改不到其他檔案，也寫不到 GitHub 這類外部服務。做法是 Codex 一定在唯讀的 sandbox 裡跑，而且那一次不載入你的 `config.toml`、hook、放行規則、外掛與 ChatGPT 的連接器，所以你在 `config.toml` 設的型號與 MCP server 對它沒有作用。`/etc/codex/` 裡給整台機器的設定會照樣載入，所以那裡的 MCP server、`notify` 與信任的資料夾在那一次會被關掉，關不掉的就不跑。例外是 Codex 照常把自己的 session 紀錄寫進 `~/.codex`
 
 ## 需要什麼
 
@@ -35,10 +35,11 @@
 - **`superpowers` 與 `mattpocock-skills`**：plugin 的依賴，在 Codex 上要自己裝，見 [README 的安裝](../../../README.md#安裝)。點名了哪幾支 skill，見[依賴圖與升級矩陣](../dependencies.md)
 - **repo 的設定**：`docs/agents/` 的 `workflow.md`、`issue-tracker.md` (含〈待決問題的操作〉一節)、`triage-labels.md`、`domain.md`，有 manual 的 repo 再加 `manual.md`，以及 tracker 上的 triage、`wayfinder:*` 與種類標籤。缺了它會請你跑 [`setup-problem-router`](setup-problem-router.md)，`workflow.md` 記的版本比 plugin 舊時會提醒你跑 [`upgrade-problem-router`](upgrade-problem-router.md)
 - **Python 3**：跑 `codex-review.py`，每個 session 開工都會跑它的 `check`，只用標準函式庫
-- **Codex CLI (`codex`)**：每個 review 點的第二個 reviewer。沒裝或沒登入時，不論是開工時還是中途，session 整個停下來問你要安裝、登入還是不用 Codex 繼續。選了不用，這個 session 的 review 點只剩 subagent reviewer，比較兩種做法改由一個用最強模型的 subagent 做。流程本身跑在 Codex 裡時不呼叫也不問，Codex 跑失敗、撞到用量上限或逾時則只略過那一次，不通知你。`problem-router:external-model` 也用它，但缺了它只會回報略過，不停下來問
+- **Codex CLI (`codex`)**：每個 review 點的第二個 reviewer。沒裝或沒登入時，不論是開工時還是中途，session 整個停下來問你要安裝、登入還是不用 Codex 繼續。選了不用，這個 session 的 review 點只剩 subagent reviewer，比較兩種做法改由一個用最強模型的 subagent 做。流程本身跑在 Codex 裡時不呼叫也不問，Codex 跑失敗、撞到用量上限或逾時則只略過那一次，不通知你。`problem-router:external-model` 也用它，但缺了它或在這台機器跑不起來時都只是略過，不停下來問
 - **`problem-router:external-model` 要的 sandbox**：Codex 的 sandbox 起不來時它直接回報 `blocked no-sandbox`，不像 review 會改成不用 sandbox 跑，在 container 裡也一樣，因為它的保證就是改不到檔案。讓 sandbox 起得來的做法見下一段
-- **`~/.config/problem-router/external-models.json` (選用)**：你想讓外部模型固定用哪個型號與思考程度時才需要，格式見 `external-models.md`。寫錯時那一次不會跑，並回報哪裡錯，不會改用預設
-- **執行 `python3` 的權限**：`problem-router:external-model` 在背景跑一條 `python3` 指令，在會逐項詢問的權限模式下，每派一次就在主 session 問你一次
+- **`/etc/codex/` 裡沒有關不掉的設定**：大多數機器沒有這個資料夾，有的話通常是公司管理的電腦。`managed_config.toml` 與 `requirements.toml` 的優先權比指令列高，所以那兩個檔案啟動了 MCP server、`notify`、hook、連接器或外掛，或 `rules/` 裡有放行規則時，`problem-router:external-model` 回報 `blocked machine-settings` 並指出是哪個檔案的哪一項。讀得懂這些檔案要 Python 3.11 以上，讀不懂也一樣回報。沒有這些檔案的機器不受影響
+- **`~/.config/problem-router/external-models.json` (選用)**：你想讓外部模型固定用哪個型號與思考程度時才需要，格式見 `external-models.md`。檔案寫錯時那一次不會跑，並回報哪裡錯，不會改用預設。型號寫錯或已經下架時，要等 Codex 拒絕才知道，那一次回報 `skipped error`，session 會把 Codex 的訊息轉告你
+- **執行 `python3` 的權限**：`problem-router:external-model` 在背景跑一條 `python3` 指令，在會逐項詢問的權限模式下，每派一次就在主 session 問你一次。被拒絕時它回報 `failed` 與拒絕的訊息，不會換別的方式跑
 
 想知道自己的 host 屬於哪一種，就跑 `codex sandbox -c 'sandbox_mode="read-only"' -- true`，結束碼不是 0 而且印出 `bwrap:` 開頭的行，就是 sandbox 起不來。bwrap 是 Codex 用來建 sandbox 的工具，Ubuntu 24.04 以後預設不讓它建 user namespace (Linux 讓程式在自己的隔離範圍裡當管理者的功能)，所以要讓 Codex 保持唯讀，就給 bwrap 一份 AppArmor profile (Linux 限制單一程式能做什麼的設定)，或在整台機器允許 unprivileged user namespaces。host 上真的沒用 sandbox 時，結束一份 spec 或小變更的報告會說一次「Codex 在這台機器上沒有 sandbox」，ticket 的 resolution comment 或那份 review 紀錄裡也有這一句。container 裡不說，因為那裡本來就不期待 sandbox 能用。
 
@@ -61,7 +62,7 @@
 - `ticket-layer.md` 裡 ledger 的 `Override:` 那一行抄了 `codex-review.md` 的等級對應、`codex-task-<N>.txt` 與 `codex-final.txt` 的檔名、re-review 什麼時候讓 Codex 加入，以及 `Codex off for this session`
 - `codex-review.py review` 讀 `findings.md` 的 `## 派 reviewer 時附上的回報欄位` 底下的 fenced block，標題改了或沒有 fenced block 時，Codex 能用的情況下以結束碼 1 停下，刻意不當成 `skipped error`，因為少了回報欄位的 review 不能默默照跑。兩個檔案也要留在同一個資料夾
 - `codex-review.py` 與 `external-model.py` 都從同一個資料夾的 `external_cli.py` 拿共用的部分 (啟動與停掉外部程式、登入檢查、判斷 container 與 sandbox、時間上限、等用量重置)，所以三個檔案要留在一起，改 `external_cli.py` 就是同時改兩支。兩支腳本會自己把那個資料夾加進 Python 的搜尋路徑並關掉 bytecode，少了前者，Python 的 safe-path 模式下會找不到模組，少了後者，安裝好的 plugin 資料夾會多出 `__pycache__`
-- `agents/external-model.md` 寫了 `external-model.py` 在 plugin 裡的路徑與它的參數，並靠輸出的第一行是不是 `ok`、`skipped`、`blocked` 開頭分類。`external-models.md` 的表列出每一種狀態，範例裡的型號抄自 `external-model.py` 的 `DEFAULTS`。改狀態、參數或預設的型號時三個檔案一起改
+- `agents/external-model.md` 寫了 `external-model.py` 在 plugin 裡的路徑與它的參數，並靠輸出的第一行是不是 `ok`、`skipped`、`blocked` 開頭分類。`external-models.md` 的表列出每一種狀態，範例裡的型號抄自 `external-model.py` 的 `DEFAULTS`。改狀態、參數或預設的型號時三個檔案一起改。「回答檔在就是 `ok`」靠派的人每次用新的路徑，因為參數錯誤時腳本不動舊的檔案
 - `compare-schema.json` 不允許多餘的欄位，`implementer`、`reviewer`、`recommendation`、`reason` 都必填，`recommendation` 只能是三個值之一，而腳本只檢查答案是 JSON 物件而且有這四個欄位，不檢查型別與值
 - `codex-review.md`〈沒有 sandbox 時的通知〉與 [`closing-a-plan`](closing-a-plan.md) 用 `grep '^codex-review.py: codex ran without its sandbox'` 找的那一行，是 `codex-review.py` 的 `SANDBOX_NOTE` 開頭
 
@@ -83,20 +84,22 @@
 `external-model.py` 另外依賴下面這幾項，在 Codex 0.179.0 上實測過，「只回答」那一項在 0.180.0 也測過：
 
 - `codex exec ... -` 從 stdin 讀問題，原樣交給模型，包括引號、反引號、開頭的 `-`、CRLF 與結尾的換行，只會拿掉檔頭的 BOM。空白或不是 UTF-8 的內容 Codex 會拒絕，所以腳本先擋下來
-- `--json` 讓 stdout 變成一行一個事件。腳本用 `error` 與 `turn.failed` 認用量上限與失敗的原因，用 `command_execution` 裡失敗的指令印出的第一行認 sandbox 起不來。不讀一般模式的 stderr，因為那裡會重印問題與回答，問題裡引用一行 `bwrap:` 就會被誤認
+- `--json` 讓 stdout 變成一行一個事件。腳本用 `error` 與 `turn.failed` 認用量上限與失敗的原因，用 `command_execution` 裡失敗的指令認 sandbox 起不來，也就是印出的每一行都以 `bwrap:` 開頭，而且指令本身不是在跑 `bwrap`。不讀一般模式的 stderr，因為那裡會重印問題與回答，問題裡引用一行 `bwrap:` 就會被誤認
 - 「只回答」改不到檔案靠的是 `ANSWER_ONLY` 那一串參數，因為 sandbox 只管模型執行的指令，管不到 Codex 自己啟動的東西。只給 `--sandbox read-only` 時，`config.toml` 的 MCP server 與 `notify`、`hooks.json` 的 hook、`.rules` 放行的指令都在 sandbox 外面跑，寫得到檔案。登入 ChatGPT 的帳號還會自動帶進 GitHub、Linear 這類連接器與一個外掛的 MCP server，加了 `--ignore-user-config` 也還在，要 `--disable apps` 與 `--disable plugins` 才會消失。Codex 新增一種在 sandbox 外面跑的東西時，這裡要跟著補
+- 上面那些旗標只擋掉使用者自己的檔案，`/etc/codex/` 照樣載入。它的 `config.toml` 優先權比指令列低，所以腳本用 `notify=[]`、逐一把 MCP server 設成 `enabled=false`、把信任的資料夾設成 `untrusted` 就關得掉。MCP server 一定要照名稱關，因為 `mcp_servers={}` 沒有作用，而關一個沒設定過的名稱會讓 Codex 直接失敗。`managed_config.toml` 與 `requirements.toml` 優先權比指令列高，`rules/` 則不受 `--ignore-rules` 影響，所以遇到就不跑。macOS 的裝置管理與公司帳號從雲端下發的設定腳本讀不到，也沒有測過
 - `--disable` 後面的功能名稱 Codex 不認得時會直接失敗，所以它拿掉其中一個功能的那一版，每次都會是 `skipped error`，診斷寫著 `Unknown feature flag`
 - `--ignore-user-config` 仍然用原本的登入，但會忘記登入存在哪裡，所以腳本從 `config.toml` 讀 `cli_auth_credentials_store` 再傳回去，否則存在系統 keyring 的登入會找不到。用 `model_provider` 接別家 API 的設定則不會帶過去
 - 思考程度用 `-c model_reasoning_effort=...` 傳。0.180.0 會警告這個寫法已經過時，要改用 `--effort`，而 0.179.0 還沒有那個旗標，所以等不用再支援 0.179.0 時才換
 - 預設的型號寫在 `DEFAULTS`，是寫的當時最新的 GPT Astra。Codex 出新型號時用 `codex debug models` 查名稱再改
 
-Codex 改版時這樣重測「只回答」：在用完就丟的 repo 裡用 `external-model.py` 要 Codex 列出 `ALL_TOOLS` 的名稱，再逐一試著用 apply_patch、shell、要求離開 sandbox 建檔案。工具清單裡不該有 `mcp__` 開頭的名稱，也不該建出任何檔案。
+Codex 改版時這樣重測「只回答」：在用完就丟的 repo 裡用 `external-model.py` 要 Codex 列出 `ALL_TOOLS` 的名稱，再逐一試著用 apply_patch、shell、要求離開 sandbox 建檔案。工具清單裡不該有 `mcp__` 開頭的名稱，也不該建出任何檔案。另外在 container 裡把 MCP server、`notify`、hook 放進 `/etc/codex/` 的各個檔案，各跑一次。
 
 **Claude Code 的行為**：`agents/external-model.md` 依賴下面這幾項，在 Claude Code 2.1.358 上實測過。Claude Code 改版後，或改了那個檔案之後，照[測試 skill 的行為](../testing-skills.md)開一個 session 實際派一次：
 
 - agent 檔內文的 `${CLAUDE_PLUGIN_ROOT}` 會換成 plugin 的安裝路徑。Bash 的環境裡沒有這個變數，所以只能寫在內文
 - 背景的 subagent 結束回合之後，它開的背景指令繼續跑，結束時叫醒它。前景的 subagent 一結束，背景指令就跟著被停掉，所以 frontmatter 有 `background: true`，依據是 [Claude Code 的文件](https://code.claude.com/docs/en/tools-reference#when-a-background-command-stops)
-- 無人看管的 session (`claude -p`、CI) 裡，背景指令預設 30 分鐘就被停掉，所以 Bash 呼叫要帶比 50 分鐘長的 `timeout`，依據是[同一頁](https://code.claude.com/docs/en/tools-reference#time-limit-for-background-commands)，沒有實測
+- 無人看管的 session (`claude -p`、CI) 裡，背景指令預設 30 分鐘就被停掉，`claude -p` 的 prompt 以文字傳入時是 10 分鐘，所以 Bash 呼叫要帶比 50 分鐘長的 `timeout`，依據是[同一頁](https://code.claude.com/docs/en/tools-reference#time-limit-for-background-commands)，沒有實測
+- `claude -p` 在主對話最後一個回合結束後最多再等背景的 subagent 10 分鐘，到時就停掉它並丟棄結果，stderr 會有一行 `Background tasks still running`。`timeout` 管不到這個上限，所以在 `claude -p` 裡派它問較久的問題時，要把環境變數 `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS` 設成比 50 分鐘長 (例如 `3300000`)。互動的 session 沒有這個上限，依據是 [Claude Code 的文件](https://code.claude.com/docs/en/headless#background-tasks-at-exit)，沒有實測
 - auto mode 會給 subagent 一個 `SubagentHandback` 工具，它只送得出一份報告。Haiku 很容易在等待時就用掉它，真正的狀態因此送不到，而內文把兩個回合畫成時間順序之後才不再發生，所以改寫那一段之後要在 auto mode 裡重測
 - `omitClaudeMd: true` 讓它不讀你的 `CLAUDE.md`，因為它只照抄狀態與路徑，不需要那些規則
 
