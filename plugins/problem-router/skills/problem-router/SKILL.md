@@ -35,14 +35,14 @@ description: Routes a task into the right skill and carries it from idea to PR, 
 | tracker 上已經有寫好的 ticket，要把它做完 | 照 [ticket-layer.md](ticket-layer.md) 的七步做，再接 [spec-layer.md](spec-layer.md)〈收尾〉開 PR。底下有好幾張 ticket 的 spec 從 [spec-layer.md](spec-layer.md)〈授權〉開始。底下沒有 ticket、也沒貼 `ticket` 的 spec 還沒走完 spec 層，從它的〈架構〉開始，寫好了就接下一步 |
 | 壞了、報錯、變慢 | [debugging.md](debugging.md) |
 | manual 長大了一截，或某頁看起來過期了 | `problem-router:linting-a-manual` |
-| 霧很大：要好幾份 spec，或還看不到終點 | `/mattpocock-skills:wayfinder` |
-| 其他 | `/mattpocock-skills:grill-with-docs`，結束後照下面的尺寸表分流 |
+| 霧很大：要好幾份 spec，或還看不到終點 | [clarify.md](clarify.md)〈`/mattpocock-skills:wayfinder`〉 |
+| 其他 | [clarify.md](clarify.md) 從第 1 步走 |
 
-`wayfinder`、`grill-with-docs`、`to-spec`、`to-tickets`、`implement` 這幾支 mattpocock-skills 只有人打得動。流程走到它們時停下來，給使用者可以直接貼上的完整一行，連這條流程的覆寫一起寫進去，等人執行。
+`wayfinder`、`grill-with-docs`、`to-spec`、`to-tickets`、`implement` 這幾支 mattpocock-skills 只有人打得動。流程走到它們時停下來，給使用者可以直接貼上的完整一行，連這條流程的覆寫一起寫進去，等人執行。每一行都寫在用到它的那一步，`<…>` 先換成實際的內容再給。
 
 ## 尺寸
 
-釐清層結束時（grilling 的 frontier 清空、人確認了共識），挑一個尺寸，用白話講出來。人可以推翻。
+釐清層結束時，也就是 [clarify.md](clarify.md) 第 5 步的完成判準達到時，挑一個尺寸，用白話講出來。人可以推翻。
 
 | 尺寸 | 描述住在哪 | 接下來 |
 |---|---|---|
@@ -82,7 +82,8 @@ triage 標籤說的是接下來輪到誰，種類標籤說的是這張 issue 是
 
 ```
 釐清層 ── 一件事一次
-  /mattpocock-skills:wayfinder、/mattpocock-skills:grill-with-docs
+  讀懂程式與歷史 → /mattpocock-skills:grill-with-docs → 實測依賴的外部行為
+  看不到終點時改走 /mattpocock-skills:wayfinder
           │ 尺寸表
 spec 層 ── 一份 spec 一次
   開工對帳 → /mattpocock-skills:to-spec → 架構 → /mattpocock-skills:to-tickets → 授權
@@ -96,7 +97,7 @@ ticket 層 ── owner 帶每一張 ticket 走七步
 
 走到哪一層，讀那一層的檔案：
 
-- **釐清層**：[clarify.md](clarify.md)。grilling 過程中的 spike、prototype、visual companion 也在那裡
+- **釐清層**：[clarify.md](clarify.md)。什麼事不問使用者、prototype 怎麼做、ADR 被取代時怎麼辦也在那裡
 - **spec 層與收尾**：[spec-layer.md](spec-layer.md)。spec 寫什麼、架構怎麼定、ticket 怎麼切都在這裡，PR 怎麼寫也在那裡
 - **ticket 層**：[ticket-layer.md](ticket-layer.md)。它取代 superpowers 裡寫計畫、照計畫派工與收尾分支的那幾支 skill，所以不另外寫計畫檔
 - **做到哪裡**：[progress-file.md](progress-file.md)。每一步都記在進度檔，壓縮或換 session 之後從它接著做
@@ -109,10 +110,10 @@ ticket 層 ── owner 帶每一張 ticket 走七步
 spec     ──→ manual 章節 + ADR
 ticket   ──→ ADR（主）+ manual 章節（次）
 manual   ──→ ADR + 規範原文 + 其他 manual
-ADR      ──→ ticket、spike（證據來源）
+ADR      ──→ ticket、spec（證據來源）
 ```
 
-ticket、ADR、spike 的內文都凍結，spec 做完之後也凍結，做完之前由主 session 更新，manual 持續修訂。凍結的指向活的，讀者跟過去看到的永遠是現況。manual 的連結只往 ADR 與規範走，這樣它不會累積一堆指向舊決策的線。
+ticket 與 ADR 的內文都凍結，ADR 只有指到被取代的 ADR 的連結可以換。spec 做完之後也凍結，做完之前由主 session 更新。manual 持續修訂。凍結的指向活的，讀者跟過去看到的永遠是現況。manual 的連結只往 ADR 與規範走，這樣它不會累積一堆指向舊決策的線。
 
 ticket 與 spec issue 的**狀態、依賴與〈待決問題〉節**是活的，ticket 的〈會改的檔案〉也是。frontier 由「blocker 都已解開」算出來，而暫停的 ticket 靠〈待決問題〉裡還沒打勾的那一行辨認，見 [pausing.md](pausing.md)〈暫停的 ticket 在 tracker 上〉。ticket 要補充時留 comment，內文不動。
 

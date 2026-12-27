@@ -25,7 +25,7 @@ issue 的本文是唯一的一份 spec。範本的七節之外多三節：
 - **怎麼證明做完**：一列一個要驗證的功能，寫照使用者的方式怎麼操作、看到什麼才算完成，驗收時直接照它做
 - **架構**：發完之後的下一步才寫
 
-**spec 連 manual 與 ADR。** 設計的來由住在 manual，決策的理由住在 ADR，spec 引用它們，不重述。每個決策只寫在一個地方：
+**spec 連 manual 與 ADR。** 設計的來由住在 manual，決策的理由住在 ADR，spec 引用它們，不重述。還沒寫成 ADR 的，理由先寫在 spec 並指定 ADR 的號碼，避開還開著的 spec 已經指定的，由實作它的 ticket 寫，因為同時做的 ticket 各自取號會撞。每個決策只寫在一個地方：
 
 | 決策 | 落點 |
 |---|---|
@@ -102,7 +102,7 @@ ticket 寫端到端的行為與 acceptance criteria，加上連回 spec、manual
 
 跨組的依賴只寫在這裡，不列成 ticket 的 blocker。寫上之前先看那一組有沒有直接或間接在等這一組，有的話由主 session 決定誰先做，不然兩邊會一直等下去。
 
-**完成判準**：每條 user story 與「怎麼證明做完」的每一列都有 ticket 做，除了上面「不算同一組」的情況，沒有兩組改到同一個狀態或函式，每組第一張是骨架 (只拆檔的那一組除外)，分組已經寫回 spec issue。
+**完成判準**：每條 user story 與「怎麼證明做完」的每一列都有 ticket 做，spec 裡每一項 `GLOSSARY.md`、ADR 與註解的改動都在某張 ticket 的 acceptance criteria，除了上面「不算同一組」的情況，沒有兩組改到同一個狀態或函式，每組第一張是骨架 (只拆檔的那一組除外)，分組已經寫回 spec issue。
 
 ## 授權
 
@@ -135,7 +135,7 @@ git worktree add --no-track <path> -b <integration branch> origin/<長期主線>
 
 每張 ticket 照 [ticket-layer.md](ticket-layer.md) 走完七步，每關掉或暫停一張就查一次 frontier：
 
-**frontier**：這一組裡還開著、tracker 上的 blocker 都已關閉、分組寫它要等的組都做完並驗收過、而且〈待決問題〉沒有未打勾那一行的 ticket。要等別組的，開工或接著做之前先把那一組的 branch 併進這一組的 integration branch，不等使用者 merge。暫停的 ticket 不在 frontier 裡，辨認方式見 [pausing.md](pausing.md)〈暫停的 ticket 在 tracker 上〉。
+**frontier**：這一組裡還開著、tracker 上的 blocker 都已關閉、分組寫它要等的組都做完並驗收過 (wayfinder 的 map 開了 PR 就算)、而且〈待決問題〉沒有未打勾那一行的 ticket。要等別組的，開工或接著做之前，那一組的 PR 還沒 merge 時先把那一組的 branch 併進這一組的 integration branch，不等使用者 merge。暫停的 ticket 不在 frontier 裡，辨認方式見 [pausing.md](pausing.md)〈暫停的 ticket 在 tracker 上〉。
 
 frontier 空了而這一組還有開著的 ticket，要先看剩下的是不是都是暫停的 ticket 或被它們擋住的 ticket。是的話照 [pausing.md](pausing.md)〈session 什麼時候停〉停下來，列出待決問題。不是的話，在等分組裡寫明的那一組就繼續等，其他的代表依賴圖有環或某個 blocker 在別的 spec，請主 session 照 [pausing.md](pausing.md) 把問題寫在 spec issue 上。
 

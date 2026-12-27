@@ -53,13 +53,13 @@ Codex 直接讀這個 repo 給 Claude Code 用的 marketplace 和 plugin manifes
 
 | Plugin | Skill | 依賴 |
 |---|---|---|
-| `problem-router` | `problem-router`、`setup-problem-router`、`upgrade-problem-router`、`closing-a-plan`、`linting-a-manual` | `pstack`、`superpowers`、`mattpocock-skills` |
+| `problem-router` | `problem-router`、`setup-problem-router`、`upgrade-problem-router`、`closing-a-ticket`、`linting-a-manual` | `pstack`、`superpowers`、`mattpocock-skills` |
 | `doc-formats` | `writing-obsidian-markdown`、`checking-drawio-diagrams`、`generating-pdf-documents` | 無 |
 | `tools` | `tmux` | 無 (需要系統裝有 tmux) |
 | `anatomy` | `anatomy` (第三方，來自 [wheresryan22/anatomy](https://github.com/wheresryan22/anatomy)，MIT，Codex 需要另外建 symlink) | 無 |
 | `pstack` | 見[上游的 README](https://github.com/cursor/plugins/tree/main/pstack) (第三方，來自 cursor/plugins，作者 Lauren Tan，MIT) | 無 |
 
-安裝後 skill 的名稱是 `<plugin>:<skill>`，例如 `problem-router:closing-a-plan`，Claude Code 和 Codex 都一樣。
+安裝後 skill 的名稱是 `<plugin>:<skill>`，例如 `problem-router:closing-a-ticket`，Claude Code 和 Codex 都一樣。
 
 ## 每週檢查
 

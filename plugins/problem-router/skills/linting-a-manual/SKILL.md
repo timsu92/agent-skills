@@ -7,7 +7,7 @@ description: Health-checks a manual - placement, frontmatter, unsupported claims
 
 manual 會腐爛，不是因為有人寫錯，是因為它周圍的東西一直在變：規範改版、spike 推翻結論、程式碼改名、ADR 被 superseded。每一次都只讓一兩頁失真，累積起來就沒人敢信。
 
-這支是**定期健檢**，掃整份 manual。`problem-router:closing-a-plan` 只看這次 plan 動到的範圍，兩支不重疊。
+這支是**定期健檢**，掃整份 manual。`problem-router:closing-a-ticket` 只看一張 ticket 動到的範圍，兩支不重疊。
 
 ## 先讀 repo 的規則
 
