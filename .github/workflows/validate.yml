@@ -26,6 +26,12 @@ jobs:
           command -v tmux >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq tmux; }
           tmux -V
 
+      - name: Install zsh
+        # test_open_owner.py opens windows with both bash and zsh
+        run: |
+          command -v zsh >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq zsh; }
+          zsh --version
+
       - name: Unit tests
         run: python3 -m unittest discover -s tests
 
