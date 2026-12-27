@@ -79,7 +79,7 @@
 - `new`：多出一個 `.git`，或一個內容像 git 資料的資料夾
 - `changed`：原本就有的 git 資料 (例如裡面的另一個 repo 或 submodule 的) 被改了
 - `gone`：原本就有的 git 資料不見了
-- `named in git's settings, and changed`：你的 git 設定會執行或載入這個檔案 (例如 `core.hooksPath` 指到的資料夾、`filter` 用的腳本)，而它被改了。設定裡只要出現同樣的檔名就算，所以有時只是剛好同名
+- `named in git's settings, and changed`：你的 git 設定會執行或載入這個檔案 (例如 `core.hooksPath` 指到的資料夾、`filter` 用的腳本)，而它被改了。設定裡只要出現同樣的檔名，或它所在的兩層以上的資料夾 (例如 `tools/strip`) 就算，所以有時只是剛好同名
 - `on the PATH, and changed`：你的 `PATH` 有 worktree 裡的資料夾 (例如啟動了那裡的 `.venv`)，而那裡多了或改了一支 `git` 或跟系統指令同名的程式。不管在哪個資料夾，打那個名稱都會執行到它
 - `can't be read any more`：這個資料夾變成打不開，所以不知道裡面有什麼
 
@@ -89,7 +89,7 @@
 2. 在回覆裡告訴使用者是哪個 worktree、哪些路徑、裡面寫了什麼，由使用者決定要不要刪。不停下來等
 3. 要繼續這件工作，就從原本的 commit 另建一個 worktree 重派或自己做。有 `named in git's settings` 時自己做，因為 git 設定是所有 worktree 共用的，重派會得到一樣的結果。想沿用它改好的檔案，就用 Read 看過再自己寫進新的 worktree
 
-有一種情況狀態是 `ok` 而腳本看不出來：git 設定裡的程式又去載入 worktree 裡的其他檔案，例如 `filter` 是 `.venv/bin/python -m <套件>`，而外部模型改的是那個套件。repo 設了 `filter`、`textconv` 或 `core.fsmonitor` 時 (`git config --list` 看得到，跑它不會執行那些程式)，先用 Read 看過它們會載入的檔案，再跑 `git status` 與 `git diff`。
+有一種情況狀態是 `ok` 而腳本看不出來：git 設定裡的程式又去載入 worktree 裡的其他檔案，例如 `filter` 是 `.venv/bin/python -m <套件>` 而外部模型改的是那個套件，或 `filter` 是 `make -C tools` 而它改的是 `tools/` 裡的檔案。repo 設了 `filter`、`textconv` 或 `core.fsmonitor` 時 (`git config --list` 看得到，跑它不會執行那些程式)，先用 Read 看過它們會載入的檔案，再跑 `git status` 與 `git diff`。
 
 ## 型號設定
 
