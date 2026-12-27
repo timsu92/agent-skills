@@ -55,7 +55,7 @@ spec issue 的本文也有同樣的〈待決問題〉節。那裡有一行沒打
 2. 查過、試過、測過什麼，各得到什麼結果
 3. 剩下哪些選擇，各有什麼好處與代價，你建議哪一個
 
-寫在 spec issue 上的問題用同一套格式，〈待決問題〉節也放在 spec issue 的本文。
+寫在 spec issue 上的問題用同一套格式，〈待決問題〉節也放在 spec issue 的本文。好幾組時 owner 只寫問題 comment 與之後的決定，本文那一行請主 session 加與打勾，理由見 [spec-layer.md](spec-layer.md)〈只有主 session 改 spec issue，每次修改留一則留言〉。
 
 ## 回答
 

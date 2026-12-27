@@ -103,7 +103,7 @@ owner 先照 [pausing.md](pausing.md)〈什麼會暫停〉判斷，自己能裁�
 ## 一組做完之後，由總機告訴使用者，由 owner 收拾
 
 - **PR 開好時**：owner 把 PR 的連結、要使用者決定的事傳給總機，由總機照 [acceptance.md](acceptance.md)〈通知：一組驗收過、PR 開好就說一聲，說完接著做〉告訴使用者，並請他 merge 之後在總機這裡說一聲，因為沒有人看得到他按了。owner 在自己的 window 只說 PR 開好了、在哪裡
-- **使用者說 merge 了**：那一組還是「還沒驗收過」的，總機先照 [acceptance.md](acceptance.md)〈主 session 對照原始輸出，逐項判斷過了沒有〉補上「驗收過」的留言，並通知等它的組，還沒開的現在開。再轉告那個 owner，並通知併過這一組的其他組再併一次。owner 照 [spec-layer.md](spec-layer.md)〈收尾〉第 5 步關這一組的 ticket、刪 worktree，owner 的 window 已經關掉時由總機做。spec issue 由總機關，要等每一組都 merge，時機也見第 5 步
+- **使用者說 merge 了**：在 owner 的 window 說的，由 owner 轉告總機，因為後面從總機開始做。那一組還是「還沒驗收過」的，總機先照 [acceptance.md](acceptance.md)〈主 session 對照原始輸出，逐項判斷過了沒有〉補上「驗收過」的留言，並通知等它的組，還沒開的現在開。再轉告那個 owner，並通知併過這一組的其他組再併一次。owner 照 [spec-layer.md](spec-layer.md)〈收尾〉第 5 步關這一組的 ticket、刪 worktree，owner 的 window 已經關掉時由總機做。spec issue 由總機關，要等每一組都 merge，時機也見第 5 步
 - **merge 之後又找到要修的**：由總機另開一個 PR，不交給 owner，見 [acceptance.md](acceptance.md)〈進了收尾又要改時，退回前面的步驟重做碰到的部分〉
 - **window 留著**：使用者看 PR 時可能還要它改，要不要關由使用者決定
 
@@ -124,8 +124,8 @@ owner 先照 [pausing.md](pausing.md)〈什麼會暫停〉判斷，自己能裁�
 2. 指示裡總機的名字不是你的，就把每一份都改成你的，還沒開的那一組也改
 3. 照每一份指示最後一行的名字在 ListAgents 裡找 owner，不用組名猜，因為叫那個名字的可能是別的 session：
    - **還在**：傳訊息告訴它你的名字，並請它把正在等你的事重傳一次，沒有就不用回覆，因為之前問過的可能沒有人記得了
-   - **不在，而那一組還沒開 PR**：改好指示裡過期的地方，例如 branch 已經開在哪個 worktree，再照第 3 節重開，新的 owner 會從進度檔接著做。平常發現 owner 的 window 關掉了也這樣做
-   - **不在，但是 PR 開好了**：先不重開，有要它修的才重開，包括修到一半的
+   - **記了名字但是不在，那一組還沒開 PR**：改好指示裡過期的地方，例如 branch 已經開在哪個 worktree，再照第 3 節重開，新的 owner 會從進度檔接著做。平常發現 owner 的 window 關掉了也這樣做
+   - **記了名字但是不在，PR 開好了**：先不重開，有要它修的才重開，包括修到一半的
    - **沒有最後一行，也還沒有進度檔**：那一組還沒開。它要等的組「驗收過」了就照第 3 節開，還沒就先不動
    - **沒有最後一行，但是有進度檔**：問使用者哪一個 window 是那一組
 4. 還沒打勾的待決問題與還沒 merge 的 PR 一次列給使用者，寫明是還在等他的，可能說過了。動手之前一定要有使用者同意的，只說哪一個 window 在等他

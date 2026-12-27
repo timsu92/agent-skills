@@ -119,7 +119,7 @@ merge 進長期主線與發版不在裡面，那兩件每次都由使用者做�
 
 只有一組、而且 ticket 的 branch 兼當 integration branch 時三項都不用問：merge 由使用者按，ticket 等 PR merge 才關，而 push 這一組的 branch 與開 PR 只是把做完的東西交給他決定要不要 merge。
 
-接下來，只有一組時主 session 自己當 owner，從下一節做起。有好幾組時照 [owners.md](owners.md) 替每一組開一個 owner，後面幾節由各個 owner 做。
+接下來，只有一組時主 session 自己當 owner，從下一節做起。有好幾組時照 [owners.md](owners.md) 替每一組開一個 owner，從下一節到〈收尾〉由各個 owner 做。
 
 ## 開 integration branch
 
@@ -217,11 +217,13 @@ PR merge 之後，有別組併過這一組的，由主 session 通知它們再�
 只有一組時跳過，wayfinder 的 map 不算一組。每一組單獨都對，合在一起不一定對，而在 merge 之前找到的問題還能退回那一組修，所以每一組最新的一則驗收留言都是「驗收過」時，由主 session 做：
 
 1. **併在一起**：照〈開 integration branch〉從長期主線另開一條 branch 與 worktree，名稱最後一段用 `<spec 編號>-acceptance`，PR 已經 merge 的 (map 也要 merge 了才算) 先照〈收尾〉第 1 步 `-s ours` 那一行記下，再依預計的 merge 順序併入其他組最新那一則寫的 commit。進度檔與報告照這個名稱放。它不 push，也不開 PR。兩組衝突時不在這裡解，由後 merge 的那一組把先 merge 的當成前面那一組併進去解，並把這個關係寫回 spec issue 的分組，先 merge 的又改時才知道要通知誰
-2. **檢查三件事**：
+2. **檢查三件事**，每做完一件就在進度檔記一列 `step`，evidence 寫檢查的 commit 與報告或輸出的路徑，result 的 `next:` 列出還沒做的，壓縮之後才只補那幾件：
    - **測試**：完整測試，加上 `docs/agents/workflow.md` 標明「整份 spec 只跑一次」的
    - **verify**：照 [acceptance.md](acceptance.md)〈驗收：沒寫過的人照使用者的方式操作一次〉派新的驗收者，項目是〈怎麼證明做完〉的每一列
    - **Spec**：派一個沒寫過的 subagent，用 `mattpocock-skills:code-review` 給 Spec 那個 subagent 的寫法，拿整份 spec 與它的每一則留言，對照合在一起的程式與每一組的 `git diff <它的 PR base>...<驗收過的 commit>`。不跟長期主線比，因為先 merge 的組已經在裡面，會被報成漏做
-3. **有問題退回那一組修**：照 [findings.md](findings.md) 分類，PR 還沒 merge 的交給那一組的 owner，已經 merge 的由主 session 另開 PR 修。還沒 merge 的照 [acceptance.md](acceptance.md)〈進了收尾又要改時，退回前面的步驟重做碰到的部分〉做完，驗收過就把新的 commit 併進來，不等 merge，重跑沒過的與碰到的。那一組的 PR 已經 merge 時，驗收的 branch 先從第 1 點重建再併，重建帶進來的改動碰到的也重跑
+3. **有問題退回那一組修**：照 [findings.md](findings.md) 分類，再照 [acceptance.md](acceptance.md)〈進了收尾又要改時，退回前面的步驟重做碰到的部分〉修，由誰修、怎麼併看那一組的 PR merge 了沒有。兩種都是驗收過就併，不等使用者 merge，併完重跑完整測試、沒過的與碰到的：
+   - **還沒 merge**：那一組的 owner 修，把新的 commit 併進來
+   - **已經 merge**：主 session 另開 PR 修，把它當成多出來、排在最後的一組。先在驗收的 worktree 用 `git fetch origin && git reset --hard origin/<長期主線>` 清掉那條 branch，再照第 1 點重併：原本那個 PR 用 `-s ours` 記下，新的還沒 merge 就併它最後的 commit，已經 merge 就也用 `-s ours`。主線多出來的改動碰到的也重跑
 4. **都過了**：在 spec issue 留一則留言，寫整份 spec 驗收過的 commit，再照 [acceptance.md](acceptance.md)〈通知：一組驗收過、PR 開好就說一聲，說完接著做〉說一次
 
 ### 全部 merge 之後，內容跟驗收過的不一樣才再驗一次
