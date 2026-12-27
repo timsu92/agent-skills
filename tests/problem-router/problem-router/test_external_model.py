@@ -43,6 +43,14 @@ def failure(message):
                   {"type": "turn.failed", "error": {"message": message}})
 
 
+def still_runs(pid):
+    """False for a zombie too, which only waits for its parent."""
+    try:
+        return Path("/proc", str(pid), "stat").read_text().rpartition(")")[2].split()[0] != "Z"
+    except (FileNotFoundError, ProcessLookupError):  # it may end between opening the file and reading it
+        return False
+
+
 def command(output, exit_code, ran="cat notes.txt"):
     return events({"type": "item.completed", "item": {
         "type": "command_execution", "command": "/bin/bash -lc '%s'" % ran, "aggregated_output": output,

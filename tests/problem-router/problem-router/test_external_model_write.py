@@ -16,7 +16,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_external_model import BWRAP, LIMIT, SCRIPT, ModelCase, command, external_cli, external_model, failure
+from test_external_model import BWRAP, LIMIT, SCRIPT, ModelCase, command, external_cli, external_model, failure, still_runs
 
 IN_CONTAINER = mock.patch.object(external_cli, "CONTAINER_MARKERS", ("/",))
 ON_HOST = mock.patch.multiple(external_cli, CONTAINER_MARKERS=(), SYSTEMD_CONTAINER="/nonexistent")
@@ -317,8 +317,7 @@ class HalfwayTests(WriteCase):
                 self.assertEqual(script.stdout.read(), b"")
                 self.assertFalse(self.answer.exists())
                 deadline = time.monotonic() + 5
-                while time.monotonic() < deadline and any(os.path.exists("/proc/" + pid) and "Z" not in Path("/proc", pid, "stat").read_text()
-                                                          for pid in self.pidfile.read_text().split()):
+                while time.monotonic() < deadline and any(map(still_runs, self.pidfile.read_text().split())):
                     time.sleep(0.02)
                 self.assertLess(time.monotonic(), deadline, "codex still runs")
 
