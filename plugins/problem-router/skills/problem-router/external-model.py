@@ -26,7 +26,8 @@ stdout is one line, the status, and the exit code is 0 for every status:
 
 and with `--mode write` also:
 
-    partial rate-limited | timeout | error | no-sandbox         this run ended early, after it had changed files in DIR
+    partial rate-limited | timeout | error | no-sandbox         this run ended early, or its answer couldn't be saved, after
+                                                                it had changed files in DIR
     unsafe git                                                  git, or another command of the system, could start a program
                                                                 that this run left in DIR, so don't run git before you have
                                                                 looked at the paths on stderr
@@ -136,7 +137,7 @@ GO_ON = ("An earlier run of this request was cut off after it had changed files.
 CHANGED_LIST = 100  # names that GO_ON has at most
 IGNORED = ("git ignores these files, so `git status` and `git diff` don't show that they were changed in --cd, and a commit won't "
            "have them. Look at them before you run anything there:\n%s")
-IGNORED_LIST = 40  # lines that IGNORED has at most
+IGNORED_LIST = 20  # lines that IGNORED has at most, because Haiku leaves out some when it copies a longer list
 
 
 def anything(value):

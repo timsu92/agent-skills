@@ -183,7 +183,7 @@ sandbox 的參數在 `sandbox()`，`agy` 與列檔案清單的 `git` 都用它�
 
 - 檢查只比對檔案系統，不跑 git，因為 git 自己就會執行到要找的東西。確定沒有問題之後才用 `git check-ignore` 分出哪些改動是 git 忽略的。它遇到 submodule 裡的檔案會整個停下來，所以每個 repo 各問一次
 - 腳本一開始就把 `PATH` 換成 `Watch.safe_path`，之後才啟動第一個程式，因為 `git`、`codex` 與 Codex 自己再啟動的程式都照 `PATH` 找。拿掉的是相對路徑、在 worktree 裡的，以及裡面有連結指進 worktree 的資料夾。模型的指令也拿到這一份，少了哪些資料夾寫在給它的規則裡，因為不確定 Codex 在 sandbox 外面會不會照那份 `PATH` 找自己的工具
-- 被忽略的改動全部列出，不排除 `__pycache__` 這類快取，因為排除清單漏掉或寫得太寬時，會執行的檔案就跟著不見。最多列 `IGNORED_LIST` 行，原本就有的排前面
+- 被忽略的改動全部列出，不排除 `__pycache__` 這類快取，因為排除清單漏掉或寫得太寬時，會執行的檔案就跟著不見。最多列 `IGNORED_LIST` 行，原本就有的排前面。上限不要調高，因為清單由 Haiku 照抄給派的人，實測 41 行時它漏抄了中間兩行，而派的人看不出來
 - git 會把兩種東西當成 repo：有 `.git` (檔案、資料夾或 symlink) 的資料夾，以及直接放著 `HEAD`、`objects/`、`refs/` 的資料夾，也就是 bare repo。原本就有的 repo 與 submodule 不會被當成問題，除非裡面的東西被改了
 - 比對 git 資料時，`HARMLESS_DATA` 列的是 git 平常就會改、而且不會從那裡執行程式的項目，其他的一律算改動，所以 git 之後多出新的檔案時會多報，不會漏報。`rebase-merge/` 不在裡面，因為 `git rebase --continue` 會執行它裡面的 `exec` 行，代價是在沒有 sandbox 的 container 裡，別人在主 checkout rebase 到一半時也會回報 `unsafe git`
 - 你的 git 設定可能指到 worktree 裡的檔案，例如 husky 的 `core.hooksPath`，或 `filter` 用的腳本。開跑前讀 `git config --list` 與 `GIT_` 開頭的環境變數，被改的檔案只要檔名出現在設定的值裡就算，因為值可以是一段 shell，例如 `"$(git rev-parse --show-toplevel)"/tools/clean.sh` 或 `cd tools && ./clean.sh`，從文字算不出它指到哪裡。代價是剛好同名時會多報，例如裝了 Git LFS (設定裡有 `git-lfs clean`) 而外部模型改了一個叫 `clean` 的檔案。`NO_PROGRAM` 列的是不會被執行的設定，不在裡面的都當成指令。它看不出來的是那支程式自己再去讀的其他檔案，例如 `filter` 執行 `tools/clean.py`，而外部模型改的是 `tools/clean.py` 載入的另一個模組，因為要知道一支程式會讀什麼就得執行它
@@ -198,6 +198,7 @@ sandbox 的參數在 `sandbox()`，`agy` 與列檔案清單的 `git` 都用它�
 - `claude -p` 在主對話最後一個回合結束後最多再等背景的 subagent 10 分鐘，到時就停掉它並丟棄結果，stderr 會有一行 `Background tasks still running`。`timeout` 管不到這個上限，所以在 `claude -p` 裡派它問較久的問題時，要把環境變數 `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS` 設成比 50 分鐘長 (例如 `3300000`)。互動的 session 沒有這個上限，依據是 [Claude Code 的文件](https://code.claude.com/docs/en/headless#background-tasks-at-exit)，沒有實測
 - auto mode 會給 subagent 一個 `SubagentHandback` 工具，它只送得出一份報告，寫在 `disallowedTools` 也拿不掉，依據是 [Claude Code 的文件](https://code.claude.com/docs/en/tools-reference)。系統同時提醒 subagent 純文字送不到呼叫者手上，所以 Haiku 很容易在等待時就用掉它，真正的狀態因此送不到
 - 第一回合那個 `echo` 看起來多餘，但它讓 Haiku 決定下一步之前最後讀到的是「還沒有結果，不能回報」。只在內文說明、不跑 `echo` 時，平行派十個仍有一個以上會提早回報。改寫這一段之後要在 auto mode 裡重測，一次平行派十個，因為只派兩三個常常看不出來。另外也要試三種情況：腳本馬上結束 (例如沒有登入)、跑腳本的 Bash 被拒絕、只有 `echo` 被拒絕
+- Claude Code 會在背景指令的輸出檔最後加一行 `[exited with code 0]`，內文要說明它不是腳本的輸出，否則 Haiku 會抄進回報或多寫一段解釋
 - `omitClaudeMd: true` 讓它不讀你的 `CLAUDE.md`，因為它只照抄狀態與路徑，不需要那些規則
 
 **50 分鐘的總上限**：一次 `review`、`compare` 或外部模型的呼叫最久 50 分鐘，是為了讓等待不碰到 prompt cache 的一小時並留 10 分鐘的餘裕，session 也不會閒置到 auto compact，所以調整 `external_cli.py` 與兩支腳本的各段上限時，總和不要超過它。`agents/external-model.md` 給 Bash 的 `timeout` 也要比它長。

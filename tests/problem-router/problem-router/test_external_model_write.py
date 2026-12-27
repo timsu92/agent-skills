@@ -716,7 +716,7 @@ class IgnoredTests(WriteCase):
     def test_a_long_list_is_cut_and_says_so(self):
         self.write("node_modules/x")
         lines = self.listed("for i in $(seq 50); do echo > $i.log; done; echo y >> node_modules/x")
-        self.assertEqual((len(lines), lines[0], lines[-1]), (41, "changed: node_modules/x", "and 11 more that are not listed"))
+        self.assertEqual((len(lines), lines[0], lines[-1]), (21, "changed: node_modules/x", "and 31 more that are not listed"))
 
     def test_a_name_with_a_line_break_stays_on_one_line(self):
         self.assertEqual(self.listed("echo > \"$(printf 'two\\nlines.log')\""), ['"new: two\\nlines.log"'])
