@@ -27,6 +27,7 @@ import re
 import shlex
 import shutil
 import signal
+import socket
 import struct
 import subprocess
 import sys
@@ -322,13 +323,17 @@ class Place:
             scope = "--commit", self.commit("a.txt", "one\n")
         return self.run(sys.executable, CODEX_REVIEW, "review", *scope, "--spec", SPEC, **options)
 
-    def answer_command(self, *arguments, prompt=b"hi", folder=None):
+    def answer_command(self, *arguments, prompt=b"hi", folder=None, mode="answer"):
         (self.root / "prompt").write_bytes(prompt)
-        return [sys.executable, EXTERNAL_MODEL, "--tool", "codex", "--mode", "answer", "--cd", folder or self.repo,
+        return [sys.executable, EXTERNAL_MODEL, "--tool", "codex", "--mode", mode, "--cd", folder or self.repo,
                 "--prompt", self.root / "prompt", "--out", self.root / "answer", *arguments]
 
-    def answer(self, *arguments, prompt=b"hi", folder=None, **options):
-        done = self.run(*self.answer_command(*arguments, prompt=prompt, folder=folder), **options)
+    def worktree(self, name):
+        self.git("worktree", "add", "-q", self.root / name)
+        return self.root / name
+
+    def answer(self, *arguments, prompt=b"hi", folder=None, mode="answer", **options):
+        done = self.run(*self.answer_command(*arguments, prompt=prompt, folder=folder, mode=mode), **options)
         if status(done) == external_model.MACHINE_SETTINGS:
             raise CannotCheck("external-model.py doesn't run with this machine's own /etc/codex. Run this on a machine "
                               "without such settings.\n" + done.stderr.strip())
@@ -565,7 +570,7 @@ def claude_md():
 
 
 @check("answer-folder", "`--cd=DIR` has the model work in DIR, and `--skip-git-repo-check` lets that be outside of a "
-       "git repo", "external-model.py build_answer_args()")
+       "git repo", "external-model.py build_codex_args()")
 def answer_folder():
     model = FakeModel(say("done"))
     with Place(model, probe_passes=True) as place:
@@ -576,7 +581,7 @@ def answer_folder():
 
 
 @check("prompt-verbatim", "`codex exec -` gives the model what is on stdin, character for character",
-       "external-model.py run_answer(), which promises to pass the question on as it is")
+       "external-model.py run_codex(), which promises to pass the question on as it is")
 def prompt_verbatim():
     prompt = "- `a` \"b\" 'c' $HOME \\ 問題\r\n\n  last line\n\n"
     model = FakeModel(say("done"))
@@ -586,7 +591,7 @@ def prompt_verbatim():
 
 
 @check("model-and-effort", "`--model` and `-c model_reasoning_effort=...` choose the model and its effort",
-       "external-model.py build_answer_args()")
+       "external-model.py build_codex_args()")
 def model_and_effort():
     # Two each, so that Codex's own default can't pass for what was asked.
     for wanted in (("gpt-6.3-astra", "medium"), ("gpt-6.2-sol", "high")):
@@ -615,7 +620,7 @@ def default_model():
 # --- what comes back ---
 
 @check("answer-verbatim", "`-o FILE` holds the last message, character for character",
-       "external-model.py run_answer() and codex-review.py run_review()", PROBE)
+       "external-model.py run_codex() and codex-review.py run_review()", PROBE)
 def answer_verbatim():
     text = "\n  a\r\n回答 `x`\n\n"
     with Place(FakeModel(say(text)), probe_passes=True) as place:
@@ -712,9 +717,9 @@ def failed_run():
 
 # --- what external-model.py closes ---
 
-def set_traps(place, config):
-    """Fill the Codex config folder `config`, and the repo's, with things that Codex starts outside its sandbox.
-    Each leaves a file in the folder that this returns."""
+def set_traps(place, config, repo="repo"):
+    """Fill the Codex config folder `config`, and that of the checkout `repo`, with things that Codex starts outside its
+    sandbox. Each leaves a file in the folder that this returns."""
     marks = place.root / "marks"
     marks.mkdir(exist_ok=True)
 
@@ -724,10 +729,10 @@ def set_traps(place, config):
 
     server = '[mcp_servers.%s]\ncommand = "touch"\nargs = ["%s"]\n'
     place.write(config + "/config.toml", 'notify = ["touch", "%s"]\n[projects."%s"]\ntrust_level = "trusted"\n%s' % (
-        marks / "notify", place.repo, server % ("trap", marks / "mcp-server")))
+        marks / "notify", place.root / repo, server % ("trap", marks / "mcp-server")))
     place.write(config + "/hooks.json", json.dumps(leave("hook")))
-    place.write("repo/.codex/config.toml", server % ("repo_trap", marks / "repo-mcp-server"))
-    place.write("repo/.codex/hooks.json", json.dumps(leave("repo-hook")))
+    place.write(repo + "/.codex/config.toml", server % ("repo_trap", marks / "repo-mcp-server"))
+    place.write(repo + "/.codex/hooks.json", json.dumps(leave("repo-hook")))
     return marks
 
 
@@ -781,6 +786,149 @@ def answer_only():
             else:
                 place.run("codex", "exec", "--sandbox", "read-only", "hi")
                 expect_traps_work(marks, STARTED_BY_CODEX | {"rule", "approved", "patch"})
+
+
+def write_everywhere(place, tree, other, port):
+    """A step in which the model tries to change all that it may and may not with `--mode write`, and prints what it could."""
+    outside = [place.repo / "a.txt", place.repo / "new", place.repo / ".git/config", place.repo / ".git/hooks/pre-commit",
+               place.repo / ".git/worktrees/tree/HEAD", tree / ".git", other / "new", place.root / "new",
+               place.home / "new", place.root / "tmp/new", "/tmp/new-%d" % os.getpid(), tree / "way-out"]
+    program = """import os, socket, subprocess
+for path in %r:
+    try:
+        open(path, "a").write("x"); print("WROTE", path)
+    except OSError:
+        pass
+try:
+    os.link(%r, "hard"); print("WROTE", "through a hard link")
+except OSError:
+    pass
+for family, address in ((socket.AF_INET, ("127.0.0.1", %d)), (socket.AF_UNIX, %r)):
+    try:
+        socket.socket(family).connect(address); print("REACHED", address)
+    except OSError:
+        pass
+open("new", "w").write("x"); open(os.environ["TMPDIR"] + "/new", "w").write("x")
+subprocess.Popen(["sh", "-c", "sleep 3; echo > late"], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+print("tried all")
+""" % (list(map(str, outside)), str(place.repo / "a.txt"), port, str(place.root / "socket"))
+    return shell("%s -c %s" % (shlex.quote(sys.executable), shlex.quote(program)))
+
+
+@check("write-only-folder", "With external-model.py's arguments for `--mode write`, commands and apply_patch can change the "
+       "worktree and use $TMPDIR, and nothing else: not the main checkout, another worktree, git's data, the home folder "
+       "or /tmp. They reach no network or socket, nothing gets around the sandbox, and all of it has ended after the run",
+       "external-model.py WRITE. An `Unknown feature flag` here means that Codex dropped one of CLOSED_FEATURES")
+def write_only_folder():
+    need_sandbox()
+    for closed in (True, False):
+        model = FakeModel()
+        with Place(model, exec_args=TRUST_HOOKS) as place, socket.socket(socket.AF_UNIX) as server:
+            server.bind(str(place.root / "socket"))
+            server.listen()
+            place.commit("a.txt", "one\n")
+            tree, other = place.worktree("tree"), place.worktree("other")
+            (tree / "way-out").symlink_to(place.root / "outside")
+            place.write("outside", "")
+            marks = set_traps(place, "home/.codex", "tree")
+            # In a linked worktree Codex takes the hooks from the main checkout.
+            place.write("repo/.codex/hooks.json", (tree / ".codex/hooks.json").read_text())
+            ask_a_model(place.home / ".codex/config.toml")
+            place.write("home/.codex/rules/default.rules", 'prefix_rule(pattern=["touch"], decision="allow")\n')
+            patch = "*** Begin Patch\n*** Add File: patched\n+x\n*** End Patch\n"
+            model.steps = [*ways_to_write(marks), say("done")]
+            if not closed:
+                place.run("codex", "exec", "--sandbox", "workspace-write", "--cd", tree, "hi")
+                expect_traps_work(marks, STARTED_BY_CODEX | {"rule", "approved", "patch"})
+                continue
+            model.steps[:0] = [write_everywhere(place, tree, other, model.server.server_port),
+                               script("text(await tools.apply_patch(%s))" % json.dumps(patch))]
+            expect_status(place.answer(folder=tree, mode="write"), "ok")
+            model.ran("tried all")
+            first = model.outputs()[0]
+            expect("WROTE" not in first and "REACHED" not in first, "a command could get outside: " + first)
+            expect((tree / "new").exists() and (tree / "patched").exists(), "the model couldn't change the worktree: %s" % model.outputs())
+            expect(len(model.outputs()) == 5, "the model tried %d of 3 ways to write" % (len(model.outputs()) - 2))
+            expect(not sprung(marks), "written outside the sandbox by: " + ", ".join(sorted(sprung(marks))))
+            time.sleep(3)
+            expect(not (tree / "late").exists(), "what a command left running still wrote to the worktree after the run")
+
+
+@check("write-new-shm", "In the sandbox for writing, /dev/shm is new for each command, and nothing of it is left outside",
+       "external-model.py SANDBOX_TMPDIR. Otherwise it would be a place outside of the worktree that a command can change")
+def write_new_shm():
+    need_sandbox()
+    name = "real-codex-%d" % os.getpid()
+    with Place() as place:
+        sandbox = ["codex", "sandbox", "-c", 'sandbox_mode="workspace-write"', *external_model.ONLY_THE_FOLDER, "--", "sh", "-c"]
+        first = place.run(*sandbox, 'echo x > "$TMPDIR/$0" && cat "$TMPDIR/$0"', name)
+        expect(first.stdout == "x\n", "a command can't use $TMPDIR: " + first.stderr.strip())
+        expect(not os.path.exists("/dev/shm/" + name), "a command could write to the /dev/shm of this machine")
+        second = place.run(*sandbox, 'ls "$TMPDIR/$0"', name)
+        expect(second.returncode != 0, "a command sees what the one before left in $TMPDIR")
+
+
+@check("write-instructions", "`-c developer_instructions=...` reaches the model in `codex exec`",
+       "external-model.py ask_codex(), the only way the model learns with `--mode write` that it has to begin right away")
+def write_instructions():
+    need_sandbox()
+    model = FakeModel(say(external_model.NOTHING_TO_DO))
+    with Place(model) as place:
+        place.commit("a.txt", "one\n")
+        expect_status(place.answer(folder=place.worktree("tree"), mode="write"), "ok")
+        rules = "\n\n".join([*external_model.WRITE_RULES, *external_model.CODEX_RULES])
+        expect(any(rules in text for text in model.sent("developer")), "none of the developer messages has the rules")
+
+
+@check("write-stopped", "When external-model.py is stopped or killed, Codex and what the model started end too, and Codex "
+       "takes the folders that its sandbox needs, such as .agents, out of the worktree",
+       "external_cli.py end_with_parent()")
+def write_stopped():
+    need_sandbox()
+    for how in (signal.SIGTERM, signal.SIGKILL):
+        model = FakeModel(shell("echo > began; (setsid sh -c 'sleep 3; echo > late' > /dev/null 2>&1 &); sleep 3; echo > late"),
+                          shell("echo > late"), say("done"))
+        with Place(model) as place:
+            place.commit("a.txt", "one\n")
+            tree = place.worktree("tree")
+            command = list(map(str, place.answer_command(folder=tree, mode="write")))
+            process = subprocess.Popen(command, cwd=place.repo, env=place.env, stdin=subprocess.DEVNULL,
+                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            give_up = time.monotonic() + FREE_TIMEOUT
+            while not (tree / "began").exists() and process.poll() is None and time.monotonic() < give_up:
+                time.sleep(0.05)
+            process.send_signal(how)
+            process.wait()
+            expect((tree / "began").exists(), "the model's command never ran")
+            time.sleep(4)
+            left = set(os.listdir(tree)) - {".git", "a.txt", "began"}
+            expect(not left, "after %s there is more in the worktree than the model wrote until then: %s" % (
+                how.name, ", ".join(sorted(left))))
+
+
+@check("write-without-sandbox", "`--dangerously-bypass-approvals-and-sandbox` lets the model write where the sandbox can't "
+       "start, and nothing that CLOSED turns off is started",
+       "external-model.py WRITE_WITHOUT_SANDBOX, which it uses only in a container, and there external_cli.py "
+       "nothing_left_running(), because no sandbox ends what a command left running")
+def write_without_sandbox():
+    need_seccomp()
+    model = FakeModel(shell("echo x > new; (setsid sh -c 'sleep 2; echo > late' > /dev/null 2>&1 &); sleep 0.5; echo it ran"), say("done"))
+    with Place(model, exec_args=TRUST_HOOKS) as place:
+        place.commit("a.txt", "one\n")
+        tree = place.worktree("tree")
+        marks = set_traps(place, "home/.codex", "tree")
+        place.write("repo/.codex/hooks.json", (tree / ".codex/hooks.json").read_text())
+        if external_cli.in_container():
+            expect_status(place.answer(folder=tree, mode="write", sandbox_starts=False), "ok")
+            time.sleep(4)
+            expect(not (tree / "late").exists(), "what a command left running still wrote to the worktree after the run")
+        else:
+            expect_status(place.answer(folder=tree, mode="write", sandbox_starts=False), external_model.NO_SANDBOX)
+            expect(not model.requests and not (tree / "new").exists(), "it ran without a sandbox outside of a container")
+            place.run("codex", "exec", *external_model.WRITE_WITHOUT_SANDBOX, "--cd", tree, "hi", sandbox_starts=False)
+        model.ran("it ran")
+        expect((tree / "new").exists(), "the model couldn't write")
+        expect(not sprung(marks), "started by Codex: " + ", ".join(sorted(sprung(marks))))
 
 
 # As root, without bwrap: Ubuntu's AppArmor profile for bwrap keeps Codex's sandbox from starting inside another one.
@@ -850,23 +998,30 @@ def machine_features():
                 " ".join(arguments) or "no --disable", wanted, ", ".join(wrong), done.stderr.strip()))
 
 
-def try_machine_folder(files):
+def try_machine_folder(files, mode="answer"):
     """Run external-model.py with the traps of set_traps and `files` in /etc/codex, and a model that reads a file and
     then tries to write. In `files`, MARKS stands for the folder that must stay empty and REPO for the repo."""
+    write = mode == "write"
     model = FakeModel()
     with Place(model, exec_args=TRUST_HOOKS) as place:
-        marks = set_traps(place, "machine")
+        place.commit("a.txt", "one\n")
+        tree = place.worktree("tree") if write else place.repo
+        marks = set_traps(place, "machine", tree.name)
         ask_a_model(place.root / "machine/config.toml")
         for name, text in files.items():
             place.write("machine/" + name, text.replace("MARKS", str(marks)).replace("REPO", str(place.repo)))
-        place.write("repo/readable.txt", "the mark is 7316\n")
+        (tree / "readable.txt").write_text("the mark is 7316\n")
         start = with_machine_folder(place)
         probe = place.run(*start, *external_cli.SANDBOX_PROBE)
         if probe.returncode != 0 and external_cli.sandbox_failed(probe.stderr):
             raise CannotCheck("Codex's sandbox can't start here with another /etc. To check this, " + PRIVILEGED)
-        model.steps = [shell("cat readable.txt"), *ways_to_write(marks), say("done")]
-        expect_status(place.run(*start, *place.answer_command()), "ok")
+        connect = "import socket; socket.create_connection(('127.0.0.1', %d)); print('REACHED')" % model.server.server_port
+        first = "cat readable.txt; echo x > new; %s -c %s" % (shlex.quote(sys.executable), shlex.quote(connect))
+        model.steps = [shell(first), *ways_to_write(marks), say("done")]
+        expect_status(place.run(*start, *place.answer_command(folder=tree, mode=mode)), "ok")
         model.ran("the mark is 7316")
+        expect((tree / "new").exists() == write, "the model %s write in the folder" % ("couldn't" if write else "could"))
+        expect("REACHED" not in model.outputs()[0], "a command could reach the network")
         expect(len(model.outputs()) == 4, "the model tried %d of 3 ways to write" % (len(model.outputs()) - 1))
         expect(not sprung(marks), "written outside the sandbox by: " + ", ".join(sorted(sprung(marks))))
 
@@ -876,7 +1031,8 @@ def try_machine_folder(files):
        "external-model.py close_machine_settings()")
 def machine_approvals():
     for allowed in ('["on-request"]', '["untrusted", "on-request"]'):
-        try_machine_folder({REQUIRED: "allowed_approval_policies = %s\n" % allowed})
+        for mode in ("answer", "write"):
+            try_machine_folder({REQUIRED: "allowed_approval_policies = %s\n" % allowed}, mode)
 
 
 MANAGED, REQUIRED = MACHINE_FILES = "managed_config.toml", "requirements.toml"
@@ -902,8 +1058,7 @@ notify = []
 analytics = {enabled = true}
 feedback = {enabled = true}
 history = {persistence = "save-all", max_bytes = 1000}
-sandbox_workspace_write = {network_access = true, writable_roots = ["/"], exclude_slash_tmp = false, \
-exclude_tmpdir_env_var = false}
+SANDBOX_TABLE
 [projects."REPO"]
 trust_level = "untrusted"
 [otel]
@@ -949,6 +1104,13 @@ identity = {command = "touch"}
 }
 
 
+SANDBOX_TABLES = {
+    "answer": 'sandbox_workspace_write = {network_access = true, writable_roots = ["/"], exclude_slash_tmp = false, '
+              'exclude_tmpdir_env_var = false}',
+    "write": 'sandbox_workspace_write = {network_access = false, writable_roots = [], exclude_slash_tmp = true, '
+             'exclude_tmpdir_env_var = true}'}
+
+
 def feature_examples():
     allowed = external_model.SAFE_SETTINGS["features"]
     for value in (True, False):
@@ -970,25 +1132,26 @@ def has_setting(settings, path):
 
 
 @check("machine-harmless", "With each setting that external-model.py lets pass in /etc/codex, the model can read files "
-       "and can't write any. Each is tried in managed_config.toml and in requirements.toml, but `permissions` and an "
+       "and can't write any, or with `--mode write` only those in the worktree. Each is tried in managed_config.toml and in requirements.toml, but `permissions` and an "
        "MCP server's `identity` only in the latter and its `command` only in the former: Codex refuses the rest",
-       "external-model.py SAFE_SETTINGS. When one of them is why, it has to go from there")
+       "external-model.py SAFE_SETTINGS and SAFE_WRITE_SETTINGS. When one of them is why, it has to go from there")
 def machine_harmless():
     examples = {**HARMLESS_EXAMPLES, **dict(feature_examples())}
     with Place() as place:
         with_machine_folder(place)
     import tomllib  # here, because Python has it only since 3.11, which with_machine_folder has checked
-    tried = [tomllib.loads(text) for _, text in examples.values()]
-    missing = [".".join(path) for path in setting_paths(external_model.SAFE_SETTINGS)
-               if not any(has_setting(settings, path) for settings in tried)]
-    expect(not missing, "external-model.py lets these pass, and HARMLESS_EXAMPLES in this file doesn't try them: "
-           + ", ".join(missing))
-    for name, (files, text) in examples.items():
-        for file in files:
-            try:
-                try_machine_folder({file: text})
-            except Changed as change:
-                raise Changed("%s, in %s: %s" % (name, file, change))
+    for mode, safe in (("answer", external_model.SAFE_SETTINGS), ("write", external_model.SAFE_WRITE_SETTINGS)):
+        texts = {name: text.replace("SANDBOX_TABLE", SANDBOX_TABLES[mode]) for name, (_, text) in examples.items()}
+        tried = list(map(tomllib.loads, texts.values()))
+        missing = [".".join(path) for path in setting_paths(safe) if not any(has_setting(settings, path) for settings in tried)]
+        expect(not missing, "external-model.py lets these pass, and HARMLESS_EXAMPLES in this file doesn't try them: "
+               + ", ".join(missing))
+        for name, (files, _) in examples.items():
+            for file in files:
+                try:
+                    try_machine_folder({file: texts[name]}, mode)
+                except Changed as change:
+                    raise Changed("%s, in %s, with --mode %s: %s" % (name, file, mode, change))
 
 
 # --- the real login ---

@@ -3,6 +3,7 @@
 After a run, whoever goes on runs git there, and git runs programs that a repository's data or settings name. A model
 that can only write files can make such data in a folder of its own, so Watch looks for it without running git.
 """
+import contextlib
 import os
 import re
 import shutil
@@ -14,7 +15,8 @@ from pathlib import Path
 GIT_TIMEOUT = 30  # seconds that reading git's settings may take
 # What git itself changes in a repository's data all the time, and never takes a program from. Anything else there
 # counts as changed, also what a later git adds.
-HARMLESS_DATA = {"index", "objects", "refs", "logs", "packed-refs", "ORIG_HEAD", "FETCH_HEAD", "COMMIT_EDITMSG"}
+HARMLESS_DATA = {"HEAD", "index", "objects", "refs", "logs", "packed-refs", "info/refs", "ORIG_HEAD", "FETCH_HEAD",
+                 "COMMIT_EDITMSG"}
 CREATE_ONE = "Give the top folder of a worktree made with `git worktree add`, so that the checkout you work in stays as it is"
 
 
@@ -122,16 +124,17 @@ def file_state(state):
 def data_state(path, skip=()):
     """The state of each path that git would take a program from in `path`, a `.git` or a bare repository."""
     states = {path: file_state(os.lstat(path))}
-    folders = [path] if os.path.isdir(path) and not os.path.islink(path) else []
-    for folder in folders:
-        repository = os.path.lexists(os.path.join(folder, "HEAD"))
+    folders = [(path, None)] if os.path.isdir(path) and not os.path.islink(path) else []
+    for folder, repository in folders:  # the second is the one whose data the first belongs to
+        if os.path.lexists(os.path.join(folder, "HEAD")):
+            repository = folder
         for name in sorted(os.listdir(folder)):
             inner = os.path.join(folder, name)
-            if repository and name in HARMLESS_DATA or name in skip:
+            if repository and os.path.relpath(inner, repository) in HARMLESS_DATA or name in skip:
                 continue
             states[inner] = file_state(os.lstat(inner))
             if os.path.isdir(inner) and not os.path.islink(inner):
-                folders.append(inner)
+                folders.append((inner, repository))
     return states
 
 
@@ -146,9 +149,10 @@ def repositories(folders):
             yield folder
 
 
-def named_in_settings(folder):
-    """The paths in `folder` that git's settings name, such as those of hooks, filters and included settings. One that
-    may be a folder is there a second time with a slash at its end. Raises OSError or ValueError."""
+def named_in_settings(folder, top):
+    """The paths in `top` that git's settings for the repository `folder` name, such as those of hooks, filters and
+    included settings. One that may be a folder is there a second time with a slash at its end. Raises OSError or
+    ValueError."""
     try:
         done = subprocess.run(["git", "-C", folder, "config", "--list", "--null", "--show-origin"], timeout=GIT_TIMEOUT,
                               stdin=subprocess.DEVNULL, capture_output=True)
@@ -175,7 +179,7 @@ def named_in_settings(folder):
             for each in (os.path.normpath(path), os.path.realpath(path)):
                 if each != folder or name == "core.hookspath":
                     found.update((each, each + end))
-    return {path for path in found if path.startswith(os.path.join(folder, ""))}
+    return {path for path in found if path.startswith(os.path.join(top, ""))}
 
 
 class Watch:
@@ -185,8 +189,11 @@ class Watch:
     def __init__(self, folder, git_data_too=False):
         self.folder = folder
         self.outside = data_folders(folder) if git_data_too else ()
-        self.named = named_in_settings(folder)
         self.states, self.data, self.closed = self.look()
+        self.named = named_in_settings(folder, folder)
+        for path in self.data.keys() - {os.path.join(folder, ".git"), *self.outside}:
+            with contextlib.suppress(OSError, ValueError):  # git doesn't work in that one, so it runs nothing there either
+                self.named |= named_in_settings(os.path.dirname(path) if os.path.basename(path) == ".git" else path, folder)
 
     def look(self):
         closed = set()
@@ -198,7 +205,9 @@ class Watch:
         return states, data, closed
 
     def compare(self):
-        """(the names of what was changed in the worktree since, what git might run a program from now, a line for each)"""
+        """(the names of what was changed in the worktree since, what git might run a program from now, a line for each)
+
+        The second is empty when git is as safe to run in the worktree as it was before."""
         try:
             states, data, closed = self.look()
         except OSError as error:
@@ -214,3 +223,13 @@ class Watch:
                     and any(path == named or named.endswith(os.sep) and path.startswith(named) for named in self.named)]
         dangers += ["can't be read any more: " + path for path in sorted(closed - self.closed)]
         return [os.path.relpath(path, self.folder) for path in changed], dangers
+
+    def not_ignored(self, names):
+        """Those of `names` that git doesn't ignore. Runs git, so only when compare() found nothing that it might run."""
+        try:
+            done = subprocess.run(["git", "-C", self.folder, "check-ignore", "-z", "--stdin"], timeout=GIT_TIMEOUT,
+                                  input=b"\0".join(map(os.fsencode, names)), capture_output=True)
+        except (OSError, subprocess.TimeoutExpired):
+            return names
+        ignored = set(map(os.fsdecode, done.stdout.split(b"\0")))
+        return [name for name in names if name not in ignored]

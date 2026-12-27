@@ -396,24 +396,26 @@ def run_writing(run, folder, sandboxed, deadline, *reset_time):
         watch = Watch(folder, git_data_too=not sandboxed)
     except (OSError, ValueError) as error:
         return "skipped error", b"", said("can't get --cd ready for a model to change files there: %s" % error)
-    note, changed, sent_back = "", [], False
+    note, changed, begun, sent_back = "", [], [], False
 
     def run_once(timeout):
-        nonlocal note, changed
+        nonlocal note, changed, begun
         with nothing_left_running():
             status, answer, diagnostic = run(note, timeout)
         changed, dangers = watch.compare()
         if dangers:
             return UNSAFE_GIT, b"", joined(said("don't run git in --cd yet. It could start a program that the model left there, "
                                                 "because of these:\n" + "\n".join(dangers)), diagnostic)
-        near = sorted(changed, key=lambda name: (name.count("/"), name))[:CHANGED_LIST]
-        note = GO_ON % "\n".join(map(file_line, near)) if changed else ""
+        # What running the tests leaves behind, such as __pycache__, is no sign that the model has begun.
+        begun = watch.not_ignored(changed) if changed else []
+        near = sorted(begun, key=lambda name: (name.count("/"), name))[:CHANGED_LIST]
+        note = GO_ON % "\n".join(map(file_line, near)) if near else ""
         return status, answer, diagnostic
 
     def run_or_send_back(timeout):
         nonlocal note, sent_back
         status, answer, diagnostic = run_once(timeout)
-        if (status != "ok" or changed or sent_back or time_left(deadline) < MIN_RETRY_TIME
+        if (status != "ok" or begun or sent_back or time_left(deadline) < MIN_RETRY_TIME
                 or re.search(NOTHING_TO_DO.encode() + rb"\W*\Z", answer)):
             return status, answer, diagnostic
         note, sent_back = JUST_BEGIN, True

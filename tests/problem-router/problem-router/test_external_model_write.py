@@ -324,6 +324,15 @@ class BeginTests(WriteCase):
         self.assertEqual(result.prompts, ["a question\n"] * 2)
         self.assertEqual([call[call.index("--sandbox") + 1] for call in self.execs(result)], ["workspace-write"] * 2)
 
+    def test_what_reading_and_testing_leaves_behind_is_no_beginning(self):
+        (self.main / ".git/info/exclude").write_text("__pycache__/\n")
+        left = "mkdir -p tools/__pycache__; echo > tools/__pycache__/x.pyc"
+        result = self.run_steps({**self.ASKS, "sh": left}, {"text": "done", "sh": "echo > new"})
+        self.assertStatus(result, "ok")
+        self.assertEqual(self.answer.read_text(), "done")
+        # But it is a change, so a run that failed says so.
+        self.assertStatus(self.run_steps({"exit": 1, "sh": "echo x > tools/__pycache__/y.pyc"}), "partial error")
+
     def test_it_is_told_so_only_once(self):
         result = self.run_steps(self.ASKS)
         self.assertStatus(result, "ok")
@@ -401,12 +410,12 @@ class GitDataTests(WriteCase):
         self.repository(nested, "x")
         self.git("submodule", "add", "-q", str(self.main), "objects", cwd=nested)
         self.git("clone", "-q", "--bare", str(self.main), str(bare))
-        self.assertSafe("cd nested; echo y > y; git add y; git -c user.name=x -c user.email=x@example.com commit -qm y; git status")
+        self.assertSafe("cd nested; echo y > y; git add y; git -c user.name=x -c user.email=x@example.com commit -qm y; git checkout -qb z; git gc -q; git status")
         for name, script in (("nested/.git/config", "echo >> $0"), ("nested/.git/hooks/post-index-change", "echo > $0"), ("nested/.git/new", "mkdir $0"),
                              ("nested/.git/modules/objects/config", "echo >> $0"),
                              ("nested/.git/modules/objects/config", "echo >> $0; echo > nested/.git/modules/HEAD"),
-                             ("nested/.git/HEAD", "echo ref: refs/x > $0"), ("bare/config", "echo >> $0")):
-            self.assertUnsafe("sh -c '%s' %s" % (script, name), "changed: %s" % (self.work / name))
+                             ("nested/.git/objects/../info/attributes", "echo > $0"), ("bare/config", "echo >> $0")):
+            self.assertUnsafe("sh -c '%s' %s" % (script, name), "changed: %s" % os.path.normpath(self.work / name))
         self.assertUnsafe("mv nested/.git away", "gone: %s" % (self.work / "nested/.git"))
 
     def test_a_change_that_puts_the_old_time_back_is_noticed(self):
@@ -429,6 +438,16 @@ class GitDataTests(WriteCase):
                 self.assertUnsafe("mkdir -p $(dirname %s); echo y >> %s" % (file, file), "named in git's settings, and changed: %s" % (self.work / file))
                 self.git("config", "--unset", name)
                 self.clean()
+
+    def test_a_file_that_the_settings_of_a_repository_in_the_worktree_name_is_noticed(self):
+        nested = self.repository(self.work / "nested", "code.py", "clean.sh")
+        self.git("config", "filter.x.clean", "sh clean.sh", cwd=nested)
+        self.assertSafe("echo >> nested/code.py; echo > clean.sh")
+        self.assertUnsafe("echo >> nested/clean.sh", "named in git's settings, and changed: %s" % (nested / "clean.sh"))
+        shutil.rmtree(nested)
+        (self.work / "broken").mkdir()
+        (self.work / "broken/.git").write_text("gitdir: /nowhere\n")
+        self.assertSafe("echo > broken/x")
 
     def test_a_file_that_gits_settings_only_seem_to_name_is_fine(self):
         for name, value in (("core.editor", "code --wait"), ("credential.helper", "!gh auth git-credential"), ("alias.x", "!tools/clean.sh code.py"),
@@ -456,7 +475,8 @@ class GitDataTests(WriteCase):
         other = self.tmp / "other"
         self.git("worktree", "add", "-q", str(other), cwd=self.main)
         run("git status; echo y > y; git add y; git -c user.name=x -c user.email=x@example.com commit -qm y", "ok")
-        run("echo x > new; git -C %s checkout -q --detach" % other, "ok")  # somebody else at work
+        # Somebody else at work.
+        run("echo x > new; git -C {0} checkout -q --detach; git -C {1} checkout -q --detach; git -C {1} gc -q".format(other, self.main), "ok")
         run("echo x > ../main/.git/hooks/pre-commit", "unsafe git", "changed: %s" % (self.main / ".git/hooks/pre-commit"))
         run("git config x.y z", "unsafe git", "changed: %s" % (self.main / ".git/config"))
         run("echo > $(git rev-parse --git-dir)/config.worktree", "unsafe git", "worktrees/tree/config.worktree")
