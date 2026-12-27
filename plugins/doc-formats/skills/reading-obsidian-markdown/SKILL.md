@@ -1,6 +1,6 @@
 ---
 name: reading-obsidian-markdown
-description: Use when about to open a markdown file (manual, spec, README, changelog, notes) to answer a question or to find the section to change, also when the user just says "read X.md", unless the file is already known to be short, and when following a link to a heading or a `^block-id` in one - prints the line range of every section, so only the sections that matter are read
+description: Use first, before any grep, cat or Read, for any question about the project and any markdown file to read, follow or change - even for a one-number answer, a one-line edit or a short file. Prints the line range of every section, so only the sections that matter are read
 ---
 
 # Reading Obsidian Markdown
@@ -29,6 +29,8 @@ A section runs from its heading to the line before the next heading of the same 
 higher level, so it holds its deeper sections: `## Results` holds `### Per layer`. Its
 **own lines** are the ones before the first of those: 9 to 12 for `## Results`, the whole
 range for a section that holds none.
+
+When the last END is 50 or less, read the whole note and skip the steps.
 
 1. Read from line 1 through the own lines of the first section listed: 1 to 8 above.
 2. Pick the smallest sections whose headings bear on the task. Read each one whole, from

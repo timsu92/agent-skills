@@ -10,9 +10,9 @@ agent 寫的是原始碼 (markdown、XML、HTML 與 CSS) 而看不到渲染結�
 
 只有在 vault 裡畫示意圖時，前兩支會接力，由 `writing-obsidian-markdown` 把驗證交給 `checking-drawio-diagrams`。
 
-另一支管讀，agent 讀長的 markdown 時先看有哪些章節，再只讀需要的那幾節：
+另一支管讀，agent 讀 markdown 時先看有哪些章節，再只讀需要的那幾節：
 
-- [`reading-obsidian-markdown`](reading-obsidian-markdown.md)：讀 markdown 來回答問題或找出該改的章節，或跟著連到標題或 block id 的連結去讀
+- [`reading-obsidian-markdown`](reading-obsidian-markdown.md)：讀、照著做或修改一份 markdown 之前，不分長短，跟著連結走到另一份時也一樣
 
 ## 維護注意
 

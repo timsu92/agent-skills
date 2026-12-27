@@ -2,7 +2,7 @@
 
 ## 什麼時候用
 
-agent 在 Obsidian vault (含 `.obsidian/` 的目錄) 裡新增或改 markdown 時自動觸發，不需要人打指令。
+agent 在 Obsidian vault (含 `.obsidian/` 的目錄) 裡新增或改 markdown 時自動觸發，只改一個字也一樣，不需要人打指令。不是 vault 的 repo 不會觸發。
 
 和 [`checking-drawio-diagrams`](checking-drawio-diagrams.md) 接力，也就是 vault 裡要畫示意圖時，這支先觸發，再由它指示改畫 `.drawio` 並叫另一支驗證。
 
@@ -20,6 +20,7 @@ agent 在 Obsidian vault (含 `.obsidian/` 的目錄) 裡新增或改 markdown �
 
 ## 維護注意
 
+- **觸發條件**：description 寫明只改一個字也要用，也寫明 `.obsidian/` 用一般的 `ls` 看不到。少了這兩點時，agent 從請求看不出檔案在 vault 裡，改一句普通的話就常常不叫用這支。改 description 時照 [`reading-obsidian-markdown` 的維護注意](reading-obsidian-markdown.md#維護注意)重測要改檔的那一種說法，並拿同一句話在沒有 `.obsidian/` 的 repo 裡跑，確認那裡不會觸發
 - **表格格式**：`SKILL.md` 的 Canonical form 表與 `fmt-tables.py` (例如 `MIN_WIDTH`) 是同一份規則的兩處，要一起改。這份格式是對照 Obsidian 實際寫出的表格驗證的，不是照文件推的，所以 Obsidian 改了表格編輯器的排法時，要拿它新寫出的表格重新對照 `fmt-tables.py`
 - **rect 格式**：`pdf-rect.py` 算的是 PDF++ 目前的 `rect` 格式 (原點在左下的 PDF 座標)。PDF++ 改了連結格式時，要拿新版實際框一次來驗證
 - **uv 退路**：`pdf-rect.py` 的 `uv` 退路另有兩份副本，見 [plugin 的維護注意](index.md#維護注意)。退路的行為由 `tests/doc-formats/writing-obsidian-markdown/test_pdf_rect.py` 檢查，而 rect 的計算與 `fmt-tables.py` 沒有單元測試，改了之後要拿實際的 PDF 與表格跑一次
