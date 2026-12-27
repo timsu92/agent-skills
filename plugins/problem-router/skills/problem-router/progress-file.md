@@ -12,7 +12,7 @@
 <主 checkout>/.problem-router/
 ├── .gitignore               內容只有一行 *，所以不用改 repo 自己的 .gitignore
 ├── progress/<組名>.tsv      進度檔
-├── reviews/<組名>/          存給 Codex 讀的 ticket 與 spec、每一輪 review 的報告與 findings
+├── reviews/<組名>/          存給 Codex 讀的 ticket 與 spec、每一輪 review 與驗收的報告、findings
 └── prototypes/              實測與 demo 用的 prototype，整份 spec 結束才刪
 ```
 
@@ -76,7 +76,7 @@ phase 寫一個詞，例如 `premise`、`review`，不寫編號，所以這些�
 
 - **`start`**：每次接手寫一列，也就是壓縮之後，以及新的 session 開始做這一組時。decision 寫從哪個單位或哪一步接著做，evidence 寫 worktree 與現在的 commit，result 寫 `open`
 - **`worktree`**：每開好一個 worktree 寫一列，decision 寫 `git worktree list` 印的完整路徑，evidence 寫 branch，result 寫 `open`。之後收拾時靠它認出哪些是這條流程開的
-- **`step`**：[ticket-layer.md](ticket-layer.md) 的七步與 [spec-layer.md](spec-layer.md)〈收尾〉的四步，每做完或跳過一步先寫一列，才開始下一步，不把好幾步合成一列，因為單位都 `done` 之後，接手的人只能從這裡知道做到哪一步，漏記的那一步會重做。decision 寫哪一步，例如 `#73 第 5 步做完`、`收尾第 1 步做完`，result 寫接下來是哪一步，例如 `next: 第 6 步`
+- **`step`**：[ticket-layer.md](ticket-layer.md) 的七步與 [spec-layer.md](spec-layer.md)〈收尾〉的五步，每做完或跳過一步先寫一列，才開始下一步，不把好幾步合成一列，因為單位都 `done` 之後，接手的人只能從這裡知道做到哪一步，漏記的那一步會重做。decision 寫哪一步，例如 `#73 第 5 步做完`、`收尾第 1 步做完`，result 寫接下來是哪一步，例如 `next: 第 6 步`
 - **裁決**：不問人、自己做的決定。decision 寫採用的做法，why 寫考慮過的其他做法與不選的理由，result 寫後續要注意的事
 
 ## 壓縮之後或換 session 接手：先讀進度檔，再動手

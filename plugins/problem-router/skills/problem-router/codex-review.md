@@ -5,7 +5,7 @@ Codex (OpenAI 的 CLI) 跟 subagent reviewer 同時看同一份改動，因為�
 ## 每張 ticket 與每個 PR 各跑一次，re-review 只在修了它提的 finding 時跑
 
 - **每張 ticket 的 review**，包括小變更：一定跑
-- **每個 PR 的 final review**：照 [spec-layer.md](spec-layer.md)〈1. 整個 PR 的 final review〉要跑時才跑，參數跟 ticket 的差在哪裡也見那裡
+- **每個 PR 的 final review**：照 [acceptance.md](acceptance.md)〈審整個 PR：該跑的同時派出去，一次修完〉要跑時才跑，參數跟 ticket 的差在哪裡也見那裡
 - **修正之後的 re-review**：上一輪 findings 檔的「要修」有來源是 Codex 的才跑，因為別人提的它沒有東西要確認
 
 上一次不能用不影響下一次，該跑的時候都照樣呼叫。

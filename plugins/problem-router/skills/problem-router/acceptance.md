@@ -1,0 +1,96 @@
+# 驗收：一組做完之後，審過、由沒寫過的人操作過，才開 PR
+
+這裡寫 [spec-layer.md](spec-layer.md)〈收尾〉每一步怎麼做，順序看那裡。`<PR base>` 也在那裡的第 1 步定出來。
+
+## 五種檢查各在什麼時候跑、由誰跑
+
+| 檢查 | 什麼時候跑 | 誰跑 |
+|---|---|---|
+| final review，也就是 Standards、Spec 與 Codex | 這一組有好幾張 ticket。只有一張時跳過，因為那張的 review 已經看過這一組的全部改動 | owner 派的兩個 subagent，加 Codex |
+| 文件檢查 | 改到文件，或這次改到的名稱與行為在文件裡搜得到 | owner 派的文件 reviewer |
+| `pstack:blast-radius` | 改到共用的底層邏輯，也就是這次沒打算改的功能也會經過的函式、資料格式或設定 | owner 派的 subagent |
+| `pstack:interrogate` | 好幾個程式可能同時改同一份資料，或做錯會遺失使用者的資料 | owner 照它派出好幾個 subagent |
+| verify | 使用者操作得到的東西有變。只改文件或註解時跳過 | 主 session 派的驗收者 |
+
+前四種同一輪跑，見〈審整個 PR〉，它們的問題都修完才跑 verify，見〈驗收〉。派出去的都是沒寫過這份程式的新 subagent。
+
+## 審整個 PR：該跑的同時派出去，一次修完
+
+1. **存下 ticket 與 spec，記下這一輪要哪幾份報告**：照 [ticket-layer.md](ticket-layer.md) 第 5 步的第 1 小步，重存這一組的每張 ticket 與 spec。對照上面的表，在進度檔記一列，phase 寫 `review`，decision 寫這一輪要的檔名，壓縮之後照它補還沒有的。前四種都不用跑時，這一步就做完了
+2. **確認 worktree 是乾淨的，再同一個回合派出**。報告都存在 `.problem-router/reviews/<組名>/`：
+   - **Standards 與 Spec** (`final-standards-1.md`、`final-spec-1.md`)：呼叫 `mattpocock-skills:code-review`，比較的起點給 `<PR base>`，spec 的來源給存好的檔案，不讓它從 commit 訊息找。Spec 只對照這一組的 ticket，不然別組還沒做的會被報成漏做
+   - **Codex** (`final-codex-1.txt`)：照 [codex-review.md](codex-review.md)，`--base` 給 `<PR base>`，`--spec` 給 spec 與這一組的每張 ticket
+   - **文件 reviewer** (`final-docs-1.md`)：給它〈文件檢查〉那一節
+   - **`pstack:blast-radius`** (`final-blast-radius-1.md`)：它列的 Risks 是 findings，其他的留給 PR 的〈影響範圍〉
+   - **`pstack:interrogate`** (`final-interrogate-1.md`)：改動的意圖照 ticket 與 spec 寫，不問使用者。它替每個 subagent 開的 worktree，跑完就刪
+
+   每個 subagent 的 prompt 最後都貼上 [findings.md](findings.md)〈派 reviewer 時附上的回報欄位〉那一段，並要它把完整報告寫進檔案。它們都不改這個 worktree，要動手試就複製到暫存資料夾，因為多出來的檔案會被別的 reviewer 當成這次的改動
+3. **分類、修、re-review** 照 [ticket-layer.md](ticket-layer.md) 第 5 步的第 3 到第 5 小步，這幾處不同：
+   - 檔名開頭用 `final`，修 findings 的單位編號是 `final.1`、`final.2`，findings 的來源寫是哪一種檢查
+   - 派一個新的 subagent，直接在這一組的 branch 上修
+   - 第 2 輪起只派一個 reviewer (`final-reviewer-<k>.md`)，視情況加 Codex，其他檢查不重跑
+
+## 文件檢查：先看目錄，再讀相關的章節
+
+文件是給人讀的檔案，例如 README、manual 與 `GLOSSARY.md`。寫完就凍結的 (ADR、做完的 spec、CHANGELOG 的舊條目) 不用跟著改。要文件 reviewer 做這四件事：
+
+1. **改到的每一頁**：先用 `doc-formats:reading-obsidian-markdown` 印出目錄，再讀改到的節，以及標題跟它有關的節
+2. **沒改到的頁**：列出這次動到的名稱與行為，連舊的名稱也要，在全部文件裡搜。搜到的每一頁也先用 `doc-formats:reading-obsidian-markdown` 印出目錄，再讀搜到的那一節
+3. **找這幾種問題**：兩處互相矛盾、跟程式現在做的不一樣、同一件事寫了兩份、好幾張 ticket 各寫一段而接不起來。manual 另外對照 `docs/agents/manual.md`、[單頁規則](../linting-a-manual/page-rules.md) 與 [可讀性規則](../linting-a-manual/readability.md)
+4. **`zyx:human-voice` 有裝才跑，沒有就略過**：只看這次新寫的文字，找到的都算 Minor。跟使用者或 repo 的寫作規則衝突時照後者
+
+**完成判準**：改到的與搜到的每一頁，報告裡都有結論。
+
+## 驗收：沒寫過的人照使用者的方式操作一次
+
+### 每個操作介面一支 verify skill，審 PR 之前先補好
+
+verify skill 教 agent 怎麼啟動、操作一個程式並留下證據，放在 repo 的 `.claude/skills/verify-<名稱>/`，已經有別的 skill 做這件事就用它。先補好，它才會跟這個 PR 一起被審。這一組改到的每個介面，例如命令列、網頁、API：
+
+- **還沒有**：派一個 subagent 照 `pstack:create-verification-skill` 建並 commit。原文只挑一個主要的介面，這裡是改到的每個各一支
+- **有，但它的 `features/` 沒有這次新增或改掉的操作**：派一個 subagent 補上
+- **小變更**：沒有就不建，因為建一支比改動本身還大，驗收者照 README 操作
+
+### 驗收者只拿到要驗什麼，不知道是怎麼做的
+
+由主 session 派一個沒寫過、也沒審過這份程式的新 subagent。給它：
+
+- worktree 的路徑、commit、verify skill 的路徑
+- 要驗的項目：spec〈怎麼證明做完〉裡這一組的每一列，加上每張 ticket 裡使用者看得到的驗收條件
+- 報告的路徑 `.problem-router/reviews/<組名>/verify-<k>.md`，原始輸出與截圖放旁邊的 `verify-<k>/`
+
+實作者的回報與 review 的報告不給，因為它會照著別人試過的路走，碰不到使用者會碰到的問題。要它每一項寫下實際的操作、看到什麼、結論是過、沒過還是測不了，最後再走一次這次沒打算改的常用操作。它不改程式，也不動真的資料與帳號。
+
+### 主 session 對照原始輸出，逐項判斷過了沒有
+
+- **沒過**：owner 寫成下一輪的 `final-findings-<k>.md`，來源寫 `驗收`，照〈審整個 PR〉的第 3 點修完並 re-review，再派驗收者重驗沒過的與修正碰到的項目
+- **測不了**：不算過，把原因寫進 PR 的〈證據〉。它是這一組的主要功能時，也列進〈要決定的事〉
+- **都過了**：在進度檔記一列，evidence 寫驗收的 commit
+
+驗收之後 branch 又有改動時，例如使用者看了 PR 要求修改，改動一樣要 re-review，碰到的項目也要重驗。
+
+## PR：第一屏 40 行以內，讓使用者幾分鐘就能決定要不要 merge
+
+push 這一組的 branch、開 PR，base 是長期主線。這是流程的一部分，不用再問。**merge 由使用者按。** 開在哪裡、用什麼指令，照 `docs/agents/issue-tracker.md`。
+
+本文從第一行到 `Closes` 那一行最多 40 行，空行與程式碼區塊都算，本地 markdown 的 PR 檔開頭的欄位與 `## Comments` 不算。使用者不會逐行讀程式碼，所以只有下面四節，各用一個 `##` 標題，標題文字就是粗體的那幾個字：
+
+- **行為的前後對照**：以前會怎樣，現在會怎樣，用使用者看得到的行為寫。圖或 diff 的畫法從 `mattpocock-skills:pr` 的 Summary 一節挑最小的一種，它的其他節不用
+- **要決定的事**：merge 之前要使用者決定的，一條一行，寫出選項、各會怎樣與你的建議，沒有就寫「無」。findings 檔與交接留言裡開頭寫著「要使用者決定」的都要列。自己裁決掉的只放留言
+- **證據**：一項只回答一個問題，寫出問題、在什麼條件下做了什麼、看到什麼。數字要帶著條件，例如多大的輸入、跑幾次、跟什麼比。還沒證明的也列出來
+- **影響範圍**：這次的 diff 以外哪裡可能跟著變，怎麼確認沒壞，沒確認的寫沒確認
+
+四節裡的數字與輸出，從驗收存下的原始輸出抄，或自己再跑一次，不從任何人的回報抄，因為抄錯了後面沒有人會再檢查。
+
+四節之後是連到留言的一行，再一行 `Closes #<n>`，寫這一組的 ticket，整份 spec 只有這一組時加上 spec issue，寫法見 [spec-layer.md](spec-layer.md)〈引用 issue〉。
+
+PR 的留言放這兩項：
+
+- **跟 spec 不一樣的地方、裁決、誤報與沒修的 Minor**：一條一行，材料是各張 ticket 的交接留言與 `final` 的 findings 檔
+- **完整的報告**：`.problem-router/reviews/<組名>/` 裡每一輪的 review、驗收與 findings 檔的全文，每份各用 `<details>` 收起來，一則放不下就分成好幾則。Codex 的檔案第一行是 `ok` 才貼。這個資料夾不進版控，沒貼的使用者就看不到
+
+本文與留言貼出去之前，把本機的絕對路徑 (包括 `/tmp` 底下的)、session 的識別碼，以及 `docs/agents/workflow.md` 列的都遮掉，再搜一次確認沒有漏的。
+
+PR 開了之後又 push 的改動，另外留一則留言寫改了什麼、為什麼，已經看過的人才知道差在哪裡。
+
+**完成判準**：從 tracker 讀回 PR，本文不超過 40 行，四節與 `Closes` 都在，每個數字都對過原始輸出，兩項留言都在，而且搜不到要遮的東西。

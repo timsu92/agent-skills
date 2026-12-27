@@ -50,6 +50,9 @@
 | `pstack` 的 skill | 我們用到它的 skill |
 |---|---|
 | `pstack:architect` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意) |
+| `pstack:blast-radius` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意) |
+| `pstack:create-verification-skill` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意) |
+| `pstack:interrogate` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意) |
 | `pstack:show-me-your-work` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意) |
 
 ### superpowers
