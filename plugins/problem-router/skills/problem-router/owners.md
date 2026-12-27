@@ -1,0 +1,90 @@
+# 好幾組 ticket 時，每一組開一個 owner，主 session 當總機
+
+**總機**就是主 session，也就是有好幾組時它的另一個名字。它自己不帶組，留著回答 owner 決定不了的事、改 spec issue、在組與組之間轉告。每個 owner 是使用者的 tmux 裡一個 window 的獨立 session，使用者看得到，也能直接打字進去。
+
+這些情況不開 owner，由主 session 自己當：
+
+- **只有一組**
+- **主 session 不在 tmux 裡，或跑在 Codex 裡**：照分組的順序一組做完再做下一組
+
+## 1. 先把只在對話裡談過的寫進 spec
+
+owner 看不到主 session 的對話，主 session 自己之後也會被壓縮。所以開 owner 之前，前期討論過的決定與理由，還沒寫進 spec issue 或 ADR 的先補進 spec issue。使用者同意過的事照 [spec-layer.md](spec-layer.md)〈授權〉留在 spec issue 上。
+
+## 2. 每一組寫一份第一則指示
+
+存成主 checkout 的 `.problem-router/owners/<組名>.md`。組名與主 checkout 怎麼找見 [progress-file.md](progress-file.md)。
+
+主 session 的名字用這個指令查，因為沒有自己取名時是 Claude Code 給的：
+
+```bash
+claude agents --json | python3 -c 'import json,os,sys; print(next(s["name"] for s in json.load(sys.stdin) if s["sessionId"] == os.environ["CLAUDE_CODE_SESSION_ID"]))'
+```
+
+指示照這個寫，`<>` 裡的都換掉：
+
+```markdown
+你是 spec <#n> 的〈<組名>〉這一組的 owner。先用 Skill 工具叫 problem-router:problem-router，讀它的 owners.md 與 ticket-layer.md，再帶這一組的每一張 ticket 走完七步，全部做完接 spec-layer.md 的〈收尾〉。
+
+- **spec**：<在哪裡、怎麼讀>，分組在架構一節
+- **這一組的 ticket**：<照順序列出編號>，<哪一張要等哪一組，或「不用等別組」>
+- **branch**：integration branch 是 <名稱>，從 <長期主線> 開，<還沒開或已經開在哪個 worktree>
+- **進度檔**：<完整路徑>
+- **使用者已經同意，不用再問**：<照授權那則留言逐項寫，附留言的連結>。不包含 merge 進長期主線與發版
+- **總機**：主 session，名字是 `<名字>`。你決定不了的事、spec issue 要改的地方、要讓別組知道的事，都用 SendMessage 傳給它。這一組做完、或沒有任何能做的工作時也告訴它
+- **spec 與 ticket 沒寫，但是你要知道的**：<沒有就刪掉這一行>
+```
+
+使用者的同意要寫在這裡，因為 owner 之後收到的訊息都來自別的 session，不算使用者同意。
+
+## 3. 用腳本開，記下它印的名字
+
+第一張 ticket 就要等別組的，等那一組驗收過再開。其他的每一組跑一次：
+
+```bash
+bash <這支 skill 的資料夾>/open-owner.sh <組名> <主 checkout> <主 checkout>/.problem-router/owners/<組名>.md
+```
+
+成功時印出 `name:`，傳訊息用這個名字。同名的 session 已經存在時，它跟組名不一樣。
+
+失敗時 stderr 寫了原因與當時的畫面，視窗已經關掉，所以處理好原因就能重跑。要使用者動手的 (例如信任資料夾、登入、zsh 啟動時在問問題)，告訴使用者在哪個資料夾開一個新的 window 處理，再重跑。
+
+每一組都開好之後，告訴使用者有哪幾個 window、各做哪一組，以及可以直接在裡面打字。
+
+**完成判準**：每一組都有一個 owner 在做，或寫明在等哪一組，使用者知道每個 window 是做什麼的。
+
+## owner 決定不了的事先問總機
+
+owner 先照 [pausing.md](pausing.md)〈什麼會暫停〉判斷，自己能裁決的不問。
+
+1. **owner 把問題傳給總機**，寫明是哪張 ticket，內容跟問題 comment 一樣三件事：遇到什麼、查過試過什麼與結果、剩下的選擇與你的建議。然後接著做不受影響的工作，沒有就結束這一回合，回答來了會醒來
+2. **總機先從 tracker 重讀 spec 與那張 ticket**，包括每一則留言，不靠記憶。推得出答案的就決定，在那張 ticket 留言寫下決定與理由，再回覆 owner，到這裡就結束。留言是給之後的實作者與壓縮過的 session 看的
+3. **總機判斷不了，或會改變使用者要的東西**：回覆 owner「照 pausing.md 寫成待決問題，把連結傳給我」
+4. **owner 寫好待決問題、暫停那張 ticket，把連結傳給總機**。動手之前一定要有使用者同意的事，owner 跳過前三步直接從這裡開始，因為總機不能替使用者同意
+5. **總機拿連結在自己的 window 問使用者**，把回答的原話傳給 owner，由 owner 寫回 tracker 再接著做。要使用者同意才能動手的，請使用者直接到那個 owner 的 window 回答，因為總機轉述的不算使用者同意
+
+使用者直接在 owner 的 window 回答時，owner 照樣寫回 tracker，影響到別組的再告訴總機。
+
+**兩組互相在等**時由總機決定誰先做，再照 [spec-layer.md](spec-layer.md)〈分組寫回 spec issue 的架構一節〉改分組，並告訴兩邊。
+
+## 用 SendMessage 傳，每一則都要求做完回報
+
+- **傳給誰**：`to` 寫對方的名字。owner 要改 spec issue、要轉告別組的，傳給主 session，由它改好或轉告之後回覆。只是問別組「你是不是正在改這裡」時，可以直接問那個 owner
+- **寫什麼**：對方看不到你的對話，所以寫清楚哪張 ticket、什麼變了、在哪個 commit、要它做什麼，並寫「做完傳訊息告訴我」。總機不會定期去看 owner，owner 停下來卻沒說的話，要等使用者看到那個 window 才會發現
+- **什麼時候送到**：對方在做事時，下一次工具呼叫之間讀到，閒著時會自己醒來。所以傳完就去做別的，不用等，也不用重傳
+
+結果不是 `success` 或之後收到通知時，照這張表處理：
+
+| 看到什麼 | 發生什麼事 | 怎麼辦 |
+|---|---|---|
+| `held by the receiving session` 的通知 | 一邊跳過權限詢問、另一邊沒有，訊息被扣住，等人在對方的 window 放行，五分鐘沒有人按就丟掉 | 請使用者放行，或把兩邊換成同一種權限模式。確定丟掉了才重傳 |
+| `Failed to send`，`delivery` 是 `unconfirmed` | 對方被 Ctrl+Z 停住了。訊息其實在排隊，恢復之後就會送到 | 不重傳，請使用者在那個 window 打 `fg` |
+| `No agent named … is reachable` | 沒有這個名字的 session | 用 ListAgents 找它現在的名字。找不到就是關掉了，照下一節重開 |
+
+另外，owner 還沒開始做就傳過去的訊息，會排到第一則指示前面，所以等 `open-owner.sh` 印出名字才傳。
+
+## session 換了，靠檔案與名字接回去
+
+- **owner 的 window 關掉了**：用同一份第一則指示再跑一次 `open-owner.sh`，新的 owner 會從進度檔接著做。指示裡過期的地方 (例如主 session 的名字) 先改好
+- **主 session 換了一個**：從 spec issue 讀分組，用 ListAgents 找出名字是組名的 session，把新的名字傳給每一個 owner，再更新 `.problem-router/owners/` 裡的每一份
+- **一組做完之後**：window 留著，因為使用者看 PR 時可能還要它改。要不要關由使用者決定

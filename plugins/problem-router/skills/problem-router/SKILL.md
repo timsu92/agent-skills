@@ -50,7 +50,7 @@ description: Routes a task into the right skill and carries it from idea to PR, 
 | 小變更 | 對話，再寫成一張 issue | 走下面的〈小變更〉 |
 | 一份 spec、一張 ticket | spec | `/mattpocock-skills:to-spec`，跳過 `to-tickets`，spec issue 本身就是 ticket |
 | 一份 spec、一組 ticket | spec 與 tickets | 完整的 spec 層加 ticket 層，主 session 當 owner |
-| 一份 spec、好幾組 ticket | spec 與 tickets | 每一組照上一列走，各有自己的 integration branch、進度檔與 PR |
+| 一份 spec、好幾組 ticket | spec 與 tickets | 每一組照上一列走，各有自己的 owner、integration branch、進度檔與 PR。主 session 照 [owners.md](owners.md) 開 owner，自己當總機 |
 | 好幾份 spec | wayfinder 的 map | 每份 spec 各自走上面那幾列 |
 
 做到一半發現變大了，停下來說出來，往上換一級。
@@ -100,6 +100,7 @@ ticket 層 ── owner 帶每一張 ticket 走七步
 - **spec 層與收尾**：[spec-layer.md](spec-layer.md)。spec 寫什麼、架構怎麼定、ticket 怎麼切都在這裡，PR 怎麼寫也在那裡
 - **ticket 層**：[ticket-layer.md](ticket-layer.md)。它取代 superpowers 裡寫計畫、照計畫派工與收尾分支的那幾支 skill，所以不另外寫計畫檔
 - **做到哪裡**：[progress-file.md](progress-file.md)。每一步都記在進度檔，壓縮或換 session 之後從它接著做
+- **好幾組 ticket**：[owners.md](owners.md)。怎麼開 owner、第一則指示寫什麼、總機怎麼回答、訊息送不到怎麼辦都在那裡
 - **遇到要人決定的事**：[pausing.md](pausing.md)
 
 ## 文件之間的連結是單向的

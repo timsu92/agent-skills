@@ -13,6 +13,7 @@
 ├── .gitignore               內容只有一行 *，所以不用改 repo 自己的 .gitignore
 ├── progress/<組名>.tsv      進度檔
 ├── reviews/<組名>/          存給 Codex 讀的 ticket 與 spec、每一輪 review 的報告與 findings
+├── owners/<組名>.md         好幾組時，主 session 給那一組 owner 的第一則指示
 └── prototypes/              實測與 demo 用的 prototype，整份 spec 結束才刪
 ```
 
@@ -22,7 +23,7 @@
 
 ```bash
 main=$(git worktree list --porcelain | sed -n '1{s/^worktree //;s#/\.git/.*##;p;}')
-mkdir -p "$main/.problem-router/progress" "$main/.problem-router/reviews/<組名>"
+mkdir -p "$main/.problem-router/progress" "$main/.problem-router/owners" "$main/.problem-router/reviews/<組名>"
 [ -e "$main/.problem-router/.gitignore" ] || echo '*' > "$main/.problem-router/.gitignore"
 echo "$main"
 ```
@@ -81,7 +82,7 @@ phase 寫一個詞，例如 `premise`、`review`，不寫編號，所以這些�
 
 ## 壓縮之後或換 session 接手：先讀進度檔，再動手
 
-1. 照上面找到主 checkout，列出 `progress/`，挑出這一組的那一份，整份讀過
+1. 照上面找到主 checkout，列出 `progress/`，挑出這一組的那一份，整份讀過。`owners/` 裡有這一組的指示時也讀，裡面有使用者同意過的事與總機的名字
 2. 用下面的指令看每個單位最後的狀態：
 
    ```bash

@@ -36,7 +36,7 @@ issue 的本文是唯一的一份 spec。範本的七節之外多三節：
 
 ### 只有主 session 改 spec issue，每次修改留一則留言
 
-主 session 是現在跟使用者對話、負責這份 spec 的那一個，原本的不在了就由接手的擔任，一次只有一個。更新本文會整份覆寫，兩個 session 同時改就會蓋掉對方的，所以其他 owner 發現 spec 要改時，請主 session 改。
+主 session 是現在跟使用者對話、負責這份 spec 的那一個，原本的不在了就由接手的擔任，一次只有一個。更新本文會整份覆寫，兩個 session 同時改就會蓋掉對方的，所以其他 owner 發現 spec 要改時，請主 session 改，傳法見 [owners.md](owners.md)〈用 SendMessage 傳，每一則都要求做完回報〉。
 
 每次修改都先讀回 issue 現在的本文，改好寫回去，再留一則留言，寫改了什麼、為什麼。改到架構的介面時，還要在這份 spec 每一張還開著的 ticket 留言寫明新的介面，並通知每一組的 owner 轉告已經開工的實作者，因為開工之後不會再讀留言。
 
@@ -106,14 +106,19 @@ ticket 寫端到端的行為與 acceptance criteria，加上連回 spec、manual
 
 ## 授權
 
-`to-tickets` 發布完、進 ticket 迴圈之前，向人要兩項授權，一次問完：
+`to-tickets` 發布完、進 ticket 迴圈之前，向使用者一次問完這三項，這份 spec 的每一組都適用。spec issue 的留言裡已經有的不再問：
 
-- **merge**：每張 ticket 的 `superpowers:finishing-a-development-branch` 直接選「Merge back to <base-branch> locally」，merge 回 integration branch，不再逐張詢問
-- **關 ticket**：每張 ticket 的 `problem-router:closing-a-plan` 收尾時照〈關 issue〉關掉它
+- **merge**：把做完的 ticket merge 回它那一組的 integration branch
+- **關 ticket**：關掉做完的 ticket
+- **開 PR**：push 每一組的 branch，並開 PR
 
-`superpowers:subagent-driven-development` 把「merge 進共用分支」列為四種停止情況之一，沒有這份授權，每張 ticket 收尾時都會照 [pausing.md](pausing.md) 暫停。授權以 comment 留在 spec issue 上。SDD 的 ledger 在每份 plan 收尾後就刪了，spec issue 才是之後每張 ticket 的 controller 都讀得到的地方。
+merge 進長期主線與發版不在裡面，那兩件每次都由使用者做。
 
-一組只有一張 ticket 時不需要這份授權，因為 merge 由使用者按，ticket 也等 PR merge 才關。
+把使用者同意了什麼、哪一天同意的，留言在 spec issue 上，因為每一組的 owner 與之後接手的 session 只從那裡讀得到。沒有這則留言，每張 ticket 走到 merge 時都會照 [pausing.md](pausing.md) 暫停。
+
+只有一組、那一組又只有一張 ticket 時不用問，因為 merge 由使用者按，ticket 也等 PR merge 才關。
+
+接下來，只有一組時主 session 自己當 owner，從下一節做起。有好幾組時照 [owners.md](owners.md) 替每一組開一個 owner，後面幾節由各個 owner 做。
 
 ## 開 integration branch
 
