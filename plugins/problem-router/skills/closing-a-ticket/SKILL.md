@@ -54,7 +54,7 @@ owner 在 [ticket-layer.md](../problem-router/ticket-layer.md) 第 7 步跑它�
 - **裁決**：進度檔裡這張的每一條，做法、不選其他做法的理由、後續要注意的事三段都寫，有 ADR 的連到 ADR
 - **使用者的決定**：〈待決問題〉裡回答過的每一題，連到那則留言
 - **誤報與沒修的 Minor**：每一輪 findings 檔〈不修〉的每一條，連同理由。開頭寫著「要使用者決定」的保留那幾個字，因為開 PR 時靠它挑出要決定的事
-- **Codex 沒有 sandbox**：Codex 的輸出檔裡有 `codex-review.py: codex ran without its sandbox` 開頭的那一行時，寫「Codex 在這台機器上沒有 sandbox」，等這一組做完時也告訴使用者一次。沒有那一行就不寫
+- **Codex 沒有 sandbox**：Codex 的輸出檔裡有 `codex-review.py: codex ran without its sandbox` 開頭的那一行時，寫「Codex 在這台機器上沒有 sandbox」，因為這一組做完通知使用者時靠這一句。沒有那一行就不寫
 
 第 3 步與這一步的留言，貼出去之前都遮掉本機的絕對路徑與 `docs/agents/workflow.md` 列的機敏欄位。
 

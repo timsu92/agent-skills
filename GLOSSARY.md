@@ -79,7 +79,7 @@ _Avoid_: task、步驟
 ## review
 
 **review 點**:
-流程裡固定會做一次 review 的位置，共有兩個：每張 ticket (含小變更) 的 review，以及每個 PR 的 final review，一組只有一張 ticket 時兩個合成一次。修正之後只看修正範圍的 re-review 不算另一個 review 點，它是所屬 review 點修正之後的那一次，視情況讓 Codex 加入。
+流程裡固定會做一次 review 的位置，共有兩個：每張 ticket (含小變更) 的 review，以及每個 PR 的 final review，一組只有一張 ticket 時，後者只看那張的 review 之後多出來的改動。修正之後只看修正範圍的 re-review 不算另一個 review 點，它是所屬 review 點修正之後的那一次，視情況讓 Codex 加入。
 _Avoid_: review 階段、checkpoint
 
 **finding**:

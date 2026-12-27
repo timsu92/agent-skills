@@ -15,7 +15,7 @@
 七步照走，只有這幾處不同：
 
 - **`<base>`** 是 `origin/<長期主線>`，ticket branch 直接從它分出來。第 1、2、6 步用它之前先 `git fetch origin`，因為本機的長期主線可能是舊的。沒有 remote 時用本機的長期主線、不 fetch，remote 叫別的名字就換成那個名字。本機有還沒 push 的 commit 時先告訴使用者，因為新的 worktree 裡不會有它們
-- **第 5 步**的 review 同時是這個 PR 的 final review，所以只做一次
+- **第 5 步**的 review 也算這個 PR 的 final review，〈收尾〉只再看那之後多出來的改動
 - **第 6 步**把 `<base>` 併進 ticket branch、跑完測試就停在這裡，因為 merge 進長期主線由使用者按
 - **第 7 步**做完，接 [spec-layer.md](spec-layer.md)〈收尾〉開 PR
 

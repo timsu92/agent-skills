@@ -141,7 +141,7 @@ frontier 空了而這一組還有開著的 ticket，要先看剩下的是不是�
 **前面那一組**是分組寫明要等的，什麼時候能併，看它是哪一種：
 
 - **一組 ticket**：spec issue 上有主 session 留的驗收留言，才算做完並驗收過，見 [acceptance.md](acceptance.md)〈主 session 對照原始輸出，逐項判斷過了沒有〉。併留言寫的那個 commit，不用自己再驗一次
-- **wayfinder 的 map**：開了 PR 就能併，不用等驗收，因為裡面只有文件。併它的 branch 最新的 commit
+- **wayfinder 的 map**：開了 PR 就能併，因為裡面只有文件。併它的 branch 最新的 commit
 
 **怎麼併**：不論什麼時候都用〈收尾〉第 1 步那一段指令，跑完整測試，再替併進來的每一組在進度檔記一列，phase 寫 `upstream`，decision 寫哪一組，evidence 寫它的 commit。
 
@@ -161,7 +161,7 @@ frontier 上有好幾張 ticket，而且它們的測試彼此不搶外部資源�
 
 ## 收尾：一組 ticket 都走完七步，驗收過才開 PR
 
-這一組的每張 ticket 都走完 [ticket-layer.md](ticket-layer.md) 的七步才進來，照順序做下面五步，每做完一步先在進度檔記一列，再做下一步。每一步怎麼做見 [acceptance.md](acceptance.md)。spec issue 本文的〈待決問題〉有跟這一組有關、還沒打勾的，就不往下走，見 [pausing.md](pausing.md)。
+照順序做下面五步，每做完一步先在進度檔記一列，再做下一步。spec issue 本文的〈待決問題〉有跟這一組有關、還沒打勾的，就不往下走，見 [pausing.md](pausing.md)。
 
 ### 1. 併入最新的內容，定出 `<PR base>`，補好 verify skill
 
@@ -176,13 +176,15 @@ git switch <這一組的 branch> &&
 git merge --no-edit <PR base>
 ```
 
-前面那一組的 PR merge 之後，它那一行還是要留著，因為用 squash merge 進去的，少了這一行，同一段改動會跟自己衝突，這一組刪掉的檔案也會跑回來。這一組開工前就 merge 的才不用。哪一行有衝突就在那裡解完並 commit，再從下一行接著做。`<PR base>` 在進度檔記一列，phase 寫 `pr-base`，evidence 寫它。
+前面那一組的 PR merge 之後，它那一行還是要留著，因為用 squash merge 進去的，少了這一行，同一段改動會跟自己衝突，這一組刪掉的檔案也會跑回來。這一組的 branch 開出來之前就 merge 的才不用。哪一行有衝突就在那裡解完並 commit，再從下一行接著做。`<PR base>` 在進度檔記一列，phase 寫 `pr-base`，evidence 寫它。
 
 跑完整測試，紅了派一個 subagent 修，再照 [acceptance.md](acceptance.md)〈每個操作介面一支 verify skill，審 PR 之前先補好〉補齊。
 
 ### 2. 審整個 PR
 
-照 [acceptance.md](acceptance.md)〈審整個 PR：該跑的同時派出去，一次修完〉。
+這一組的交接留言寫著「spec 還沒改：<哪一句>」時，先從 tracker 讀 spec issue，確認每一句都改好了，還沒改的請主 session 現在改，等它改好才往下，不然 Spec 那份會拿舊的 spec 對照。
+
+再照 [acceptance.md](acceptance.md)〈審整個 PR：該跑的同時派出去，一次修完〉。
 
 ### 3. 驗收
 
@@ -220,7 +222,7 @@ PR merge 之後，有別組併過這一組的，由主 session 通知它們再�
 git fetch origin && git diff --stat <驗收過的 commit> origin/<長期主線>
 ```
 
-沒有差別就不用再驗，本地 markdown 的 issue 與 PR 檔不算。有差別就在長期主線上重做上面的第 2 點，找到問題另外開一個小變更的 PR。最後刪掉為了整份 spec 驗收開的 worktree 與 branch。
+本地 markdown 的 issue 與 PR 檔不算差別。有差別就在長期主線上重做上面的第 2 點，找到問題另外開一個小變更的 PR。最後刪掉為了整份 spec 驗收開的 worktree 與 branch。
 
 ## 關 issue
 
