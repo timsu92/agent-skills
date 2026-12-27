@@ -116,7 +116,7 @@ merge 進長期主線與發版不在裡面，那兩件每次都由使用者做�
 
 把使用者同意了什麼、哪一天同意的，留言在 spec issue 上，因為每一組的 owner 與之後接手的 session 只從那裡讀得到。沒有這則留言，每張 ticket 走到 merge 時都會照 [pausing.md](pausing.md) 暫停。
 
-只有一組、而且 ticket 的 branch 兼當 integration branch 時不用問，因為 merge 由使用者按，ticket 也等 PR merge 才關。
+只有一組、而且 ticket 的 branch 兼當 integration branch 時三項都不用問：merge 由使用者按，ticket 等 PR merge 才關，而 push 這一組的 branch 與開 PR 只是把做完的東西交給他決定要不要 merge。
 
 接下來，只有一組時主 session 自己當 owner，從下一節做起。有好幾組時照 [owners.md](owners.md) 替每一組開一個 owner，後面幾節由各個 owner 做。
 
