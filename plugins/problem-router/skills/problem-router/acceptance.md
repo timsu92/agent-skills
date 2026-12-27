@@ -24,12 +24,12 @@
    - **Codex** (`final-codex-1.txt`)：照 [codex-review.md](codex-review.md)，`--base` 給 `<PR base>`，`--spec` 給 spec 與這一組的每張 ticket
    - **一組只有一張 ticket 時的 reviewer** (`final-reviewer-1.md`)：取代上面三份，給它表格下面那行指令的輸出
    - **文件 reviewer** (`final-docs-1.md`)：給它〈文件檢查〉那一節
-   - **`pstack:blast-radius`** (`final-blast-radius-1.md`)：它列的 Risks 是 findings，其他的留給 PR 的〈影響範圍〉
+   - **`pstack:blast-radius`** (`final-blast-radius-1.md`)：它列的 Risks 是 findings，其他的留給 PR 的〈影響範圍〉，包括它證明不了的
    - **`pstack:interrogate`** (`final-interrogate-1.md`)：改動的意圖照 ticket 與 spec 寫，不問使用者。owner 重跑過每一條才寫進這份報告，再用 `git worktree remove --force` 刪掉它替每個 subagent 開的 worktree
 
    每個 subagent 的 prompt 最後都貼上 [findings.md](findings.md)〈派 reviewer 時附上的回報欄位〉那一段，並要它把完整報告寫進檔案。它們都不改這個 worktree，要動手試就複製到暫存資料夾，因為多出來的檔案會被別的 reviewer 當成這次的改動
 3. **分類、修、re-review** 照 [ticket-layer.md](ticket-layer.md) 第 5 步的第 3 到第 5 小步，這幾處不同：
-   - 檔名開頭用 `final`，修 findings 的單位編號是 `final.1`、`final.2`，findings 的來源寫是哪一種檢查
+   - 檔名開頭用 `final`，修 findings 的單位編號是 `final.<第幾個>`，findings 的來源寫是哪一種檢查
    - 派一個新的 subagent，直接在這一組的 branch 上修，小變更由主 session 自己修
    - 要人決定的事寫在 spec issue 上，寫明是哪一組的，因為 ticket 都關了，沒有 spec 時寫在那張 issue
    - 第 2 輪起只派一個 reviewer (`final-reviewer-<k>.md`)，視情況加 Codex，其他檢查不重跑
@@ -49,7 +49,7 @@
 
 ### 每個操作介面一支 verify skill，審 PR 之前先補好
 
-verify skill 教 agent 怎麼啟動、操作一個程式並留下證據，放在 repo 的 `.claude/skills/verify-<名稱>/`，已經有別的 skill 做這件事就用它。先補好，它才會跟這個 PR 一起被審。這一組改到的每個介面，例如命令列、網頁、API：
+verify skill 教 agent 怎麼啟動、操作一個程式並留下證據，放在 repo 的 `.claude/skills/verify-<名稱>/`，已經有別的 skill 做這件事就用它。先補好，它才會跟這個 PR 一起被審，補的工作也在進度檔列成單位，編號同樣用 `final.<第幾個>`。這一組改到的每個介面，例如命令列、網頁、API：
 
 - **還沒有**：派一個 subagent 照 `pstack:create-verification-skill` 建並 commit。原文只挑一個主要的介面，這裡是改到的每個各一支
 - **有，但它的 `features/` 沒有這次新增或改掉的操作**：派一個 subagent 照同一支 skill 的第 3 節補上，並照補的內容實際操作過一次
@@ -60,7 +60,7 @@ verify skill 教 agent 怎麼啟動、操作一個程式並留下證據，放在
 由主 session 派一個沒寫過、也沒審過這份程式的新 subagent。給它：
 
 - worktree 的路徑、commit、verify skill 的路徑
-- 要驗的項目：spec〈怎麼證明做完〉裡這一組的每一列，加上每張 ticket 裡使用者看得到的驗收條件
+- 要驗的項目：spec〈怎麼證明做完〉裡這一組的每一列，加上每張 ticket 裡使用者看得到的驗收條件。沒有那一節就只用驗收條件
 - 報告的路徑 `.problem-router/reviews/<組名>/verify-<k>.md`，原始輸出與截圖放旁邊的 `verify-<k>/`
 
 實作者的回報與 review 的報告不給，因為它會照著別人試過的路走，碰不到使用者會碰到的問題。要它每一項寫下實際的操作、看到什麼、結論是過、沒過還是測不了，最後再走一次這次沒打算改的常用操作。它不改程式，也不動真的資料與帳號。
@@ -77,11 +77,11 @@ verify skill 教 agent 怎麼啟動、操作一個程式並留下證據，放在
 
 push 這一組的 branch、開 PR，base 是長期主線。這是流程的一部分，不用再問。**merge 由使用者按。** 開在哪裡、用什麼指令，照 `docs/agents/issue-tracker.md`。
 
-本文從第一行到 `Closes` 那一行最多 40 行，空行與程式碼區塊都算，本地 markdown 的 PR 檔開頭的欄位與 `## Comments` 不算。使用者不會逐行讀程式碼，所以只有下面四節，各用一個 `##` 標題，標題文字就是粗體的那幾個字：
+本文從第一行到 `Closes` 那一行最多 40 行，空行與程式碼區塊都算，本地 markdown 的 PR 檔開頭的欄位與 `## Comments` 不算。使用者不會逐行讀程式碼，也沒看過你們的對話，所以名稱第一次出現時說出它是什麼，而且只有下面四節，各用一個 `##` 標題，標題文字就是粗體的那幾個字：
 
-- **行為的前後對照**：以前會怎樣，現在會怎樣，用使用者看得到的行為寫。圖或 diff 的畫法從 `mattpocock-skills:pr` 的 Summary 一節挑最小的一種，它的其他節不用
-- **要決定的事**：merge 之前要使用者決定的，一條一行，寫出選項、各會怎樣與你的建議，沒有就寫「無」。findings 檔與交接留言裡開頭寫著「要使用者決定」的都要列。這個 PR 的 diff 還帶著前面那一組的改動時，第一條寫先 merge 哪一個、merge 完等這個 PR 更新過再按，並附上只看這一組改動的比較連結 (`<PR base>...<branch>`)。自己裁決掉的只放留言
-- **證據**：一項只回答一個問題，寫出問題、在什麼條件下做了什麼、看到什麼。數字要帶著條件，例如多大的輸入、跑幾次、跟什麼比。還沒證明的也列出來
+- **行為的前後對照**：以前會怎樣，現在會怎樣，用使用者看得到的行為寫，範例看不出來的規則也寫，例如怎麼進位。圖或 diff 的畫法從 `mattpocock-skills:pr` 的 Summary 一節挑最小的一種，它的其他節不用
+- **要決定的事**：merge 之前要使用者決定的，一條一行，寫出選項、各會怎樣與你的建議。沒有就寫「無」，再用一句話說留言裡有幾件自己裁決掉的、使用者會不會感覺到，不然他看到留言的連結會以為有事沒講。findings 檔與交接留言裡開頭寫著「要使用者決定」的都要列。這個 PR 的 diff 還帶著前面那一組的改動時，第一條寫先 merge 哪一個、merge 完等這個 PR 更新過再按，並附上只看這一組改動的比較連結 (`<PR base>...<branch>`)
+- **證據**：一項只回答一個問題，寫出問題、在什麼條件下做了什麼、看到什麼。寫實際試過哪些操作，不只寫「驗收條件都過」或「幾條測試全過」。證明同一件事的只留最有力的一項。數字要帶著條件，例如多大的輸入、跟什麼比。還沒證明的也列出來
 - **影響範圍**：這次的 diff 以外哪裡可能跟著變，怎麼確認沒壞，沒確認的寫沒確認
 
 四節裡的數字與輸出，從驗收存下的原始輸出抄，或自己再跑一次，不從任何人的回報抄，因為抄錯了後面沒有人會再檢查。
