@@ -116,13 +116,13 @@
 
 ### spec、plan 與 spike 不再寫成檔案
 
-- **偵測**：規定 spec、plan 或 spike 寫到哪裡、檔名怎麼取、spec issue 只放摘要與連結，或 plan 怎麼對應到 ticket 的句子與表格列
-- **改法**：刪掉那些句子與列，因為 spec 的全文在 issue、ticket 不另外寫計畫、實測的紀錄寫在 ticket、spec 或 ADR。已經有的檔案留著，不搬也不刪，在既有文件的政策寫上這幾個資料夾是以前留下的、已經凍結、不再新增。`manual.md` 裡不讓 manual 指向它們的規則也留著。告訴使用者資料夾要不要刪由他決定，刪之前先把還有用的結論搬進 manual 或 ADR
+- **偵測**：規定 spec、plan 或 spike 寫到哪裡、檔名怎麼取、spec issue 只放摘要與連結、plan 怎麼對應到 ticket，或 spike 資料夾留著重跑腳本與數據當證據的句子與表格列。最後那一種是舊版 skill 寫的，不算這個 repo 刻意的
+- **改法**：刪掉那些句子與列，因為 spec 的全文在 issue、ticket 不另外寫計畫、實測的紀錄寫在 ticket、spec 或 ADR。repo 裡已經有這些資料夾時，檔案留著，不搬也不刪，在既有文件的政策寫上它們是以前留下的、已經凍結、不再新增。`manual.md` 裡不讓 manual 指向它們的規則也留著。告訴使用者那些資料夾要不要刪由他決定，刪之前先把還有用的結論搬進 manual 或 ADR
 
 ### integration branch 是一組 ticket 一條
 
 - **偵測**：把 integration branch 說成一份 spec 一條，或說 ticket 的 branch 從「spec 的」branch 分出來。worktree 放在哪裡沒有寫也算
-- **改法**：照 setup Step 4 的第 2 題改成一組 ticket 一條，沿用這個 repo 原本的命名樣式，只讓名稱看得出是哪一組，新的樣式列在表上。worktree 的位置沒寫的一起問
+- **改法**：照 setup Step 4 的第 2 題改成一組 ticket 一條，沿用這個 repo 原本的命名樣式，只讓名稱看得出是哪一組，新的樣式列在表上。worktree 的位置沒寫的一起問。寫了指令而只開 branch 的 (`git branch`)，改成 `git worktree add`，因為現在是在它自己的 worktree 裡 merge 每張 ticket
 
 ### 其他照舊流程寫的句子
 
@@ -135,6 +135,7 @@
 | 靠 superpowers 的 `finishing-a-development-branch` 判斷 base、merge 或開 PR | 刪掉，merge 照 `ticket-layer.md`，開 PR 照 `acceptance.md`。判斷 base 的那一種改寫成長期主線的判定方式 |
 | 整份 spec 只跑一次的測試放在 `finishing-a-development-branch` 或 spec 層 | 只標「整份 spec 只跑一次」，照 setup Step 4 的第 8 題。這個 repo 另外要它先跑的情況留著 |
 | 一份 spec 開一個 PR，PR 本文有〈偏離〉、〈沒有修的 findings〉、〈額外的項目〉 | 一組 ticket 一個 PR，本文照 `acceptance.md`。這個 repo 自己對 PR 的規則留著 |
+| 會搶外部資源的測試，只在兩份 spec 同時進行時才排隊 | 兩組 ticket 或兩份 spec 同時進行時都要排隊 |
 | 做到哪裡、裁決記在 ledger 或 `.superpowers/` | 記在 `.problem-router/` 的進度檔 |
 | controller、coordinator | owner、主 session |
 | 停下來問人的時機照 `subagent-driven-development` (SDD) 的四種情況 | `pausing.md`〈什麼會暫停〉 |
@@ -156,7 +157,7 @@
 
 ### 本地 tracker 的舊說法
 
-- **偵測**：`issue-tracker.md` 是 problem-router 的本地版 (有 `## 檔案的位置與編號` 一節)，而裡面還有下面任何一種：spec 檔在別處、spec issue 只放摘要與連結、開 PR 時用 `finishing-a-development-branch` 的選單、待決問題引用 ledger。同一次升級的 0.4.3 會換上新版時不算
+- **偵測**：`issue-tracker.md` 是 problem-router 的本地版 (有 `## 檔案的位置與編號` 一節)，而裡面還有下面任何一種：spec 檔在別處、spec issue 只放摘要與連結、tracker 檔不進「spec 的」branch、開 PR 時用 `finishing-a-development-branch` 的選單、待決問題引用 ledger。同一次升級的 0.4.3 會換上新版時不算
 - **改法**：把那幾句換成 [local-tracker.md](../setup-problem-router/local-tracker.md) 與 [pending-questions.md](../setup-problem-router/pending-questions.md) 的 Local Markdown 版在同一個位置現在的寫法，其他文字不動
 
 ### 做到一半的工作
@@ -164,14 +165,14 @@
 - **偵測**：tracker 上還開著的 `spec`、`ticket` issue 逐張看，有下面任何一種就算：
   - spec issue 的本文只有摘要，全文在 repo 的檔案裡
   - 已經開工，也就是 `git branch -a` 或 `git worktree list` 有它的 branch 而還沒 merge，不論有沒有 plan
-- **改法**：那些 issue、plan、branch 與 worktree 這次都不動，只在 `workflow.md` 的最後加上這一節，因為每個 session 開工前都讀這份檔案，接手的才知道要先轉換。編號換成實際的，一份 spec 連同底下還開著的 ticket 寫一條，沒有 spec 的小變更自己一條：
+- **改法**：那些 issue、plan、branch 與 worktree 這次都不動，只在 `workflow.md` 的最後加上這一節，因為每個 session 開工前都讀這份檔案，接手的才知道要先轉換。編號換成實際的，一份 spec 連同底下還開著的 ticket 寫一條，沒有 spec 的小變更自己一條，還沒開的 branch 不寫：
 
   ```markdown
   ## 照舊流程做到一半的工作，接著做之前先轉換
 
   下面這些是 problem-router 0.5.0 以前開始的。接著做之前，先照 `problem-router:upgrade-problem-router` 的 `resume-old-work.md` 轉換，轉換好就從這裡拿掉，全部拿掉之後刪掉這一節。
 
-  - spec #<n>：ticket #<a> (已經開工，branch `<名稱>`)、#<b> (還沒開工)
+  - spec #<n> (integration branch `<名稱>`)：ticket #<a> (已經開工，branch `<名稱>`)、#<b> (還沒開工)
   ```
 
 ### 舊的 worktree 不會自動收

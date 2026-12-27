@@ -59,7 +59,7 @@ grep -rhoE --include='*.md' '(mattpocock-skills|superpowers|pstack|doc-formats|z
 
 ### 指令
 
-- **必要**：`git` 2.36 以上 (審整個 PR 時用到 `--remerge-diff`，Ubuntu 22.04 內建的 2.34 不夠)、`python3`，tracker 是 GitHub 或 GitLab 時加上 `gh` 或 `glab`
+- **必要**：`git` 2.36 以上 (審整個 PR 時用到 `--remerge-diff`，Ubuntu 22.04 內建的 2.34 不夠)、`python3`，tracker 是 GitHub 時加上 `gh`，是 GitLab 時加上 `glab` 與 `jq`
 - **選用**，沒有就標「不適用」：`tmux` 加上 zsh 或 bash (好幾組 ticket 才能平行做，不然一組做完再做下一組)、`codex` (review 時的第二個 reviewer)
 
 **Step 1 完成的判準**：上面每一項都有「有 / 缺 / 不適用」的結論。
