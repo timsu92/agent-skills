@@ -1,6 +1,7 @@
 """external-model.py --tool gemini, with the fake `agy`. Most tests also use the fake `bwrap` and check what it was
 asked for. The RealSandbox classes use the real one, and are skipped where it can't start: in a container without
-`--privileged`, and on a host whose AppArmor doesn't let bwrap create a user namespace."""
+`--privileged`, and on a host whose AppArmor doesn't let bwrap create a user namespace. With REQUIRE_BWRAP set, as
+in CI, a bwrap that can't start is a failure."""
 import contextlib
 import dataclasses
 import importlib.util
@@ -992,10 +993,12 @@ class SettingsTests(GeminiCase):
         self.assertEqual(self.chosen("--effort", "xhigh"), ("g", "xhigh"))
 
 
+SANDBOX_TRIAL = ["--ro-bind", "/", "/", "--unshare-pid", "--proc", "/proc", "true"]
+
+
 def sandbox_starts():
     bwrap = shutil.which("bwrap")
-    return bool(bwrap) and subprocess.run([bwrap, "--ro-bind", "/", "/", "--unshare-pid", "--proc", "/proc", "true"],
-                                          capture_output=True).returncode == 0
+    return bool(bwrap) and subprocess.run([bwrap, *SANDBOX_TRIAL], capture_output=True).returncode == 0
 
 
 class RealSandboxCase(GeminiCase):
@@ -1012,6 +1015,15 @@ class RealSandboxCase(GeminiCase):
         result = self.run_cli(argv=self.argv(cd=cd), env=env)
         self.assertStatus(result, "ok")
         return json.loads(self.answer.read_text())
+
+
+class RealSandboxIsThereTests(unittest.TestCase):
+    @unittest.skipUnless(os.environ.get("REQUIRE_BWRAP"), "REQUIRE_BWRAP isn't set, so bwrap needn't start")
+    def test_bwrap_starts_where_its_tests_must_not_be_skipped(self):
+        bwrap = shutil.which("bwrap")
+        self.assertTrue(bwrap, "REQUIRE_BWRAP is set, and bwrap isn't installed")
+        done = subprocess.run([bwrap, *SANDBOX_TRIAL], capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, "REQUIRE_BWRAP is set, and bwrap can't start: " + done.stderr)
 
 
 @unittest.skipUnless(sandbox_starts(), "bwrap can't start here")
