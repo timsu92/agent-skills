@@ -32,7 +32,7 @@ description: Routes a task into the right skill and carries it from idea to PR, 
 | 這件事的形狀 | 去哪 |
 |---|---|
 | 做到一半的工作，主 checkout 的 `.problem-router/progress/` 有它的進度檔 | [progress-file.md](progress-file.md)〈壓縮之後或換 session 接手：先讀進度檔，再動手〉 |
-| tracker 上已經有寫好的 ticket，要把它做完 | 照 [ticket-layer.md](ticket-layer.md) 的七步做，再接 [spec-layer.md](spec-layer.md)〈收尾〉開 PR。底下有好幾張 ticket 的 spec 從 [spec-layer.md](spec-layer.md)〈授權〉開始 |
+| tracker 上已經有寫好的 ticket，要把它做完 | 照 [ticket-layer.md](ticket-layer.md) 的七步做，再接 [spec-layer.md](spec-layer.md)〈收尾〉開 PR。底下有好幾張 ticket 的 spec 從 [spec-layer.md](spec-layer.md)〈授權〉開始。底下沒有 ticket、也沒貼 `ticket` 的 spec 還沒走完 spec 層，從它的〈架構〉開始，寫好了就接下一步 |
 | 壞了、報錯、變慢 | [debugging.md](debugging.md) |
 | manual 長大了一截，或某頁看起來過期了 | `problem-router:linting-a-manual` |
 | 霧很大：要好幾份 spec，或還看不到終點 | [clarify.md](clarify.md)〈`/mattpocock-skills:wayfinder`〉 |
@@ -86,7 +86,7 @@ triage 標籤說的是接下來輪到誰，種類標籤說的是這張 issue 是
   看不到終點時改走 /mattpocock-skills:wayfinder
           │ 尺寸表
 spec 層 ── 一份 spec 一次
-  開工對帳 → /mattpocock-skills:to-spec → /mattpocock-skills:to-tickets → 授權
+  開工對帳 → /mattpocock-skills:to-spec → 架構 → /mattpocock-skills:to-tickets → 授權
           │ 分成一組或好幾組，每一組一條 integration branch、一個 PR
 ticket 層 ── owner 帶每一張 ticket 走七步
   1 讀 ticket 與每一則留言，檢查前提 → 2 worktree 與單位 → 3 派實作者 → 4 清理註解
@@ -98,7 +98,7 @@ ticket 層 ── owner 帶每一張 ticket 走七步
 走到哪一層，讀那一層的檔案：
 
 - **釐清層**：[clarify.md](clarify.md)。什麼事不問使用者、prototype 怎麼做、ADR 被取代時怎麼辦也在那裡
-- **spec 層與收尾**：[spec-layer.md](spec-layer.md)。測試位置在這裡定案並要人點頭，PR 怎麼寫也在那裡
+- **spec 層與收尾**：[spec-layer.md](spec-layer.md)。spec 寫什麼、架構怎麼定、ticket 怎麼切都在這裡，PR 怎麼寫也在那裡
 - **ticket 層**：[ticket-layer.md](ticket-layer.md)。它取代 superpowers 裡寫計畫、照計畫派工與收尾分支的那幾支 skill，所以不另外寫計畫檔
 - **做到哪裡**：[progress-file.md](progress-file.md)。每一步都記在進度檔，壓縮或換 session 之後從它接著做
 - **遇到要人決定的事**：[pausing.md](pausing.md)
@@ -112,9 +112,9 @@ manual   ──→ ADR + 規範原文 + 其他 manual
 ADR      ──→ ticket、spec（證據來源）
 ```
 
-spec、ticket、ADR、spike 的內文都凍結，manual 持續修訂。凍結的指向活的，讀者跟過去看到的永遠是現況。manual 的連結只往 ADR 與規範走，這樣它不會累積一堆指向舊決策的線。
+ticket 與 ADR 的內文都凍結，ADR 只有指到被取代的 ADR 的連結可以換。spec 做完之後也凍結，做完之前由主 session 更新。manual 持續修訂。凍結的指向活的，讀者跟過去看到的永遠是現況。manual 的連結只往 ADR 與規範走，這樣它不會累積一堆指向舊決策的線。
 
-ticket 與 spec issue 的**狀態、依賴與〈待決問題〉節**是活的。frontier 由「blocker 都已關閉」算出來，而暫停的 ticket 靠〈待決問題〉裡還沒打勾的那一行辨認，見 [pausing.md](pausing.md)〈暫停的 ticket 在 tracker 上〉。ticket 要補充時留 comment，內文不動。
+ticket 與 spec issue 的**狀態、依賴與〈待決問題〉節**是活的，ticket 的〈會改的檔案〉也是。frontier 由「blocker 都已解開」算出來，而暫停的 ticket 靠〈待決問題〉裡還沒打勾的那一行辨認，見 [pausing.md](pausing.md)〈暫停的 ticket 在 tracker 上〉。ticket 要補充時留 comment，內文不動。
 
 ## manual 的原則
 

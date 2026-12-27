@@ -13,18 +13,21 @@
 
 ## 會動到什麼
 
-- tracker 上開 issue 並貼種類標籤 `spec`、`ticket`，小變更的 issue 由它自己開，spec 與 ticket 由 `mattpocock-skills:to-spec`、`mattpocock-skills:to-tickets` 開
+- tracker 上開 issue 並貼種類標籤 `spec`、`ticket`，小變更的 issue 由它自己開，spec 與 ticket 由 `mattpocock-skills:to-spec`、`mattpocock-skills:to-tickets` 開。你打這兩支時貼它給的那一行，因為那一行同時交代了哪些事不用再問你
+- spec 的全文就是 spec issue 的本文，repo 裡不會多一份檔案，理由見 [ADR 0004](../../adr/0004-spec-lives-only-on-the-tracker.md)。定完架構、切完 ticket 與實作中改到設計時，它會更新本文，每次都留一則留言寫改了什麼。改到的是介面時，每一張還開著的 ticket 上也各多一則留言
+- 架構有爭議時，把同一個設計問題交給 Codex 與 Gemini 各做一版，花的是你在那兩家的用量
+- 做到一半要改清單外的檔案時，更新 ticket 本文的〈會改的檔案〉
 - review 找到這次改動以前就有的問題時，另開一張 issue，貼 `needs-triage` 角色的標籤
 - 要人決定的事寫成 tracker 上的一則 comment，並在 ticket 或 spec issue 本文的〈待決問題〉節加一行 checklist，session 照樣做別的 ticket，理由見 [ADR 0001](../../adr/0001-pause-the-ticket-not-the-session.md)
 - harness 有推播工具時，暫停一張 ticket 就發一次推播通知
-- 每張做完的 ticket 上多一則交接留言，而同一份 spec 裡前提被它改掉的其他 ticket 上，也各多一則留言
+- 每張做完的 ticket 上多一則交接留言，而同一份 spec 裡前提被它改掉的其他 ticket 上，也各多一則留言。review 找到的問題屬於另一張還開著的 ticket 時，留言在那一張上，這張不修
 - 每一組 ticket 從長期主線開一條 integration branch，每張 ticket 再開自己的分支與 worktree，做完在本機 merge 回 integration branch。一組都做完就 push 並開一個 PR，裁決與完整的 review 報告放在 PR 的留言。merge 進長期主線由你按，之後還開著的 issue 與留著的 worktree 由在場的 agent 收拾，沒有 agent 在場時等下一份 spec 開工才收。worktree 裡有只存在那裡的東西 (例如沒 commit 的改動、submodule 裡沒 push 的 commit、`.env`)，或進度檔已經被你刪掉時，它會留著，要自己刪。submodule 是淺層的 (`shallow = true`)，或上游有不在任何 branch 上的 tag 時，也可能每次都留著，因為離線分不出那個 commit 是抓來的還是只有你這裡有
 - 在主 checkout 的根目錄建 `.problem-router/`，放進度檔、review 的報告，以及實測與 demo 用的 prototype，裡面有一個內容是 `*` 的 `.gitignore`，所以不會出現在 `git status`。這些檔案不會自動刪，PR 都 merge 之後可以整個資料夾刪掉，還沒 merge 時刪掉的話，中斷的工作就接不回來
 - 改到 manual 描述的行為時，在同一條分支改 manual
 - 談需求時不改 repo 裡的檔案，談定的事先記在 `.problem-router/prototypes/<主題>/NOTES.md`，`GLOSSARY.md` 與 ADR 由實作的 ticket 在自己的分支改，所以你在 PR 裡看得到。某則 ADR 的決定被取代時，舊的檔案會刪掉，舊的做法與放棄的理由寫在新的那則，全文從 git 找
 - 用 `mattpocock-skills:wayfinder` 時，每張 map 從長期主線開一條 `map/<編號>-<slug>` 分支與 worktree，manual、ADR 與 `GLOSSARY.md` 都 commit 在那裡，等第一組 ticket 開工時併進它的分支，隨那個 PR 進長期主線
 - 談需求時會自己寫小腳本實測，不先問你。要花錢、會動到別人的系統或收不回來的實驗才會先問
-- 每個 review 點在背景跑一次 Codex，一次最久 50 分鐘，花的是你的 Codex 用量
+- 每個 review 點在背景跑一次 Codex，修了它提的問題之後再跑一次，一次最久 50 分鐘，花的是你的 Codex 用量
 - Codex 在 container 裡與 sandbox 起不來的 host 上不用 sandbox (Codex 限制自己能讀寫什麼的隔離機制)，以你的身分跑，沒有寫入限制，也不要求核准，理由見 [ADR 0002](../../adr/0002-bypass-codex-sandbox-that-cannot-start.md)
 
 ## 需要什麼
@@ -34,7 +37,7 @@
 - **`pstack`、`superpowers` 與 `mattpocock-skills`**：plugin 的依賴。談需求時讀程式、翻歷史與做 prototype 照的是 [`pstack`](../pstack/index.md) 的 skill，進度檔也用它的 `log.sh` 寫。在 Codex 上要自己裝，見 [README 的安裝](../../../README.md#安裝)。點名了哪幾支 skill，見[依賴圖與升級矩陣](../dependencies.md)
 - **repo 的設定**：`docs/agents/` 的 `workflow.md`、`issue-tracker.md` (含〈待決問題的操作〉一節)、`triage-labels.md`、`domain.md`，有 manual 的 repo 再加 `manual.md`，以及 tracker 上的 triage、`wayfinder:*` 與種類標籤。缺了它會請你跑 [`setup-problem-router`](setup-problem-router.md)，`workflow.md` 記的版本比 plugin 舊時會提醒你跑 [`upgrade-problem-router`](upgrade-problem-router.md)
 - **Python 3**：跑 `codex-review.py`，只用標準函式庫，在 Claude Code 上也用它讀出 `pstack` 的安裝路徑
-- **Codex CLI (`codex`)**：每個 review 點的第二個 reviewer。沒裝、沒登入、撞到用量上限、逾時或跑失敗時都略過那一次，只剩 subagent reviewer，流程不停，也不通知你。所以登入過期時沒有人會提醒，想確認它有沒有在用，就看 `.problem-router/reviews/` 底下每一組的資料夾裡，檔名有 `codex` 的那幾份，第一行是不是 `ok`
+- **Codex CLI (`codex`)**：每個 review 點的第二個 reviewer。沒裝、沒登入、撞到用量上限、逾時或跑失敗時都略過那一次，只剩 subagent reviewer，流程不停，也不通知你。所以登入過期時沒有人會提醒，想確認它有沒有在用，就看 `.problem-router/reviews/` 底下每一組的資料夾裡，檔名有 `codex` 的那幾份，第一行是不是 `ok`。斷網時 Codex 不會自己結束，那一次要等滿 30 分鐘才略過，所以 review 那一步會特別久
 
 想知道自己的 host 屬於哪一種，就跑 `codex sandbox -c 'sandbox_mode="read-only"' -- true`，結束碼不是 0 而且印出 `bwrap:` 開頭的行，就是 sandbox 起不來。bwrap 是 Codex 用來建 sandbox 的工具，Ubuntu 24.04 以後預設不讓它建 user namespace (Linux 讓程式在自己的隔離範圍裡當管理者的功能)，所以要讓 Codex 保持唯讀，就給 bwrap 一份 AppArmor profile (Linux 限制單一程式能做什麼的設定)，或在整台機器允許 unprivileged user namespaces。host 上真的沒用 sandbox 時，一組 ticket 或一個小變更做完的報告會說一次「Codex 在這台機器上沒有 sandbox」，ticket 的交接留言裡也有這一句。container 裡不說，因為那裡本來就不期待 sandbox 能用。
 
@@ -44,9 +47,11 @@
 
 - 被點名的 skill 改名或被移除，每週檢查的 PR 會標出「新版沒有這個 skill」
 - `pstack` 的 `log.sh` 改了位置、參數或欄位 (`progress-file.md`)，要看什麼見 [pstack 的維護注意](../pstack/index.md#維護注意)
-- `mattpocock-skills:code-review` 改了範圍的給法，或不再是 Standards 與 Spec 兩個 sub-agent (`spec-layer.md`〈收尾〉的第 1 步)
+- `mattpocock-skills:code-review` 改了範圍的給法，或不再是 Standards 與 Spec 兩個 sub-agent (`spec-layer.md`〈收尾〉的第 1 步，以及 `findings.md`〈派 reviewer 時附上的回報欄位〉，因為欄位貼進它們的 prompt)
 - `mattpocock-skills:pr` 拿掉 Summary 那一節的圖與 diff 範例 (`spec-layer.md`〈收尾〉的第 3 步)
 - 那五支 `mattpocock-skills` 改成模型也能觸發，或別支改成只有人能觸發 (`SKILL.md`〈Step 1：分岔〉)
+- `mattpocock-skills:to-spec` 改了範本的節名、改了跟使用者確認測試位置的那一步，或不再禁止寫檔案路徑，以及 `mattpocock-skills:to-tickets` 改了問使用者切法的那一步、不再禁止寫檔案路徑，或不再禁止改 parent issue (`spec-layer.md` 裡給使用者貼上的兩行)，因為那兩行覆寫的就是這些
+- `mattpocock-skills:codebase-design` 的 `DESIGN-IT-TWICE.md` 改名或搬走，或 `pstack:architect` 改了挑設計的三個標準 (`spec-layer.md` 的架構一節)。標準是抄過來的，因為原文只有一句，而叫 agent 去讀的話，它會照原文改走 `pstack` 的另一支 skill `arena`
 - `mattpocock-skills:implement` 改了 commit 的時機，或最後不再跑 `mattpocock-skills:code-review` (`SKILL.md`〈小變更〉第 3 步)，因為給使用者貼上的那一行覆寫了這兩件事
 - `mattpocock-skills:grilling` 改了事實由誰查、查的時候其他題目等不等 (`clarify.md` 第 4 步的覆寫)。1.3.1 的原文寫了不等，1.3.2 拿掉那一句，所以覆寫要在兩種寫法下都說得通
 - `mattpocock-skills:domain-modeling` 不再當場改 `GLOSSARY.md` 與 ADR，或會改別的檔案 (`clarify.md` 第 4 步的覆寫，以及貼給使用者的那一行)
@@ -54,29 +59,33 @@
 - `mattpocock-skills:wayfinder` 改了票的類型，或 prototype 票不再叫 `mattpocock-skills:prototype` (`clarify.md` 的 wayfinder 那一節)
 - `pstack:poteto-mode` 的 `playbooks/prototype.md` 搬走、改名或改了步驟 (`clarify.md` 的 prototype 那一節)。檔案還在不在由 `scripts/check_pstack.py` 檢查，步驟改了要自己看。覆寫的是原文的 control skill、scratch dir，以及做完接 Feature 或 architect
 - `pstack:sharpen`、`how`、`why`、`teach`、`reframe` 改了用途 (`clarify.md` 的第 1 到第 4 步)，因為什麼情況用哪一支是照它們現在的用途寫的
-- `superpowers:subagent-driven-development` 的 `references/fix-loop.md`、`references/cannot-verify.md`，或 `mattpocock-skills:code-review` 的 Standards、Spec sub-agent 改了做法 (`findings.md`)，因為分類加在它們之上，回報欄位也貼進它們的 prompt
 - `superpowers:subagent-driven-development` 改了「只有四種情況會停」的措辭或位置 (`pausing.md`〈覆寫 SDD 的三個地方〉)，它逐處覆寫 `SKILL.md`〈Rulings, not stalls〉、`references/fix-loop.md`〈The breaker〉與 `references/final-review.md` 的原文
 - GitHub、GitLab 的 `Closes` 這類關鍵字不再接受跨 repo 的寫法 (`spec-layer.md`〈引用 issue〉)，依據是 [GitHub](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue) 與 [GitLab](https://docs.gitlab.com/user/project/issues/managing_issues/) 的文件
 
 **檔案之間的耦合**：下面每一組改一邊就要改另一邊：
 
 - `progress-file.md` 的格式是跟 env_setup 的 smart compact 共同的約定，它從進度檔算出做完幾個單位、還剩幾個，再決定什麼時候換帳號。資料夾的位置、編號的寫法、`todo`、`done`、`dropped` 三個字，以及指令裡要看得到 `log.sh` 與完整路徑，改其中一項就要兩個 repo 一起改
-- `ticket-layer.md` 第 5 步寫出 `codex-review.py review` 的 `--base`、`--spec`、`--findings` 三個參數，先看結束碼 (不是 0 就是呼叫錯了，改正再跑)，再以輸出第一行是不是 `ok` 判斷 Codex 能不能用，也抄了 `codex-review.md` 的等級對應 (P0、P1 是 Critical，P2 是 Important，P3 是 Minor)
+- `codex-review.md` 寫出 `codex-review.py review` 的 `--base`、`--spec`、`--findings` 三個參數，也靠它的介面判斷結果：結束碼不是 0 就是呼叫錯了，是 0 而第一行不是 `ok` 就是這一次不能用。等級對應 (P0、P1 是 Critical，P2 是 Important，P3 是 Minor) 要跟腳本寫給 Codex 的那一句相同
+- 每一輪 review 留下的檔名寫在 `ticket-layer.md` 第 5 步，`codex-review.md` 的指令、`findings.md` 的格式與 `progress-file.md` 的接手步驟都照它找檔案
+- re-review 要不要叫 Codex、從哪個 commit 看起，都從上一輪的 findings 檔讀出來，所以 `findings.md` 的格式不能少了每一條的來源與看的範圍
+- `codex-review.py` 在 re-review 時要 Codex 對 findings 檔的每一條回報修好了沒有，而不修的也寫在同一份檔案，所以靠那一節標題的「re-review 不用回報」讓 Codex 跳過
 - `spec-layer.md`〈開工對帳〉靠進度檔的 `worktree` 列認出哪些 worktree 是這條流程開的，那一列的寫法在 `progress-file.md`
+- `spec-layer.md` 的架構一節用檔名指到 `external-models.md`，怎麼叫 Codex 與 Gemini 只寫在那裡
+- `spec-layer.md` 規定的架構一節是 `ticket-layer.md` 第 1 步檢查前提與測試切入點的依據，它也用小標題指到〈只有主 session 改 spec issue，每次修改留一則留言〉、〈分組寫回 spec issue 的架構一節〉與〈開 integration branch〉，節名改了要一起改
 - `ticket-layer.md` 第 7 步看 `worktree-leftovers.sh` 有沒有輸出決定能不能刪 worktree，也寫了被忽略的檔案標 `!!`
-- `ticket-layer.md` 用小標題指到別的檔案，也就是 `findings.md`〈分類與處理〉與〈派 reviewer 時附上的回報欄位〉、`closing-a-plan` 的〈2. 上游漂移〉與〈4. ADR 收成〉。`validate.py` 只檢查檔案在不在，不檢查〈〉裡的小標題，所以改標題時要自己找
+- 這幾份檔案用小標題互相指：`ticket-layer.md` 指到 `findings.md`〈派 reviewer 時附上的回報欄位〉與〈修了三輪還有要修的，先檢查方向再往下修〉、`closing-a-plan` 的〈2. 上游漂移〉與〈4. ADR 收成〉，`findings.md` 與 `codex-review.md` 指回 `ticket-layer.md` 的第 1、5、7 步、`spec-layer.md`〈1. 整個 PR 的 final review〉與 `pausing.md`〈什麼會暫停〉，`codex-review.md` 還指到 `progress-file.md`〈壓縮之後或換 session 接手：先讀進度檔，再動手〉的第 4 點。`validate.py` 只檢查檔案在不在，不檢查〈〉裡的小標題，所以改標題時要自己找
 - `SKILL.md`〈小變更〉、`spec-layer.md`〈收尾〉與 `progress-file.md` 用第幾步指到 `ticket-layer.md`，`progress-file.md` 也寫了〈收尾〉有四步，增減步驟時一起改
 - 給使用者貼上的指令裡寫著 `clarify.md` 第幾步、`clarify.md` 的 wayfinder 那一節與 `ticket-layer.md`〈實作者的規則〉，改步驟的編號或標題時，連那幾行指令一起改
 - `clarify.md` 第 6 步寫出 spec 的「依賴的外部行為」一節，名稱在 `spec-layer.md`
 - `codex-review.py review` 讀 `findings.md` 的 `## 派 reviewer 時附上的回報欄位` 底下的 fenced block，標題改了或沒有 fenced block 時，Codex 能用的情況下以結束碼 1 停下，刻意不當成 `skipped error`，因為少了回報欄位的 review 不能默默照跑。兩個檔案也要留在同一個資料夾
 - `compare-schema.json` 不允許多餘的欄位，`implementer`、`reviewer`、`recommendation`、`reason` 都必填，`recommendation` 只能是三個值之一，而腳本只檢查答案是 JSON 物件而且有這四個欄位，不檢查型別與值
-- `ticket-layer.md` 第 7 步、`codex-review.md`〈沒有 sandbox 時的通知〉與 [`closing-a-plan`](closing-a-plan.md) 用 `grep '^codex-review.py: codex ran without its sandbox'` 找的那一行，是 `codex-review.py` 的 `SANDBOX_NOTE` 開頭
+- `ticket-layer.md` 第 7 步找的 `codex-review.py: codex ran without its sandbox` 那一行，是 `codex-review.py` 的 `SANDBOX_NOTE` 開頭
 
 **Codex CLI 的行為**：Codex CLI 不在每週檢查裡，要自己留意它改版，而且 `tests/problem-router/problem-router/test_codex_review.py` 用假的 `codex` 跑，真的 CLI 變了測試也不會紅，所以要照 [`docs/agents/workflow.md`〈Codex CLI 改版時的重測〉](../../agents/workflow.md#Codex%20CLI%20改版時的重測) 在 Docker 裡重測。`codex-review.py` 依賴的是下面這幾項：
 
 - `codex exec review` 用 `--base`、`--commit` 選範圍。`--base` 不能同時帶 prompt，所以 spec 與 plan 的路徑、回報欄位，以及 re-review 的 findings 與 brief 路徑都走 `-c developer_instructions=...`
 - `-c project_doc_fallback_filenames=["CLAUDE.md"]` 讓 Codex 讀 `CLAUDE.md`
-- 預設帶 `-c sandbox_mode="read-only"`，在 container 與 sandbox 起不來的 host 改帶 `--dangerously-bypass-approvals-and-sandbox`。sandbox 在跑的時候才起不來時，`codex exec` 仍以結束碼 0 結束，只在 stderr 留一行 `bwrap:` 開頭的訊息，所以腳本靠這一行判成 `skipped error`，`compare` 也一樣，那一次比較改派 subagent
+- 預設帶 `-c sandbox_mode="read-only"`，在 container 與 sandbox 起不來的 host 改帶 `--dangerously-bypass-approvals-and-sandbox`。sandbox 在跑的時候才起不來時，`codex exec` 仍以結束碼 0 結束，只在 stderr 留一行 `bwrap:` 開頭的訊息，所以腳本靠這一行判成 `skipped error`，`compare` 也一樣
 - `review` 與 `compare` 在 container 外開跑前用 `codex sandbox -c 'sandbox_mode="read-only"' -- true` 試 sandbox，它不跑模型也不需要登入。腳本只在它以非 0 結束、而且 stderr 有 `bwrap:` 開頭的行時才不用 sandbox，所以這個子指令、它的結束碼或那一行一變，腳本就判不出 sandbox 起不來，退回開跑之後的 `skipped error`。這一項只在 Docker 裡測過，Proxmox LXC 與沒有 bwrap AppArmor profile 的 Ubuntu 24.04 host 印的是不是同一行還沒驗證
 - 判斷在不在 container 時，除了 `/.dockerenv` 與 `/run/.containerenv`，也讀 `/run/systemd/container`，因為 LXC 沒有前兩個檔案，依據是 systemd 的 Container Interface 文件寫到 systemd 會把 container manager 的名字複製進這個檔案。WSL 2 上它的內容是 `wsl` (在 WSL 2 的 Ubuntu 實際看過，WSL 1 沒驗證)，而 WSL 2 是一整台 VM，所以腳本把 `wsl` 當成 host。文件沒說其他 host 上沒有這個檔案，那是腳本的假設，某個 host 上有而且內容不是 `wsl` 時，腳本會把它當成 container，那一次 Codex 不用 sandbox 跑，stderr 也沒有說明
 - `-o` (`--output-last-message`) 把最後一則訊息寫進檔案，腳本把這個檔案當原文。stdout 也是同一則訊息，腳本不讀它而接到 DEVNULL，背景執行才不會因為 pipe 塞滿而卡住。進度與錯誤都在 stderr，所以用量上限的比對讀的是 stderr

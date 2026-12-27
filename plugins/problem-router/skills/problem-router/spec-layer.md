@@ -11,42 +11,98 @@
 
 **完成判準**：PR 全部 merge 了的每一張 issue 都讀回來確認是關閉的，留下的 worktree 刪了，或告訴使用者為什麼沒刪。
 
-## `/mattpocock-skills:to-spec`
+## `/mattpocock-skills:to-spec`：spec 全文寫在 tracker 的 issue 上
 
-**spec 的主體是檔案，issue 是追蹤面。** skill 原文的 step 3 說發到 issue tracker，這裡兩邊都留，內容分開：
+請使用者貼這一行：
 
-- **檔案**：完整七段（Problem Statement、Solution、User Stories、Implementation Decisions、Testing Decisions、Out of Scope、Further Notes），這是唯一的事實來源。位置照 `docs/agents/workflow.md` 的檔名慣例
-- **issue**：只放 Problem Statement 與 Solution 兩段，加一條指向檔案的連結，貼 `ready-for-agent`，再照 [SKILL.md](SKILL.md)〈種類標籤〉貼 `spec`
+```
+/mattpocock-skills:to-spec 照 problem-router 的 spec-layer.md：全文發在 issue 上，不另外寫檔案，範本之外多寫「依賴的外部行為」與「怎麼證明做完」兩節，可以寫檔案路徑，測試切入點不用問我，貼 ready-for-agent 與 spec，發完接著做架構
+```
 
-同一段內容只寫一次，issue 與檔案就不會漂移。
+issue 的本文是唯一的一份 spec。範本的七節之外多三節：
 
-**spec 連 manual 與 ADR。** 設計的來由住在 manual，決策的理由住在 ADR，spec 引用它們，不重述。
+- **依賴的外部行為**：這份 spec 要靠別人的東西 (函式庫、平台、命令列工具、規範) 怎麼表現才成立，一列一個假設，寫怎麼測的與測到的結果。還沒測過的先照 [clarify.md](clarify.md) 實測，測完才發 spec，因為前提錯了，寫完程式才發現就要重做
+- **怎麼證明做完**：一列一個要驗證的功能，寫照使用者的方式怎麼操作、看到什麼才算完成，驗收時直接照它做
+- **架構**：發完之後的下一步才寫
 
-### 測試位置分三層定案
-
-skill 原文的 step 2 要求先畫出要測的位置並跟人確認，三條原則照收：**優先用既有的位置，位置越高層越好，數量越少越好，理想是一個。**
-
-只有大方向的位置在 spec 定案，細的往後放：
+**spec 連 manual 與 ADR。** 設計的來由住在 manual，決策的理由住在 ADR，spec 引用它們，不重述。每個決策只寫在一個地方：
 
 | 決策 | 落點 |
 |---|---|
 | 難以逆轉、有真實取捨的設計選擇 | ADR，manual 引用它，spec 再引用 |
 | 大方向行為 | spec 的 Implementation Decisions |
-| 測試從哪一層切入 | spec 的 Testing Decisions（要人點頭） |
+| 模組與介面，也就是測試從哪裡切入 | spec 的架構 |
 | 邊界與錯誤的分類（畸形輸入、缺欄位、格式錯） | ticket 的 acceptance criteria |
-| 那些行為各自怎麼測 | plan 的測試規格 |
 
-Testing Decisions 就是 `mattpocock-skills:tdd` 要求「先跟人確認」的 seam。實作的 subagent 找不到人問，所以 seam 在這裡先定好。
+### 只有主 session 改 spec issue，每次修改留一則留言
 
-## `/mattpocock-skills:to-tickets`
+主 session 是現在跟使用者對話、負責這份 spec 的那一個，原本的不在了就由接手的擔任，一次只有一個。更新本文會整份覆寫，兩個 session 同時改就會蓋掉對方的，所以其他 owner 發現 spec 要改時，請主 session 改。
+
+每次修改都先讀回 issue 現在的本文，改好寫回去，再留一則留言，寫改了什麼、為什麼。改到架構的介面時，還要在這份 spec 每一張還開著的 ticket 留言寫明新的介面，並通知每一組的 owner 轉告已經開工的實作者，因為開工之後不會再讀留言。
+
+## 架構：切 ticket 之前，由主 session 先定案
+
+spec 發出去之後直接接著做，不用使用者下指令。只有一張 ticket 的 spec 也做，因為實作與測試都從這裡定的介面開始。
+
+設計由主 session 選。會改變使用者得到的功能，或比較都做完還分不出好壞、事後又很難改的，才照 [pausing.md](pausing.md) 問使用者。
+
+1. **對整個改動畫兩種切法，照三個標準挑一種**：先讀過這次會動到的每個系統，再畫出兩種不同的模組、介面與資料形狀。標準出自 `pstack:architect`，不用另外讀它：
+   - 每個狀態只有一個負責的人
+   - 每件事只有一種做法
+   - 呼叫的人需要知道的最少
+2. **某個介面拿不定時，做好幾版來比**：照標準還選不出來時，照 `mattpocock-skills:codebase-design` 的 `DESIGN-IT-TWICE.md`，讓好幾個 subagent 各做一版差很多的設計。原文要先說明給使用者看、再逐版介紹，這裡都省略，由主 session 自己比較並選定
+3. **大設計有爭議時，換成不同家的模型各做一版**：比完還有爭議，而且選錯要重做好幾張 ticket 時才做，因為同一家的模型會有同樣的盲點。把問題、限制與三個標準寫成一份檔案，不透露自己傾向哪一種，交給 Codex、Gemini 與一個 subagent，前兩個怎麼叫見同一個資料夾的 `external-models.md`。沒有回答的就少一版，兩家都沒有回答就用第 2 步的結果。照標準逐條比，選一版當底，再補進其他版較好的部分
+4. **使用者或別的程式會直接使用的東西，先寫教學文件當目標**：例如新的指令、函式庫的公開 API、設定檔格式、HTTP 介面，只有 repo 內部會呼叫的不用。寫給第一次用的人看，從怎麼開始寫到最常做的事與出錯時會看到什麼，附上照抄就能跑的範例與預期輸出。寫起來很繞就回頭改介面。實作它的 ticket 再把文件搬到 repo 裡使用者會讀的位置，範例變成測試或「怎麼證明做完」的項目
+5. **把結果寫進 spec issue 的架構一節**：
+   - **模組與介面**：每個模組負責什麼，公開介面怎麼呼叫、回傳什麼、出錯時怎樣。測試也從這些介面切入，所以優先沿用既有的，越高層越好、越少越好，理想是一個
+   - **每個狀態由誰負責**：一列一個狀態，寫唯一能改它的模組或角色
+   - **共用的資料形狀**：不只一個模組會讀寫的格式
+   - **會改的檔案**：每個檔案改什麼，不標行號，因為別的改動會讓它過期
+   - **考慮過而不選的做法**：各寫一句理由。難以逆轉的由實作它的 ticket 寫成 ADR
+   - **教學文件**：第 4 步寫的那一份
+
+**完成判準**：整個改動逐條對過三個標準，架構一節的六項都寫了，沒有的寫「無」，每個公開介面都看得出怎麼呼叫與出錯時怎樣。
+
+## `/mattpocock-skills:to-tickets`：照架構一節切，不問使用者怎麼切
 
 一份 spec 只有一張 ticket 時跳過這一步，spec issue 本身就是那張 ticket，照 [SKILL.md](SKILL.md)〈種類標籤〉補貼標籤。
 
-**每張 ticket issue 貼 `ticket`**，見 [SKILL.md](SKILL.md)〈種類標籤〉。
+請使用者貼這一行，`<n>` 先換成 spec issue 的編號：
 
-**ticket 裝 what，plan 裝 how。** ticket 寫端到端行為與 acceptance criteria，加上連回 spec、manual、ADR 的連結。檔案路徑與程式碼片段留給 plan。
+```
+/mattpocock-skills:to-tickets #<n> 不用問我切法，照 spec 的架構一節與 problem-router 的 spec-layer.md 分組，每張多寫「會改的檔案」一節，可以寫檔案路徑，貼 ready-for-agent 與 ticket，發完把分組寫回 spec issue
+```
 
-**ticket 清單回寫 spec 檔**，連同依賴關係，之後讀 spec 的人才看得出這份 spec 被切成了什麼。
+ticket 寫端到端的行為與 acceptance criteria，加上連回 spec、manual、ADR 的連結。怎麼做由實作者決定，所以檔案路徑只出現在「會改的檔案」一節。
+
+### 會改到同一個狀態或函式的放同一組
+
+- **同一組**：照架構一節看，會改到同一個狀態或同一個函式的 ticket。分開做會互相卡住，或 merge 之後又要重改
+- **不算同一組**：只是改到同一個大檔或共用文件，或在同一個註冊用的函式、清單裡各加幾行，因為改的是不同的地方，merge 時解得開，也不用重改
+- **每組第一張是骨架**：做出這一組共用的函式，並接上一個真的呼叫者，從頭到尾跑得通。同組其他 ticket 都把它列為 blocker
+- **大檔先拆**：好幾張 ticket 要改的檔案大到改動會交錯在一起時，先拆檔再改，拆的時候只搬程式、不改行為。分組照拆完之後的樣子判斷。只有一組要改它時，拆檔放在骨架那張最先做，好幾組都要改它時，拆檔自己成一組最先做，那一組不用骨架
+- **共用文件各寫各的**：manual 由每張 ticket 寫自己改到的部分，先看目錄找到該寫的章節。衝突由後 merge 的那張解，解的時候重讀整節，因為兩邊各自都對，合起來可能重複或互相矛盾
+- **版本號**：每一組只由第一張 ticket 調一次。好幾組時，照預計的 merge 順序替每一組選好遞增的號碼，寫在分組裡，因為兩組調成同一個號碼時 git 不會報衝突
+
+### 每張 ticket 列出會改的檔案，開頭那一段照抄
+
+照抄是因為實作者讀的是 ticket，不讀這份檔案：
+
+```markdown
+## 會改的檔案
+
+做到一半要改清單外的檔案時，先看同一份 spec 其他 ticket 的這一節與別組的 worktree。別張正在改同一個狀態、函式或文件的同一節時，停下來回報 owner。沒有就直接改，並回報 owner 更新這裡。
+
+- `<路徑>` (<改哪一部分>)
+```
+
+### 分組寫回 spec issue 的架構一節
+
+一組一列，寫組名 (怎麼取見 [progress-file.md](progress-file.md))、照順序排的 ticket、跟別組的關係 (哪一張要等哪一組，或沒有)，以及這一組的版本號。之後的 session 靠它知道有哪幾組、各從哪張開始。
+
+跨組的依賴只寫在這裡，不列成 ticket 的 blocker。寫上之前先看那一組有沒有直接或間接在等這一組，有的話由主 session 決定誰先做，不然兩邊會一直等下去。
+
+**完成判準**：每條 user story 與「怎麼證明做完」的每一列都有 ticket 做，除了上面「不算同一組」的情況，沒有兩組改到同一個狀態或函式，每組第一張是骨架 (只拆檔的那一組除外)，分組已經寫回 spec issue。
 
 ## 授權
 
@@ -68,15 +124,15 @@ git fetch origin
 git worktree add --no-track <path> -b <integration branch> origin/<長期主線>
 ```
 
-開好在進度檔記一列 `worktree`。沒有 `origin`，或本機的長期主線有還沒 push 的 commit 時，照 [ticket-layer.md](ticket-layer.md)〈一組只有一張 ticket 時，ticket 的 branch 兼當 integration branch〉的 `<base>` 那一項。一組只有一張 ticket 時不開 integration branch，也見那一節。
+開好在進度檔記一列 `worktree`。沒有 `origin`，或本機的長期主線有還沒 push 的 commit 時，照 [ticket-layer.md](ticket-layer.md)〈一組只有一張 ticket 時，ticket 的 branch 兼當 integration branch〉的 `<base>` 那一項。一組只有一張 ticket、又不用等別組時，不開 integration branch，也見那一節。
 
 ## ticket 迴圈
 
 每張 ticket 照 [ticket-layer.md](ticket-layer.md) 走完七步，每關掉或暫停一張就查一次 frontier：
 
-**frontier**：這一組裡還開著、每個 blocker 都已關閉、而且〈待決問題〉沒有未打勾那一行的 ticket。暫停的 ticket 不在 frontier 裡，辨認方式見 [pausing.md](pausing.md)〈暫停的 ticket 在 tracker 上〉。
+**frontier**：這一組裡還開著、tracker 上的 blocker 都已關閉、分組寫它要等的組都做完並驗收過、而且〈待決問題〉沒有未打勾那一行的 ticket。要等別組的，開工或接著做之前先把那一組的 branch 併進這一組的 integration branch，不等使用者 merge。暫停的 ticket 不在 frontier 裡，辨認方式見 [pausing.md](pausing.md)〈暫停的 ticket 在 tracker 上〉。
 
-frontier 空了而這一組還有開著的 ticket，要先看剩下的是不是都是暫停的 ticket 或被它們擋住的 ticket。是的話照 [pausing.md](pausing.md)〈session 什麼時候停〉停下來，列出待決問題。不是的話代表依賴圖有環或某個 blocker 在別的組或別的 spec，照 [pausing.md](pausing.md) 把問題寫在 spec issue 上。
+frontier 空了而這一組還有開著的 ticket，要先看剩下的是不是都是暫停的 ticket 或被它們擋住的 ticket。是的話照 [pausing.md](pausing.md)〈session 什麼時候停〉停下來，列出待決問題。不是的話，在等分組裡寫明的那一組就繼續等，其他的代表依賴圖有環或某個 blocker 在別的 spec，請主 session 照 [pausing.md](pausing.md) 把問題寫在 spec issue 上。
 
 **搶不搶外部資源**：固定名稱的 network namespace、介面、socket、port、資料庫這類，同時跑的兩組測試碰到同一份就會互相打掉。`docs/agents/workflow.md` 有寫的照它，沒寫的自己判斷，判斷結果在 spec issue 留一則 comment，其他組的 owner 才讀得到。這個判斷同時適用於同一組的 ticket 之間、跟別組之間，以及跟別份 spec 之間。
 

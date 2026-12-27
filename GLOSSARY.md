@@ -24,7 +24,25 @@ _Avoid_: prototype (那是用完就丟的)、stub
 不寫 spec、只開一張 issue 的改動，描述住在核准它的對話裡，做完開一個 PR。
 _Avoid_: hotfix、小修
 
+## spec 與 ticket
+
+**spec**:
+一次要做的事的完整描述，全文就是 tracker 上一張貼了 `spec` 的 issue 的本文，底下切成一張或好幾張 ticket。
+_Avoid_: spec 檔、PRD
+
+**架構**:
+spec 的一節，在切 ticket 之前定案，寫模組與介面、每個狀態由誰負責、共用的資料形狀與會改的檔案。ticket 照它分組，測試從它列的公開介面切入。
+_Avoid_: 設計文件、plan
+
+**會改的檔案**:
+ticket 本文的一節，列出這張會改哪些檔案的哪一部分，讓人在開工前看得出兩組會不會撞在一起。ticket 的本文凍結，這一節由 owner 隨時更新。
+_Avoid_: 影響範圍 (那是 PR 的一節，寫 diff 以外可能跟著變的地方)
+
 ## 角色
+
+**主 session**:
+現在跟使用者對話、負責一份 spec 的那個 session，也是唯一會改 spec 的。原本的不在時由接手的擔任，一次只有一個。只有一組 ticket 時它是 owner，有好幾組時它是總機。
+_Avoid_: 主 agent、coordinator
 
 **owner**:
 負責一組 ticket 的 session，派出實作者與 reviewer、讀它們的回報、做裁決，自己不寫程式。只有一組時，就是跟使用者討論的那個 session。
