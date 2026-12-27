@@ -224,7 +224,7 @@ class Watch:
         and which a sandbox keeps from being changed. Raises OSError or ValueError."""
         self.outside = data_folders(self.folder) if git_data_too else ()
         self.states, self.data, self.closed, self.programs = self.look()
-        self.paths, self.commands, self.links = set(), [], {}
+        self.paths, self.commands, self.links = set(), set(), {}
         self.read_settings(self.folder)
         for path in self.data.keys() - {os.path.join(self.folder, ".git"), *self.outside}:
             with contextlib.suppress(OSError, ValueError):  # git doesn't work in that one, so it runs nothing there either
@@ -252,8 +252,8 @@ class Watch:
         return states, data, closed, programs
 
     def read_settings(self, folder):
-        """Remember what git's settings for the repository `folder` name: `commands`, each with its folder, `paths` of what git
-        looks for in one place, and `links` to hooks. Raises OSError or ValueError."""
+        """Remember what git's settings for the repository `folder` name: `commands`, `paths` of what git looks for in one
+        place, and `links` to hooks. Raises OSError or ValueError."""
         fields = list(map(os.fsdecode, git(folder, "config", "--list", "--null", "--show-origin").split(b"\0")[:-1]))
         environment = ["%s\n%s" % each for each in os.environ.items() if each[0].startswith("GIT_") or each[0] in EDITORS]
         for origin, setting in [*zip(fields[::2], fields[1::2]), *(("", each) for each in environment)]:
@@ -264,7 +264,7 @@ class Watch:
                 path = os.path.join(start, os.path.expanduser(value))
                 self.paths.update(each for each in (os.path.normpath(path), os.path.realpath(path)) if within(each, self.folder))
             elif not NO_PROGRAM.fullmatch(name) or name.startswith("remote.") and "::" in value:  # `ext::` runs a command
-                self.commands.append((folder, unquoted(value)))
+                self.commands.add(unquoted(value))
         hooks = Path(folder, os.fsdecode(git(folder, "rev-parse", "--git-path", "hooks")).removesuffix("\n"))
         if hooks != Path(folder):  # as with an empty core.hooksPath, which turns hooks off
             self.links.update((str(path), os.path.realpath(path)) for path in hooks.glob("*") if path.is_symlink())
@@ -296,17 +296,16 @@ class Watch:
             (path + os.sep).startswith(named + os.sep) or stat.S_ISLNK(mode) and named.startswith(path + os.sep) for named in self.paths))
 
     def is_mentioned(self, path):
-        """Whether the name of the file `path` is anywhere in a command of the repository around it. That is all that can be
-        told, because a command may be for a shell, as in `cd "$(git rev-parse --show-toplevel)"/tools && ./clean.sh`."""
+        """Whether the name of the file `path` is anywhere in a command. That is all that can be told, because a
+        command may be for a shell, as in `cd "$(git rev-parse --show-toplevel)"/tools && ./clean.sh`."""
         name = unquoted(os.path.basename(path))
         # Not as a part of a longer name, but also right after a one-letter option, as in `sed -fclean.sed`.
-        return any(name in command and path.startswith(folder + os.sep)
-                   and re.search(r"((?<![\w.%%-])|(?<=-\w))%s(?![\w.-])" % re.escape(name), command) for folder, command in self.commands)
+        return any(name in command and re.search(r"((?<![\w.%%-])|(?<=-\w))%s(?![\w.-])" % re.escape(name), command)
+                   for command in self.commands)
 
     def is_wanted(self, name):
         """Whether git or whoever runs a program by this name means the one of the system, or one of git's settings does."""
-        if re.fullmatch("git(-.*)?", name, re.DOTALL | re.IGNORECASE) or any(
-                self.is_mentioned(os.path.join(folder, name)) for folder in {folder for folder, _ in self.commands}):
+        if re.fullmatch("git(-.*)?", name, re.DOTALL | re.IGNORECASE) or self.is_mentioned(name):
             return True
         others = (os.path.join(place, name) for place in self.places if os.path.isabs(place) and place not in self.inside)
         return any(os.path.isfile(other) and os.access(other, os.X_OK) and not self.holds(other) for other in others)

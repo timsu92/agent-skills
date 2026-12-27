@@ -529,8 +529,10 @@ class GitDataTests(WriteCase):
     def test_a_file_that_the_settings_of_a_repository_in_the_worktree_name_is_noticed(self):
         nested = self.repository(self.work / "nested", "code.py", "clean.sh")
         self.git("config", "filter.x.clean", "sh clean.sh", cwd=nested)
-        self.assertSafe("echo >> nested/code.py; echo > clean.sh")
+        self.assertSafe("echo >> nested/code.py; echo >> tools/clean.sh.orig")
         self.assertUnsafe("echo >> nested/clean.sh", "named in git's settings, and changed: %s" % (nested / "clean.sh"))
+        self.git("config", "filter.x.clean", "sh '%s/tools/clean.sh'" % self.work, cwd=nested)
+        self.assertUnsafe("echo >> tools/clean.sh", "named in git's settings, and changed: %s" % (self.work / "tools/clean.sh"))
         shutil.rmtree(nested)
         (self.work / "broken").mkdir()
         (self.work / "broken/.git").write_text("gitdir: /nowhere\n")
