@@ -172,7 +172,7 @@ git switch <這一組的 branch>
 git merge --no-edit <PR base>
 ```
 
-跑完整測試，再照 [acceptance.md](acceptance.md)〈每個操作介面一支 verify skill，審 PR 之前先補好〉補齊。
+有衝突就在最後一行解。跑完整測試，紅了派一個 subagent 修，再照 [acceptance.md](acceptance.md)〈每個操作介面一支 verify skill，審 PR 之前先補好〉補齊。
 
 ### 2. 審整個 PR
 
@@ -182,7 +182,7 @@ git merge --no-edit <PR base>
 
 照 [acceptance.md](acceptance.md)〈驗收：沒寫過的人照使用者的方式操作一次〉。
 
-整份 spec 只有這一組時，這就是整份 spec 的驗收，所以要驗的是〈怎麼證明做完〉的每一列，`docs/agents/workflow.md` 標明「整份 spec 只跑一次」的測試也在這一步跑。有好幾組時，那些測試留到〈整份 spec 的驗收〉。小變更沒有 spec，不跑。
+整份 spec 只有這一組時，這就是整份 spec 的驗收，所以要驗的是〈怎麼證明做完〉的每一列，owner 也跑 `docs/agents/workflow.md` 標明「整份 spec 只跑一次」的測試，輸出存進同一個 `verify-<k>/`，之後又修過就重跑。有好幾組時，那些測試留到〈整份 spec 的驗收〉。小變更沒有 spec，照樣驗收，只是不跑那些測試。
 
 ### 4. 開 PR
 
