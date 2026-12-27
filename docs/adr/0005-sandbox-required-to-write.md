@@ -19,6 +19,6 @@
 ## Consequences
 
 - 沒設定過 `bwrap` 的 Ubuntu 24.04 上不能派外部模型寫檔，要先照 manual 的三行指令設定。review 在同一台機器上照樣跑
-- 在 container 裡不用沙箱時，Codex 改得到 container 裡的任何檔案，包括主 checkout 與它的 git 資料。腳本跑完會檢查 git 資料有沒有被改，但不檢查 worktree 以外的其他檔案
+- 在 container 裡不用沙箱時，Codex 改得到 container 裡的任何檔案，包括主 checkout 與它的 git 資料，也包括從本機掛進去的資料夾 (dev container 常這樣做)。腳本跑完會檢查 git 資料有沒有被改，但不檢查 worktree 以外的其他檔案
 - toolbox 與 distrobox 這種跟本機共用家目錄的 container 不算隔離，所以當成本機處理
 - 沙箱只管這一次執行。模型寫出來的程式之後由呼叫者跑測試或跑 git 時，是在沙箱外面執行，所以呼叫者要先看 diff，而腳本會找出 git 可能會執行的東西並回報 `unsafe git`
