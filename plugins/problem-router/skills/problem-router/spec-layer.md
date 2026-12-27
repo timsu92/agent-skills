@@ -141,7 +141,7 @@ frontier 空了而這一組還有開著的 ticket，要先看剩下的是不是�
 
 **前面那一組**是分組寫明要等的，什麼時候能併，看它是哪一種：
 
-- **一組 ticket**：spec issue 上有主 session 留的、標題寫「驗收過」的留言，見 [acceptance.md](acceptance.md)〈主 session 對照原始輸出，逐項判斷過了沒有〉。併留言寫的那個 commit，不用自己再驗一次
+- **一組 ticket**：spec issue 上主 session 替它留的最新一則驗收留言，標題是「驗收過」，不是「還沒驗收過」，見 [acceptance.md](acceptance.md)〈主 session 對照原始輸出，逐項判斷過了沒有〉。併留言寫的那個 commit，不用自己再驗一次
 - **wayfinder 的 map**：開了 PR 就能併，因為裡面只有文件。併它的 branch 最新的 commit
 
 **怎麼併**：不論什麼時候都用〈收尾〉第 1 步那一段指令，跑完整測試，再替併進來的每一組在進度檔記一列，phase 寫 `upstream`，decision 寫哪一組，evidence 寫它的 commit。
@@ -179,7 +179,7 @@ git merge --no-edit <PR base>
 `-s ours` 只記下「這一組併過了」，內容以長期主線為準。少了它，用 squash 或 rebase 進去的那一組，在主線上後來刪掉的東西會不出聲地跑回來，所以：
 
 - **已經 merge 的都列，而且排在還沒 merge 的前面**：這一組開工前就 merge 的，與前面那一組自己在等的，也都算
-- **commit 從 PR 上查，不拿那條 branch 最新的**：merge 之後才多出來的 commit 會被當成已經在主線上，它的改動就不見了
+- **commit 從 PR 上查，不拿那條 branch 最新的**：merge 之後才多出來的 commit 會被當成已經在主線上，它的改動就不見了，所以那些要另外開 PR
 
 跑完整測試，紅了派一個 subagent 修，再照 [acceptance.md](acceptance.md)〈每個操作介面一支 verify skill，審 PR 之前先補好〉補齊。
 
@@ -209,7 +209,7 @@ PR merge 之後，有別組併過這一組的，由主 session 通知它們再�
 
 只有一組時跳過，wayfinder 的 map 不算一組。每一組單獨都對，合在一起不一定對，而在 merge 之前找到的問題還能退回那一組修，所以每一組都有「驗收過」的留言時，由主 session 做：
 
-1. **併在一起**：照〈開 integration branch〉從長期主線另開一條 branch 與 worktree，名稱最後一段用 `<spec 編號>-acceptance`，先照〈收尾〉第 1 步 `-s ours` 那一行記下 PR 已經 merge 的每一組與 map，再依預計的 merge 順序併入其他組驗收過的 commit。進度檔與報告照這個名稱放。它不 push，也不開 PR。兩組衝突時不在這裡解，由後 merge 的那一組把先 merge 的當成前面那一組併進去解，並把這個關係寫回 spec issue 的分組，先 merge 的又改時才知道要通知誰
+1. **併在一起**：照〈開 integration branch〉從長期主線另開一條 branch 與 worktree，名稱最後一段用 `<spec 編號>-acceptance`，PR 已經 merge 的 (map 也要 merge 了才算) 先照〈收尾〉第 1 步 `-s ours` 那一行記下，再依預計的 merge 順序併入其他組驗收過的 commit。進度檔與報告照這個名稱放。它不 push，也不開 PR。兩組衝突時不在這裡解，由後 merge 的那一組把先 merge 的當成前面那一組併進去解，並把這個關係寫回 spec issue 的分組，先 merge 的又改時才知道要通知誰
 2. **檢查三件事**：
    - **測試**：完整測試，加上 `docs/agents/workflow.md` 標明「整份 spec 只跑一次」的
    - **verify**：照 [acceptance.md](acceptance.md)〈驗收：沒寫過的人照使用者的方式操作一次〉派新的驗收者，項目是〈怎麼證明做完〉的每一列
