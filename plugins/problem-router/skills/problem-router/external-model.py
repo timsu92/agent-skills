@@ -348,6 +348,7 @@ def ask_codex(folder, prompt, model, effort):
 # another way to the home folder, or the socket of a program that would change files outside for whoever asks.
 SYSTEM_FOLDERS = ("/usr", "/etc", "/bin", "/sbin", "/lib", "/lib64")
 EMPTY_FOLDER = "/run/empty"
+GIT_PATH = "/usr/local/bin:/usr/bin:/bin"  # where the sandbox has programs, so a git elsewhere on the user's PATH isn't used
 GEMINI_AGENT = "external-model"
 GEMINI_PROMPT_LIMIT = 180_000  # bytes. agy passes on about 191 900, cuts off the rest and says nothing.
 GEMINI_LIMIT_WORDS = ("quota", "resource_exhausted", "usage limit")
@@ -413,7 +414,9 @@ def gemini_sandbox(bwrap, agy, folder, agent):
     first is empty and neither can be written to. In the second only `projects` can, because agy doesn't start
     otherwise."""
     state, config = os.path.join(gemini_home(), "antigravity-cli"), os.path.join(gemini_home(), "config")
-    return sandbox(bwrap, *show(folder, os.path.realpath("/etc/resolv.conf")),
+    # The name servers and the CA certificates, which some systems keep in /run or /var with only a link in /etc.
+    network = map(os.path.realpath, ("/etc/resolv.conf", "/etc/ssl/certs", "/etc/ssl/ca-bundle.pem"))
+    return sandbox(bwrap, *show(folder, *network),
                    "--tmpfs", state, *show(*gemini_logins()),
                    "--tmpfs", config, "--ro-bind-data", str(agent), os.path.join(config, "agents", GEMINI_AGENT + ".md"),
                    "--tmpfs", os.path.join(config, "projects"), "--remount-ro", config, *show(agy))
@@ -459,27 +462,39 @@ def git_places(folder):
     return None
 
 
+class SandboxStopped(Exception):
+    pass
+
+
 def git_files(bwrap, folder):
     """The names of the files in `folder` that git doesn't ignore, those nearest to it first, or None when git
-    can't tell. A repository's own config can have git run programs, so git gets a sandbox too."""
-    git, home = shutil.which("git"), os.path.dirname(gemini_home())
-    config = os.environ.get("XDG_CONFIG_HOME") or os.path.join(home, ".config")
-    options = {"stdin": subprocess.DEVNULL, "stdout": subprocess.PIPE, "stderr": subprocess.DEVNULL,
-               "env": {**gemini_environ(), "XDG_CONFIG_HOME": config, "GIT_NO_LAZY_FETCH": "1",
+    can't tell. A repository's own config can have git run programs, so git gets a sandbox too. Raises
+    SandboxStopped when that can't start."""
+    config = os.environ.get("XDG_CONFIG_HOME") or os.path.join(os.path.dirname(gemini_home()), ".config")
+    options = {"stdin": subprocess.DEVNULL, "stdout": subprocess.PIPE, "stderr": subprocess.PIPE,
+               "env": {**gemini_environ(), "PATH": GIT_PATH, "XDG_CONFIG_HOME": config, "GIT_NO_LAZY_FETCH": "1",
                        "GIT_DISCOVERY_ACROSS_FILESYSTEM": "1"}}  # `folder` is a mount of its own in the sandbox
     names = set()
     try:
         places = git_places(folder)
-        if git is None or places is None:
+        if places is None:
             return None
-        git = os.path.realpath(git)
         # This one is outside of the sandbox, but at / git reads only the settings of the user and the machine.
-        ignored = run_bounded([git, "-C", "/", "config", "--type=path", "core.excludesFile"], FILE_LIST_TIMEOUT, **options)
-        settings = [os.path.join(home, ".gitconfig"), os.path.join(config, "git", "config"), os.path.join(config, "git", "ignore"),
-                    *os.fsdecode(ignored.stdout).splitlines()]
+        asked = run_bounded(["git", "-C", "/", "config", "--type=path", "--default", os.path.join(config, "git", "ignore"),
+                             "--get", "core.excludesFile"], FILE_LIST_TIMEOUT, **options)
+        ignores = os.fsdecode(asked.stdout).removesuffix("\n")
+        # Goes where git looks by default, so that a repository's own core.excludesFile still wins.
+        settings = ["--setenv", "XDG_CONFIG_HOME", "/run",
+                    *(["--ro-bind-try", ignores, "/run/git/ignore"] if os.path.isfile(ignores) else [])]
         for kind in (["--cached", "--recurse-submodules"], ["--others", "--exclude-standard"]):
-            done = run_bounded([*sandbox(bwrap, *show(*settings, *places), "--unshare-net"), git, "-C", folder,
-                                "-c", "core.fsmonitor=false", "ls-files", "-z", *kind], FILE_LIST_TIMEOUT, **options)
+            # git refuses a repository of another user unless told otherwise. In here it can do no harm.
+            done = run_bounded([*sandbox(bwrap, *show(*places), *settings, "--unshare-net"), "git", "-C", folder, "-c",
+                                "safe.directory=*", "-c", "core.fsmonitor=false", "ls-files", "-z", *kind],
+                               FILE_LIST_TIMEOUT, **options)
+            stderr = done.stderr.decode(errors="replace")
+            # "execvp" means that the sandbox did start and has no git.
+            if done.returncode != 0 and sandbox_failed(stderr) and "bwrap: execvp" not in stderr:
+                raise SandboxStopped(stderr.strip())
             if done.returncode != 0:
                 return None
             names.update(map(os.fsdecode, done.stdout.split(b"\0")[:-1]))
@@ -568,7 +583,7 @@ def gemini_events(stdout):
     for line in stdout.splitlines():
         try:
             event = json.loads(line)
-        except ValueError:  # also the last line of a run that goes on, which may not be complete
+        except ValueError:
             continue
         kind = event.get("event") if isinstance(event, dict) else None
         body = event.get(kind) if kind else None
@@ -702,7 +717,10 @@ def ask_gemini(folder, prompt, model, effort):
         else:  # such as no network, which says nothing about the login
             reason = "error"
         return "skipped " + reason, b"", said("agy: " + said_why)
-    agent = gemini_agent(bwrap, folder)
+    try:
+        agent = gemini_agent(bwrap, folder)
+    except SandboxStopped as error:
+        return NO_SANDBOX, b"", said("the sandbox stopped starting. %s\n%s" % (SANDBOX_FIX, error))
     argv = [agy, "--no-server", "--agent=" + GEMINI_AGENT, "--model=" + model, "--effort=" + effort,
             "--output-format=stream-json", "--disable-slash-commands", "--settings=" + json.dumps(gemini_settings())]
     return run_within_limits(lambda timeout: run_gemini(run, argv, prompt, timeout), os.environ, ANSWER_TIMEOUT,

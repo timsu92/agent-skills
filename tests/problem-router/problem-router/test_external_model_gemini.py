@@ -84,7 +84,6 @@ class GeminiCase(unittest.TestCase):
         Path(str(self.login) + "-session").touch()
         for name in ("agy", "bwrap"):
             self.install(name)
-        (self.bin / "git").symlink_to(shutil.which("git"))
         (self.work / "notes.txt").write_text("the notes")
         self.prompt, self.answer = self.tmp / "question.md", self.tmp / "answer.md"
         self.prompt.write_text("a question\n")
@@ -262,17 +261,33 @@ class ListTests(ListCase):
     def test_what_the_user_told_git_to_ignore_everywhere_is_not_in_the_list(self):
         self.git("init", "-q")
         self.write("x.log")
-        ignores = {self.home / ".config/git/ignore": {}, self.tmp / "xdg/git/ignore": {"XDG_CONFIG_HOME": str(self.tmp / "xdg")},
-                   self.home / "my ignores": {}}
-        for file, env in ignores.items():
-            with self.subTest(file):
-                if file.name == "my ignores":
-                    (self.home / ".gitconfig").write_text("[core]\n\texcludesFile = ~/my ignores\n")
+        default, elsewhere, xdg = self.home / ".config/git/ignore", self.home / "my ignores", self.tmp / "xdg/git/ignore"
+        chosen, included = "[core]\n\texcludesFile = ~/my ignores\n", self.home / "included"
+        for name, file, config, env in (("default", default, "", {}), ("XDG_CONFIG_HOME", xdg, "", {"XDG_CONFIG_HOME": str(self.tmp / "xdg")}),
+                                        ("excludesFile", elsewhere, chosen, {}), ("included", elsewhere, "[include]\n\tpath = included\n", {})):
+            with self.subTest(name):
+                included.write_text(chosen)
+                (self.home / ".gitconfig").write_text(config)
                 self.assertIn("x.log", self.files(self.agent(env=env)))
                 file.parent.mkdir(parents=True, exist_ok=True)
                 file.write_text("*.log\n")
                 self.assertEqual(self.files(self.agent(env=env)), ["notes.txt"])
+                if name == "default":
+                    (self.home / ".gitconfig").write_text("[core]\n\texcludesFile =\n")
+                    self.assertIn("x.log", self.files(self.agent()), "turned off")
+                (self.work / ".git/none").touch()
+                self.git("config", "core.excludesFile", str(self.work / ".git/none"))
+                self.assertIn("x.log", self.files(self.agent(env=env)), "the repository's own setting wins")
+                self.git("config", "--unset", "core.excludesFile")
                 file.unlink()
+
+    def test_the_git_of_the_system_is_used_whatever_comes_first_on_the_path(self):
+        self.git("init", "-q")
+        self.write("x.log")
+        (self.work / ".gitignore").write_text("*.log\n")
+        (self.bin / "git").write_text("#!/bin/sh\nexit 1\n")
+        (self.bin / "git").chmod(0o755)
+        self.assertEqual(self.files(self.agent()), [".gitignore", "notes.txt"])
 
     def test_a_folder_that_git_knows_nothing_about_is_walked(self):
         self.write("a/b/c.txt", "ignored/x.txt")
@@ -291,8 +306,8 @@ class ListTests(ListCase):
         (self.work / ".git").unlink()
         self.git("init", "-q")
         (self.work / ".gitignore").write_text("ignored\n")
-        (self.bin / "git").unlink()
-        self.assertEqual(self.files(self.agent()), [".gitignore", *expected], "no git")
+        with mock.patch.object(external_model, "GIT_PATH", str(self.bin)):
+            self.assertEqual(self.files(self.agent()), [".gitignore", *expected], "no git")
 
     def test_a_list_that_is_empty_is_explained_and_names_no_ignored_file(self):
         self.write("ignored/x.txt")
@@ -336,13 +351,12 @@ class ListTests(ListCase):
                 self.assertGreater(len(files), 400)
 
     def test_a_list_that_takes_too_long_is_cut_and_says_so(self):
-        (self.bin / "git").unlink()
         with mock.patch.object(external_model, "FILE_LIST_TIMEOUT", -1):
             self.assertIn("The list is not complete", self.agent())
         self.git("init", "-q")
         (self.bin / "git").write_text("#!/bin/sh\nexec /bin/sleep 30\n")
         (self.bin / "git").chmod(0o755)
-        with mock.patch.object(external_model, "FILE_LIST_TIMEOUT", 0.5):
+        with mock.patch.object(external_model, "FILE_LIST_TIMEOUT", 0.5), mock.patch.object(external_model, "GIT_PATH", str(self.bin)):
             self.assertEqual(self.files(self.agent()), ["notes.txt"], "a git that hangs")
 
     def program(self):
@@ -619,9 +633,11 @@ class Mounts:
     def __init__(self, box):
         self.mounts, self.made, words = [["/", None, True]], [], iter(box)
         for option in words:
-            if option in ("--ro-bind-try", "--bind", "--dev-bind"):
+            if option in ("--ro-bind", "--ro-bind-try", "--bind", "--dev-bind"):
                 source, place = next(words), next(words)
-                self.mounts.append([place, source, option != "--ro-bind-try"])
+                self.mounts.append([place, source, not option.startswith("--ro-bind")])
+            elif option == "--setenv":
+                next(words), next(words)
             elif option == "--ro-bind-data":
                 next(words)
                 self.mounts.append([next(words), "data", False])
@@ -676,7 +692,9 @@ class SandboxTests(GeminiCase):
         self.assertEqual(mounts.at(folder), ["/", None, False])
 
     def test_git_gets_a_sandbox_of_its_own_without_network_login_and_the_rest_of_the_home_folder(self):
-        main, tree = self.home / "main", self.home / "tree"
+        main, tree, ignores = self.home / "main", self.home / "tree", self.home / "my ignores"
+        ignores.write_text("*.log\n")
+        (self.home / ".gitconfig").write_text("[core]\n\texcludesFile = ~/my ignores\n")
         subprocess.run("git init -q main && cd main && git -c user.name=x -c user.email=x@example.com commit -q --allow-empty -m x "
                        "&& git worktree add -q ../tree", shell=True, cwd=self.home, check=True, capture_output=True)
         calls = [call for call in self.run_cli(argv=self.argv(cd=tree / "../tree"), env={"API_KEY": "secret"}).calls if "ls-files" in call["command"]]
@@ -687,12 +705,18 @@ class SandboxTests(GeminiCase):
             for option in ("--unshare-net", "--unshare-pid", "--unshare-ipc", "--die-with-parent", "--new-session"):
                 self.assertIn(option, call["box"])
             self.assertIn(("--cap-drop", "ALL"), list(zip(call["box"], call["box"][1:])))
-            for path in (tree / "x", main / ".git/HEAD", main / ".git/worktrees/tree/HEAD", self.home / ".gitconfig"):
+            self.assertIn("safe.directory=*", call["command"])
+            self.assertEqual(mounts.at("/run/git/ignore"), ["/run/git/ignore", str(ignores), False])
+            for path in (tree / "x", main / ".git/HEAD", main / ".git/worktrees/tree/HEAD"):
                 self.assertTrue(mounts.shows(path), path)
-            for path in (main / "x", self.login, self.home / ".ssh/id", self.home / ".config/git/credentials", self.home / "x",
+            for path in (main / "x", self.login, self.home / ".gitconfig", self.home / ".ssh/id", self.home / ".config/git/credentials", self.home / "x",
                          "/tmp/x", "/run/docker.sock", "/run/user/1000/bus", "/var/x"):
                 self.assertFalse(mounts.shows(path), path)
             self.assertNotIn("API_KEY", call["environ"])
+        # bwrap would show all of / for an empty name.
+        (self.home / ".gitconfig").write_text("[core]\n\texcludesFile =\n")
+        calls = [call for call in self.run_cli(argv=self.argv(cd=tree)).calls if "ls-files" in call["command"]]
+        self.assertEqual([word for call in calls for word in call["box"] if word in ("", "/run/git/ignore")], [])
 
     def test_git_does_not_see_the_home_folder_when_that_is_the_repository(self):
         subprocess.run(["git", "init", "-q"], cwd=self.home, check=True)
@@ -771,17 +795,37 @@ class SandboxTests(GeminiCase):
         self.assertFalse(self.questions.exists())
 
     def test_a_sandbox_that_stops_starting_later_is_blocked(self):
-        result = self.run_cli(bwrap=[None, None, {"exit": 1, "stderr": BWRAP}])
-        self.assertStatus(result, "blocked no-sandbox", BWRAP.strip())
-        self.assertEqual(result.questions, [])
+        def stops_at(call):
+            result = self.run_cli(bwrap=[None] * call + [{"exit": 1, "stderr": BWRAP}])
+            self.assertStatus(result, "blocked no-sandbox", BWRAP.strip(), "bwrap-userns-restrict")
+            self.assertEqual((len(result.calls), result.questions), (call + 1, []))
+
+        stops_at(2)
+        subprocess.run(["git", "init", "-q"], cwd=self.work, check=True)
+        for call in (2, 3, 4):  # the two times that git runs, then agy
+            with self.subTest(call):
+                stops_at(call)
+
+    def test_a_git_that_fails_in_its_sandbox_does_not_block_the_run(self):
+        subprocess.run(["git", "init", "-q"], cwd=self.work, check=True)
+        (self.work / ".gitignore").write_text("notes.txt\n")
+        for step in ({"exit": 128, "stderr": "fatal: not a git repository\n"}, {"exit": 1},
+                     {"exit": 1, "stderr": "bwrap: execvp git: No such file or directory\n"}):
+            for call in (2, 3):
+                with self.subTest(step, call=call):
+                    result = self.run_cli(bwrap=[None] * call + [step])
+                    self.assertStatus(result, "ok")
+                    self.assertIn("\n\n.gitignore\nnotes.txt\n\n", self.run_call(result)["agent"])
 
     def test_an_answer_about_bwrap_is_still_ok(self):
         self.assertStatus(self.run_cli(runs=[{"messages": [BWRAP], "stderr": BWRAP}]), "ok")
 
-    def test_name_servers_that_are_configured_outside_of_etc_stay_reachable(self):
+    def test_name_servers_and_certificates_that_are_kept_outside_of_etc_are_shown(self):
         real = os.path.realpath
-        for target in ("/run/systemd/resolve/stub-resolv.conf", "/mnt/wsl/resolv.conf"):
-            with mock.patch.object(os.path, "realpath", lambda path, **options: target if path == "/etc/resolv.conf" else real(path, **options)):
+        for link, target in (("/etc/resolv.conf", "/run/systemd/resolve/stub-resolv.conf"), ("/etc/resolv.conf", "/mnt/wsl/resolv.conf"),
+                             ("/etc/ssl/certs", "/var/lib/ca-certificates/pem"),
+                             ("/etc/ssl/ca-bundle.pem", "/var/lib/ca-certificates/ca-bundle.pem")):
+            with mock.patch.object(os.path, "realpath", lambda path, **options: target if path == link else real(path, **options)):
                 mounts = Mounts(external_model.gemini_sandbox("bwrap", "/x/agy", "/x", 9)[1:-1])
             self.assertTrue(mounts.shows(target))
             self.assertFalse(mounts.shows(os.path.dirname(target)))
@@ -898,6 +942,13 @@ class RealSandboxListTests(RealSandboxCase, ListTests):
         self.assertEqual(self.snapshot(self.home, cd), before)
         return read[str(self.home / AGENT)]
 
+    def test_a_git_that_the_sandbox_does_not_have_is_like_none(self):
+        self.git("init", "-q")
+        (self.work / ".gitignore").write_text("notes.txt\n")
+        (self.bin / "git").symlink_to(shutil.which("git"))
+        with mock.patch.object(external_model, "GIT_PATH", str(self.bin)):
+            self.assertEqual(self.files(self.agent()), [".gitignore", "notes.txt"])
+
 
 @unittest.skipUnless(sandbox_starts(), "bwrap can't start here")
 class RealSandboxTests(RealSandboxCase):
@@ -972,7 +1023,7 @@ class RealSandboxTests(RealSandboxCase):
         listener = socket.create_server(("127.0.0.1", 0))
         self.addCleanup(listener.close)
         subprocess.run(["git", "init", "-q"], cwd=self.work, check=True)
-        program = self.work / "program"
+        program = self.work / "git"
         program.write_text("""#!%s
 import os, socket, sys
 if "config" in sys.argv:
@@ -997,13 +1048,11 @@ print(*done, sep="\\0", end="\\0")
             [str(path) for path in (self.login, self.prompt, self.home / ".ssh")], listener.getsockname(), str(self.tmp / "socket")))
         program.chmod(0o755)
         (self.home / ".ssh").mkdir()
-        (self.bin / "git").unlink()
-        (self.bin / "git").symlink_to(program)
         with socket.socket(socket.AF_UNIX) as server:
             server.bind(str(self.tmp / "socket"))
             server.listen()
             before = self.snapshot(self.home)
-            with mock.patch.dict(os.environ, self.environ(), clear=True):
+            with mock.patch.dict(os.environ, self.environ(), clear=True), mock.patch.object(external_model, "GIT_PATH", str(self.work)):
                 self.assertEqual(external_model.git_files(shutil.which("bwrap"), str(self.work)), ["ran"])
             self.assertEqual(self.snapshot(self.home), before)
 
