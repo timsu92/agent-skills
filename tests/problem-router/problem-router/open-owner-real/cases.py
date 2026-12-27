@@ -14,7 +14,8 @@ import threading
 import time
 
 HOME = pathlib.Path.home()
-SCRIPT = "/repo/plugins/problem-router/skills/problem-router/open-owner.sh"
+SKILL = pathlib.Path("/repo/plugins/problem-router/skills/problem-router")
+SCRIPT = str(SKILL / "open-owner.sh")
 KEY = "sk-ant-api03-" + "fake" * 10 + "-FAKEKEY0000AA"  # nothing checks it, and the container has no network
 REPO = HOME / "repo"
 SECONDS = 2  # how long the fake API thinks
@@ -222,6 +223,12 @@ def case_name_in_use():
     expect("another name", second != first and second.startswith(first))
     expect("windows", windows(), ["main", first, second])
     talk(second)
+
+
+def case_own_name():
+    """The command in owners.md prints the name that owners can send messages to."""
+    command, = re.findall(r"^claude agents --json \|.*$", (SKILL / "owners.md").read_text(), re.M)
+    expect("name", main_calls("Bash", {"command": command, "description": "own name"}).strip(), "main-session")
 
 
 def case_dash_and_length():
