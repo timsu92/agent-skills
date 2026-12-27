@@ -223,7 +223,7 @@ PR merge 之後，有別組併過這一組的，由主 session 通知它們再�
    - **Spec**：派一個沒寫過的 subagent，用 `mattpocock-skills:code-review` 給 Spec 那個 subagent 的寫法，拿整份 spec 與它的每一則留言，對照合在一起的程式與每一組的 `git diff <它的 PR base>...<驗收過的 commit>`。不跟長期主線比，因為先 merge 的組已經在裡面，會被報成漏做
 3. **有問題退回那一組修**：照 [findings.md](findings.md) 分類，再照 [acceptance.md](acceptance.md)〈進了收尾又要改時，退回前面的步驟重做碰到的部分〉修，由誰修、怎麼併看那一組的 PR merge 了沒有。兩種都是驗收過就併，不等使用者 merge，併完重跑完整測試、沒過的與碰到的：
    - **還沒 merge**：那一組的 owner 修，把新的 commit 併進來
-   - **已經 merge**：主 session 另開 PR 修，把它當成多出來、排在最後的一組。先在驗收的 worktree 用 `git fetch origin && git reset --hard origin/<長期主線>` 清掉那條 branch，再照第 1 點重併：原本那個 PR 用 `-s ours` 記下，新的還沒 merge 就併它最後的 commit，已經 merge 就也用 `-s ours`。主線多出來的改動碰到的也重跑
+   - **已經 merge**：主 session 另開 PR 修，把它當成多出來、排在最後的一組。先用 `git -C <驗收的 worktree> fetch origin && git -C <驗收的 worktree> reset --hard origin/<長期主線>` 清掉那條 branch，再到那個 worktree 照第 1 點重併：原本那個 PR 用 `-s ours` 記下，新的還沒 merge 就併它最後的 commit，已經 merge 就也用 `-s ours`。主線多出來的改動碰到的也重跑
 4. **都過了**：在 spec issue 留一則留言，寫整份 spec 驗收過的 commit，再照 [acceptance.md](acceptance.md)〈通知：一組驗收過、PR 開好就說一聲，說完接著做〉說一次
 
 ### 全部 merge 之後，內容跟驗收過的不一樣才再驗一次

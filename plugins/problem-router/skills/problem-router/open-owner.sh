@@ -7,8 +7,8 @@
 # and one that does not, and sessions with different config folders do not see each other.
 #
 # Once the owner is working on the instruction, prints `pane: <pane>` and `name: <name>`, exit 0. The name is not
-# <name> when another session already had that one. Otherwise says why on stderr, leaves no window behind, exit 1.
-# Wrong usage exits 2.
+# <name> when another session already had that one. Otherwise says why on stderr, closes the window again unless it can
+# see that the owner has begun, exit 1. Wrong usage exits 2.
 #
 # $OPEN_OWNER_TIMEOUT is how many seconds the shell, and then the owner, may take to get ready (default 50 each).
 set -uo pipefail
@@ -21,7 +21,7 @@ fail() {
   exit 1
 }
 
-# An owner that has begun may already have changed files, so it stays open even when this script gets stopped.
+# An owner that has begun may already have changed files, so this looks once more, also when the script gets stopped.
 close_window() {
   local screen
   [ -n "$pane" ] || return
@@ -57,10 +57,9 @@ shell_ready() {
   esac
 }
 
-# Sets $actual to the owner's name once it has begun. Until then, $trouble keeps the last thing that went wrong with
-# looking, also when later looks work. The first turn can be over between two looks, so `busy` alone would miss it. The
-# transcript has the final name before the first prompt. Its last line may still be half written. The user can turn
-# transcripts off, and then only the list knows.
+# $trouble keeps the last thing that went wrong with looking, also when later looks work. The first turn can be over
+# between two looks, so `busy` alone would miss it. The transcript has the final name before the first prompt. Its last
+# line may still be half written. The user can turn transcripts off, and then only the list knows.
 owner_working() {
   local seen
   if seen=$(python3 -c '

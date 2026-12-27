@@ -2,7 +2,7 @@
 
 一組 ticket 一份進度檔，一列一件事，只往後加，不改也不刪舊的列。session 被壓縮、或換一個 session 接手時，靠它知道哪些做完了、接著做哪一個，不靠記憶，也不靠摘要。
 
-寫的人是這一組的 owner 與它派出去的 subagent，大家寫同一份。主 session 只在幫這一組做很久的事時補 `waiting` 那一列。
+寫的人是這一組的 owner 與它派出去的 subagent，大家寫同一份。主 session 只在幫這一組做很久的事時補 `waiting` 那一列，或在 owner 不在時補 `verify` 那一列。
 
 ## 檔案都在主 checkout 的 `.problem-router/`，不進版控
 
