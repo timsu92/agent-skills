@@ -344,13 +344,17 @@ class BeginTests(WriteCase):
         result = self.run_steps({**self.ASKS, "sh": left}, {"text": "done", "sh": "echo > new"})
         self.assertStatus(result, "ok")
         self.assertEqual(self.answer.read_text(), "done")
+        self.git("clean", "-qfd")
+        self.repository(self.work / "nested", "x")
+        self.assertEqual(len(self.execs(self.run_steps({**self.ASKS, "sh": "echo x > nested/.git/COMMIT_EDITMSG"}))), 2)
         # But it is a change, so a run that failed says so.
         self.assertStatus(self.run_steps({"exit": 1, "sh": "echo x > tools/__pycache__/y.pyc"}), "partial error")
 
     def test_it_is_told_so_only_once(self):
-        result = self.run_steps(self.ASKS)
+        result = self.run_steps(self.ASKS, {"text": "Shall I really?"})
         self.assertStatus(result, "ok")
         self.assertEqual(len(self.execs(result)), 2)
+        self.assertEqual(self.answer.read_text(), "Shall I really?")
 
     def test_a_model_that_changed_something_or_says_that_nothing_needs_to_change_is_not_sent_back(self):
         for step in ({**self.ASKS, "sh": "echo y >> code.py"}, {"text": "It is right already.\n\nNO CHANGES NEEDED"},
@@ -477,7 +481,7 @@ class GitDataTests(WriteCase):
                                   ("core.fsmonitor", "./monitor", "monitor"), ("diff.x.textconv", "sh -c 'exec \"tools/clean.sh\" \"$1\"' --", "tools/clean.sh"),
                                   *(("filter.x.clean", value, "tools/clean.sh") for value in (
                                       '"$(git rev-parse --show-toplevel)"/tools/clean.sh %f', "$PWD/tools/clean.sh", '"${PWD}/tools/clean.sh"',
-                                      "cd tools && ./clean.sh", "cd tools; sh clean.sh", "env -C tools ./clean.sh", "`pwd`/tools/clean.sh",
+                                      "cd tools && ./clean.sh", "cd tools; sh clean.sh", "env -C tools ./clean.sh", '"`pwd`"/tools/clean.sh',
                                       "cd %s/tools && ./clean.sh" % self.work)),
                                   ("filter.x.clean", "cat; code.py", "code.py"), ("remote.x.url", "ext::sh tools/clean.sh", "tools/clean.sh"),
                                   ("include.path", str(self.work / ".gitconfig"), ".gitconfig"),
