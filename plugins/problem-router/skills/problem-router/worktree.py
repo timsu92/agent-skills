@@ -12,7 +12,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-GIT_TIMEOUT = 30  # seconds that reading git's settings may take
+GIT_TIMEOUT = 30  # seconds for each git command
 # What git itself changes in a repository's data all the time, and never takes a program from. Anything else there
 # counts as changed, also what a later git adds.
 HARMLESS_DATA = {"HEAD", "index", "objects", "refs", "logs", "packed-refs", "info/refs", "ORIG_HEAD", "FETCH_HEAD",
@@ -45,7 +45,8 @@ def data_folders(folder):
 
 
 def checkouts(common):
-    """The top folders of all checkouts of a repository whose shared folder is `common`."""
+    """The top folders of the checkouts of the repository whose shared folder is `common`, also of deleted ones. A main
+    checkout whose data isn't in its own .git is missing."""
     if os.path.basename(common) == ".git":
         yield os.path.dirname(common)
     for file in Path(common).glob("worktrees/*/gitdir"):
@@ -125,7 +126,7 @@ def data_state(path, skip=()):
     """The state of each path that git would take a program from in `path`, a `.git` or a bare repository."""
     states = {path: file_state(os.lstat(path))}
     folders = [(path, None)] if os.path.isdir(path) and not os.path.islink(path) else []
-    for folder, repository in folders:  # the second is the one whose data the first belongs to
+    for folder, repository in folders:
         if os.path.lexists(os.path.join(folder, "HEAD")):
             repository = folder
         for name in sorted(os.listdir(folder)):
@@ -165,7 +166,7 @@ def named_in_settings(folder, top):
     for origin, setting in zip(fields[::2], fields[1::2]):
         name, _, value = setting.partition("\n")
         start, files = folder, []
-        if name.startswith(("alias.", "branch.")):  # used only when somebody asks for that alias, and no path
+        if name.startswith(("alias.", "branch.")):  # an alias runs only when asked for, and the others name no program
             continue
         if re.fullmatch(r"include(if\..*)?\.path", name, re.DOTALL):
             start, paths = os.path.dirname(origin.removeprefix("file:")), [value]

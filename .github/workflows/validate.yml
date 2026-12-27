@@ -33,7 +33,7 @@ jobs:
           bwrap --version
 
       - name: Unit tests
-        # One process per test file, as many at once as there are cores. One after the other they take over 90 seconds.
+        # The test files run side by side to keep this job under two minutes
         env:
           REQUIRE_BWRAP: 1 # without it the RealSandbox tests are skipped where bwrap can't start
         run: |

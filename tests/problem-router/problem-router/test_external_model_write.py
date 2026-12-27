@@ -23,8 +23,6 @@ MINUTE = 60
 
 
 class WriteCase(ModelCase):
-    """self.main is a main checkout, and self.work a worktree of it."""
-
     def setUp(self):
         super().setUp()
         # Not in setUp's own temporary folder by its given name, which may hold a link.
@@ -364,8 +362,6 @@ class BeginTests(WriteCase):
 
 
 class GitDataTests(WriteCase):
-    """The worktree after a run is where the caller runs git next."""
-
     def assertUnsafe(self, script, *named, **options):
         with self.subTest(script):
             result = self.run_steps({"text": "done", "sh": script}, {"text": "a second run"}, **options)
@@ -499,7 +495,6 @@ class GitDataTests(WriteCase):
 
 class OutsideTests(WriteCase):
     def test_a_file_with_another_name_outside_is_changed_only_in_the_worktree(self):
-        """As uv and pnpm install packages: hard links to files in a cache in the home folder."""
         cached, installed = self.home / "cached.py", self.work / ".venv/installed.py"
         cached.write_text("the package\n")
         cached.chmod(0o755)

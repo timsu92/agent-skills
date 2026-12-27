@@ -11,7 +11,8 @@ with nothing added or cut.
 With `--mode answer` the model can read files and can't change any. With `--mode write` it changes files in DIR,
 which has to be the top folder of a worktree made with `git worktree add`, and nothing else, git's own data for it
 included. The caller reads the diff and commits. Codex can run commands there, without network. Gemini can't run any, so
-the caller runs the tests.
+the caller runs the tests. In a container where Codex's sandbox can't start, `--mode write` runs Codex without it, and
+then Codex can change every file there and has network.
 
 Codex reads any file the user can. Gemini sees only DIR and the system's files in /usr and /etc, and it can't search or
 list folders, so it gets a list of the files in DIR.
@@ -90,8 +91,9 @@ CLOSED = ["--ignore-user-config", "--ignore-rules",
           *(argument for feature in CLOSED_FEATURES for argument in ("--disable", feature)),
           "-c", 'approval_policy="never"', "-c", 'approvals_reviewer="user"', "-c", "notify=[]"]
 ANSWER_ONLY = ["--sandbox", "read-only", *CLOSED]
-# Without these Codex lets commands write to /tmp and $TMPDIR too. Many tests need a temporary folder, and /dev/shm can
-# be it, because the sandbox gives each command a new /dev of its own.
+# The first two in ONLY_THE_FOLDER win over /etc/codex/config.toml. Without the two excludes Codex lets commands write to
+# /tmp and $TMPDIR too. Many tests need a temporary folder, and /dev/shm can be it only because the sandbox gives each
+# command a new /dev of its own.
 SANDBOX_TMPDIR = "/dev/shm"
 ONLY_THE_FOLDER = ["-c", "sandbox_workspace_write.writable_roots=[]", "-c", "sandbox_workspace_write.network_access=false",
                    "-c", "sandbox_workspace_write.exclude_slash_tmp=true",
@@ -191,7 +193,8 @@ SAFE_SETTINGS = {
                                   "plugin_sharing", "remote_plugin", "shell_snapshot", "workspace_dependencies"),
                                  only(False))},
 }
-# With `--mode write` these would let a command write elsewhere or reach the network, or keep it from writing at all.
+# Stricter with `--mode write`, where other values that SAFE_SETTINGS lets pass would let a command write elsewhere or
+# reach the network, or keep it from writing at all.
 SAFE_WRITE_SETTINGS = {
     **SAFE_SETTINGS,
     "sandbox_mode": only("workspace-write"),
@@ -383,8 +386,9 @@ def probe_write_sandbox(folder, timeout):
 
 
 def isolated():
-    """Whether this runs in a container that keeps the host's files out of reach. toolbox and distrobox count as
-    containers too, but they share the home folder and have all of the host in HOST_FILES."""
+    """Whether this runs in a container that keeps the host's files out of reach, except folders mounted into it.
+    toolbox and distrobox count as containers too, but they share the home folder and have all of the host in
+    HOST_FILES."""
     return in_container() and not os.path.exists(HOST_FILES)
 
 
@@ -428,8 +432,8 @@ def run_writing(run, folder, sandboxed, deadline, *reset_time):
 
 
 def ask_codex(folder, prompt, model, effort, write):
-    """Runs Codex without its sandbox only to write, and only in a container, which then keeps the files outside safe.
-    To answer it never does, because there the sandbox is what keeps every file as it is."""
+    """Runs Codex without its sandbox only to write, and only where isolated() is true. To answer it never does, because
+    there the sandbox is what keeps every file as it is."""
     deadline = time.monotonic() + TOTAL_LIMIT
     reason = detect(os.environ, min(LOGIN_TIMEOUT, time_left(deadline)))
     if reason:
@@ -513,8 +517,8 @@ def show(*paths):
 
 
 def sandbox(bwrap, *more):
-    """The command line of bwrap, up to the command to run in it. From inside, no file outside can be changed, and
-    none can be seen but those in SYSTEM_FOLDERS and what the options `more` show."""
+    """The command line of bwrap, up to the command to run in it. From inside, no file outside can be seen but
+    those in SYSTEM_FOLDERS and what the options `more` show, and none can be changed but what `more` binds writable."""
     home = os.path.dirname(gemini_home())
     if home != "/":  # hidden because it may be in one of SYSTEM_FOLDERS
         more = ["--tmpfs", home, *more, "--remount-ro", home]

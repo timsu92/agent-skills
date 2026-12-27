@@ -1119,7 +1119,7 @@ def feature_examples():
 
 
 def setting_paths(safe, path=()):
-    """The place of each setting in SAFE_SETTINGS, as a tuple of names, where `*` stands for any name."""
+    """The place of each setting in `safe` (see SAFE_SETTINGS), as a tuple of names, where `*` stands for any name."""
     for name, allowed in safe.items():
         yield from setting_paths(allowed, (*path, name)) if isinstance(allowed, dict) else [(*path, name)]
 
