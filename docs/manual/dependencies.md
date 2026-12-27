@@ -63,6 +63,7 @@
 | 工具 | 我們用到它的 skill | 沒有它時 | 升級時看哪裡 |
 |---|---|---|---|
 | Codex CLI (`codex`) | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意) | 每個 review 點只剩 subagent reviewer，細節見 [`problem-router` 的需要什麼](problem-router/problem-router.md#需要什麼) | [`problem-router` 的維護注意](problem-router/problem-router.md#維護注意) |
+| Gemini 的命令列工具 (`agy`) 與 `bwrap` | `problem-router:external-model` 這個 agent | 問不了 Gemini，其他都照常 | [`problem-router` 的維護注意](problem-router/problem-router.md#維護注意) |
 
 ## 依賴出新版時
 

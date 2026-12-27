@@ -6,8 +6,9 @@ external-model agent.
                       [--model NAME] [--effort LEVEL]
 
 The model works in DIR. It gets the prompt file's content as it is, and its answer goes to --out as it came,
-with nothing added or cut. Only `--tool codex --mode answer` is supported so far. In that mode the model can
-read files and can't change any.
+with nothing added or cut. Only `--mode answer` is supported so far. In that mode the model can read files and
+can't change any. Codex reads any file the user can. Gemini sees only DIR and the system's files in /usr and
+/etc, and it can't search or list folders, so it gets a list of the files in DIR.
 
 stdout is one line, the status, and the exit code is 0 for every status:
 
@@ -15,7 +16,7 @@ stdout is one line, the status, and the exit code is 0 for every status:
     skipped inside-codex | not-installed | not-logged-in        this tool can't be used here
     skipped rate-limited | timeout | error                      this run gave no answer
     blocked no-sandbox | machine-settings                       it can't be kept from changing files here
-    blocked unsupported-tool | unsupported-mode                 what was asked for can't be done yet
+    blocked unsupported-mode                                    what was asked for can't be done yet
 
 What there is to say about the reason goes to stderr. A wrong argument or a broken settings file is no
 status but exit code 2.
@@ -33,10 +34,13 @@ A call takes up to 50 minutes in all, of which the first run gets up to 30. Afte
 reset and runs once more, but only when at least 10 minutes would be left for that.
 """
 import argparse
+import datetime
+import glob
 import json
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -48,12 +52,13 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.dont_write_bytecode = True
 from external_cli import (FALLBACK_FILENAMES, LOGIN_TIMEOUT, RATE_LIMITED, SANDBOX_FIX, SANDBOX_PROBE_TIMEOUT,
-                          TOTAL_LIMIT, detect, existing_file, hit_usage_limit, joined, non_empty, probe_sandbox,
-                          run_bounded, run_within_limits, sandbox_failed, stopping_codex_on_termination, time_left)
+                          SHELL_CANNOT_RUN, TOTAL_LIMIT, detect, existing_file, hit_usage_limit, joined, non_empty,
+                          probe_sandbox, run_bounded, run_within_limits, sandbox_failed, stopping_codex_on_termination,
+                          time_left)
 
 PROGRAM = "external-model.py"
-DEFAULTS = {"codex": {"model": "gpt-6.3-astra", "effort": "high"}}
-TOOLS = ("codex", "gemini")
+DEFAULTS = {"codex": {"model": "gpt-6.3-astra", "effort": "high"},
+            "gemini": {"model": "gemini-4-hydrogen", "effort": "high"}}
 SETTINGS_KEYS = ("model", "effort")
 ANSWER_TIMEOUT = 30 * 60  # seconds the first run may take
 NO_SANDBOX = "blocked no-sandbox"
@@ -149,12 +154,15 @@ def said(message):
     return "%s: %s" % (PROGRAM, message)
 
 
+def codex_home():
+    return os.environ.get("CODEX_HOME") or os.path.expanduser("~/.codex")
+
+
 def login_store():
     """`-c` arguments that say where the user's Codex login is kept, when their config.toml does. Without
     them --ignore-user-config makes Codex look for auth.json, and a login in the keyring is not found."""
-    home = os.environ.get("CODEX_HOME") or os.path.expanduser("~/.codex")
     try:
-        config = Path(home, "config.toml").read_text(encoding="utf-8", errors="replace")
+        config = Path(codex_home(), "config.toml").read_text(encoding="utf-8", errors="replace")
     except OSError:
         return []
     found = re.search(r"""^\s*cli_auth_credentials_store\s*=\s*["'](\w+)["']""", config, re.MULTILINE)
@@ -336,6 +344,389 @@ def ask_codex(folder, prompt, model, effort):
                              deadline, PROGRAM)
 
 
+# All that a sandbox shows of the file system by itself. A folder that is left out, such as /var or /mnt, may hold
+# another way to the home folder, or the socket of a program that would change files outside for whoever asks.
+SYSTEM_FOLDERS = ("/usr", "/etc", "/bin", "/sbin", "/lib", "/lib64")
+EMPTY_FOLDER = "/run/empty"
+GIT_PATH = "/usr/local/bin:/usr/bin:/bin"  # where the sandbox has programs, so a git elsewhere on the user's PATH isn't used
+GEMINI_AGENT = "external-model"
+GEMINI_PROMPT_LIMIT = 180_000  # bytes. agy passes on about 191 900, cuts off the rest and says nothing.
+GEMINI_LIMIT_WORDS = ("quota", "resource_exhausted", "usage limit")
+EMPTY_MESSAGES = 5  # in a row. agy never gives up by itself, and each new try sends the whole conversation again.
+FILE_LIST_LIMIT = 50_000  # bytes, because the list goes into every request and counts against the user's quota
+FILE_LIST_TIMEOUT = 30  # seconds for each git command, and for the walk without git
+
+
+def gemini_home():
+    return os.path.join(os.path.realpath(os.path.expanduser("~")), ".gemini")
+
+
+def gemini_logins():
+    """The files agy keeps the login in. It needs all of them, also the one that is empty."""
+    return sorted(filter(os.path.isfile, glob.glob(os.path.join(
+        glob.escape(gemini_home()), "antigravity-cli", "antigravity-oauth-token-unified*"))))
+
+
+def within(path, folder):
+    """Whether `path` is `folder` or in it, also when that folder is mounted at a second place."""
+    return any(same_file(each, folder) for each in (path, *map(str, Path(path).parents)))
+
+
+def gemini_folder_problem(folder):
+    """Why Gemini can't be asked about `folder`, or None. The sandbox shows all of `folder`, so it can't be one
+    around the home folder or around EMPTY_FOLDER."""
+    folder = os.path.realpath(folder)
+    try:
+        folder.encode()
+    except UnicodeEncodeError:
+        return "its path is not UTF-8 text"
+    if not os.access(folder, os.R_OK | os.X_OK):
+        return "it can't be read"
+    for hidden in (os.path.dirname(gemini_home()), "/run"):
+        if within(hidden, folder):
+            return "it holds %s, which is kept from Gemini. Name a folder inside it" % hidden
+    for hidden in (gemini_home(), "/proc"):
+        if within(folder, hidden):
+            return "it is in %s, which is kept from Gemini" % hidden
+    return None
+
+
+def show(*paths):
+    return [argument for path in paths for argument in ("--ro-bind-try", path, path)]
+
+
+def sandbox(bwrap, *more):
+    """The command line of bwrap, up to the command to run in it. From inside, no file outside can be changed, and
+    none can be seen but those in SYSTEM_FOLDERS and what the options `more` show."""
+    home = os.path.dirname(gemini_home())
+    if home != "/":  # hidden because it may be in one of SYSTEM_FOLDERS
+        more = ["--tmpfs", home, *more, "--remount-ro", home]
+    return [bwrap, *show(*SYSTEM_FOLDERS), "--dev", "/dev", "--proc", "/proc", *more, "--dir", "/tmp",
+            "--dir", EMPTY_FOLDER, "--remount-ro", "/", "--unshare-pid", "--unshare-ipc", "--cap-drop", "ALL",
+            "--die-with-parent", "--new-session", "--chdir", EMPTY_FOLDER, "--"]
+
+
+def gemini_sandbox(bwrap, agy, folder, agent):
+    """The sandbox for agy. `agent` is a file descriptor to read the agent file from. A later option covers an
+    earlier one, so their order matters.
+
+    agy runs the hooks and MCP servers it finds from its working folder upwards and in ~/.gemini/config, so the
+    first is empty and neither can be written to. In the second only `projects` can, because agy doesn't start
+    otherwise."""
+    state, config = os.path.join(gemini_home(), "antigravity-cli"), os.path.join(gemini_home(), "config")
+    # The name servers and the CA certificates, which some systems keep in /run or /var with only a link in /etc.
+    network = map(os.path.realpath, ("/etc/resolv.conf", "/etc/ssl/certs", "/etc/ssl/ca-bundle.pem"))
+    return sandbox(bwrap, *show(folder, *network),
+                   "--tmpfs", state, *show(*gemini_logins()),
+                   "--tmpfs", config, "--ro-bind-data", str(agent), os.path.join(config, "agents", GEMINI_AGENT + ".md"),
+                   "--tmpfs", os.path.join(config, "projects"), "--remount-ro", config, *show(agy))
+
+
+def gemini_environ():
+    """bwrap gets nothing else either, because its own environment can be read in the sandbox's /proc."""
+    kept = ("USER", *(name for proxy in ("HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY") for name in (proxy, proxy.lower())))
+    return {**{name: os.environ[name] for name in kept if name in os.environ},
+            "HOME": os.path.dirname(gemini_home()), "PATH": "/usr/bin:/bin", "LANG": "C.UTF-8",
+            "AGY_CLI_FORCE_FILE_TOKEN_STORAGE": "1", "AGY_CLI_DISABLE_AUTO_UPDATE": "1"}
+
+
+def gemini_settings():
+    """A tool that is neither allowed nor denied ends the whole run without an answer. After a denied one the
+    model goes on."""
+    private = sorted({gemini_home(), *map(os.path.realpath, [gemini_home(), *gemini_logins()]), "/proc"})
+    return {"permissions": {"allow": ["read_file(*)"],
+                            "deny": [*("read_file(%s)" % path for path in private), "write_file(*)", "command(*)",
+                                     "unsandboxed(*)", "mcp(*)", "read_url(*)", "execute_url(*)"]}}
+
+
+def named_folder(file):
+    """The folder that `file` names. Git has such files in a linked worktree and in a submodule."""
+    name = os.fsdecode(Path(file).read_bytes()).removeprefix("gitdir: ").rstrip("\r\n")
+    return os.path.realpath(os.path.join(os.path.dirname(file), name))
+
+
+def git_places(folder):
+    """What git reads of the repository around `folder`, which may all be outside of it, or None when there is no
+    repository. The rest of the repository stays out, because it may be the home folder."""
+    places = [folder]
+    for top in (folder, *map(str, Path(folder).parents)):
+        data = os.path.join(top, ".git")
+        if top != folder:
+            places += [os.path.join(top, ".gitignore"), data]
+        if os.path.lexists(data):
+            data = named_folder(data) if os.path.isfile(data) else os.path.realpath(data)
+            common = os.path.join(data, "commondir")
+            folders = [data, named_folder(common) if os.path.isfile(common) else data]
+            # Without this check a repository could have any folder shown.
+            return places + folders if all(os.path.isfile(os.path.join(each, "HEAD")) for each in folders) else None
+    return None
+
+
+class SandboxStopped(Exception):
+    pass
+
+
+def git_files(bwrap, folder):
+    """The names of the files in `folder` that git doesn't ignore, those nearest to it first, or None when git
+    can't tell. A repository's own config can have git run programs, so git gets a sandbox too. Raises
+    SandboxStopped when that can't start."""
+    config = os.environ.get("XDG_CONFIG_HOME") or os.path.join(os.path.dirname(gemini_home()), ".config")
+    options = {"stdin": subprocess.DEVNULL, "stdout": subprocess.PIPE, "stderr": subprocess.PIPE,
+               "env": {**gemini_environ(), "PATH": GIT_PATH, "XDG_CONFIG_HOME": config, "GIT_NO_LAZY_FETCH": "1",
+                       "GIT_DISCOVERY_ACROSS_FILESYSTEM": "1"}}  # `folder` is a mount of its own in the sandbox
+    names = set()
+    try:
+        places = git_places(folder)
+        if places is None:
+            return None
+        # This one is outside of the sandbox, but at / git reads only the settings of the user and the machine.
+        asked = run_bounded(["git", "-C", "/", "config", "--type=path", "--default", os.path.join(config, "git", "ignore"),
+                             "--get", "core.excludesFile"], FILE_LIST_TIMEOUT, **options)
+        ignores = os.fsdecode(asked.stdout).removesuffix("\n")
+        # Goes where git looks by default, so that a repository's own core.excludesFile still wins.
+        settings = ["--setenv", "XDG_CONFIG_HOME", "/run",
+                    *(["--ro-bind-try", ignores, "/run/git/ignore"] if os.path.isfile(ignores) else [])]
+        for kind in (["--cached", "--recurse-submodules"], ["--others", "--exclude-standard"]):
+            # git refuses a repository of another user unless told otherwise. In here it can do no harm.
+            done = run_bounded([*sandbox(bwrap, *show(*places), *settings, "--unshare-net"), "git", "-C", folder, "-c",
+                                "safe.directory=*", "-c", "core.fsmonitor=false", "ls-files", "-z", *kind],
+                               FILE_LIST_TIMEOUT, **options)
+            stderr = done.stderr.decode(errors="replace")
+            # "execvp" means that the sandbox did start and has no git.
+            if done.returncode != 0 and sandbox_failed(stderr) and "bwrap: execvp" not in stderr:
+                raise SandboxStopped(stderr.strip())
+            if done.returncode != 0:
+                return None
+            names.update(map(os.fsdecode, done.stdout.split(b"\0")[:-1]))
+    except (OSError, ValueError, subprocess.TimeoutExpired):  # ValueError for a NUL in a name that .git holds
+        return None
+    return sorted(names, key=lambda name: (name.count("/"), name))
+
+
+def walked_files(folder):
+    """The names of the files in `folder` but not in a .git, those nearest to it first. Raises TimeoutError."""
+    deadline = time.monotonic() + FILE_LIST_TIMEOUT
+    folders = [""]
+    for inner in folders:
+        if time.monotonic() > deadline:
+            raise TimeoutError
+        try:
+            entries = sorted(os.scandir(os.path.join(folder, inner)), key=lambda entry: entry.name)
+        except OSError:
+            continue
+        for entry in entries:
+            name = os.path.join(inner, entry.name)
+            if entry.is_dir(follow_symlinks=False):
+                folders += [name] if entry.name != ".git" else []
+            elif os.path.isfile(entry.path):  # not entry.is_file(), which raises for a link that leads to itself
+                yield name
+
+
+def list_files(bwrap, folder):
+    """(the names of the files in `folder`, whether these are all). A list that is cut keeps the files nearest
+    to `folder`."""
+    names, size = [], 0
+    try:
+        known = git_files(bwrap, folder)
+        for name in walked_files(folder) if known is None else known:
+            path = os.path.join(folder, name)
+            if not os.path.lexists(path):  # git still has it, but it was deleted
+                continue
+            line = file_line(name if os.path.islink(path) or not os.path.isdir(path) else os.path.join(name, ""))
+            size += len(line.encode()) + 1
+            if size > FILE_LIST_LIMIT:
+                return sorted(names), False
+            names.append(line)
+    except TimeoutError:
+        return sorted(names), False
+    return sorted(names), True
+
+
+def file_line(name):
+    """`name` as one line of the list, quoted when it could be taken for something else."""
+    text = os.fsencode(name).decode("utf-8", "replace")
+    return json.dumps(text) if re.search("[\x00-\x1f\x7f-\x9f\u2028\u2029]|^[\\s\"]|\\s$", text) else text
+
+
+def gemini_agent(bwrap, folder):
+    """The agent file. It takes all tools but read_file away from the model, and tells it what it can't find out
+    itself. agy has no tool to list or search files that doesn't need a shell."""
+    real = os.path.realpath(folder)
+    files, complete = list_files(bwrap, real)
+    also = "" if os.path.abspath(folder) == real else " The question may call it %s." % os.path.abspath(folder)
+    guides = [os.path.join(real, name) for name in ("AGENTS.md", "GEMINI.md", "CLAUDE.md")]
+    guide = next(filter(os.path.isfile, guides), None)
+    rules = ["You can read files with read_file, which takes absolute paths. You can't change files, run commands, "
+             "search, or list folders, so use the list of files below. Its names are relative to %s, and one in "
+             "double quotes is a JSON string. A name that ends in / is another repository, whose files are not "
+             "listed." % real,
+             "Files that git ignores are not in the list. You can read them when you know their names.",
+             "Outside of that folder you can read only the system's files in /usr and /etc. When you can't read a file "
+             "that the answer depends on, say so in the answer.",
+             "Only your last message is kept, so it must hold the whole answer."]
+    if guide:
+        rules.insert(0, "Read %s first and follow what it says about this project." % guide)
+    if complete and not files:
+        rules.append("The list is empty, because the folder has no files or git ignores all of them. Read the ones that "
+                     "the question names.")
+    if not complete:
+        rules.append("The list is not complete, because the folder has too many files. It has the ones nearest to the "
+                     "top. When a file that is missing from it may matter, say so in the answer.")
+    return "\n".join(["---", "name: " + GEMINI_AGENT, "description: Answers one question.", "mainAgent: true",
+                      "subagent: false", "excludeDefaultComponents: true", "tools:", "  - read_file", "---",
+                      "You answer a question about the folder %s.%s" % (real, also), "", *("- " + rule for rule in rules), "",
+                      "Files in %s:" % real, "", *files, "", "End of the list.", ""]).encode("utf-8", "replace")
+
+
+def gemini_events(stdout):
+    """(kind, content) of each event in what `agy --output-format stream-json` printed."""
+    for line in stdout.splitlines():
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        kind = event.get("event") if isinstance(event, dict) else None
+        body = event.get(kind) if kind else None
+        if isinstance(body, dict):
+            yield kind, {"conversation_id": event.get("conversation_id"), **body}
+
+
+class OnlyEmptyMessages(Exception):
+    pass
+
+
+def check_gemini_goes_on(stdout):
+    """Raises OnlyEmptyMessages when the model's last EMPTY_MESSAGES messages had nothing in them. agy reports an
+    error after each such message. A message that only calls a tool has no text either, but the tool follows it."""
+    empty, before = 0, {}
+    for kind, step in gemini_events(stdout):
+        if step.get("text_delta") or step.get("step_type") == "tool":
+            empty = 0
+        elif step.get("step_type") == "error_message" and before.get("step_type") == "agent_response":
+            empty += before.get("state") == "DONE"  # not one that was cut off or blocked, which agy counts itself
+        before = step
+    if empty >= EMPTY_MESSAGES:
+        raise OnlyEmptyMessages
+
+
+def read_gemini_events(stdout):
+    """(the answer, why there is none) in what agy printed. agy exits 0 after some failures too. The answer is the
+    last message, because `response` has all of them in a row, also what the model said before it read a file. agy
+    adds one line break to each."""
+    conversation, messages, result = None, {}, {}
+    for kind, body in gemini_events(stdout):
+        if kind == "init":
+            conversation = body["conversation_id"]
+        elif kind == "result":
+            result = body
+        elif body.get("step_type") == "agent_response" and body["conversation_id"] == conversation:
+            step = body.get("step_index", 0)
+            messages[step] = messages.get(step, "") + body.get("text_delta", "")
+    if result.get("status") != "SUCCESS" or result.get("error") or result.get("finished_reason"):
+        ended = result.get("finished_reason") or result.get("status")
+        return b"", str(result.get("error") or "it ended as %s" % ended)
+    if result.get("denied_actions"):
+        return b"", "it stopped at a tool that it may not use: %s" % json.dumps(result["denied_actions"])
+    answer = messages[max(messages)] if messages else ""
+    if not answer.strip():
+        return b"", "its last message is empty"
+    if not str(result.get("response")).endswith(answer):
+        return b"", "its last message came incomplete"
+    return answer.removesuffix("\n").encode(), ""
+
+
+def run_gemini(run, argv, prompt, timeout):
+    """Returns what run_within_limits asks of `run`, with the answer as bytes. `run` is ask_gemini's."""
+    try:
+        done = run(argv, timeout, input=prompt, check=check_gemini_goes_on)
+    except OnlyEmptyMessages:
+        return "skipped error", b"", said("gemini sent %d empty messages in a row, so agy was stopped" % EMPTY_MESSAGES)
+    except subprocess.TimeoutExpired:
+        return "skipped timeout", b"", said("agy ran over %g s and was stopped" % timeout)
+    except OSError as error:
+        return "skipped error", b"", said("could not run agy: %s" % error)
+    stderr = done.stderr.decode(errors="replace")
+    answer, problem = read_gemini_events(done.stdout)
+    if done.returncode == 0 and not problem:
+        return "ok", answer, ""
+    if not done.stdout and sandbox_failed(stderr):
+        return NO_SANDBOX, b"", said("the sandbox stopped starting. %s\n%s" % (SANDBOX_FIX, stderr.strip()))
+    if any(word in (problem + stderr).lower() for word in GEMINI_LIMIT_WORDS):
+        return RATE_LIMITED, b"", said("gemini hit its usage limit (%s)" % problem)
+    # stderr repeats the problem, once as it is and once as JSON.
+    tail = "\n".join(line for line in stderr.splitlines()[-20:]
+                     if line.removeprefix("error: ") not in problem and not line.startswith("AGY_ERROR"))
+    hint = "" if "invalid model selection" not in problem else (
+        "The effort is always given on its own, so name the model without one, such as %s. `agy models` lists the "
+        "models with the effort at the end." % DEFAULTS["gemini"]["model"])
+    return "skipped error", b"", said("agy gave no answer (exit %d): %s" % (done.returncode, joined(problem, tail, hint)))
+
+
+def gemini_reset_time(run, agy, timeout):
+    """When the part of the quota that is used up resets, as epoch seconds, or None when that can't be told."""
+    try:
+        groups = json.loads(run([agy, "usage", "--json"], timeout).stdout)["command"]["data"]["groups"]
+        # agy leaves out a fraction it doesn't know.
+        return max(datetime.datetime.fromisoformat(bucket["reset_time"].replace("Z", "+00:00")).timestamp()
+                   for group in groups for bucket in group["buckets"] if not bucket.get("remaining_fraction"))
+    except (subprocess.TimeoutExpired, OSError, ValueError, LookupError, TypeError, AttributeError):
+        return None
+
+
+def ask_gemini(folder, prompt, model, effort):
+    """Never runs agy without the sandbox, inside a container either, because agy's own settings don't keep it
+    from starting programs, and those can do anything."""
+    deadline = time.monotonic() + TOTAL_LIMIT
+    agy, bwrap = shutil.which("agy"), shutil.which("bwrap")
+    if agy is None:
+        return "skipped not-installed", b"", ""
+    if bwrap is None:
+        return NO_SANDBOX, b"", said("this mode runs Gemini only inside bwrap, and that is not installed (the package "
+                                     "is bubblewrap)")
+    agy, real = os.path.realpath(agy), os.path.realpath(folder)
+    agent = b""  # until it is sure that the sandbox starts, because the list of files needs one too
+
+    def run(argv, timeout, **options):
+        with open(os.memfd_create("agent"), "w+b") as file:
+            file.write(agent)
+            file.seek(0)
+            return run_bounded([*gemini_sandbox(bwrap, agy, real, file.fileno()), *argv], timeout,
+                               **{"stdin": subprocess.DEVNULL, **options}, stdout=subprocess.PIPE,
+                               stderr=subprocess.PIPE, env=gemini_environ(), pass_fds=[file.fileno()])
+
+    try:
+        # Not `true`, which would also work with a stand-in for bwrap that only runs the command.
+        probe = run(["test", "!", "-w", "/tmp"], min(SANDBOX_PROBE_TIMEOUT, time_left(deadline)))
+        if probe.returncode != 0:
+            return NO_SANDBOX, b"", said("the sandbox can't start or doesn't keep files from being changed here, and "
+                                         "this mode never runs Gemini without it. %s\n%s"
+                                         % (SANDBOX_FIX, probe.stderr.decode(errors="replace").strip()))
+        login = run([agy, "login", "--status"], min(LOGIN_TIMEOUT, time_left(deadline)))
+    except subprocess.TimeoutExpired as error:
+        command = " ".join(error.cmd[error.cmd.index("--") + 1:])
+        return "skipped timeout", b"", said("`%s` ran over %g s and was stopped" % (command, error.timeout))
+    except OSError as error:
+        return "skipped error", b"", said("could not run bwrap: %s" % error)
+    if login.returncode != 0:
+        # Only stderr, because agy prints the account's email address on stdout.
+        said_why = login.stderr.decode(errors="replace").strip()
+        if login.returncode in SHELL_CANNOT_RUN or sandbox_failed(said_why):
+            reason = "not-installed"  # the sandbox started a moment ago, so it is agy that can't
+        elif "not signed in" in said_why or "failed to load saved credentials" in said_why:
+            reason = "not-logged-in"
+        else:  # such as no network, which says nothing about the login
+            reason = "error"
+        return "skipped " + reason, b"", said("agy: " + said_why)
+    try:
+        agent = gemini_agent(bwrap, folder)
+    except SandboxStopped as error:
+        return NO_SANDBOX, b"", said("the sandbox stopped starting. %s\n%s" % (SANDBOX_FIX, error))
+    argv = [agy, "--no-server", "--agent=" + GEMINI_AGENT, "--model=" + model, "--effort=" + effort,
+            "--output-format=stream-json", "--disable-slash-commands", "--settings=" + json.dumps(gemini_settings())]
+    return run_within_limits(lambda timeout: run_gemini(run, argv, prompt, timeout), os.environ, ANSWER_TIMEOUT,
+                             deadline, PROGRAM, lambda env, timeout, client: gemini_reset_time(run, agy, timeout))
+
+
 def settings_path():
     base = os.environ.get("XDG_CONFIG_HOME", "")
     # A relative path in this variable is to be ignored, says the XDG specification.
@@ -356,7 +747,7 @@ def read_settings(path):
         settings = json.loads(text)
     except ValueError as error:
         raise ValueError("%s: not valid JSON: %s" % (path, error))
-    check_names(settings, TOOLS, str(path))
+    check_names(settings, DEFAULTS, str(path))
     for tool, chosen in settings.items():
         where = "%s: %s" % (path, tool)
         check_names(chosen, SETTINGS_KEYS, where)
@@ -388,11 +779,12 @@ def same_file(one, other):
 
 def out_problem(out, prompt):
     """Why `out` can't be where the answer goes, or None. Call it before the old --out is removed, which may
-    be the prompt file or the settings file."""
+    be the prompt file, the settings file or a login file."""
     folder = os.path.dirname(os.path.abspath(out))
+    logins = [os.path.join(codex_home(), "auth.json"), *gemini_logins()]
     if os.path.exists(out) and not os.path.isfile(out):
         return "--out is not a regular file: %s" % out
-    for name, path in (("prompt", prompt), ("settings", settings_path())):
+    for name, path in (("prompt", prompt), ("settings", settings_path()), *(("login", login) for login in logins)):
         if same_file(out, path):
             return "--out is the %s file itself: %s" % (name, out)
     if not os.access(folder, os.W_OK | os.X_OK):
@@ -401,7 +793,7 @@ def out_problem(out, prompt):
 
 
 def read_prompt(path):
-    """The prompt file's bytes. Raises ValueError for what Codex refuses: text that is empty or not UTF-8."""
+    """The prompt file's bytes. Raises ValueError for text that is empty or not UTF-8, which Codex refuses."""
     prompt = Path(path).read_bytes()
     try:
         text = prompt.decode("utf-8")
@@ -423,7 +815,7 @@ def save(answer, out):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog=PROGRAM, description=__doc__.split("\n\n")[0])
-    parser.add_argument("--tool", required=True, choices=TOOLS)
+    parser.add_argument("--tool", required=True, choices=DEFAULTS)
     parser.add_argument("--mode", required=True, choices=("answer", "write"),
                         help="answer: change no file; write: may write in the --cd folder")
     parser.add_argument("--cd", required=True, type=existing_folder, help="the folder the model works in")
@@ -439,6 +831,13 @@ def main(argv=None):
         prompt = read_prompt(args.prompt)
     except (OSError, ValueError) as error:
         parser.error("--prompt %s: %s" % (args.prompt, error))
+    if args.tool == "gemini":
+        problem = gemini_folder_problem(args.cd)
+        if problem:
+            parser.error("--cd %s: %s" % (args.cd, problem))
+        if len(prompt) > GEMINI_PROMPT_LIMIT:
+            parser.error("--prompt %s: it has %d bytes, and Gemini takes %d. Put part of it in a file in --cd and name "
+                         "that file in the question" % (args.prompt, len(prompt), GEMINI_PROMPT_LIMIT))
     try:
         Path(args.out).unlink(missing_ok=True)
     except OSError as error:
@@ -449,14 +848,12 @@ def main(argv=None):
         parser.error(str(error))
 
     with stopping_codex_on_termination():
-        if args.tool != "codex":
-            status, answer, diagnostic = "blocked unsupported-tool", b"", said("--tool %s is not supported yet" % args.tool)
-        elif args.mode != "answer":
+        if args.mode != "answer":
             status, answer, diagnostic = "blocked unsupported-mode", b"", said("--mode %s is not supported yet" % args.mode)
         else:
-            chosen = {**DEFAULTS["codex"], **settings.get("codex", {})}
-            status, answer, diagnostic = ask_codex(args.cd, prompt, args.model or chosen["model"],
-                                                   args.effort or chosen["effort"])
+            chosen = {**DEFAULTS[args.tool], **settings.get(args.tool, {})}
+            ask = {"codex": ask_codex, "gemini": ask_gemini}[args.tool]
+            status, answer, diagnostic = ask(args.cd, prompt, args.model or chosen["model"], args.effort or chosen["effort"])
         if status == "ok":
             try:
                 save(answer, args.out)

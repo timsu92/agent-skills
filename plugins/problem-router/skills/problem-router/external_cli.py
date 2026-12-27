@@ -23,11 +23,14 @@ FALLBACK_FILENAMES = 'project_doc_fallback_filenames=["CLAUDE.md"]'
 READ_ONLY = 'sandbox_mode="read-only"'
 TOTAL_LIMIT = 50 * 60  # seconds one call of a script may take in all, from its start
 MIN_RETRY_TIME = 10 * 60  # seconds that must be left for the retry, after the wait for a usage limit's reset
-LOGIN_TIMEOUT = 60  # seconds `codex login status` may take
-SANDBOX_PROBE_TIMEOUT = 60  # seconds `codex sandbox` may take
+LOGIN_TIMEOUT = 60  # seconds the login check may take
+SANDBOX_PROBE_TIMEOUT = 60  # seconds the sandbox check may take
 SANDBOX_PROBE = ["codex", "sandbox", "-c", READ_ONLY, "--", "true"]
-SANDBOX_FIX = ("To let it start, give bwrap an AppArmor profile (Ubuntu 24.04 and later), or allow unprivileged "
-               "user namespaces system-wide.")
+SANDBOX_FIX = ("To let it start on Ubuntu 24.04 and later, install the packages bubblewrap and apparmor-profiles and "
+               "load the AppArmor profile bwrap-userns-restrict. problem-router's manual has the commands: "
+               "docs/manual/problem-router/problem-router.md in github.com/timsu92/agent-skills. Elsewhere, allow "
+               "unprivileged user namespaces.")
+CHECK_INTERVAL = 1  # seconds between two calls of run_bounded's `check`
 APP_SERVER_TIMEOUT = 60  # seconds the whole limits query may take
 RETRY_MARGIN = 30  # seconds past the reset before the retry
 RATE_LIMITED = "skipped rate-limited"
@@ -106,17 +109,28 @@ def stop_group(process):
         raise SystemExit(128 + held[0])
 
 
-def run_bounded(argv, timeout, input=None, **options):
+def run_bounded(argv, timeout, input=None, check=None, **options):
     """subprocess.run that, over `timeout` seconds, kills the whole process group and raises
     TimeoutExpired. Codex starts children of its own, which would keep a pipe open and
-    outlive a plain kill of Codex alone."""
+    outlive a plain kill of Codex alone. `check` gets all of stdout so far every CHECK_INTERVAL
+    seconds, and an exception from it ends the run in the same way."""
     if input is not None:
         options["stdin"] = subprocess.PIPE
+    deadline = time.monotonic() + timeout
     process = start_in_own_session(argv, **options)
     with process:
         try:
             release_held_signal()
-            stdout, stderr = process.communicate(input, timeout=timeout)
+            while True:
+                try:
+                    stdout, stderr = process.communicate(
+                        input, timeout=min(CHECK_INTERVAL, time_left(deadline)) if check else timeout)
+                    break
+                except subprocess.TimeoutExpired as expired:
+                    if not check or not time_left(deadline):
+                        raise
+                    check(expired.output or b"")
+                    input = None  # communicate goes on with the first call's, and refuses to get it again
         except BaseException:
             stop_group(process)
             raise
@@ -276,17 +290,22 @@ def read_reset_time(codex_path, env, timeout, client):
             process.stdout.close()
 
 
-def run_within_limits(run, env, first_limit, deadline, program):
+def codex_reset_time(env, timeout, client):
+    codex = shutil.which("codex", path=env.get("PATH", "")) or "codex"
+    return read_reset_time(codex, env, timeout, client)
+
+
+def run_within_limits(run, env, first_limit, deadline, program, reset_time=codex_reset_time):
     """Call `run(timeout)`, which returns (status, text, a diagnostic for stderr), with up to `first_limit`
     seconds. After a usage limit, wait for the reset and call it once more with all that is left until
     `deadline` (a time.monotonic() value), but only when that is at least MIN_RETRY_TIME. The retry's
-    `skipped timeout` stays as it is."""
+    `skipped timeout` stays as it is. `reset_time(env, timeout, client)` returns when the limit resets as epoch
+    seconds, or None when it can't tell."""
     status, text, diagnostic = run(min(first_limit, time_left(deadline)))
     if status != RATE_LIMITED:
         return status, text, diagnostic
-    limited = program + ": codex hit its usage limit"
-    codex = shutil.which("codex", path=env.get("PATH", "")) or "codex"
-    reset = read_reset_time(codex, env, min(APP_SERVER_TIMEOUT, time_left(deadline)), os.path.splitext(program)[0])
+    limited = diagnostic
+    reset = reset_time(env, min(APP_SERVER_TIMEOUT, time_left(deadline)), os.path.splitext(program)[0])
     if reset is None:
         return RATE_LIMITED, "", limited + " and when it resets is unknown"
     wait = reset - time.time()
