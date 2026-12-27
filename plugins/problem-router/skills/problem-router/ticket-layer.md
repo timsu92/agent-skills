@@ -10,7 +10,7 @@
 
 ## 一組只有一張 ticket 時，ticket 的 branch 兼當 integration branch
 
-分組寫這一組要等別組時，不照這一節，做到一半才要等的也一樣：照 [spec-layer.md](spec-layer.md)〈ticket 迴圈〉等到那一組，再照〈開 integration branch〉另開一條當 `<base>`，名稱最後一段用原本的組名，把那一組的 branch 併進去。直接併進 ticket branch 的話，`git diff <base>...HEAD` 會混進那一組的改動。
+這一組用到前面那一組的程式碼或文件時，不照這一節，做到一半才要等的也一樣：照 [spec-layer.md](spec-layer.md)〈開 integration branch〉另開一條當 `<base>`，名稱最後一段用原本的組名，再照它的〈用到前面那一組的程式碼時，併它的 branch，不等使用者 merge〉把那一組併進去。直接併進 ticket branch 的話，`git diff <base>...HEAD` 會混進那一組的改動。
 
 七步照走，只有這幾處不同：
 
