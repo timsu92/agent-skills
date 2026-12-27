@@ -485,6 +485,10 @@ class GitDataTests(WriteCase):
                                   *(("filter.x.clean", value.replace("TOP", str(self.work)), "tools/my clean.sh") for value in (
                                       '"TOP/tools/my clean.sh"', "'TOP/tools/my clean.sh' %f", "sh TOP/tools/my\\ clean.sh", 'tools/"my clean".sh')),
                                   ("filter.x.clean", "sed -fclean.sed", "tools/clean.sed"), ("filter.x.clean", '"tools/it\'s.sh"', "tools/it's.sh"),
+                                  *(("filter.x.clean", value.replace("TOP", str(self.work)), file) for value, file in (
+                                      ("python3 tools/strip", "tools/strip/__main__.py"), ("python3 TOP/tools/strip/ %f", "tools/strip/inner/a.py"),
+                                      ("make -C tools/strip clean", "tools/strip/Makefile"), ("go run ./tools/strip", "tools/strip/main.go"),
+                                      ("python3 'tools/my strip'", "tools/my strip/__main__.py"))),
                                   ("init.templateDir", "tools/new", "tools/new/hooks/post-checkout"),
                                   ("filter.x.clean", "cat; code.py", "code.py"), ("remote.x.url", "ext::sh tools/clean.sh", "tools/clean.sh"),
                                   ("include.path", str(self.work / ".gitconfig"), ".gitconfig"),
@@ -533,6 +537,9 @@ class GitDataTests(WriteCase):
         self.assertUnsafe("echo >> nested/clean.sh", "named in git's settings, and changed: %s" % (nested / "clean.sh"))
         self.git("config", "filter.x.clean", "sh '%s/tools/clean.sh'" % self.work, cwd=nested)
         self.assertUnsafe("echo >> tools/clean.sh", "named in git's settings, and changed: %s" % (self.work / "tools/clean.sh"))
+        self.git("config", "filter.x.clean", "python3 tools/strip", cwd=nested)
+        self.assertUnsafe("mkdir -p nested/tools/strip; echo > nested/tools/strip/__main__.py",
+                          "named in git's settings, and changed: %s" % (nested / "tools/strip/__main__.py"))
         shutil.rmtree(nested)
         (self.work / "broken").mkdir()
         (self.work / "broken/.git").write_text("gitdir: /nowhere\n")
@@ -553,6 +560,12 @@ class GitDataTests(WriteCase):
         nested = self.repository(self.work / "nested", "x")
         self.git("config", "safe.directory", str(self.work), cwd=nested)
         self.assertSafe("echo y >> code.py")
+
+    def test_a_folder_that_gits_settings_only_seem_to_name_is_fine(self):
+        for name, value in (("core.pager", "/usr/bin/less"), ("filter.x.clean", "make -C tools"), ("diff.x.textconv", "python3 my/strip2"),
+                            ("diff.y.textconv", "python3 my/strip.d"), ("diff.z.textconv", "python3 in-my/strip")):
+            self.git("config", name, value)
+        self.assertSafe("for folder in bin usr tools tools/new my my/strip in/my/strip2; do mkdir -p $folder; echo > $folder/Q; done")
 
     def test_a_setting_that_is_only_a_number_or_on_or_off_names_no_file(self):
         self.assertSafe("echo > 0; echo > true; echo > false")  # core.repositoryformatversion is 0 in each repository
