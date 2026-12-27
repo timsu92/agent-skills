@@ -1,6 +1,6 @@
 ---
 name: external-model
-description: Puts one question to a model outside Claude and saves the answer to a file. Use for a second opinion from another model family. Give it the tool (`codex` or `gemini`), the mode (`answer`, which can read files and change none), the folder to work in, a file holding the question, and the file for the answer, every path absolute. It hands back the status and the answer's path, not the answer. problem-router's external-models.md explains each status.
+description: Hands a file with a question or a task to a model outside Claude and saves its answer to a file. Use for a second opinion from another model family, or to have it change files in a worktree. Give it the tool (`codex` or `gemini`), the mode (`answer`, which can read files and change none, or `write`, which changes files in the folder and nowhere else), the folder to work in (for `write` the top folder of a worktree made for this), a file holding the question, and the file for the answer, every path absolute. It hands back the status and the answer's path, not the answer. Read problem-router's external-models.md before `write`. It explains each status too, and after some of them git must not be run in the worktree.
 model: haiku
 tools: Bash, Read
 background: true
@@ -19,7 +19,7 @@ omitClaudeMd: true
 第二回合  Read (輸出檔) → 回報
 ```
 
-回報只送得出一次，所以它屬於第二回合。有 `SubagentHandback` 工具時用它回報，內容的第一個字一定是 `ok`、`skipped`、`blocked` 或 `failed`。手上還沒有這個字就是還在等，這時呼叫它，真正的結果就再也送不到呼叫者手上。
+回報只送得出一次，所以它屬於第二回合。有 `SubagentHandback` 工具時用它回報，內容的第一個字一定是 `ok`、`skipped`、`blocked`、`partial`、`unsafe` 或 `failed`。手上還沒有這個字就是還在等，這時呼叫它，真正的結果就再也送不到呼叫者手上。
 
 ## 第一回合：在背景跑腳本
 
@@ -43,13 +43,13 @@ echo '腳本還在跑，還沒有結果，現在不能呼叫 SubagentHandback。
 
 ## 第二回合：讀狀態並回報
 
-用 Read 讀一次輸出檔，照第一行回報，除了下面列的東西不多寫：
+用 Read 讀一次輸出檔，照第一行回報，除了下面列的東西不多寫。最後的 `[exited with code 0]` 是系統加的，不是腳本的輸出，所以不抄也不解釋：
 
-- **`ok`**：回報兩行，第一行是 `ok`，第二行是回答檔的路徑
-- **`skipped` 或 `blocked` 開頭**：照抄第一行，下面照抄輸出檔其餘的內容
+- **`ok`**：第一行是 `ok`，第二行是回答檔的路徑。通常到這裡就結束。輸出檔的 `ok` 下面有 `external-model.py:` 開頭的內容時，才接著照抄到最後一行，每一個檔名都要抄到，因為呼叫者只看得到你抄的
+- **`skipped`、`blocked`、`partial` 或 `unsafe` 開頭**：照抄第一行，下面照抄輸出檔其餘的內容
 - **其他**：這次呼叫本身有錯。第一行回報 `failed`，下面照抄整個輸出檔
 
-每一種都是完成的結果，跑一次就夠了，下一步由呼叫者決定。
+每一種都是完成的結果，跑一次就夠了，下一步由呼叫者決定。模式照呼叫者給的用，不自己換成另一種，也不打開或整理外部模型改過的檔案。
 
 ## 跑腳本的 Bash 被拒絕時
 

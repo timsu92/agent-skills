@@ -13,8 +13,9 @@ Records every call's argv as one JSON line in $FAKE_CODEX_LOG. Answers:
                             string per line (what external-model.py calls)
   codex exec (either kind), again   $FAKE_CODEX_EXEC_SEQUENCE, a JSON list of {"exit", "stdout", "stderr", "text"} objects,
                             sets what the Nth `exec` call of the same kind (counted from the log) does, and the last
-                            entry repeats; an entry may also have "sleep" seconds. Without an
-                            entry, $FAKE_CODEX_EXEC_SLEEP seconds pass before a call answers.
+                            entry repeats; an entry may also have "sleep" seconds, and "sh", a shell script that runs
+                            before that in the folder of --cd. Without an entry, $FAKE_CODEX_EXEC_SLEEP seconds pass
+                            before a call answers.
   codex app-server          reads JSON lines from stdin. Answers id 1 (initialize) with an empty
                             result and id 2 (account/rateLimits/read) with $FAKE_CODEX_RATE_LIMITS
                             as its "result" (an error object when it is "error"), ignores the rest.
@@ -88,6 +89,9 @@ if argv[:1] == ["exec"]:
         stderr, text, code = step.get("stderr", ""), step.get("text", ""), step.get("exit", 0)
         stdout = step.get("stdout", stdout)
         sleep = float(step.get("sleep", sleep))
+        if "sh" in step:
+            folder = next(arg.partition("=")[2] for arg in argv if arg.startswith("--cd="))
+            subprocess.run(["sh", "-ec", step["sh"]], cwd=folder, check=True, stdout=subprocess.DEVNULL)
     time.sleep(sleep)
     print(stdout, end="")
     print(stderr, end="", file=sys.stderr)

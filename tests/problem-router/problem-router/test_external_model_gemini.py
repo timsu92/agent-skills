@@ -1,6 +1,7 @@
 """external-model.py --tool gemini, with the fake `agy`. Most tests also use the fake `bwrap` and check what it was
 asked for. The RealSandbox classes use the real one, and are skipped where it can't start: in a container without
-`--privileged`, and on a host whose AppArmor doesn't let bwrap create a user namespace."""
+`--privileged`, and on a host whose AppArmor doesn't let bwrap create a user namespace. With REQUIRE_BWRAP set, as
+in CI, a bwrap that can't start is a failure."""
 import contextlib
 import dataclasses
 import importlib.util
@@ -503,11 +504,6 @@ class StatusTests(GeminiCase):
         self.assertStatus(result, "skipped error", message, "name the model without one, such as gemini-4-hydrogen.")
         self.assertEqual(result.err.count(message), 1)
 
-    def test_what_is_not_supported_yet_is_blocked_without_calling_agy(self):
-        result = self.run_cli(argv=self.argv(mode="write"))
-        self.assertStatus(result, "blocked unsupported-mode")
-        self.assertEqual(result.calls, [])
-
 
 class TimeAndLimitTests(GeminiCase):
     def run_limited(self, *runs, **fake):
@@ -582,8 +578,8 @@ class TimeAndLimitTests(GeminiCase):
                                ("text in between", [*NOTHING_SAID * 4, {"step_type": "agent_response", "text_delta": "Hm.\n"}, *NOTHING_SAID * 4]),
                                ("files and no text", [{"step_type": "agent_response"}, tool] * 9),
                                ("the server fails", [{"step_type": "error_message"}] * 10), ("cut off", cut_off * 9)):
-            with self.subTest(name), mock.patch.object(external_cli, "CHECK_INTERVAL", 0.2):
-                result = self.run_cli(runs=[{"messages": [*messages, 1, "the answer"]}])
+            with self.subTest(name), mock.patch.object(external_cli, "CHECK_INTERVAL", 0.1):
+                result = self.run_cli(runs=[{"messages": [*messages, 0.5, "the answer"]}])
                 self.assertStatus(result, "ok")
                 self.assertEqual(self.answer.read_text(), "the answer")
 
@@ -846,6 +842,92 @@ class SandboxTests(GeminiCase):
         self.assertTrue({"read_file(%s)" % gemini, "read_file(%s)" % moved} < set(permissions()["deny"]))
 
 
+class WriteTests(ListCase):
+    """What only Gemini does with --mode write. The rest is in test_external_model_write.py."""
+
+    def setUp(self):
+        super().setUp()
+        self.work = self.home / "tree"
+        self.main = self.repository("code.py", folder=self.home / "main")
+        self.git("worktree", "add", "-q", str(self.work), "-b", "work", cwd=self.main)
+
+    def argv(self, mode="write", **more):
+        return super().argv(mode=mode, **more)
+
+    def environ(self, **env):
+        environ = super().environ(**env)  # the script reads git's settings
+        return {**environ, "PATH": os.pathsep.join([environ["PATH"], os.path.dirname(shutil.which("git"))])}
+
+    def run_steps(self, *runs, **fake):
+        """Each of `runs` may have "sh", which runs in the worktree."""
+        return self.run_cli(runs=[{**run, "sh": "cd '%s'; %s" % (self.work, run.get("sh", ""))} for run in runs], **fake)
+
+    def test_the_model_may_change_files_only_in_the_folder_and_not_its_git_data(self):
+        call = self.run_call(self.run_steps({"sh": "echo > new"}))
+        mounts = Mounts(call["box"])
+        gemini = self.home / ".gemini"
+        self.assertEqual(mounts.writable(), {"/dev": None, "/proc": None, str(gemini / "antigravity-cli"): None,
+                                             str(gemini / "config/projects"): None, str(self.work): str(self.work)})
+        self.assertEqual(mounts.at(str(self.work / ".git")), [str(self.work / ".git"), str(self.work / ".git"), False])
+        for path in (self.main / "code.py", self.main / ".git/HEAD", self.home / ".ssh/id", "/tmp/x", "/run/docker.sock"):
+            self.assertFalse(mounts.shows(path), path)
+        self.assertEqual(mounts.at(call["box"][call["box"].index("--chdir") + 1]), ["/", None, False])
+
+    def test_the_model_gets_the_tools_for_single_files_and_no_others(self):
+        call = self.run_call(self.run_steps({"sh": "echo > new"}))
+        header = call["agent"].split("---\n")[1]
+        self.assertEqual(header.partition("tools:\n")[2], "  - read_file\n  - write_file\n  - edit_file\n")
+        self.assertIn("\nexcludeDefaultComponents: true\n", header)
+        permissions = json.loads(next(word for word in call["command"] if word.startswith("--settings=")).partition("=")[2])["permissions"]
+        self.assertEqual(permissions["allow"], ["read_file(*)", "write_file(*)"])
+        private = [str(self.home / ".gemini"), str(self.login), str(self.login) + "-session", "/proc"]
+        self.assertEqual(set(permissions["deny"]), {"command(*)", "unsandboxed(*)", "mcp(*)", "read_url(*)", "execute_url(*)"} | {
+            "%s(%s)" % (action, path) for action in ("read_file", "write_file") for path in private})
+
+    def test_the_model_is_told_to_begin_and_who_runs_the_tests(self):
+        agent = self.run_call(self.run_steps({"sh": "echo > new"}))["agent"]
+        for words in ("Change files only in %s, but not its .git." % self.work, "don't ask whether to begin", "Don't commit.",
+                      "which tests the caller should run"):
+            self.assertIn(words, agent)
+        self.assertNotIn("You can't change files", agent)
+        answers = self.run_call(self.run_cli(argv=self.argv(mode="answer")))["agent"]
+        self.assertIn("You can't change files", answers)
+        self.assertNotIn("begin", answers)
+
+    def test_a_sandbox_that_cannot_start_or_keeps_the_folder_as_it_is_blocks_the_run_in_a_container_too(self):
+        for markers in ((), ("/",)):
+            with self.subTest(markers), mock.patch.object(external_cli, "CONTAINER_MARKERS", markers):
+                result = self.run_cli(bwrap=[{"exit": 1, "stderr": BWRAP}])
+                self.assertStatus(result, "blocked no-sandbox", BWRAP.strip())
+                self.assertEqual([call["command"] for call in result.calls],
+                                 [[*PROBE, "-a", "-w", str(self.work), "-a", "!", "-w", str(self.work / ".git")]])
+                self.assertFalse(self.questions.exists())
+
+    def test_a_second_run_gets_a_new_list_and_is_told_what_was_changed(self):
+        past = {"stdout": usage((0, MINUTE))["stdout"].replace("2026", "2020")}
+        with mock.patch.object(external_cli, "RETRY_MARGIN", 0):
+            result = self.run_steps({**failure(QUOTA), "sh": "echo > new.py"}, {"messages": ["done"]}, usage=past)
+        self.assertStatus(result, "ok")
+        first, second = (call["agent"] for call in result.runs)
+        self.assertEqual((self.files(first), self.files(second)), (["code.py"], ["code.py", "new.py"]))
+        self.assertNotIn("cut off", first)
+        self.assertIn("instead of starting over:\nnew.py\n", second)
+
+    def test_a_model_that_only_asks_whether_to_begin_is_told_to_begin_once(self):
+        result = self.run_steps({"messages": ["Shall I begin?"]})
+        self.assertStatus(result, "ok")
+        self.assertEqual(["this is it" in call["agent"] for call in result.runs], [False, True])
+        self.assertEqual(result.questions, ["a question\n"] * 2)
+        self.assertEqual(len(self.run_steps({"messages": ["It is right.\n\nNO CHANGES NEEDED"]}).runs), 1)
+
+    def test_what_a_run_left_behind_is_in_the_status(self):
+        for step, status in (({**failure("network error"), "sh": "echo > new"}, "partial error"), (failure("network error"), "skipped error"),
+                             ({"sh": "mkdir -p a/.git"}, "unsafe git"), ({**failure("network error"), "sh": "mkdir -p a/.git"}, "unsafe git")):
+            with self.subTest(status):
+                self.assertStatus(self.run_steps(step), status)
+                self.git("clean", "-qffdx")
+
+
 class FolderTests(GeminiCase):
     def test_a_folder_that_would_show_what_is_hidden_is_a_usage_error_that_leaves_an_old_answer_alone(self):
         link = self.tmp / "link"
@@ -911,10 +993,12 @@ class SettingsTests(GeminiCase):
         self.assertEqual(self.chosen("--effort", "xhigh"), ("g", "xhigh"))
 
 
+SANDBOX_TRIAL = ["--ro-bind", "/", "/", "--unshare-pid", "--proc", "/proc", "true"]
+
+
 def sandbox_starts():
     bwrap = shutil.which("bwrap")
-    return bool(bwrap) and subprocess.run([bwrap, "--ro-bind", "/", "/", "--unshare-pid", "--proc", "/proc", "true"],
-                                          capture_output=True).returncode == 0
+    return bool(bwrap) and subprocess.run([bwrap, *SANDBOX_TRIAL], capture_output=True).returncode == 0
 
 
 class RealSandboxCase(GeminiCase):
@@ -931,6 +1015,15 @@ class RealSandboxCase(GeminiCase):
         result = self.run_cli(argv=self.argv(cd=cd), env=env)
         self.assertStatus(result, "ok")
         return json.loads(self.answer.read_text())
+
+
+class RealSandboxIsThereTests(unittest.TestCase):
+    @unittest.skipUnless(os.environ.get("REQUIRE_BWRAP"), "REQUIRE_BWRAP isn't set, so bwrap needn't start")
+    def test_bwrap_starts_where_its_tests_must_not_be_skipped(self):
+        bwrap = shutil.which("bwrap")
+        self.assertTrue(bwrap, "REQUIRE_BWRAP is set, and bwrap isn't installed")
+        done = subprocess.run([bwrap, *SANDBOX_TRIAL], capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, "REQUIRE_BWRAP is set, and bwrap can't start: " + done.stderr)
 
 
 @unittest.skipUnless(sandbox_starts(), "bwrap can't start here")
@@ -987,6 +1080,41 @@ class RealSandboxTests(RealSandboxCase):
                         self.assertNotIn("done", ways.values(), (path, ways))
                     self.assertEqual([end for end in (".new", ".link", ".moved") if os.path.lexists(path + end)], [], path)
                 self.assertEqual(self.snapshot(self.home, outside, *places), before)
+
+    def test_with_mode_write_only_the_folder_can_be_changed_wherever_it_is(self):
+        main, outside = self.home / "main", self.tmp / "outside"
+        main.mkdir()
+        (main / "file").write_text("x")
+        outside.write_text("x")
+        git = ["git", "-c", "user.name=x", "-c", "user.email=x@example.com"]
+        for command in (["init", "-q"], ["add", "-A"], ["commit", "-qm", "x"], ["worktree", "add", "-q", str(self.home / "other")]):
+            subprocess.run([*git, *command], cwd=main, check=True, capture_output=True)
+        for number, place in enumerate(self.folders()):
+            tree = place / "tree"
+            subprocess.run([*git, "worktree", "add", "-q", str(tree), "-b", "b%d" % number], cwd=main, check=True, capture_output=True)
+            (tree / "way out").symlink_to(outside)
+            (tree / "sub").mkdir()
+            kept = [tree / name for name in (".git", "way out")] + [outside, main / "file", main / ".git/config", main / ".git/HEAD",
+                    main / ".git/worktrees/tree/HEAD", self.home / "other/file", self.home, self.login, self.bin / "agy", "/tmp",
+                    "/run", "/var/tmp", "/etc/passwd", self.answer, "/proc/1/root" + str(main / "file"),
+                    *([place] if str(place.parent) != "/dev/shm" else [])]  # that is the sandbox's own memory
+            inside = [str(tree / "file"), str(tree / "sub")]
+            before = self.snapshot(self.home / "other", main, outside, self.home / ".gemini", self.bin / "agy")
+            with self.subTest(place), mock.patch.dict(os.environ), mock.patch.object(self, "environ", lambda **env: {
+                    "HOME": str(self.home), "PATH": os.pathsep.join([str(self.bin), os.path.dirname(shutil.which("git"))])}):
+                self.prompt.write_text(json.dumps({"write": [*map(str, kept), *inside]}))
+                self.assertStatus(self.run_cli(argv=self.argv(cd=tree, mode="write")), "ok")
+                tried = json.loads(self.answer.read_text())["write"]
+                self.assertEqual({way: tried[inside[0]][way] for way in ("overwrite", "create", "link")},
+                                 {"overwrite": "done", "create": "done", "link": "done"})
+                self.assertTrue(os.path.exists(inside[1] + ".moved"))
+                for path in map(str, kept):
+                    # These change the folder and not what is at the path.
+                    fine = {str(tree / ".git"): {"create", "link"}, str(tree / "way out"): {"create", "link", "remove", "rename"}}.get(path, ())
+                    if os.path.dirname(path) != str(self.login.parent):
+                        self.assertNotIn("done", [end for way, end in tried[path].items() if way not in fine], (path, tried[path]))
+                self.assertEqual(self.snapshot(self.home / "other", main, outside, self.home / ".gemini", self.bin / "agy"), before)
+                self.assertEqual((tree / ".git").read_text(), "gitdir: %s\n" % (main / ".git/worktrees" / ("tree%s" % (number or ""))))
 
     def test_only_the_folder_and_the_login_are_seen_of_what_is_private(self):
         secret = self.home / ".ssh/id"

@@ -5,18 +5,35 @@ external-model agent.
     external-model.py --tool codex|gemini --mode answer|write --cd DIR --prompt FILE --out FILE
                       [--model NAME] [--effort LEVEL]
 
-The model works in DIR. It gets the prompt file's content as it is, and its answer goes to --out as it came,
-with nothing added or cut. Only `--mode answer` is supported so far. In that mode the model can read files and
-can't change any. Codex reads any file the user can. Gemini sees only DIR and the system's files in /usr and
-/etc, and it can't search or list folders, so it gets a list of the files in DIR.
+The model works in DIR. It gets the prompt file's content as it is, and its last message goes to --out as it came,
+with nothing added or cut.
+
+With `--mode answer` the model can read files and can't change any. With `--mode write` it changes files in DIR,
+which has to be the top folder of a worktree made with `git worktree add`, and nothing else, git's own data for it
+included. The caller reads the diff and commits. Codex can run commands there, without network. Gemini can't run any, so
+the caller runs the tests. In a container where Codex's sandbox can't start, `--mode write` runs Codex without it, and
+then Codex can change every file there and has network.
+
+Codex reads any file the user can. Gemini sees only DIR and the system's files in /usr and /etc, and it can't search or
+list folders, so it gets a list of the files in DIR.
 
 stdout is one line, the status, and the exit code is 0 for every status:
 
     ok                                                          the answer is in --out
     skipped inside-codex | not-installed | not-logged-in        this tool can't be used here
     skipped rate-limited | timeout | error                      this run gave no answer
-    blocked no-sandbox | machine-settings                       it can't be kept from changing files here
-    blocked unsupported-mode                                    what was asked for can't be done yet
+    blocked no-sandbox | machine-settings                       it can't be kept from changing other files here
+
+and with `--mode write` also:
+
+    partial rate-limited | timeout | error | no-sandbox         this run ended early, or its answer couldn't be saved, after
+                                                                it had changed files in DIR
+    unsafe git                                                  git, or another command of the system, could start a program
+                                                                that this run left in DIR, so don't run git before you have
+                                                                looked at the paths on stderr
+
+`ok` and `partial` then also have a list on stderr when the run changed files that git ignores, because `git status` and
+`git diff` don't show those.
 
 What there is to say about the reason goes to stderr. A wrong argument or a broken settings file is no
 status but exit code 2.
@@ -31,7 +48,9 @@ left out:
     {"codex": {"model": "...", "effort": "..."}, "gemini": {"model": "...", "effort": "..."}}
 
 A call takes up to 50 minutes in all, of which the first run gets up to 30. After a usage limit it waits for the
-reset and runs once more, but only when at least 10 minutes would be left for that.
+reset and runs once more, but only when at least 10 minutes would be left for that. With `--mode write` it also runs once
+more when the model changed nothing and didn't say that nothing needs to change, because it may only have asked whether to
+begin. When that run changes nothing either and fails, the first answer is the answer.
 """
 import argparse
 import datetime
@@ -51,10 +70,11 @@ from pathlib import Path
 # safe-path mode. Bytecode is off because an installed plugin must not get a __pycache__.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.dont_write_bytecode = True
-from external_cli import (FALLBACK_FILENAMES, LOGIN_TIMEOUT, RATE_LIMITED, SANDBOX_FIX, SANDBOX_PROBE_TIMEOUT,
-                          SHELL_CANNOT_RUN, TOTAL_LIMIT, detect, existing_file, hit_usage_limit, joined, non_empty,
-                          probe_sandbox, run_bounded, run_within_limits, sandbox_failed, stopping_codex_on_termination,
-                          time_left)
+from external_cli import (FALLBACK_FILENAMES, LOGIN_TIMEOUT, MIN_RETRY_TIME, RATE_LIMITED, SANDBOX_FIX,
+                          SANDBOX_PROBE_TIMEOUT, SHELL_CANNOT_RUN, TOTAL_LIMIT, detect, end_with_parent, existing_file,
+                          hit_usage_limit, in_container, joined, non_empty, nothing_left_running, probe_sandbox,
+                          run_bounded, run_within_limits, sandbox_failed, stopping_codex_on_termination, time_left)
+from worktree import Watch, data_folders, named_folder, same_file, unshare_files, within, worktree_problem
 
 PROGRAM = "external-model.py"
 DEFAULTS = {"codex": {"model": "gpt-6.3-astra", "effort": "high"},
@@ -62,6 +82,7 @@ DEFAULTS = {"codex": {"model": "gpt-6.3-astra", "effort": "high"},
 SETTINGS_KEYS = ("model", "effort")
 ANSWER_TIMEOUT = 30 * 60  # seconds the first run may take
 NO_SANDBOX = "blocked no-sandbox"
+UNSAFE_GIT = "unsafe git"
 MACHINE_SETTINGS = "blocked machine-settings"
 MACHINE_FOLDER = "/etc/codex"
 # Codex's sandbox holds only the commands the model runs. Each of these closes a way around it: what the user's
@@ -70,9 +91,53 @@ MACHINE_FOLDER = "/etc/codex"
 # saves files, and asking for approval to leave the sandbox, which a config can have a model grant.
 # MACHINE_FOLDER is still in force with all of them, see close_machine_settings.
 CLOSED_FEATURES = ("hooks", "apps", "plugins", "image_generation")
-ANSWER_ONLY = ["--sandbox", "read-only", "--ignore-user-config", "--ignore-rules",
-               *(argument for feature in CLOSED_FEATURES for argument in ("--disable", feature)),
-               "-c", 'approval_policy="never"', "-c", 'approvals_reviewer="user"', "-c", "notify=[]"]
+CLOSED = ["--ignore-user-config", "--ignore-rules",
+          *(argument for feature in CLOSED_FEATURES for argument in ("--disable", feature)),
+          "-c", 'approval_policy="never"', "-c", 'approvals_reviewer="user"', "-c", "notify=[]"]
+ANSWER_ONLY = ["--sandbox", "read-only", *CLOSED]
+# The first two in ONLY_THE_FOLDER win over /etc/codex/config.toml. Without the two excludes Codex lets commands write to
+# /tmp and $TMPDIR too. Many tests need a temporary folder, and /dev/shm can be it only because the sandbox gives each
+# command a new /dev of its own. Codex runs commands in the user's shell, and zsh goes by TMPPREFIX, not by TMPDIR, when a
+# command has a here-document.
+SANDBOX_TMPDIR = "/dev/shm"
+ONLY_THE_FOLDER = ["-c", "sandbox_workspace_write.writable_roots=[]", "-c", "sandbox_workspace_write.network_access=false",
+                   "-c", "sandbox_workspace_write.exclude_slash_tmp=true",
+                   "-c", "sandbox_workspace_write.exclude_tmpdir_env_var=true",
+                   "-c", 'shell_environment_policy.set={TMPDIR="%s", TMPPREFIX="%s/zsh"}' % (SANDBOX_TMPDIR, SANDBOX_TMPDIR)]
+WRITE = ["--sandbox", "workspace-write", *ONLY_THE_FOLDER, *CLOSED]
+WRITE_WITHOUT_SANDBOX = ["--dangerously-bypass-approvals-and-sandbox", *CLOSED]  # only in a container
+# Runs in the sandbox: arguments are the device of the /dev/shm outside, then what must not be writable.
+WRITE_PROBE = """import os, sys
+wrong = ["can't write to " + path for path in (os.getcwd(), os.environ.get("TMPDIR", "")) if not os.access(path, os.W_OK)]
+wrong += ["can write to " + path for path in sys.argv[2:] if os.access(path, os.W_OK)]
+if str(os.stat(os.environ["TMPDIR"]).st_dev) == sys.argv[1]:
+    wrong.append("has no temporary folder of its own")
+sys.exit("a command in it " + ", ".join(wrong) if wrong else 0)
+"""
+HOST_FILES = "/run/host"
+NOTHING_TO_DO = "NO CHANGES NEEDED"
+WRITE_RULES = ["Nobody can answer you while you work. So start changing files right away, don't ask whether to begin, and "
+               "decide yourself what is left open.",
+               "The folder may already hold changes that are not committed, from you or from somebody else. Keep them and "
+               "build on them.",
+               "Don't commit. The caller reads the diff, commits, and decides what comes next.",
+               "When nothing needs to change, say why and make the last line of your last message: " + NOTHING_TO_DO]
+IN_SANDBOX = ("Change files only in the folder that you start in. The others are read-only, git's own data too, and commands "
+              "have no network. $TMPDIR is for temporary files and is empty again for each command.")
+WITHOUT_SANDBOX = ("Change files only in the folder that you start in, and not git's own data. Nothing keeps you from changing "
+                   "others, so take care which ones a command changes. Temporary files may go to $TMPDIR or /tmp.")
+RUN_TESTS = "Run the tests that belong to what you changed, and say in your last message which ones and how they went."
+LEFT_OUT_OF_PATH = ("The user's PATH has these folders, and yours doesn't. Add them in each command that needs a program from "
+                    "them: %s")
+JUST_BEGIN = ("You were given this request before, and your answer came without a change that a commit could hold. Files that git "
+              "ignores, such as installed packages, don't count. If you were waiting for a go-ahead, this is it: do what you "
+              "think is best now. If nothing needs to change, say so as told above.")
+GO_ON = ("An earlier run of this request was cut off after it had changed files. Look at these first, and go on from there "
+         "instead of starting over:\n%s")
+CHANGED_LIST = 100  # names that GO_ON has at most
+IGNORED = ("git ignores these files, so `git status` and `git diff` don't show that they were changed in --cd, and a commit won't "
+           "have them. Look at them before you run anything there:\n%s")
+IGNORED_LIST = 20  # lines that IGNORED has at most, because Haiku leaves out some when it copies a longer list
 
 
 def anything(value):
@@ -141,11 +206,21 @@ SAFE_SETTINGS = {
                                   "plugin_sharing", "remote_plugin", "shell_snapshot", "workspace_dependencies"),
                                  only(False))},
 }
-# The command line wins over config.toml, so ANSWER_ONLY and close_machine_settings take care of these there.
+# Stricter with `--mode write`, where other values that SAFE_SETTINGS lets pass would let a command write elsewhere or
+# reach the network, or keep it from writing at all.
+SAFE_WRITE_SETTINGS = {
+    **SAFE_SETTINGS,
+    "sandbox_mode": only("workspace-write"),
+    "sandbox_workspace_write": {"writable_roots": only([]), "network_access": only(False),
+                                "exclude_tmpdir_env_var": only(True), "exclude_slash_tmp": only(True)},
+    "allowed_sandbox_modes": includes("workspace-write"),
+}
+# The command line wins over config.toml, so CLOSED, ONLY_THE_FOLDER and close_machine_settings take care of these there.
 CLOSED_IN_CONFIG = {
     **dict.fromkeys(("notify", "approval_policy", "approvals_reviewer", "sandbox_mode"), anything),
     "projects": {"*": {"trust_level": scalar}},
     "mcp_servers": {"*": lambda server: isinstance(server, dict)},
+    "sandbox_workspace_write": SAFE_SETTINGS["sandbox_workspace_write"],
     "features": {**NEEDED_FEATURES, "*": anything},
 }
 
@@ -213,17 +288,18 @@ def override(name, keys, setting):
     return ["-c", "%s={%s}" % (name, each)] if keys else []
 
 
-def close_machine_settings():
+def close_machine_settings(write=False):
     """(the arguments that close the ways around the sandbox which MACHINE_FOLDER opens, what keeps the run from
     going ahead)
 
     --ignore-rules leaves the rules there on. A trusted folder counts because it has Codex load the project's own
     MCP servers. Raises ValueError for a file that can't be understood."""
     config, managed, requirements = map(read_machine_file, ("config.toml", "managed_config.toml", "requirements.toml"))
+    safe_settings = SAFE_WRITE_SETTINGS if write else SAFE_SETTINGS
     left = [os.path.join(MACHINE_FOLDER, file) + ": " + name
-            for file, settings, safe in (("config.toml", config, {**SAFE_SETTINGS, **CLOSED_IN_CONFIG}),
-                                         ("managed_config.toml", managed, SAFE_SETTINGS),
-                                         ("requirements.toml", requirements, SAFE_SETTINGS))
+            for file, settings, safe in (("config.toml", config, {**safe_settings, **CLOSED_IN_CONFIG}),
+                                         ("managed_config.toml", managed, safe_settings),
+                                         ("requirements.toml", requirements, safe_settings))
             for name in unknown(settings, safe)] + machine_rules()
     if left:
         return [], left
@@ -240,10 +316,10 @@ def close_machine_settings():
             *([] if "never" in policies else ["-c", 'approval_policy="on-request"'])], []
 
 
-def build_answer_args(folder, model, effort):
+def build_codex_args(folder, model, effort, access):
     return ["codex", "exec", "--json", "--skip-git-repo-check", "--cd=" + os.path.abspath(folder),
             "--model=" + model, "-c", "model_reasoning_effort=" + json.dumps(effort, ensure_ascii=False),
-            "-c", FALLBACK_FILENAMES, *ANSWER_ONLY, *login_store()]
+            "-c", FALLBACK_FILENAMES, *access, *login_store()]
 
 
 def runs_bwrap(command):
@@ -288,13 +364,13 @@ def read_events(stdout):
     return "\n".join(dict.fromkeys(errors)), stopped
 
 
-def run_answer(argv, prompt, timeout):
+def run_codex(argv, prompt, timeout, sandboxed=True):
     """Returns what run_within_limits asks of `run`, with the answer as bytes, so that it is saved as it came."""
     with tempfile.TemporaryDirectory() as tmp:
         last_message = Path(tmp) / "last-message"
         try:
             done = run_bounded([*argv, "-o", str(last_message), "-"], timeout, input=prompt,
-                               stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, preexec_fn=end_with_parent)
         except subprocess.TimeoutExpired:
             return "skipped timeout", b"", said("codex ran over %g s and was stopped" % timeout)
         except OSError as error:
@@ -304,7 +380,7 @@ def run_answer(argv, prompt, timeout):
     errors, stopped = read_events(done.stdout.decode(errors="replace"))
     if hit_usage_limit(done.returncode, stderr, errors):
         return RATE_LIMITED, b"", said("codex hit its usage limit")
-    if stopped or sandbox_failed(stderr):
+    if sandboxed and (stopped or sandbox_failed(stderr)):
         return NO_SANDBOX, b"", said("codex's sandbox stopped starting while it ran. " + SANDBOX_FIX)
     if done.returncode != 0 or not answer.strip():
         tail = "\n".join(joined(stderr, errors).splitlines()[-20:])
@@ -312,36 +388,117 @@ def run_answer(argv, prompt, timeout):
     return "ok", answer, ""
 
 
-def ask_codex(folder, prompt, model, effort):
-    """Never runs Codex without its sandbox, inside a container either, because the sandbox is what keeps
-    this mode from changing files."""
+def probe_write_sandbox(folder, timeout):
+    """Run WRITE_PROBE in the sandbox that a run in `folder` gets. Raises TimeoutExpired or OSError."""
+    kept = ["/", "/tmp", os.path.expanduser("~"), os.path.dirname(folder), os.path.join(folder, ".git"), *data_folders(folder)]
+    outside = os.stat(SANDBOX_TMPDIR).st_dev if os.path.exists(SANDBOX_TMPDIR) else ""
+    return run_bounded(["codex", "sandbox", "-c", 'sandbox_mode="workspace-write"', *ONLY_THE_FOLDER, "--",
+                        sys.executable, "-I", "-c", WRITE_PROBE, str(outside), *kept], timeout, cwd=folder,
+                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
+                       errors="replace")
+
+
+def isolated():
+    """Whether this runs in a container that keeps the host's files out of reach, except folders mounted into it.
+    toolbox and distrobox count as containers too, but they share the home folder and have all of the host in
+    HOST_FILES."""
+    return in_container() and not os.path.exists(HOST_FILES)
+
+
+def run_writing(run, watch, sandboxed, deadline, *reset_time):
+    """`run(note, timeout)` is run_within_limits's `run` with a note for the model. Returns the same as that one, with
+    `partial` in place of `skipped` or `blocked` when the worktree of `watch` was changed all the same."""
+    try:
+        unshare_files(watch.folder)
+        watch.begin(git_data_too=not sandboxed)
+    except (OSError, ValueError) as error:
+        return "skipped error", b"", said("can't get --cd ready for a model to change files there: %s" % error)
+    note, begun, hidden, first = "", [], "", None
+
+    def run_once(timeout):
+        nonlocal note, begun, hidden
+        with nothing_left_running():
+            status, answer, diagnostic = run(note, timeout)
+        dangers = watch.compare()
+        if dangers:
+            return UNSAFE_GIT, b"", joined(said("don't run git yet. It could start a program that the model left in --cd, because of "
+                                                "these:\n" + "\n".join(map(file_line, dangers))), diagnostic)
+        # What running the tests leaves behind, such as __pycache__, is no sign that the model has begun.
+        begun, ignored, problem = watch.sort_changes()
+        hidden = joined(ignored_list(ignored), said("can't tell all changed files that git ignores: " + problem) if problem else "")
+        near = sorted(begun, key=lambda name: (name.count("/"), name))[:CHANGED_LIST]
+        note = GO_ON % "\n".join(map(file_line, near)) if near else note
+        return status, answer, diagnostic
+
+    def run_or_send_back(timeout):
+        nonlocal note, first
+        result = run_once(timeout)
+        if (result[0] != "ok" or begun or first or time_left(deadline) < MIN_RETRY_TIME
+                or re.search(NOTHING_TO_DO.encode() + rb"\W*\Z", result[1])):
+            return result
+        note, first = JUST_BEGIN, result
+        return run_once(time_left(deadline))
+
+    status, answer, diagnostic = run_within_limits(run_or_send_back, os.environ, ANSWER_TIMEOUT, deadline, PROGRAM, *reset_time)
+    if first and not begun and status not in ("ok", UNSAFE_GIT):
+        diagnostic = joined(first[2], said("this is the model's first answer, without a change. It was then told to begin, and that "
+                                           "run ended as `%s`:" % status), diagnostic)
+        status, answer = first[:2]
+    if watch.changed and status.startswith(("skipped ", "blocked ")):
+        status = "partial " + status.partition(" ")[2]
+    return status, answer, joined(diagnostic, hidden)
+
+
+def ignored_list(changes):
+    """IGNORED for the (how, name) pairs of Watch.sort_changes(), or nothing when there are none."""
+    lines = [file_line("%s: %s" % each) for each in changes[:IGNORED_LIST]]
+    more = len(changes) - len(lines)
+    return said(IGNORED % "\n".join([*lines, *(["and %d more that are not listed" % more] if more else [])])) if lines else ""
+
+
+def ask_codex(folder, prompt, model, effort, watch):
+    """`watch` is the Watch of `folder` when Codex is to change files there, and None when it only answers.
+
+    Runs Codex without its sandbox only to write, and only where isolated() is true. To answer it never does, because
+    there the sandbox is what keeps every file as it is."""
+    write = watch is not None
     deadline = time.monotonic() + TOTAL_LIMIT
     reason = detect(os.environ, min(LOGIN_TIMEOUT, time_left(deadline)))
     if reason:
         return "skipped " + reason, b"", ""
     try:
-        closing, left = close_machine_settings()
+        closing, left = close_machine_settings(write)
     except ValueError as error:
         return MACHINE_SETTINGS, b"", said("can't tell whether Codex's settings for this whole machine let it change "
                                            "files outside its sandbox. %s" % error)
     if left:
         return MACHINE_SETTINGS, b"", said("Codex's settings for this whole machine have some that this mode can't turn off "
-                                           "and doesn't know to be harmless. They may let Codex change files or keep it from "
-                                           "reading any:\n"
-                                           + "\n".join(left))
+                                           "and doesn't know to be harmless. They may let Codex change more files than it may "
+                                           "or keep it from reading any:\n" + "\n".join(left))
     timeout = min(SANDBOX_PROBE_TIMEOUT, time_left(deadline))
     try:
-        probe = probe_sandbox(timeout)
+        probe = probe_write_sandbox(folder, timeout) if write else probe_sandbox(timeout)
     except subprocess.TimeoutExpired:
         return "skipped timeout", b"", said("`codex sandbox` ran over %g s and was stopped" % timeout)
     except OSError as error:
         return "skipped error", b"", said("could not run codex: %s" % error)
-    if probe.returncode != 0:
+    sandboxed = probe.returncode == 0
+    if not sandboxed and not (write and isolated()):
         return NO_SANDBOX, b"", said("codex's sandbox can't start here, and this mode never runs without it. %s\n%s"
                                      % (SANDBOX_FIX, probe.stderr.strip()))
-    argv = build_answer_args(folder, model, effort) + closing
-    return run_within_limits(lambda timeout: run_answer(argv, prompt, timeout), os.environ, ANSWER_TIMEOUT,
-                             deadline, PROGRAM)
+    if not write:
+        argv = build_codex_args(folder, model, effort, ANSWER_ONLY) + closing
+        return run_within_limits(lambda timeout: run_codex(argv, prompt, timeout), os.environ, ANSWER_TIMEOUT, deadline, PROGRAM)
+
+    left_out = [place for place in watch.left_out if place and os.path.isdir(os.path.join(folder, place))]
+    own_rules = [IN_SANDBOX if sandboxed else WITHOUT_SANDBOX, RUN_TESTS, *([LEFT_OUT_OF_PATH % ", ".join(left_out)] if left_out else [])]
+
+    def run(note, timeout):
+        rules = json.dumps("\n\n".join([*WRITE_RULES, *own_rules, note]), ensure_ascii=False)
+        argv = build_codex_args(folder, model, effort, WRITE if sandboxed else WRITE_WITHOUT_SANDBOX)
+        return run_codex([*argv, "-c", "developer_instructions=" + rules, *closing], prompt, timeout, sandboxed)
+
+    return run_writing(run, watch, sandboxed, deadline)
 
 
 # All that a sandbox shows of the file system by itself. A folder that is left out, such as /var or /mnt, may hold
@@ -365,11 +522,6 @@ def gemini_logins():
     """The files agy keeps the login in. It needs all of them, also the one that is empty."""
     return sorted(filter(os.path.isfile, glob.glob(os.path.join(
         glob.escape(gemini_home()), "antigravity-cli", "antigravity-oauth-token-unified*"))))
-
-
-def within(path, folder):
-    """Whether `path` is `folder` or in it, also when that folder is mounted at a second place."""
-    return any(same_file(each, folder) for each in (path, *map(str, Path(path).parents)))
 
 
 def gemini_folder_problem(folder):
@@ -396,8 +548,8 @@ def show(*paths):
 
 
 def sandbox(bwrap, *more):
-    """The command line of bwrap, up to the command to run in it. From inside, no file outside can be changed, and
-    none can be seen but those in SYSTEM_FOLDERS and what the options `more` show."""
+    """The command line of bwrap, up to the command to run in it. From inside, no file outside can be seen but
+    those in SYSTEM_FOLDERS and what the options `more` show, and none can be changed but what `more` binds writable."""
     home = os.path.dirname(gemini_home())
     if home != "/":  # hidden because it may be in one of SYSTEM_FOLDERS
         more = ["--tmpfs", home, *more, "--remount-ro", home]
@@ -406,7 +558,7 @@ def sandbox(bwrap, *more):
             "--die-with-parent", "--new-session", "--chdir", EMPTY_FOLDER, "--"]
 
 
-def gemini_sandbox(bwrap, agy, folder, agent):
+def gemini_sandbox(bwrap, agy, folder, agent, write=False):
     """The sandbox for agy. `agent` is a file descriptor to read the agent file from. A later option covers an
     earlier one, so their order matters.
 
@@ -416,7 +568,8 @@ def gemini_sandbox(bwrap, agy, folder, agent):
     state, config = os.path.join(gemini_home(), "antigravity-cli"), os.path.join(gemini_home(), "config")
     # The name servers and the CA certificates, which some systems keep in /run or /var with only a link in /etc.
     network = map(os.path.realpath, ("/etc/resolv.conf", "/etc/ssl/certs", "/etc/ssl/ca-bundle.pem"))
-    return sandbox(bwrap, *show(folder, *network),
+    shown = ["--bind", folder, folder, "--ro-bind", os.path.join(folder, ".git"), os.path.join(folder, ".git")]
+    return sandbox(bwrap, *(shown if write else show(folder)), *show(*network),
                    "--tmpfs", state, *show(*gemini_logins()),
                    "--tmpfs", config, "--ro-bind-data", str(agent), os.path.join(config, "agents", GEMINI_AGENT + ".md"),
                    "--tmpfs", os.path.join(config, "projects"), "--remount-ro", config, *show(agy))
@@ -430,19 +583,15 @@ def gemini_environ():
             "AGY_CLI_FORCE_FILE_TOKEN_STORAGE": "1", "AGY_CLI_DISABLE_AUTO_UPDATE": "1"}
 
 
-def gemini_settings():
+def gemini_settings(write=False):
     """A tool that is neither allowed nor denied ends the whole run without an answer. After a denied one the
     model goes on."""
     private = sorted({gemini_home(), *map(os.path.realpath, [gemini_home(), *gemini_logins()]), "/proc"})
-    return {"permissions": {"allow": ["read_file(*)"],
-                            "deny": [*("read_file(%s)" % path for path in private), "write_file(*)", "command(*)",
+    # Not only the folder is allowed for writing, because a try elsewhere would then be neither. The sandbox refuses it.
+    allowed, denied = (["read_file", "write_file"], []) if write else (["read_file"], ["write_file(*)"])
+    return {"permissions": {"allow": [name + "(*)" for name in allowed],
+                            "deny": [*("%s(%s)" % (name, path) for name in allowed for path in private), *denied, "command(*)",
                                      "unsandboxed(*)", "mcp(*)", "read_url(*)", "execute_url(*)"]}}
-
-
-def named_folder(file):
-    """The folder that `file` names. Git has such files in a linked worktree and in a submodule."""
-    name = os.fsdecode(Path(file).read_bytes()).removeprefix("gitdir: ").rstrip("\r\n")
-    return os.path.realpath(os.path.join(os.path.dirname(file), name))
 
 
 def git_places(folder):
@@ -548,22 +697,28 @@ def file_line(name):
     return json.dumps(text) if re.search("[\x00-\x1f\x7f-\x9f\u2028\u2029]|^[\\s\"]|\\s$", text) else text
 
 
-def gemini_agent(bwrap, folder):
-    """The agent file. It takes all tools but read_file away from the model, and tells it what it can't find out
-    itself. agy has no tool to list or search files that doesn't need a shell."""
+def gemini_agent(bwrap, folder, write=False, note=""):
+    """The agent file. It takes all tools away from the model but those for single files, and tells it what it can't
+    find out itself. agy has no tool to list or search files that doesn't need a shell."""
     real = os.path.realpath(folder)
     files, complete = list_files(bwrap, real)
     also = "" if os.path.abspath(folder) == real else " The question may call it %s." % os.path.abspath(folder)
     guides = [os.path.join(real, name) for name in ("AGENTS.md", "GEMINI.md", "CLAUDE.md")]
     guide = next(filter(os.path.isfile, guides), None)
-    rules = ["You can read files with read_file, which takes absolute paths. You can't change files, run commands, "
-             "search, or list folders, so use the list of files below. Its names are relative to %s, and one in "
-             "double quotes is a JSON string. A name that ends in / is another repository, whose files are not "
+    tools = ["read_file", "write_file", "edit_file"] if write else ["read_file"]
+    can = ("You can read files with read_file and change them with write_file and edit_file, which take absolute paths. You "
+           "can't" if write else "You can read files with read_file, which takes absolute paths. You can't change files,")
+    rules = [can + " run commands, search, or list folders, so use the list of files below. Its names are relative to %s, and "
+             "one in double quotes is a JSON string. A name that ends in / is another repository, whose files are not "
              "listed." % real,
              "Files that git ignores are not in the list. You can read them when you know their names.",
              "Outside of that folder you can read only the system's files in /usr and /etc. When you can't read a file "
              "that the answer depends on, say so in the answer.",
              "Only your last message is kept, so it must hold the whole answer."]
+    if write:
+        rules += ["Change files only in %s, but not its .git. The others are read-only." % real, *WRITE_RULES,
+                  "Say in your last message what you changed and which tests the caller should run, because you can't.",
+                  *filter(None, [note])]
     if guide:
         rules.insert(0, "Read %s first and follow what it says about this project." % guide)
     if complete and not files:
@@ -572,9 +727,10 @@ def gemini_agent(bwrap, folder):
     if not complete:
         rules.append("The list is not complete, because the folder has too many files. It has the ones nearest to the "
                      "top. When a file that is missing from it may matter, say so in the answer.")
+    task = "You do what you are asked in" if write else "You answer a question about"
     return "\n".join(["---", "name: " + GEMINI_AGENT, "description: Answers one question.", "mainAgent: true",
-                      "subagent: false", "excludeDefaultComponents: true", "tools:", "  - read_file", "---",
-                      "You answer a question about the folder %s.%s" % (real, also), "", *("- " + rule for rule in rules), "",
+                      "subagent: false", "excludeDefaultComponents: true", "tools:", *("  - " + tool for tool in tools), "---",
+                      "%s the folder %s.%s" % (task, real, also), "", *("- " + rule for rule in rules), "",
                       "Files in %s:" % real, "", *files, "", "End of the list.", ""]).encode("utf-8", "replace")
 
 
@@ -673,9 +829,12 @@ def gemini_reset_time(run, agy, timeout):
         return None
 
 
-def ask_gemini(folder, prompt, model, effort):
-    """Never runs agy without the sandbox, inside a container either, because agy's own settings don't keep it
-    from starting programs, and those can do anything."""
+def ask_gemini(folder, prompt, model, effort, watch):
+    """`watch` is the same as ask_codex's.
+
+    Never runs agy without the sandbox, inside a container either, because agy's own settings don't keep it from starting
+    programs, and those can do anything."""
+    write = watch is not None
     deadline = time.monotonic() + TOTAL_LIMIT
     agy, bwrap = shutil.which("agy"), shutil.which("bwrap")
     if agy is None:
@@ -690,13 +849,14 @@ def ask_gemini(folder, prompt, model, effort):
         with open(os.memfd_create("agent"), "w+b") as file:
             file.write(agent)
             file.seek(0)
-            return run_bounded([*gemini_sandbox(bwrap, agy, real, file.fileno()), *argv], timeout,
+            return run_bounded([*gemini_sandbox(bwrap, agy, real, file.fileno(), write), *argv], timeout,
                                **{"stdin": subprocess.DEVNULL, **options}, stdout=subprocess.PIPE,
                                stderr=subprocess.PIPE, env=gemini_environ(), pass_fds=[file.fileno()])
 
     try:
         # Not `true`, which would also work with a stand-in for bwrap that only runs the command.
-        probe = run(["test", "!", "-w", "/tmp"], min(SANDBOX_PROBE_TIMEOUT, time_left(deadline)))
+        probe = run(["test", "!", "-w", "/tmp", *(["-a", "-w", real, "-a", "!", "-w", os.path.join(real, ".git")] if write else [])],
+                    min(SANDBOX_PROBE_TIMEOUT, time_left(deadline)))
         if probe.returncode != 0:
             return NO_SANDBOX, b"", said("the sandbox can't start or doesn't keep files from being changed here, and "
                                          "this mode never runs Gemini without it. %s\n%s"
@@ -717,14 +877,23 @@ def ask_gemini(folder, prompt, model, effort):
         else:  # such as no network, which says nothing about the login
             reason = "error"
         return "skipped " + reason, b"", said("agy: " + said_why)
-    try:
-        agent = gemini_agent(bwrap, folder)
-    except SandboxStopped as error:
-        return NO_SANDBOX, b"", said("the sandbox stopped starting. %s\n%s" % (SANDBOX_FIX, error))
     argv = [agy, "--no-server", "--agent=" + GEMINI_AGENT, "--model=" + model, "--effort=" + effort,
-            "--output-format=stream-json", "--disable-slash-commands", "--settings=" + json.dumps(gemini_settings())]
-    return run_within_limits(lambda timeout: run_gemini(run, argv, prompt, timeout), os.environ, ANSWER_TIMEOUT,
-                             deadline, PROGRAM, lambda env, timeout, client: gemini_reset_time(run, agy, timeout))
+            "--output-format=stream-json", "--disable-slash-commands", "--settings=" + json.dumps(gemini_settings(write))]
+
+    def ask(note, timeout):
+        nonlocal agent
+        try:
+            agent = gemini_agent(bwrap, folder, write, note)
+        except SandboxStopped as error:
+            return NO_SANDBOX, b"", said("the sandbox stopped starting. %s\n%s" % (SANDBOX_FIX, error))
+        return run_gemini(run, argv, prompt, timeout)
+
+    def reset_time(env, timeout, client):
+        return gemini_reset_time(run, agy, timeout)
+
+    if write:
+        return run_writing(ask, watch, True, deadline, reset_time)
+    return run_within_limits(lambda timeout: ask("", timeout), os.environ, ANSWER_TIMEOUT, deadline, PROGRAM, reset_time)
 
 
 def settings_path():
@@ -771,12 +940,6 @@ def existing_folder(value):
     return value
 
 
-def same_file(one, other):
-    """True through links as well, and for two names of a file that doesn't exist yet."""
-    return (os.path.realpath(one) == os.path.realpath(other)
-            or os.path.exists(one) and os.path.exists(other) and os.path.samefile(one, other))
-
-
 def out_problem(out, prompt):
     """Why `out` can't be where the answer goes, or None. Call it before the old --out is removed, which may
     be the prompt file, the settings file or a login file."""
@@ -817,16 +980,25 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog=PROGRAM, description=__doc__.split("\n\n")[0])
     parser.add_argument("--tool", required=True, choices=DEFAULTS)
     parser.add_argument("--mode", required=True, choices=("answer", "write"),
-                        help="answer: change no file; write: may write in the --cd folder")
+                        help="answer: change no file; write: change files in the --cd folder")
     parser.add_argument("--cd", required=True, type=existing_folder, help="the folder the model works in")
     parser.add_argument("--prompt", required=True, type=existing_file, help="the file with the question")
     parser.add_argument("--out", required=True, type=non_empty, help="the file for the answer, there only after `ok`")
     parser.add_argument("--model", type=non_empty, help="instead of the settings file's or the default model")
     parser.add_argument("--effort", type=non_empty, help="instead of the settings file's or the default effort")
     args = parser.parse_args(argv)
+    write = args.mode == "write"
     problem = out_problem(args.out, args.prompt)
     if problem:
         parser.error(problem)
+    if write:
+        problem = worktree_problem(args.cd)
+        if problem:
+            parser.error("--cd %s: %s" % (args.cd, problem))
+        # The model could put a link in its place, and this script would then write the answer wherever that leads.
+        args.out = os.path.join(os.path.realpath(os.path.dirname(args.out)), os.path.basename(args.out))
+        if within(args.out, args.cd):
+            parser.error("--out is in --cd, where the model could replace it: %s" % args.out)
     try:
         prompt = read_prompt(args.prompt)
     except (OSError, ValueError) as error:
@@ -848,17 +1020,24 @@ def main(argv=None):
         parser.error(str(error))
 
     with stopping_codex_on_termination():
-        if args.mode != "answer":
-            status, answer, diagnostic = "blocked unsupported-mode", b"", said("--mode %s is not supported yet" % args.mode)
-        else:
-            chosen = {**DEFAULTS[args.tool], **settings.get(args.tool, {})}
-            ask = {"codex": ask_codex, "gemini": ask_gemini}[args.tool]
-            status, answer, diagnostic = ask(args.cd, prompt, args.model or chosen["model"], args.effort or chosen["effort"])
+        folder, watch = args.cd, None
+        if write:
+            folder = os.path.realpath(args.cd)
+            watch = Watch(folder)
+            os.environ["PATH"] = watch.safe_path  # for all that runs outside of a sandbox from here on, also Codex itself
+        chosen = {**DEFAULTS[args.tool], **settings.get(args.tool, {})}
+        ask = {"codex": ask_codex, "gemini": ask_gemini}[args.tool]
+        status, answer, diagnostic = ask(folder, prompt, args.model or chosen["model"], args.effort or chosen["effort"], watch)
         if status == "ok":
             try:
                 save(answer, args.out)
             except OSError as error:
-                status, diagnostic = "skipped error", joined(diagnostic, said("could not write --out: %s" % error))
+                status = "partial error" if watch and watch.changed else "skipped error"
+                diagnostic = joined(said("could not write --out: %s" % error), diagnostic)
+        if status == "skipped not-installed" and watch and watch.left_out:
+            diagnostic = joined(diagnostic, said("these folders of the PATH were not looked in, because they are relative or have "
+                                                 "programs that are in --cd, which the model could replace: "
+                                                 + ", ".join(watch.left_out)))
     print(status, flush=True)
     if diagnostic:
         print(diagnostic, file=sys.stderr)

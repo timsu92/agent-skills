@@ -7,11 +7,12 @@ this file and `bwrap` into a folder of their own and write that file there. All 
   "login"      a step for `agy login --status`, by default signed in
   "usage"      a step for `agy usage --json`
   "runs"       a list of steps. The Nth run does the Nth, and the last one repeats
-A step is {"exit", "stdout", "stderr", "sleep"}. One of a run may also have "messages", what the model says one
-after the other with a tool call in between (by default ["the answer"]), "result", which is merged into the last
-event, and "child", a FIFO that a child in a session of its own opens for 30 seconds. A message may also be an
-object, which is printed as an event of its own, or a number, the seconds to wait before the next one. Without
---output-format=stream-json a run prints the last message and no events, as the real one does.
+A step is {"exit", "stdout", "stderr", "sleep"}. One of a run may also have "sh", a shell script that runs first,
+"messages", what the model says one after the other with a tool call in between (by default ["the answer"]),
+"result", which is merged into the last event, and "child", a FIFO that a child in a session of its own opens for 30
+seconds. A message may also be an object, which is printed as an event of its own, or a number, the seconds to wait
+before the next one. Without --output-format=stream-json a run prints the last message and no events, as the real one
+does.
 
 In the real bwrap `fake.json` can't be seen. Then the question is a JSON object that says what to try, and the
 answer is a JSON object with what came of it, see attempt(). With "child" in it, a FIFO as above, the answer comes
@@ -128,6 +129,8 @@ if "--no-server" in argv:
     step = steps[min(runs, len(steps)) - 1]
     if "child" in step:
         start_child(step["child"])
+    if "sh" in step:
+        subprocess.run(["sh", "-ec", step["sh"]], check=True, stdout=subprocess.DEVNULL)
     messages = step.get("messages", ["the answer"])
     if "--output-format=stream-json" not in argv:
         step.setdefault("stdout", "%s\n" % messages[-1])

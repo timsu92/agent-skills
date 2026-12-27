@@ -26,8 +26,21 @@ jobs:
           command -v tmux >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq tmux; }
           tmux -V
 
+      - name: Install bubblewrap
+        # The RealSandbox tests of external-model.py check that a real sandbox keeps files from being changed
+        run: |
+          command -v bwrap >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq bubblewrap; }
+          bwrap --version
+
       - name: Unit tests
-        run: python3 -m unittest discover -s tests
+        # The test files run side by side to keep this job under two minutes
+        env:
+          REQUIRE_BWRAP: 1 # without it the RealSandbox tests are skipped where bwrap can't start
+        run: |
+          find tests -name 'test_*.py' | sort | xargs -P "$(nproc)" -I{} bash -c '
+            log=$(python3 -m unittest discover -s "$(dirname "$1")" -t . -p "$(basename "$1")" 2>&1) &&
+              printf "ok      %s: %s\n" "$1" "$(grep "^Ran " <<<"$log")" ||
+              { printf "FAILED  %s\n%s\n" "$1" "$log"; exit 1; }' _ {}
 
       - name: Structure
         env:

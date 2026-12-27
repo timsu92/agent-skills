@@ -4,6 +4,7 @@ A diagnostic written here starts with the name of the script that runs, which it
 """
 import argparse
 import contextlib
+import ctypes
 import json
 import math
 import os
@@ -32,6 +33,10 @@ SANDBOX_FIX = ("To let it start on Ubuntu 24.04 and later, install the packages 
                "unprivileged user namespaces.")
 CHECK_INTERVAL = 1  # seconds between two calls of run_bounded's `check`
 APP_SERVER_TIMEOUT = 60  # seconds the whole limits query may take
+ORPHAN_GRACE = 1  # seconds that nothing_left_running gives what still runs before it kills it
+ORPHAN_LIMIT = 10  # seconds after which it gives up on what it can't kill, a program of another user
+PRCTL = getattr(ctypes.CDLL(None), "prctl", None)  # only Linux has it
+PR_SET_PDEATHSIG, PR_SET_CHILD_SUBREAPER = 1, 36
 RETRY_MARGIN = 30  # seconds past the reset before the retry
 RATE_LIMITED = "skipped rate-limited"
 # The signals exit_on_signal held back, from start_in_own_session until the caller's release_held_signal()
@@ -107,6 +112,55 @@ def stop_group(process):
     ending = sys.exc_info()[1]
     if held and (ending is None or isinstance(ending, Exception)):
         raise SystemExit(128 + held[0])
+
+
+def end_with_parent():
+    """For Popen's `preexec_fn`: the program is killed when this process ends, however that happens. Without it, a
+    program that this process can't stop any more, because it was killed itself, goes on for a while."""
+    if PRCTL:
+        PRCTL(PR_SET_PDEATHSIG, signal.SIGKILL, 0, 0, 0)
+
+
+def children():
+    """The pids of this process's children, from Linux's /proc."""
+    found = set()
+    for pid in filter(str.isdigit, os.listdir("/proc")):
+        try:
+            with open("/proc/%s/stat" % pid, "rb") as file:
+                parent = file.read().rpartition(b")")[2].split()[1]  # the name before it may hold anything
+        except OSError:
+            continue
+        if int(parent) == os.getpid():
+            found.add(int(pid))
+    return found
+
+
+@contextlib.contextmanager
+def nothing_left_running():
+    """All that the `with` block started has ended after it, also a program in a session of its own whose parent has
+    ended. What still runs gets ORPHAN_GRACE seconds, in which Codex's sandbox takes its mount points out of the
+    worktree. Works only on Linux."""
+    if not PRCTL:
+        yield
+        return
+    PRCTL(PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0)  # an orphan becomes a child of this process
+    before = children()
+    try:
+        yield
+    finally:
+        mask = signal.pthread_sigmask(signal.SIG_BLOCK, (signal.SIGTERM, signal.SIGHUP))
+        try:
+            started = time.monotonic()
+            while (left := children() - before) and time.monotonic() - started < ORPHAN_LIMIT:
+                for pid in left:
+                    with contextlib.suppress(ProcessLookupError, PermissionError, ChildProcessError):
+                        if time.monotonic() - started > ORPHAN_GRACE:
+                            os.kill(pid, signal.SIGKILL)
+                        os.waitpid(pid, os.WNOHANG)
+                time.sleep(0.02)
+        finally:
+            PRCTL(PR_SET_CHILD_SUBREAPER, 0, 0, 0, 0)
+            signal.pthread_sigmask(signal.SIG_SETMASK, mask)
 
 
 def run_bounded(argv, timeout, input=None, check=None, **options):

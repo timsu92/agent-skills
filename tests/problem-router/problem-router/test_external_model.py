@@ -43,6 +43,14 @@ def failure(message):
                   {"type": "turn.failed", "error": {"message": message}})
 
 
+def still_runs(pid):
+    """False for a zombie too, which only waits for its parent."""
+    try:
+        return Path("/proc", str(pid), "stat").read_text().rpartition(")")[2].split()[0] != "Z"
+    except (FileNotFoundError, ProcessLookupError):  # it may end between opening the file and reading it
+        return False
+
+
 def command(output, exit_code, ran="cat notes.txt"):
     return events({"type": "item.completed", "item": {
         "type": "command_execution", "command": "/bin/bash -lc '%s'" % ran, "aggregated_output": output,
@@ -560,7 +568,6 @@ class OutFileTests(ModelCase):
         broken = self.home / ".config/problem-router/external-models.json"
         for name, run in (("skipped", lambda: self.run_cli(installed=False)),
                           ("blocked", lambda: self.run_cli(FAKE_CODEX_SANDBOX_EXIT="1")),
-                          ("unsupported mode", lambda: self.run_cli(argv=self.argv(mode="write"))),
                           ("broken settings", lambda: self.run_cli())):
             with self.subTest(name):
                 if name == "broken settings":
@@ -632,12 +639,6 @@ class ArgumentTests(ModelCase):
             with self.subTest(name):
                 self.assertUsageError(self.run_cli(argv=argv))
                 self.assertEqual(self.answer.read_text(), "an old answer")
-
-    def test_what_is_not_supported_yet_is_blocked_without_calling_codex(self):
-        result = self.run_cli(argv=self.argv(mode="write"))
-        self.assertStatus(result, "blocked unsupported-mode")
-        self.assertEqual(result.calls, [])
-        self.assertNotEqual(result.err, "")
 
 
 class SettingsTests(ModelCase):
