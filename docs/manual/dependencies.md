@@ -29,7 +29,7 @@
 | `doc-formats` 的 skill | 我們用到它的 skill |
 |---|---|
 | `doc-formats:checking-drawio-diagrams` | [`doc-formats:writing-obsidian-markdown`](doc-formats/writing-obsidian-markdown.md#維護注意) |
-| `doc-formats:reading-obsidian-markdown` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意) |
+| `doc-formats:reading-obsidian-markdown` | [`problem-router:closing-a-ticket`](problem-router/closing-a-ticket.md#維護注意)、[`problem-router:problem-router`](problem-router/problem-router.md#維護注意) |
 
 ### mattpocock-skills
 

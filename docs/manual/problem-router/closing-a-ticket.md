@@ -22,6 +22,7 @@
 - **`docs/agents/issue-tracker.md`**：列出 spec 底下的 ticket、留言，暫停時還要它的〈待決問題的操作〉一節
 - **進度檔與 `.problem-router/reviews/`**：裁決、誤報與沒修的 Minor 從這裡抄進交接留言。交接之前把它們刪掉，這些理由就找不回來了
 - **`mattpocock-skills`**：寫 ADR 時照 `mattpocock-skills:domain-modeling` 的格式
+- **`doc-formats`**：對照 manual 時用 `doc-formats:reading-obsidian-markdown` 看長文件的目錄
 
 ## 維護注意
 

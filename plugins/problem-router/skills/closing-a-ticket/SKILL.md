@@ -18,7 +18,7 @@ owner 在 [ticket-layer.md](../problem-router/ticket-layer.md) 第 7 步跑它�
 
 ## 1. 對照 spec 與 manual，不一致的先判斷該改哪一邊
 
-整份 spec 逐段對照做出來的東西，包括別張 ticket 才用得到的段落。manual 用這次改到的名稱與行為去搜，沒改到的頁也要看。
+整份 spec 逐段對照做出來的東西，包括別張 ticket 才用得到的段落。manual 用這次改到的名稱與行為去搜，沒改到的頁也要看，搜到的每一頁先用 `doc-formats:reading-obsidian-markdown` 印出目錄，再讀那一節。
 
 每一處不一致是下面其中一種：
 

@@ -200,7 +200,7 @@ git merge --no-edit <PR base>
 
 照 [acceptance.md](acceptance.md)〈通知：一組驗收過、PR 開好就說一聲，說完接著做〉。說之前先在進度檔記這一步，result 寫 `next: PR merge 之後收拾`，因為說完可能就沒有下一個回合。
 
-PR merge 之後，有別組併過這一組的，由主 session 通知它們再併一次。照〈關 issue〉關掉這一組還開著的 issue，照 [ticket-layer.md](ticket-layer.md) 第 7 步刪掉這一組留著的 worktree。spec issue 等每一組的 PR 都 merge，而且照〈全部 merge 之後，內容跟驗收過的不一樣才再驗一次〉比對過才關。merge 時 agent 不在場的，由下一份 spec 的〈開工對帳〉補。
+PR merge 之後，有別組併過這一組的，由主 session 通知它們再併一次。照〈關 issue〉關掉這一組還開著的 issue，照 [ticket-layer.md](ticket-layer.md) 第 7 步刪掉這一組留著的 worktree。spec issue 由主 session 關，等每一組的 PR 都 merge，而且照〈全部 merge 之後，內容跟驗收過的不一樣才再驗一次〉比對過才關。merge 時 agent 不在場的，由下一份 spec 的〈開工對帳〉補。
 
 ## 整份 spec 的驗收：每一組都驗收過之後，使用者 merge 之前
 
@@ -216,7 +216,7 @@ PR merge 之後，有別組併過這一組的，由主 session 通知它們再�
 
 ### 全部 merge 之後，內容跟驗收過的不一樣才再驗一次
 
-比對驗收過的 commit 與長期主線，只有一組時用那一組的：
+由主 session 比對驗收過的 commit 與長期主線，只有一組時用那一組的：
 
 ```bash
 git fetch origin && git diff --stat <驗收過的 commit> origin/<長期主線>

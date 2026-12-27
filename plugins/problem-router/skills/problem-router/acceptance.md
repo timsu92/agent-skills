@@ -12,7 +12,7 @@
 | `pstack:interrogate` | 好幾個程式可能同時改同一份資料，或做錯會遺失使用者的資料 | owner 照它派出好幾個 subagent |
 | verify | 使用者操作得到的東西有變。只改文件或註解時跳過 | 主 session 派的驗收者 |
 
-一組只有一張 ticket 時，那張的 review 已經看過這一組的改動，所以只派一個 reviewer 看那之後多出來的，也就是解過的衝突與補上的 verify skill。`git log -p --first-parent --remerge-diff <那次 review 看到的 HEAD>..HEAD` 沒有列出改動就跳過。
+一組只有一張 ticket 時，那張的 review 已經看過這一組的改動，所以只派一個 reviewer 看那之後多出來的，例如解過的衝突、收尾時改的 manual 與補上的 verify skill。`git log -p --remerge-diff <那次 review 看到的 HEAD>..HEAD --not <PR base>` 沒有列出改動就跳過。
 
 派出去的都是沒寫過這份程式的新 subagent。
 
