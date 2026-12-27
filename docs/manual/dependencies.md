@@ -29,6 +29,7 @@
 | `mattpocock-skills` 的 skill | 我們用到它的 skill |
 |---|---|
 | `mattpocock-skills:code-review` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意)、[`problem-router:setup-problem-router`](problem-router/setup-problem-router.md#維護注意)、[`problem-router:upgrade-problem-router`](problem-router/upgrade-problem-router.md#維護注意) |
+| `mattpocock-skills:codebase-design` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意) |
 | `mattpocock-skills:diagnosing-bugs` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意)、[`problem-router:setup-problem-router`](problem-router/setup-problem-router.md#維護注意) |
 | `mattpocock-skills:domain-modeling` | [`problem-router:closing-a-ticket`](problem-router/closing-a-ticket.md#維護注意)、[`problem-router:problem-router`](problem-router/problem-router.md#維護注意)、[`problem-router:setup-problem-router`](problem-router/setup-problem-router.md#維護注意) |
 | `mattpocock-skills:grill-with-docs` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意)、[`problem-router:setup-problem-router`](problem-router/setup-problem-router.md#維護注意) |
@@ -48,6 +49,7 @@
 
 | `pstack` 的 skill | 我們用到它的 skill |
 |---|---|
+| `pstack:architect` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意) |
 | `pstack:show-me-your-work` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意) |
 
 ### superpowers
