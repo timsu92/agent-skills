@@ -27,9 +27,12 @@ stdout is one line, the status, and the exit code is 0 for every status:
 and with `--mode write` also:
 
     partial rate-limited | timeout | error | no-sandbox         this run ended early, after it had changed files in DIR
-    unsafe git                                                  git could start a program that this run left in DIR, so
-                                                                don't run git there before you have looked at the paths
-                                                                on stderr
+    unsafe git                                                  git, or another command of the system, could start a program
+                                                                that this run left in DIR, so don't run git before you have
+                                                                looked at the paths on stderr
+
+`ok` and `partial` then also have a list on stderr when the run changed files that git ignores, because `git status` and
+`git diff` don't show those.
 
 What there is to say about the reason goes to stderr. A wrong argument or a broken settings file is no
 status but exit code 2.
@@ -46,7 +49,7 @@ left out:
 A call takes up to 50 minutes in all, of which the first run gets up to 30. After a usage limit it waits for the
 reset and runs once more, but only when at least 10 minutes would be left for that. With `--mode write` it also runs once
 more when the model changed nothing and didn't say that nothing needs to change, because it may only have asked whether to
-begin.
+begin. When that run changes nothing either and fails, the first answer is the answer.
 """
 import argparse
 import datetime
@@ -117,14 +120,22 @@ WRITE_RULES = ["Nobody can answer you while you work. So start changing files ri
                "build on them.",
                "Don't commit. The caller reads the diff, commits, and decides what comes next.",
                "When nothing needs to change, say why and make the last line of your last message: " + NOTHING_TO_DO]
-CODEX_RULES = ["Change files only in the folder that you start in. The others are read-only, git's own data too, and "
-               "commands have no network. $TMPDIR is for temporary files and is empty again for each command.",
-               "Run the tests that belong to what you changed, and say in your last message which ones and how they went."]
-JUST_BEGIN = ("You were given this request before, and your answer came without a change to any file. If you were waiting for "
-              "a go-ahead, this is it: do what you think is best now. If nothing needs to change, say so as told above.")
+IN_SANDBOX = ("Change files only in the folder that you start in. The others are read-only, git's own data too, and commands "
+              "have no network. $TMPDIR is for temporary files and is empty again for each command.")
+WITHOUT_SANDBOX = ("Change files only in the folder that you start in, and not git's own data. Nothing keeps you from changing "
+                   "others, so take care which ones a command changes. Temporary files may go to $TMPDIR or /tmp.")
+RUN_TESTS = "Run the tests that belong to what you changed, and say in your last message which ones and how they went."
+LEFT_OUT_OF_PATH = ("The user's PATH has these folders, and yours doesn't. Add them in each command that needs a program from "
+                    "them: %s")
+JUST_BEGIN = ("You were given this request before, and your answer came without a change that a commit could hold. Files that git "
+              "ignores, such as installed packages, don't count. If you were waiting for a go-ahead, this is it: do what you "
+              "think is best now. If nothing needs to change, say so as told above.")
 GO_ON = ("An earlier run of this request was cut off after it had changed files. Look at these first, and go on from there "
          "instead of starting over:\n%s")
 CHANGED_LIST = 100  # names that GO_ON has at most
+IGNORED = ("git ignores these files, so `git status` and `git diff` don't show that they were changed in --cd, and a commit won't "
+           "have them. Look at them before you run anything there:\n%s")
+IGNORED_LIST = 40  # lines that IGNORED has at most
 
 
 def anything(value):
@@ -392,48 +403,63 @@ def isolated():
     return in_container() and not os.path.exists(HOST_FILES)
 
 
-def run_writing(run, folder, sandboxed, deadline, *reset_time):
+def run_writing(run, watch, sandboxed, deadline, *reset_time):
     """`run(note, timeout)` is run_within_limits's `run` with a note for the model. Returns the same as that one, with
-    `partial` in place of `skipped` or `blocked` when `folder` was changed all the same."""
+    `partial` in place of `skipped` or `blocked` when the worktree of `watch` was changed all the same."""
     try:
-        unshare_files(folder)
-        watch = Watch(folder, git_data_too=not sandboxed)
+        unshare_files(watch.folder)
+        watch.begin(git_data_too=not sandboxed)
     except (OSError, ValueError) as error:
         return "skipped error", b"", said("can't get --cd ready for a model to change files there: %s" % error)
-    note, changed, begun, sent_back = "", [], [], False
+    note, begun, hidden, first = "", [], "", None
 
     def run_once(timeout):
-        nonlocal note, changed, begun
+        nonlocal note, begun, hidden
         with nothing_left_running():
             status, answer, diagnostic = run(note, timeout)
-        changed, dangers = watch.compare()
+        dangers = watch.compare()
         if dangers:
-            return UNSAFE_GIT, b"", joined(said("don't run git in --cd yet. It could start a program that the model left there, "
-                                                "because of these:\n" + "\n".join(dangers)), diagnostic)
+            return UNSAFE_GIT, b"", joined(said("don't run git yet. It could start a program that the model left in --cd, because of "
+                                                "these:\n" + "\n".join(map(file_line, dangers))), diagnostic)
         # What running the tests leaves behind, such as __pycache__, is no sign that the model has begun.
-        begun = watch.not_ignored(changed) if changed else []
+        begun, ignored, problem = watch.sort_changes()
+        hidden = joined(ignored_list(ignored), said("can't tell all changed files that git ignores: " + problem) if problem else "")
         near = sorted(begun, key=lambda name: (name.count("/"), name))[:CHANGED_LIST]
-        note = GO_ON % "\n".join(map(file_line, near)) if near else ""
+        note = GO_ON % "\n".join(map(file_line, near)) if near else note
         return status, answer, diagnostic
 
     def run_or_send_back(timeout):
-        nonlocal note, sent_back
-        status, answer, diagnostic = run_once(timeout)
-        if (status != "ok" or begun or sent_back or time_left(deadline) < MIN_RETRY_TIME
-                or re.search(NOTHING_TO_DO.encode() + rb"\W*\Z", answer)):
-            return status, answer, diagnostic
-        note, sent_back = JUST_BEGIN, True
+        nonlocal note, first
+        result = run_once(timeout)
+        if (result[0] != "ok" or begun or first or time_left(deadline) < MIN_RETRY_TIME
+                or re.search(NOTHING_TO_DO.encode() + rb"\W*\Z", result[1])):
+            return result
+        note, first = JUST_BEGIN, result
         return run_once(time_left(deadline))
 
     status, answer, diagnostic = run_within_limits(run_or_send_back, os.environ, ANSWER_TIMEOUT, deadline, PROGRAM, *reset_time)
-    if changed and status.startswith(("skipped ", "blocked ")):
+    if first and not begun and status not in ("ok", UNSAFE_GIT):
+        diagnostic = joined(first[2], said("this is the model's first answer, without a change. It was then told to begin, and that "
+                                           "run ended as `%s`:" % status), diagnostic)
+        status, answer = first[:2]
+    if watch.changed and status.startswith(("skipped ", "blocked ")):
         status = "partial " + status.partition(" ")[2]
-    return status, answer, diagnostic
+    return status, answer, joined(diagnostic, hidden)
 
 
-def ask_codex(folder, prompt, model, effort, write):
-    """Runs Codex without its sandbox only to write, and only where isolated() is true. To answer it never does, because
+def ignored_list(changes):
+    """IGNORED for the (how, name) pairs of Watch.sort_changes(), or nothing when there are none."""
+    lines = [file_line("%s: %s" % each) for each in changes[:IGNORED_LIST]]
+    more = len(changes) - len(lines)
+    return said(IGNORED % "\n".join([*lines, *(["and %d more that are not listed" % more] if more else [])])) if lines else ""
+
+
+def ask_codex(folder, prompt, model, effort, watch):
+    """`watch` is the Watch of `folder` when Codex is to change files there, and None when it only answers.
+
+    Runs Codex without its sandbox only to write, and only where isolated() is true. To answer it never does, because
     there the sandbox is what keeps every file as it is."""
+    write = watch is not None
     deadline = time.monotonic() + TOTAL_LIMIT
     reason = detect(os.environ, min(LOGIN_TIMEOUT, time_left(deadline)))
     if reason:
@@ -462,12 +488,15 @@ def ask_codex(folder, prompt, model, effort, write):
         argv = build_codex_args(folder, model, effort, ANSWER_ONLY) + closing
         return run_within_limits(lambda timeout: run_codex(argv, prompt, timeout), os.environ, ANSWER_TIMEOUT, deadline, PROGRAM)
 
+    left_out = [place for place in watch.left_out if place and os.path.isdir(os.path.join(folder, place))]
+    own_rules = [IN_SANDBOX if sandboxed else WITHOUT_SANDBOX, RUN_TESTS, *([LEFT_OUT_OF_PATH % ", ".join(left_out)] if left_out else [])]
+
     def run(note, timeout):
-        rules = json.dumps("\n\n".join([*WRITE_RULES, *CODEX_RULES, note]), ensure_ascii=False)
+        rules = json.dumps("\n\n".join([*WRITE_RULES, *own_rules, note]), ensure_ascii=False)
         argv = build_codex_args(folder, model, effort, WRITE if sandboxed else WRITE_WITHOUT_SANDBOX)
         return run_codex([*argv, "-c", "developer_instructions=" + rules, *closing], prompt, timeout, sandboxed)
 
-    return run_writing(run, folder, sandboxed, deadline)
+    return run_writing(run, watch, sandboxed, deadline)
 
 
 # All that a sandbox shows of the file system by itself. A folder that is left out, such as /var or /mnt, may hold
@@ -798,9 +827,12 @@ def gemini_reset_time(run, agy, timeout):
         return None
 
 
-def ask_gemini(folder, prompt, model, effort, write):
-    """Never runs agy without the sandbox, inside a container either, because agy's own settings don't keep it
-    from starting programs, and those can do anything."""
+def ask_gemini(folder, prompt, model, effort, watch):
+    """`watch` is the same as ask_codex's.
+
+    Never runs agy without the sandbox, inside a container either, because agy's own settings don't keep it from starting
+    programs, and those can do anything."""
+    write = watch is not None
     deadline = time.monotonic() + TOTAL_LIMIT
     agy, bwrap = shutil.which("agy"), shutil.which("bwrap")
     if agy is None:
@@ -858,7 +890,7 @@ def ask_gemini(folder, prompt, model, effort, write):
         return gemini_reset_time(run, agy, timeout)
 
     if write:
-        return run_writing(ask, real, True, deadline, reset_time)
+        return run_writing(ask, watch, True, deadline, reset_time)
     return run_within_limits(lambda timeout: ask("", timeout), os.environ, ANSWER_TIMEOUT, deadline, PROGRAM, reset_time)
 
 
@@ -986,15 +1018,24 @@ def main(argv=None):
         parser.error(str(error))
 
     with stopping_codex_on_termination():
+        folder, watch = args.cd, None
+        if write:
+            folder = os.path.realpath(args.cd)
+            watch = Watch(folder)
+            os.environ["PATH"] = watch.safe_path  # for all that runs outside of a sandbox from here on, also Codex itself
         chosen = {**DEFAULTS[args.tool], **settings.get(args.tool, {})}
         ask = {"codex": ask_codex, "gemini": ask_gemini}[args.tool]
-        status, answer, diagnostic = ask(os.path.realpath(args.cd) if write else args.cd, prompt, args.model or chosen["model"],
-                                         args.effort or chosen["effort"], write)
+        status, answer, diagnostic = ask(folder, prompt, args.model or chosen["model"], args.effort or chosen["effort"], watch)
         if status == "ok":
             try:
                 save(answer, args.out)
             except OSError as error:
-                status, diagnostic = "skipped error", joined(diagnostic, said("could not write --out: %s" % error))
+                status = "partial error" if watch and watch.changed else "skipped error"
+                diagnostic = joined(said("could not write --out: %s" % error), diagnostic)
+        if status == "skipped not-installed" and watch and watch.left_out:
+            diagnostic = joined(diagnostic, said("these folders of the PATH were not looked in, because they are relative or have "
+                                                 "programs that are in --cd, which the model could replace: "
+                                                 + ", ".join(watch.left_out)))
     print(status, flush=True)
     if diagnostic:
         print(diagnostic, file=sys.stderr)

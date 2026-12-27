@@ -1,8 +1,10 @@
 """What external-model.py, beside this file, checks about the worktree that a model may change.
 
 After a run, whoever goes on runs git there, and git runs programs that a repository's data or settings name. A model
-that can only write files can make such data in a folder of its own, so Watch looks for it without running git.
+that can only write files can make such data in a folder of its own, or a `git` where the PATH leads to, so Watch looks for
+them without running git.
 """
+import collections
 import contextlib
 import os
 import re
@@ -15,8 +17,17 @@ from pathlib import Path
 GIT_TIMEOUT = 30  # seconds for each git command
 # What git itself changes in a repository's data all the time, and never takes a program from. Anything else there
 # counts as changed, also what a later git adds.
-HARMLESS_DATA = {"HEAD", "index", "objects", "refs", "logs", "packed-refs", "info/refs", "ORIG_HEAD", "FETCH_HEAD",
-                 "COMMIT_EDITMSG"}
+HARMLESS_DATA = {"HEAD", "index", "objects", "refs", "logs", "packed-refs", "info/refs", "shallow", "gc.pid", "gc.log",
+                 "ORIG_HEAD", "FETCH_HEAD", "COMMIT_EDITMSG", "TAG_EDITMSG", "MERGE_HEAD", "MERGE_MSG", "MERGE_MODE",
+                 "MERGE_RR", "MERGE_AUTOSTASH", "AUTO_MERGE", "SQUASH_MSG", "CHERRY_PICK_HEAD", "REVERT_HEAD", "REBASE_HEAD",
+                 "BISECT_LOG", "BISECT_START", "BISECT_TERMS", "BISECT_NAMES", "BISECT_EXPECTED_REV", "BISECT_ANCESTORS_OK"}
+# The settings whose value names nothing that git runs or takes settings from. Any other may be a command, also one that a
+# later git adds. An alias is one, but it runs only when asked for.
+NO_PROGRAM = re.compile(r"(alias|branch|user|safe|url)\..*|(remote|submodule)\..*\.(url|pushurl|fetch|push|branch)|"
+                        r"core\.(worktree|excludesfile|attributesfile)|commit\.template|blame\.ignorerevsfile|mailmap\.file|"
+                        r"gpg\.ssh\.(allowedsignersfile|revocationfile)", re.DOTALL)
+EDITORS = ("EDITOR", "VISUAL", "PAGER")  # what git runs besides, when no setting and no GIT_ variable has another
+ABSOLUTE_PATH = re.compile(r"""(?<![^\s'"=,;&|(!<>])[/~][^\s'";&|)]*""")
 CREATE_ONE = "Give the top folder of a worktree made with `git worktree add`, so that the checkout you work in stays as it is"
 
 
@@ -96,11 +107,17 @@ def walk(folder, closed=None):
 
 def unshare_files(folder):
     """Give `folder` a copy of its own of each file that has another name outside of it, because writing to one changes
-    both. uv and pnpm install packages that way, with the other name in the user's cache. Raises OSError."""
-    names = {}
-    for path, state in walk(folder):
+    both. uv and pnpm install packages that way, with the other name in the user's cache. Raises OSError, or ValueError when
+    it can't look into a folder that a program could still open files in."""
+    names, closed = {}, set()
+    for path, state in walk(folder, closed):
         if stat.S_ISREG(state.st_mode) and state.st_nlink > 1:
             names.setdefault((state.st_dev, state.st_ino), []).append((path, state))
+    # An owner can make a folder readable again, and in one that is only not readable, a file opens by its name.
+    reachable = sorted(each for each in closed if os.lstat(each).st_uid == os.geteuid() or os.access(each, os.X_OK))
+    if reachable:
+        raise ValueError("these folders can't be read, so a file in them may also have a name outside of --cd (a hard link), "
+                         "and a change would reach that one too:\n" + "\n".join(reachable))
     for shared in names.values():
         path, state = shared[0]
         if len(shared) == state.st_nlink or state.st_uid != os.geteuid() and not os.access(path, os.W_OK):
@@ -122,6 +139,12 @@ def file_state(state):
         state.st_mode, state.st_ino, state.st_size, state.st_mtime_ns, state.st_ctime_ns)
 
 
+def is_harmless(path, repository):
+    """Whether `path` is one of HARMLESS_DATA or a lock, which git never reads, in the data folder `repository`."""
+    name = os.path.relpath(path, repository)
+    return name in HARMLESS_DATA or name.endswith(".lock") and os.sep not in name and not os.path.isdir(path)
+
+
 def data_state(path, skip=()):
     """The state of each path that git would take a program from in `path`, a `.git` or a bare repository."""
     states = {path: file_state(os.lstat(path))}
@@ -129,13 +152,14 @@ def data_state(path, skip=()):
     for folder, repository in folders:
         if os.path.lexists(os.path.join(folder, "HEAD")):
             repository = folder
-        for name in sorted(os.listdir(folder)):
-            inner = os.path.join(folder, name)
-            if repository and os.path.relpath(inner, repository) in HARMLESS_DATA or name in skip:
-                continue
-            states[inner] = file_state(os.lstat(inner))
-            if os.path.isdir(inner) and not os.path.islink(inner):
-                folders.append((inner, repository))
+        with contextlib.suppress(FileNotFoundError):  # somebody else may be at work in the main checkout
+            for name in sorted(os.listdir(folder)):
+                inner = os.path.join(folder, name)
+                if repository and is_harmless(inner, repository) or name in skip:
+                    continue
+                states[inner] = file_state(os.lstat(inner))
+                if os.path.isdir(inner) and not os.path.islink(inner):
+                    folders.append((inner, repository))
     return states
 
 
@@ -150,51 +174,62 @@ def repositories(folders):
             yield folder
 
 
-def named_in_settings(folder, top):
-    """The paths in `top` that git's settings for the repository `folder` name, such as those of hooks, filters and
-    included settings. One that may be a folder is there a second time with a slash at its end. Raises OSError or
-    ValueError."""
+def git(folder, *argv, **options):
+    """What `git` with `argv` prints in `folder`, as bytes. Raises OSError, or ValueError when it fails."""
     try:
-        done = subprocess.run(["git", "-C", folder, "config", "--list", "--null", "--show-origin"], timeout=GIT_TIMEOUT,
-                              stdin=subprocess.DEVNULL, capture_output=True)
+        done = subprocess.run(["git", "-C", folder, *argv], timeout=GIT_TIMEOUT, capture_output=True,
+                              **(options or {"stdin": subprocess.DEVNULL}))
     except subprocess.TimeoutExpired as error:
         raise ValueError(str(error))
-    if done.returncode != 0:
-        raise ValueError("`git config --list` fails there: " + done.stderr.decode(errors="replace").strip())
-    fields = list(map(os.fsdecode, done.stdout.split(b"\0")[:-1]))
-    found = set()
-    for origin, setting in zip(fields[::2], fields[1::2]):
-        name, _, value = setting.partition("\n")
-        start, files = folder, []
-        if name.startswith(("alias.", "branch.")):  # an alias runs only when asked for, and the others name no program
-            continue
-        if re.fullmatch(r"include(if\..*)?\.path", name, re.DOTALL):
-            start, paths = os.path.dirname(origin.removeprefix("file:")), [value]
-        elif name == "core.hookspath":
-            paths = [value]
-        else:  # Maybe a command. A word without a slash is no folder, and as the first one it is looked up on the PATH.
-            words = [word for word in re.split(r"[\s'\"`;&|()<>=,!]+", value) if word]
-            paths, files = [word for word in words if "/" in word], [word for word in words[1:] if "/" not in word]
-        for path, end in [*((path, os.sep) for path in paths), *((file, "") for file in files)]:
-            path = os.path.join(folder, start, os.path.expanduser(path))
-            for each in (os.path.normpath(path), os.path.realpath(path)):
-                if each != folder or name == "core.hookspath":
-                    found.update((each, each + end))
-    return {path for path in found if path.startswith(os.path.join(top, ""))}
+    # check-ignore exits 1 when git ignores none of the files.
+    if done.returncode != 0 and not (argv[0] == "check-ignore" and done.returncode == 1):
+        raise ValueError("`git %s` fails in %s: %s" % (argv[0], folder, done.stderr.decode(errors="replace").strip()))
+    return done.stdout
 
 
 class Watch:
-    """The worktree `folder` as it is now, to be compared with later. With `git_data_too` it also covers git's own data
-    for it, which is elsewhere and which a sandbox keeps from being changed. Raises OSError or ValueError."""
+    """Tells what a run changed in the worktree `folder`: begin() before it, compare() after it.
 
-    def __init__(self, folder, git_data_too=False):
-        self.folder = folder
-        self.outside = data_folders(folder) if git_data_too else ()
-        self.states, self.data, self.closed = self.look()
-        self.named = named_in_settings(folder, folder)
-        for path in self.data.keys() - {os.path.join(folder, ".git"), *self.outside}:
+    It is made before any other program starts, so that the caller can use `safe_path` for the PATH. That lacks the folders
+    in `left_out`, the ones where a program may be a file in the worktree, which a model could replace, and those that
+    depend on the folder that a program starts in."""
+
+    def __init__(self, folder):
+        self.folder, self.changed = folder, []
+        self.places = os.environ.get("PATH", os.defpath).split(os.pathsep)
+        self.inside = {place for place in self.places if os.path.isabs(place) and self.holds(place)}
+        self.left_out = [place for place in dict.fromkeys(self.places) if not os.path.isabs(place) or place in self.inside
+                         or any(self.programs_in(place))]
+        self.safe_path = os.pathsep.join(place for place in self.places if place not in self.left_out) or os.defpath
+
+    def holds(self, path):
+        return within(path, self.folder) or within(os.path.realpath(path), self.folder)
+
+    def programs_in(self, place):
+        """(its path, the file that it leads to) of what is in the folder `place`, a part of the PATH, and may be a file in the
+        worktree."""
+        inside = place in self.inside or self.holds(place)
+        with contextlib.suppress(OSError), os.scandir(place) as entries:
+            for entry in entries:
+                if inside or entry.is_symlink():
+                    real = os.path.realpath(entry.path)
+                    if inside or real.startswith(self.folder + os.sep):
+                        yield entry.path, real
+
+    def begin(self, git_data_too=False):
+        """Look at everything as it is now. With `git_data_too` also at git's own data for the worktree, which is elsewhere
+        and which a sandbox keeps from being changed. Raises OSError or ValueError."""
+        self.outside = data_folders(self.folder) if git_data_too else ()
+        self.states, self.data, self.closed, self.programs = self.look()
+        self.paths, self.texts, self.commands, self.links = set(), [], set(), {}
+        self.read_settings(self.folder)
+        for path in self.data.keys() - {os.path.join(self.folder, ".git"), *self.outside}:
             with contextlib.suppress(OSError, ValueError):  # git doesn't work in that one, so it runs nothing there either
-                self.named |= named_in_settings(os.path.dirname(path) if os.path.basename(path) == ".git" else path, folder)
+                self.read_settings(os.path.dirname(path) if os.path.basename(path) == ".git" else path)
+        self.links.update((path, os.path.realpath(path)) for path, state in self.states.items()
+                          if stat.S_ISLNK(state[0]) and self.is_mentioned(path))
+        for link, real in self.links.items():
+            self.add_path(os.path.dirname(link), real)
 
     def look(self):
         closed = set()
@@ -203,39 +238,136 @@ class Watch:
         data = {path: data_state(path) for path in repositories(folders)}
         # The other worktrees are somebody else's, who may work there right now.
         data.update((path, data_state(path, skip=("worktrees",))) for path in self.outside)
-        return states, data, closed
+        programs = {}
+        for place in self.left_out:
+            # Which folder a relative one means depends on where a program is started, and that may be anywhere.
+            for start in [""] if os.path.isabs(place) else [os.getcwd(), *folders]:
+                for path, real in self.programs_in(os.path.join(start, place)):
+                    with contextlib.suppress(OSError):
+                        state = os.stat(real)
+                        if stat.S_ISREG(state.st_mode) and state.st_mode & 0o111:
+                            programs[path] = real, file_state(state)
+        return states, data, closed, programs
+
+    def read_settings(self, folder):
+        """Remember what in the worktree git's settings for the repository `folder` name, such as hooks, filters and included
+        settings: `paths` (one that may be a folder is there a second time with a slash at its end), `texts` with names of
+        files that may be in any folder, `commands` that are looked up on the PATH, and `links` to hooks. Raises OSError or
+        ValueError."""
+        fields = list(map(os.fsdecode, git(folder, "config", "--list", "--null", "--show-origin").split(b"\0")[:-1]))
+        environment = ["%s\n%s" % each for each in os.environ.items() if each[0].startswith("GIT_") or each[0] in EDITORS]
+        for origin, setting in [*zip(fields[::2], fields[1::2]), *(("", each) for each in environment)]:
+            name, _, value = setting.partition("\n")
+            if NO_PROGRAM.fullmatch(name) and not (name.startswith("remote.") and "::" in value):  # `ext::` runs a command
+                continue
+            if re.fullmatch(r"include(if\..*)?\.path", name, re.DOTALL):
+                self.add_path(os.path.join(folder, os.path.dirname(origin.removeprefix("file:"))), value)
+                continue
+            if name == "core.hookspath":
+                self.add_path(folder, value, may_be_all=bool(value))
+                continue
+            words = [word for word in re.split(r"[\s'\"`;&|()<>=,!]+", value) if word]
+            for word in words:
+                if "/" in word:
+                    self.add_path(folder, word)
+            # In a shell even `/tools/clean.sh` may be a file in the worktree, after "$(git rev-parse --show-toplevel)".
+            text = value if re.search("[$`]", value) else ABSOLUTE_PATH.sub(" ", value)
+            if words and "/" not in words[0]:
+                self.commands.add(words[0])
+                text = text.partition(words[0])[2]
+            self.texts.append((folder, text))
+        hooks = os.path.normpath(os.path.join(folder, os.fsdecode(git(folder, "rev-parse", "--git-path", "hooks")).removesuffix("\n")))
+        if hooks != folder:
+            self.links.update((path, os.path.realpath(path)) for path, state in walk(hooks) if stat.S_ISLNK(state.st_mode))
+
+    def add_path(self, start, name, may_be_all=False):
+        path = os.path.join(start, os.path.expanduser(name))
+        for each in (os.path.normpath(path), os.path.realpath(path)):
+            if (each + os.sep).startswith(self.folder + os.sep) and (may_be_all or each not in (start, self.folder)):
+                self.paths.update((each, each + os.sep))
 
     def compare(self):
-        """(the names of what was changed in the worktree since, what git might run a program from now, a line for each)
-
-        The second is empty when git is as safe to run in the worktree as it was before."""
+        """What git might run a program from since begin(), a line for each. Empty when git is as safe to run in the worktree as
+        it was before. `changed` then has the path of everything that was changed there."""
         try:
-            states, data, closed = self.look()
+            self.now, data, closed, programs = self.look()
         except OSError as error:
-            return [str(error.filename)], ["can't be looked at: %s" % error]
-        changed = sorted(path for path in {*self.states, *states} if self.states.get(path) != states.get(path))
+            self.changed = [str(error.filename)]
+            return ["can't be looked at: %s" % error]
+        self.changed = sorted(path for path in {*self.states, *self.now} if self.states.get(path) != self.now.get(path))
         dangers = ["new: " + path for path in sorted(data.keys() - self.data.keys())]
         dangers += ["gone: " + path for path in sorted(self.data.keys() - data.keys())]
         for path in sorted(data.keys() & self.data.keys()):
             before, after = self.data[path], data[path]
             dangers += ["changed: " + inner for inner in sorted({*before, *after}) if before.get(inner) != after.get(inner)]
-        dangers += ["named in git's settings, and changed: " + path for path in changed
-                    if path in states and self.is_named(path, states[path][0])]
+        named = [path for path in self.changed if path in self.now and self.is_named(path, self.now[path][0])]
+        named += [link for link, real in self.links.items() if os.path.lexists(link) and os.path.realpath(link) != real]
+        dangers += ["named in git's settings, and changed: " + path for path in dict.fromkeys(named)]
+        dangers += ["on the PATH, and changed: " + os.path.normpath(path) for path in sorted(programs)
+                    if self.programs.get(path) != programs[path] and self.is_wanted(os.path.basename(path))]
         dangers += ["can't be read any more: " + path for path in sorted(closed - self.closed)]
-        return [os.path.relpath(path, self.folder) for path in changed], dangers
+        return dangers
 
     def is_named(self, path, mode):
         if stat.S_ISDIR(mode):
             return False
-        return any(path == named or named.endswith(os.sep) and path.startswith(named)
-                   or stat.S_ISLNK(mode) and named.startswith(path + os.sep) for named in self.named)
+        return self.is_mentioned(path) or any(path == named or named.endswith(os.sep) and path.startswith(named)
+                                              or stat.S_ISLNK(mode) and named.startswith(path + os.sep) for named in self.paths)
 
-    def not_ignored(self, names):
-        """Those of `names` that git doesn't ignore. Runs git, so only when compare() found nothing that it might run."""
-        try:
-            done = subprocess.run(["git", "-C", self.folder, "check-ignore", "-z", "--stdin"], timeout=GIT_TIMEOUT,
-                                  input=b"\0".join(map(os.fsencode, names)), capture_output=True)
-        except (OSError, subprocess.TimeoutExpired):
-            return names
-        ignored = set(map(os.fsdecode, done.stdout.split(b"\0")))
-        return [name for name in names if name not in ignored]
+    def is_mentioned(self, path):
+        name = os.path.basename(path)
+        return any(name in text and path.startswith(folder + os.sep) and re.search(r"(?<![\w.%%-])%s(?![\w.-])" % re.escape(name), text)
+                   for folder, text in self.texts)
+
+    def is_wanted(self, name):
+        """Whether git or whoever runs a program by this name means the one of the system, or one of git's settings does."""
+        if re.fullmatch("git(-.*)?", name, re.DOTALL | re.IGNORECASE) or name in self.commands:
+            return True
+        others = (os.path.join(place, name) for place in self.places if os.path.isabs(place) and place not in self.inside)
+        return any(os.path.isfile(other) and os.access(other, os.X_OK) and not self.holds(other) for other in others)
+
+    def sort_changes(self):
+        """(the names of the changed files that git doesn't ignore, (how, name) of those that it ignores, what git says when it
+        can't tell). A folder that is new or gone as a whole stands for what is in it, with a slash at its end.
+
+        Runs git, so only when compare() found nothing that it might run."""
+        data = tuple(path + os.sep for path in self.data)
+        links = tuple(path + os.sep for path in self.changed if stat.S_ISLNK(self.now.get(path, (0,))[0]))
+        # Without what a link took the place of, because git refuses to look behind one.
+        files = [path for path in self.changed if not stat.S_ISDIR((self.now.get(path) or self.states[path])[0])
+                 and not path.startswith(data + links)]
+        # git tells nothing about the files in a submodule, so each repository is asked about its own.
+        tops = sorted({os.path.dirname(path) if os.path.basename(path) == ".git" else path for path in self.data
+                       if path.startswith(self.folder + os.sep)}, key=len, reverse=True)
+        asked = {top: [] for top in tops}
+        for path in [*files, *tops[:-1]]:
+            asked[next(top for top in tops if path.startswith(top + os.sep))].append(path)
+        ignored, problems = set(), []
+        for top, paths in asked.items():
+            if paths:
+                try:
+                    found = git(top, "check-ignore", "-z", "--stdin", input=b"\0".join(map(os.fsencode, paths)))
+                    ignored.update(map(os.fsdecode, found.split(b"\0")[:-1]))
+                except (OSError, ValueError) as error:
+                    problems.append(str(error))
+        hidden = tuple(top + os.sep for top in tops if top in ignored)
+        ignored = {path for path in files if path in ignored or path.startswith(hidden)}
+        shown = [os.path.relpath(path, self.folder) for path in files if path not in ignored]
+        return shown, self.folded(files, ignored), "\n".join(problems)
+
+    def folded(self, files, ignored):
+        def parents(path):
+            while (path := os.path.dirname(path)) != self.folder:
+                yield path
+
+        others = collections.Counter(parent for path in files if path not in ignored for parent in parents(path))
+        found = set()
+        for path in ignored:
+            how = "new" if path not in self.states else "changed" if path in self.now else "gone"
+            there = {"new": self.states, "gone": self.now}.get(how)
+            for parent in parents(path) if there is not None else ():
+                if parent in there or others[parent]:
+                    break
+                path = os.path.join(parent, "")
+            found.add((how, os.path.relpath(path, self.folder) + (os.sep if path.endswith(os.sep) else "")))
+        return sorted(found, key=lambda each: (("changed", "gone", "new").index(each[0]), each[1].count(os.sep), each[1]))

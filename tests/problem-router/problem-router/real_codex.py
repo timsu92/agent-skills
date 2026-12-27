@@ -876,7 +876,7 @@ def write_instructions():
     with Place(model) as place:
         place.commit("a.txt", "one\n")
         expect_status(place.answer(folder=place.worktree("tree"), mode="write"), "ok")
-        rules = "\n\n".join([*external_model.WRITE_RULES, *external_model.CODEX_RULES])
+        rules = "\n\n".join([*external_model.WRITE_RULES, external_model.IN_SANDBOX, external_model.RUN_TESTS])
         expect(any(rules in text for text in model.sent("developer")), "none of the developer messages has the rules")
 
 

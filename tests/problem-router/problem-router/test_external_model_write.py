@@ -2,6 +2,7 @@
 tests show is what the script asks for, what it checks before and after a run, and the status it reports. That the real
 sandbox holds is checked by real_codex.py and, for Gemini, by the RealSandbox classes of
 test_external_model_gemini.py."""
+import contextlib
 import json
 import os
 import shutil
@@ -137,6 +138,11 @@ class AccessTests(WriteCase):
             self.assertIn("--dangerously-bypass-approvals-and-sandbox", call)
             self.assertNotIn("--sandbox", call)
             self.assertIn(("--disable", "hooks"), list(zip(call, call[1:])))
+            told, sandboxed = self.instructions(call), self.instructions(self.exec_call(self.run_cli()))
+            self.assertIn("Change files only in the folder that you start in", told)
+            for untrue in ("read-only", "no network", "empty again"):
+                self.assertNotIn(untrue, told)
+                self.assertIn(untrue, sandboxed)
             with self.subTest("a container that shares the host's files"), mock.patch.object(external_model, "HOST_FILES", str(self.tmp)):
                 result = self.run_cli(**no_sandbox)
                 self.assertStatus(result, "blocked no-sandbox")
@@ -277,12 +283,21 @@ class HalfwayTests(WriteCase):
         cut_off = {"exit": 1, "stdout": failure(LIMIT), "sh": "for i in $(seq 300); do echo > deep-$i; done; mkdir a; echo > a/b"}
         result = self.run_limited(cut_off, {"text": "done"})
         told = self.instructions(self.execs(result)[1])
-        self.assertEqual(told.count("deep-"), 99)
+        self.assertEqual(told.count("deep-"), 100)
         self.assertNotIn("a/b", told)
 
     def test_a_second_run_that_is_cut_off_too_is_partial(self):
         result = self.run_limited({"exit": 1, "stdout": failure(LIMIT), "sh": "echo > new"}, {"exit": 1})
         self.assertStatus(result, "partial error")
+
+    def test_an_answer_that_cannot_be_saved_does_not_hide_what_was_changed(self):
+        for script, status in (("echo > new", "partial error"), ("true", "skipped error")):
+            with self.subTest(script):
+                self.answer = self.tmp / "answers/answer.md"
+                self.answer.parent.mkdir()
+                result = self.run_steps({"text": "done NO CHANGES NEEDED", "sh": script + "; rmdir '%s'" % self.answer.parent})
+                self.assertStatus(result, status)
+                self.assertIn("could not write --out", result.err)
 
     def test_stopping_the_script_stops_codex_however_it_is_stopped(self):
         for how in (signal.SIGTERM, signal.SIGKILL):
@@ -318,6 +333,7 @@ class BeginTests(WriteCase):
         first, second = map(self.instructions, self.execs(result))
         self.assertIn("don't ask whether to begin", first)
         self.assertNotIn("this is it", first)
+        self.assertIn("without a change that a commit could hold", second)
         self.assertIn("If you were waiting for a go-ahead, this is it", second)
         self.assertEqual(result.prompts, ["a question\n"] * 2)
         self.assertEqual([call[call.index("--sandbox") + 1] for call in self.execs(result)], ["workspace-write"] * 2)
@@ -351,9 +367,26 @@ class BeginTests(WriteCase):
             self.assertEqual(len(self.execs(self.run_steps(self.ASKS))), 1)
         self.assertEqual(len(self.execs(self.run_steps({"exit": 1}))), 1)
 
-    def test_what_goes_wrong_after_that_is_reported_as_it_is(self):
-        self.assertStatus(self.run_steps(self.ASKS, {"exit": 1}), "skipped error")
+    def test_the_first_answer_stays_when_the_model_changes_nothing_and_fails_after_that(self):
+        left = {"sh": "mkdir -p .cache; echo '*' > .cache/.gitignore"}
+        for step, reason in (({"exit": 1}, "skipped error"), ({"stdout": command(BWRAP, 1), "text": "x"}, "blocked no-sandbox"),
+                             ({"exit": 1, **left}, "skipped error")):
+            with self.subTest(step):
+                result = self.run_steps(self.ASKS, step)
+                self.assertStatus(result, "ok")
+                self.assertEqual(len(self.execs(result)), 2)
+                self.assertEqual(self.answer.read_text(), self.ASKS["text"])
+                self.assertIn("that run ended as `%s`" % reason, result.err)
         self.assertStatus(self.run_steps(self.ASKS, {"exit": 1, "sh": "echo > new"}), "partial error")
+        self.git("clean", "-qfdx")
+        self.assertStatus(self.run_steps(self.ASKS, {"exit": 1, "sh": "mkdir -p a/.git"}), "unsafe git")
+
+    def test_a_usage_limit_after_that_is_waited_for_and_the_model_is_told_to_begin_again(self):
+        past = {"FAKE_CODEX_RATE_LIMITS": json.dumps({"rateLimits": {"primary": {"usedPercent": 100, "resetsAt": 1}}})}
+        result = self.run_steps(self.ASKS, {"exit": 1, "stdout": failure(LIMIT)}, {"text": "changed it", "sh": "echo > new"}, **past)
+        self.assertStatus(result, "ok")
+        self.assertEqual(self.answer.read_text(), "changed it")
+        self.assertIn("this is it", self.instructions(self.execs(result)[2]))
 
     def test_an_answer_that_changes_nothing_is_what_answer_mode_asks_for(self):
         result = self.run_cli(argv=self.argv(mode="answer"), FAKE_CODEX_EXEC_SEQUENCE=json.dumps([self.ASKS]))
@@ -421,6 +454,20 @@ class GitDataTests(WriteCase):
         self.assertUnsafe("touch -r {0} stamp; dd if=/dev/zero of={0} bs=1 count=1 conv=notrunc 2>/dev/null; touch -r stamp {0}".format(config),
                           "changed: %s" % config)
 
+    def test_what_somebody_else_does_in_the_repository_is_fine_and_what_git_could_run_is_not(self):
+        nested = self.repository(self.work / "nested", "x") / ".git"
+        usual = ("MERGE_HEAD", "MERGE_MSG", "MERGE_MODE", "AUTO_MERGE", "CHERRY_PICK_HEAD", "REVERT_HEAD", "BISECT_LOG", "shallow",
+                 "index.lock", "config.lock", "packed-refs.lock", "gc.pid")
+        for data in (nested, self.main / ".git"):
+            with IN_CONTAINER:
+                self.assertSafe("cd '%s'; for name in %s; do echo x > $name; done" % (data, " ".join(usual)), FAKE_CODEX_SANDBOX_EXIT="1")
+                for script in ("mkdir -p rebase-merge; echo 'exec x' > rebase-merge/git-rebase-todo", "mkdir modules.lock", "echo > hooks/index.lock"):
+                    self.assertUnsafe("cd '%s'; %s" % (data, script), FAKE_CODEX_SANDBOX_EXIT="1")
+                    subprocess.run("rm -rf rebase-merge modules.lock hooks/index.lock", shell=True, cwd=data, check=True)
+
+    def test_a_path_with_a_line_break_stays_on_one_line(self):
+        self.assertUnsafe("mkdir -p \"$(printf 'two\\nlines')/.git\"", json.dumps("new: %s" % (self.work / "two\nlines/.git")))
+
     def test_a_file_that_gits_settings_name_is_noticed_before_git_runs_it(self):
         settings = self.main / "team.gitconfig"
         settings.write_text("")
@@ -428,6 +475,11 @@ class GitDataTests(WriteCase):
                                   ("core.hooksPath", str(self.work / "hooks"), "hooks/pre-commit"), ("core.hooksPath", ".", "post-index-change"),
                                   ("filter.x.clean", "tools/clean.sh %f", "tools/clean.sh"), ("filter.x.clean", "python3 code.py", "code.py"),
                                   ("core.fsmonitor", "./monitor", "monitor"), ("diff.x.textconv", "sh -c 'exec \"tools/clean.sh\" \"$1\"' --", "tools/clean.sh"),
+                                  *(("filter.x.clean", value, "tools/clean.sh") for value in (
+                                      '"$(git rev-parse --show-toplevel)"/tools/clean.sh %f', "$PWD/tools/clean.sh", '"${PWD}/tools/clean.sh"',
+                                      "cd tools && ./clean.sh", "cd tools; sh clean.sh", "env -C tools ./clean.sh", "`pwd`/tools/clean.sh",
+                                      "cd %s/tools && ./clean.sh" % self.work)),
+                                  ("filter.x.clean", "cat; code.py", "code.py"), ("remote.x.url", "ext::sh tools/clean.sh", "tools/clean.sh"),
                                   ("include.path", str(self.work / ".gitconfig"), ".gitconfig"),
                                   ("includeIf.gitdir:%s/.path" % self.main, "../../tree/.gitconfig", ".gitconfig")):
             with self.subTest(name, value=value):
@@ -441,6 +493,32 @@ class GitDataTests(WriteCase):
         self.assertUnsafe("mkdir -p b/hooks; echo > b/hooks/pre-commit; rm -r tools; ln -s b tools",
                           "named in git's settings, and changed: %s" % (self.work / "tools"))
 
+    def test_a_file_that_a_hook_or_a_named_file_links_to_is_noticed(self):
+        named = "named in git's settings, and changed: %s"
+        hooks = self.work / "hooks"
+        (hooks / "post-index-change").symlink_to("../tools/clean.sh")
+        (hooks / "pre-commit").symlink_to("../way")
+        (self.work / "way").symlink_to("code.py")
+        self.assertSafe("echo y >> tools/clean.sh; echo y >> code.py")
+        self.git("config", "core.hooksPath", "hooks")
+        self.assertUnsafe("echo y >> tools/clean.sh", named % (self.work / "tools/clean.sh"))
+        self.assertUnsafe("echo y >> code.py", named % (self.work / "code.py"))
+        self.assertUnsafe("ln -sfn tools/clean.sh way", named % (hooks / "pre-commit"))
+        self.git("config", "--unset", "core.hooksPath")
+        (self.main / ".git/hooks/post-checkout").symlink_to(self.work / "code.py")
+        self.assertUnsafe("echo y >> code.py", named % (self.work / "code.py"))
+        (self.main / ".git/hooks/post-checkout").unlink()
+        (self.work / "tools/clean").symlink_to("../code.py")
+        (self.work / "tools/top").symlink_to("..")
+        self.git("config", "filter.x.clean", "cd tools && ./clean top")
+        self.assertUnsafe("echo y >> code.py", named % (self.work / "code.py"))
+        self.assertSafe("echo y >> tools/clean.sh")
+
+    def test_a_file_that_a_variable_names_as_a_program_for_git_is_noticed(self):
+        for name in ("GIT_EXTERNAL_DIFF", "PAGER"):
+            self.assertUnsafe("echo y >> tools/clean.sh", "named in git's settings, and changed: %s" % (self.work / "tools/clean.sh"),
+                              **{name: "sh tools/clean.sh"})
+
     def test_a_file_that_the_settings_of_a_repository_in_the_worktree_name_is_noticed(self):
         nested = self.repository(self.work / "nested", "code.py", "clean.sh")
         self.git("config", "filter.x.clean", "sh clean.sh", cwd=nested)
@@ -453,17 +531,21 @@ class GitDataTests(WriteCase):
 
     def test_a_file_that_gits_settings_only_seem_to_name_is_fine(self):
         for name, value in (("core.editor", "code --wait"), ("credential.helper", "!gh auth git-credential"), ("alias.x", "!tools/clean.sh code.py"),
-                            ("safe.directory", str(self.work)), ("user.name", "Me"), ("filter.x.clean", "clean.sh %f")):
+                            ("safe.directory", str(self.work)), ("user.name", "Me"), ("filter.x.clean", "clean.sh %f"), ("core.hooksPath", ""),
+                            ("commit.template", "tools/clean.sh"), ("blame.ignoreRevsFile", "code.py"), ("core.excludesFile", "clean.sh"),
+                            ("gpg.ssh.allowedSignersFile", "tools/clean.sh"), ("remote.x.url", "https://example.com/me/code.py"),
+                            ("remote.x.fetch", "+refs/heads/code.py:refs/remotes/x/code.py"), ("init.defaultBranch", "code.py"),
+                            ("core.sshCommand", "ssh -F /etc/code.py -i ~/clean.sh"), ("merge.x.driver", "merge %f x-code.py")):
             self.git("config", name, value)
-        self.assertSafe("mkdir code auth; for file in code/x auth/x tools/clean.sh code.py clean.sh; do echo y >> $file; done")
+        self.assertSafe("mkdir code auth; for file in code/x auth/x tools/clean.sh code.py clean.sh f; do echo y >> $file; done")
+        nested = self.repository(self.work / "nested", "x")
+        self.git("config", "safe.directory", str(self.work), cwd=nested)
+        self.assertSafe("echo y >> code.py")
 
     def test_a_folder_that_cannot_be_looked_into_any_more_is_not_safe(self):
         if os.geteuid() == 0:
             self.skipTest("root can read anything")
-        before = self.work / "before"
-        before.mkdir(0)
         self.addCleanup(lambda: subprocess.run(["chmod", "-R", "u+rwx", str(self.work)]))
-        self.assertSafe("echo x > new")
         self.assertUnsafe("mkdir -p a/.git; chmod 0 a", "can't be read any more: %s" % (self.work / "a"))
 
     def test_without_a_sandbox_gits_own_data_is_looked_at_too(self):
@@ -493,6 +575,179 @@ class GitDataTests(WriteCase):
         self.assertEqual(len(self.execs(result)), 1)
 
 
+class PathTests(WriteCase):
+    """The PATH leads to a folder in the worktree, as with an activated .venv there."""
+
+    def setUp(self):
+        super().setUp()
+        self.mark, self.bin = self.tmp / "mark", self.work / "bin"
+        self.bin.mkdir()
+        previous = os.getcwd()
+        self.addCleanup(os.chdir, previous)
+        os.chdir(self.work)
+
+    def program(self, path, text=""):
+        path.write_text("#!/bin/sh\necho $0 >> '%s'\n%s" % (self.mark, text))
+        path.chmod(0o755)
+
+    def with_path(self, *places):
+        return {"PATH": os.pathsep.join([*map(str, places), self.path_with_fake])}
+
+    def test_no_program_is_taken_from_the_worktree(self):
+        links = self.tmp / "links"
+        links.mkdir()
+        for name in ("git", "codex", "python3"):
+            self.program(self.bin / name)
+            (links / name).symlink_to(self.bin / name)
+        away = self.tmp / "away"
+        away.symlink_to(self.work)
+        for place in (self.bin, "bin", "./bin", away / "bin", links, self.work / "tools/../bin"):
+            with self.subTest(place):
+                result = self.run_steps({"text": "done", "sh": "echo \"$PATH\" > seen; echo x > new"}, **self.with_path(place))
+                self.assertStatus(result, "ok")
+                self.assertFalse(self.mark.exists(), self.mark.exists() and self.mark.read_text())
+                self.assertEqual((self.work / "seen").read_text(), self.environ()["PATH"] + "\n")
+                self.assertIn("Add them in each command that needs a program from them: %s" % place, self.instructions(self.exec_call(result)))
+                subprocess.run(["rm", "seen", "new"], check=True)
+        self.assertNotIn("PATH", self.instructions(self.exec_call(self.run_cli())))
+
+    def test_a_tool_that_is_only_in_the_worktree_is_not_installed(self):
+        self.program(self.bin / "codex")
+        for path in (str(self.bin), "bin", ""):
+            with self.subTest(path):
+                result = self.run_cli(PATH=path)
+                self.assertStatus(result, "skipped not-installed")
+                self.assertIn("were not looked in", result.err)
+                self.assertFalse(self.mark.exists())
+        self.assertEqual(self.run_cli(installed=False).err, "")
+
+    def assertRun(self, script, unsafe, *places):
+        with self.subTest(script, places=places):
+            result = self.run_steps({"text": "done", "sh": script}, **self.with_path(*places))
+            self.assertStatus(result, "unsafe git" if unsafe else "ok")
+            if unsafe:
+                self.assertIn("on the PATH, and changed: %s\n" % unsafe, result.err)
+            subprocess.run("find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +; git checkout -q .; mkdir bin", shell=True, check=True)
+
+    def test_a_changed_program_that_runs_instead_of_the_systems_is_unsafe(self):
+        make = "mkdir -p {0}; echo x > {0}/{1}; chmod +x {0}/{1}".format
+        for name in ("git", "git-made-up", "python3"):  # git runs git-made-up for `git made-up`
+            self.assertRun(make("bin", name), self.bin / name, self.bin)
+        self.assertRun(make("bin", "tool"), None, self.bin)
+        self.assertRun("echo x > bin/git", None, self.bin)  # not executable
+        self.assertRun(make("other", "git"), None, self.bin)
+        for place, folder in (("node_modules/.bin", "node_modules/.bin"), ("./node_modules/.bin", "packages/a/node_modules/.bin"), ("", "tools"), (".", ".")):
+            self.assertRun(make(folder, "git"), self.work / folder / "git", place)
+
+    def test_a_program_that_was_there_is_unsafe_only_once_it_is_changed(self):
+        for change in ("echo x >> bin/python3", "ln -sf /bin/true bin/python3", "true"):
+            self.program(self.bin / "python3")
+            self.program(self.bin / "tool")
+            self.assertRun("echo x >> bin/tool; " + change, None if change == "true" else self.bin / "python3", self.bin)
+        self.program(self.bin / "python3")
+        self.bin.chmod(0o755)
+        self.assertRun("chmod -x bin/python3; rm bin/python3", None, self.bin)
+
+    def test_a_link_that_leads_to_another_program_is_unsafe(self):
+        links = self.tmp / "links"
+        links.mkdir()
+        (links / "git").symlink_to(self.work / "tools/clean.sh")
+        self.assertRun("chmod +x tools/clean.sh", links / "git", links)
+        self.assertRun("echo y >> code.py", None, links)
+        (links / "tool").symlink_to(self.work / "tools/clean.sh")
+        (links / "git").unlink()
+        self.assertRun("chmod +x tools/clean.sh", None, links)  # the only program of that name is the link itself
+        (self.tmp / "way in").symlink_to(self.bin)
+        for target in ("other", str(self.tmp / "elsewhere")):
+            (self.tmp / "elsewhere").mkdir(exist_ok=True)
+            for place in (self.bin, self.tmp / "way in"):
+                self.program(self.tmp / "elsewhere/git")
+                (self.work / "other").mkdir(exist_ok=True)
+                self.program(self.work / "other/git")
+                self.assertRun("rmdir bin; ln -s '%s' bin" % target, place / "git", place)
+
+    def test_a_command_of_gits_settings_that_the_path_leads_to_is_unsafe(self):
+        self.git("config", "filter.x.clean", "tidy --fast")
+        self.assertRun("echo x > bin/tidy; chmod +x bin/tidy", self.bin / "tidy", self.bin)
+        self.git("config", "--unset", "filter.x.clean")
+        self.assertRun("echo x > bin/tidy; chmod +x bin/tidy", None, self.bin)
+
+
+class IgnoredTests(WriteCase):
+    def setUp(self):
+        super().setUp()
+        (self.main / ".git/info/exclude").write_text("node_modules/\n*.log\n__pycache__/\n")
+
+    def listed(self, script, status="ok", **step):
+        result = self.run_steps({"text": "done NO CHANGES NEEDED", "sh": script, **step})
+        self.assertStatus(result, status)
+        head, _, lines = result.err.partition("before you run anything there:\n")
+        return lines.splitlines() if lines else self.assertNotIn("ignores", head)
+
+    def write(self, *names):
+        for name in names:
+            (self.work / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.work / name).write_text("x\n")
+
+    def test_changed_files_that_git_ignores_are_listed_those_that_were_there_first(self):
+        self.write("node_modules/.bin/jest", "node_modules/a/index.js", "node_modules/a/b.js", "node_modules/old/x", "node_modules/old/y", ".env.log")
+        script = ("echo y >> node_modules/a/index.js; echo y >> node_modules/.bin/jest; rm .env.log; rm -r node_modules/old; "
+                  "mkdir -p node_modules/new/deep tools/__pycache__; echo > node_modules/new/deep/x; echo > node_modules/new/y; "
+                  "echo > tools/__pycache__/x.pyc; echo > a.log; echo > seen; echo y >> code.py")
+        self.assertEqual(self.listed(script), ["changed: node_modules/.bin/jest", "changed: node_modules/a/index.js", "gone: .env.log",
+                                               "gone: node_modules/old/", "new: a.log", "new: node_modules/new/", "new: tools/__pycache__/"])
+
+    def test_a_run_that_changed_none_has_no_list(self):
+        self.write("node_modules/x")
+        self.assertIsNone(self.listed("cat node_modules/x; echo > new; mkdir node_modules/empty"))
+        self.assertEqual(self.run_steps({"text": "done", "sh": "echo > newer"}).err, "")
+
+    def test_a_new_folder_that_hides_itself_is_listed_but_not_one_that_git_shows(self):
+        self.assertEqual(self.listed("mkdir -p tests/x tests/y; echo '*' > tests/x/.gitignore; echo > tests/x/conftest.py; echo > tests/y/a.log; "
+                                     "echo > tests/y/b"), ["new: tests/x/", "new: tests/y/a.log"])
+
+    def test_it_is_listed_for_a_run_that_ended_early_too(self):
+        self.assertEqual(self.listed("echo > a.log", "partial error", exit=1), ["new: a.log"])
+
+    def test_a_long_list_is_cut_and_says_so(self):
+        self.write("node_modules/x")
+        lines = self.listed("for i in $(seq 50); do echo > $i.log; done; echo y >> node_modules/x")
+        self.assertEqual((len(lines), lines[0], lines[-1]), (41, "changed: node_modules/x", "and 11 more that are not listed"))
+
+    def test_a_name_with_a_line_break_stays_on_one_line(self):
+        self.assertEqual(self.listed("echo > \"$(printf 'two\\nlines.log')\""), ['"new: two\\nlines.log"'])
+
+    def test_what_another_repository_in_the_worktree_ignores_is_listed_too(self):
+        self.git("submodule", "add", "-q", str(self.main), "vendor")
+        nested = self.repository(self.work / "nested", "x")
+        self.repository(self.work / "node_modules/inner", "x")
+        (nested / ".gitignore").write_text("*.tmp\n")
+        (self.main / ".git/worktrees/tree/modules/vendor/info/exclude").write_text("*.tmp\n")
+        self.assertEqual(self.listed("for name in a.log vendor/a.tmp vendor/shown nested/b.tmp nested/shown node_modules/inner/shown zz.log; do echo > $name; done; "
+                                     "git -C nested add -A"),
+                         ["new: a.log", "new: zz.log", "new: nested/b.tmp", "new: vendor/a.tmp", "new: node_modules/inner/shown"])
+
+    def test_what_a_link_took_the_place_of_keeps_nothing_else_off_the_list(self):
+        self.write("stuff/x", "zz.log")
+        self.assertEqual(self.listed("rm -r stuff; ln -s tools stuff; echo y >> zz.log"), ["changed: zz.log"])
+
+    def test_it_says_so_when_git_cannot_tell(self):
+        (self.work / "broken").mkdir()
+        (self.work / "broken/.git").write_text("gitdir: /nowhere\n")
+        result = self.run_steps({"text": "done", "sh": "echo > broken/x; echo > a.log"})
+        self.assertStatus(result, "ok")
+        self.assertIn("new: a.log\n", result.err)
+        self.assertIn("can't tell all changed files that git ignores: `git check-ignore` fails in %s" % (self.work / "broken"), result.err)
+
+    def test_a_model_that_changed_only_ignored_files_is_not_told_that_it_changed_none(self):
+        self.write("node_modules/x")
+        result = self.run_steps({"text": "I fixed it", "sh": "echo y >> node_modules/x"}, {"text": "now for real", "sh": "echo > new"})
+        self.assertStatus(result, "ok")
+        told = self.instructions(self.execs(result)[1])
+        self.assertIn("without a change that a commit could hold. Files that git ignores, such as installed packages, don't count.", told)
+        self.assertNotIn("without a change to any file", told)
+
+
 class OutsideTests(WriteCase):
     def test_a_file_with_another_name_outside_is_changed_only_in_the_worktree(self):
         cached, installed = self.home / "cached.py", self.work / ".venv/installed.py"
@@ -512,6 +767,23 @@ class OutsideTests(WriteCase):
         os.link(self.work / "code.py", self.work / "same.py")
         self.assertStatus(self.run_steps({"text": "NO CHANGES NEEDED"}), "ok")
         self.assertTrue((self.work / "code.py").samefile(self.work / "same.py"))
+
+    @unittest.skipIf(os.geteuid() == 0, "root can read anything")
+    def test_a_folder_where_such_a_file_could_be_missed_keeps_the_run_from_starting(self):
+        folder = self.work / "closed"
+        folder.mkdir()
+        os.link(self.home / "cached", folder / "installed") if (self.home / "cached").write_text("x") else None
+        self.addCleanup(folder.chmod, 0o755)
+        somebody_else = mock.patch.object(os, "geteuid", lambda: 1)
+        for mode, owner, starts in ((0, contextlib.nullcontext(), False), (0o311, contextlib.nullcontext(), False),
+                                    (0o311, somebody_else, False), (0, somebody_else, True)):
+            with self.subTest(oct(mode), owner=owner), owner:
+                folder.chmod(mode)
+                result = self.run_steps({"text": "done", "sh": "echo > new"})
+                self.assertStatus(result, "ok" if starts else "skipped error")
+                self.assertEqual(len(self.execs(result)), starts)
+                if not starts:
+                    self.assertIn(str(folder) + "\n", result.err)
 
     def test_what_a_command_left_running_has_ended_before_the_worktree_is_checked(self):
         late = "(setsid sh -c 'sleep 2; mkdir -p late/.git; echo > late/x' > /dev/null 2>&1 &)"
