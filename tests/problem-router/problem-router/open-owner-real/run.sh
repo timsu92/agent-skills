@@ -25,7 +25,7 @@ cases=("${@:2}")
 logs=$(mktemp -d)
 trap 'rm -rf "$logs"' EXIT
 for case in "${cases[@]}"; do
-  docker run --rm --network none -v "$repo":/repo:ro -w /home/tester "$image" \
+  docker run --rm --hostname open-owner-real --network none -v "$repo":/repo:ro -w /home/tester "$image" \
     python3 /repo/tests/problem-router/problem-router/open-owner-real/cases.py "$case" >"$logs/$case" 2>&1 &
   pids[$!]=$case
 done

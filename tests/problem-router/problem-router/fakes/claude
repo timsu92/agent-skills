@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""A stand-in for the `claude` CLI, for test_open_owner.py. Like Claude Code, a session is idle before it is busy, and
-takes another name when a live session already has the one asked for."""
+"""A stand-in for the `claude` CLI, for test_open_owner.py. Like Claude Code, a session is idle before it is busy, takes
+another name when a live session already has the one asked for, and writes its transcript below the config folder."""
 import json
 import os
 import pathlib
@@ -8,32 +8,62 @@ import sys
 import time
 
 folder = pathlib.Path(os.environ["FAKE_CLAUDE_DIR"])
+behaviour = (folder / "behaviour").read_text() if (folder / "behaviour").exists() else ""
 
 
 def sessions():
     found = [json.loads(path.read_text()) for path in (folder / "sessions").glob("*.json")]
-    return [s for s in found if pathlib.Path(f"/proc/{s['pid']}").exists()]
+    alive = [s for s in found if "pid" not in s or pathlib.Path(f"/proc/{s['pid']}").exists()]
+    return sorted(alive, key=lambda s: "pid" in s)
 
 
 if sys.argv[1:] == ["agents", "--json"]:
+    if "list hangs" in behaviour:
+        time.sleep(60)
+    if "list fails" in behaviour:
+        sys.exit("the list is broken")
     print(json.dumps(sessions()))
     sys.exit()
 
 call = {"argv": sys.argv[1:], "cwd": os.getcwd(), "env": dict(os.environ)}
 (folder / "calls" / f"{os.getpid()}.json").write_text(json.dumps(call))
-if (folder / "behaviour").exists():
+if "trust" in behaviour:
     print("Trust this folder?\n  > No, exit\n    Yes, I trust this folder", flush=True)
     time.sleep(60)
     sys.exit()
 
-name = next(a.removeprefix("--name=") for a in sys.argv if a.startswith("--name="))
+options = dict(a.split("=", 1) for a in sys.argv[1:sys.argv.index("--")] if "=" in a)
+name = options["--name"]
 if name in [s["name"] for s in sessions()]:
     name += "-quiet-river"
-entry = {"pid": os.getpid(), "name": name, "status": "idle", "kind": "interactive"}
+entry = {"pid": os.getpid(), "sessionId": options["--session-id"], "name": name, "kind": "interactive"}
 mine = folder / "sessions" / f"{os.getpid()}.json"
-for status, seconds in ("idle", 1), ("busy", 60):
+transcript = pathlib.Path(os.environ.get("CLAUDE_CONFIG_DIR") or pathlib.Path.home() / ".claude") / "projects/-repo"
+rows = []
+
+
+def status(value):
     new = mine.with_suffix(".tmp")
-    new.write_text(json.dumps({**entry, "status": status}))
+    new.write_text(json.dumps({**entry, "status": value}))
     new.replace(mine)
-    (folder / f"{status}-since").write_text(str(time.time()))
-    time.sleep(seconds)
+
+
+def write(*more):
+    rows.extend(more)
+    if "no transcript" not in behaviour:
+        transcript.mkdir(parents=True, exist_ok=True)
+        (transcript / f"{entry['sessionId']}.jsonl").write_text(
+            "".join(json.dumps(row) + "\n" for row in rows) + '{"type": "assis')  # still being written
+
+
+status("idle")
+write({"type": "agent-name", "agentName": name}, {"type": "user", "isMeta": True, "message": {}})
+time.sleep(1)
+(folder / "started").write_text(str(time.time()))
+if "never busy" not in behaviour:
+    status("busy")
+write({"type": "user", "message": {}})
+if "api error" in behaviour:
+    write({"type": "assistant", "isApiErrorMessage": True, "message": {}})
+    print("Not logged in", flush=True)
+time.sleep(60)

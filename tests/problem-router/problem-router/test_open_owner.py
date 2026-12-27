@@ -79,6 +79,9 @@ class OpenOwner:
         self.assertEqual(self.windows(), ["user:main"])
         return err
 
+    def behave(self, *how):
+        (self.tmp / "fake/behaviour").write_text(", ".join(how))
+
     def wait(self, condition):
         deadline = time.monotonic() + 15
         while not condition():
@@ -92,13 +95,13 @@ class OpenOwner:
         text = "a\tb `date` $HOME $(date) \"q\" 's' \\ !! 中文；結尾;\n\n第二段\n;"
         self.file.write_text(text + "\n")
         call = self.opened()
-        self.assertEqual(call["argv"], ["--name=75-main-flow", "--", text])
+        self.assertEqual(call["argv"][1:], ["--name=75-main-flow", "--", text])
         self.assertEqual(call["cwd"], str(self.tmp / "repo"))
         self.assertEqual(call["env"]["CLAUDE_CODE_NO_FLICKER"], "1")
 
     def test_prints_the_pane_and_the_name_once_the_owner_is_working(self):
         self.opened()
-        self.assertGreater(time.time(), float((self.tmp / "fake/busy-since").read_text()))
+        self.assertGreater(time.time(), float((self.tmp / "fake/started").read_text()))
         pane = self.tmux("list-panes", "-t", "user:75-main-flow", "-F", "#{pane_id}")
         self.assertEqual(self.out, f"pane: {pane}\nname: 75-main-flow\n")
 
@@ -128,11 +131,50 @@ class OpenOwner:
         self.assertIn("update?", self.refused("not ready for a command", OPEN_OWNER_TIMEOUT="2"))
 
     def test_shows_the_screen_when_the_owner_does_not_start(self):
-        (self.tmp / "fake/behaviour").write_text("trust")
+        self.behave("trust")
         self.assertIn("Trust this folder?", self.refused("did not start working", OPEN_OWNER_TIMEOUT="3"))
 
+    def test_an_owner_that_has_begun_is_never_closed(self):
+        dead = {"sessionId": "x", "name": "old", "kind": "background", "state": "working"}
+        (self.tmp / "fake/sessions/dead.json").write_text(json.dumps(dead))
+        for how in [], ["never busy"], ["no transcript"], ["list fails"], ["list hangs"]:
+            with self.subTest(how):
+                self.behave(*how)
+                name = "-".join(["owner", *how]).replace(" ", "-")
+                self.opened(name)
+                self.assertIn(f"name: {name}\n", self.out)
+                self.assertIn(f"user:{name}", self.windows())
+
+    def test_an_owner_whose_first_answer_is_an_error_has_not_begun(self):
+        self.behave("never busy", "api error")
+        self.assertIn("Not logged in", self.refused("did not start working", OPEN_OWNER_TIMEOUT="4"))
+
+    def test_says_what_went_wrong_with_the_last_check(self):
+        self.behave("trust", "list fails")
+        self.assertIn("the list is broken", self.refused("did not start working", OPEN_OWNER_TIMEOUT="3"))
+
+    def test_leaves_the_window_when_it_is_stopped_after_the_owner_began(self):
+        self.behave("no transcript", "never busy")
+        process = self.popen()
+        self.wait((self.tmp / "fake/started").exists)
+        session, = (self.tmp / "fake/sessions").glob("*.json")
+        os.kill(process.pid, signal.SIGSTOP)
+        session.write_text(json.dumps({**json.loads(session.read_text()), "status": "busy"}))
+        process.send_signal(signal.SIGTERM)
+        process.send_signal(signal.SIGCONT)
+        out, err = process.communicate(timeout=20)
+        self.assertIn("75-main-flow", err)
+        self.assertEqual(self.windows(), ["user:main", "user:75-main-flow"])
+
+    def test_leaves_the_window_when_nobody_reads_the_result(self):
+        process = self.popen()
+        process.stdout.close()
+        self.wait(lambda: process.poll() is not None)
+        process.stderr.close()
+        self.assertEqual(self.windows(), ["user:main", "user:75-main-flow"])
+
     def test_closes_the_window_when_it_is_stopped_halfway(self):
-        (self.tmp / "fake/behaviour").write_text("trust")
+        self.behave("trust")
         process = self.popen()
         self.wait(lambda: any((self.tmp / "fake/calls").iterdir()))
         process.send_signal(signal.SIGTERM)
@@ -145,6 +187,14 @@ class OpenOwner:
         self.assertIn("name: 75-main-flow-quiet-river\n", self.out)
         self.assertEqual(self.windows(), ["user:main", "user:75-main-flow", "user:75-main-flow-quiet-river"])
 
+    def test_the_real_name_is_known_from_the_list_or_the_transcript_alone(self):
+        self.opened()
+        for how in "list fails", "no transcript":
+            with self.subTest(how):
+                self.behave(how)
+                self.opened()
+                self.assertIn("name: 75-main-flow-quiet-river\n", self.out)
+
     def test_the_owner_gets_the_callers_permission_mode(self):
         folder = self.tmp / "config/projects/-repo"
         folder.mkdir(parents=True)
@@ -156,9 +206,21 @@ class OpenOwner:
                                           + '{"type": "user", "permissionMode": "pl')  # still being written
         config = str(self.tmp / "config")
         call = self.opened(CLAUDE_CONFIG_DIR=config, CLAUDE_CODE_SESSION_ID="abc")
-        self.assertEqual(call["argv"][1:4], ["--permission-mode", "bypassPermissions", "--"])
+        self.assertEqual(call["argv"][2:5], ["--permission-mode", "bypassPermissions", "--"])
         self.assertEqual(call["env"]["CLAUDE_CONFIG_DIR"], config)
         self.assertEqual(self.err, "")
+
+    def test_the_owner_uses_the_callers_config_folder_whatever_the_shell_sets(self):
+        self.write_rc(f"export CLAUDE_CONFIG_DIR='{self.tmp}/other'")
+        self.assertNotIn("CLAUDE_CONFIG_DIR", self.opened()["env"])
+        config = str(self.tmp / "config 1")
+        self.assertEqual(self.opened(CLAUDE_CONFIG_DIR=config)["env"]["CLAUDE_CONFIG_DIR"], config)
+
+    def test_a_claude_that_the_user_wrapped_is_not_used(self):
+        for wrapped in "alias claude='echo wrapped'", "claude() { echo wrapped; }":
+            with self.subTest(wrapped):
+                self.write_rc(wrapped)
+                self.opened()
 
     def test_says_so_when_the_callers_permission_mode_is_unknown(self):
         self.assertNotIn("--permission-mode", self.opened()["argv"])
@@ -169,8 +231,32 @@ class OpenOwner:
         folder.mkdir()
         self.file.rename(folder / "first $x.md")
         call = self.opened("第 1 組", folder.name, f"{folder.name}/first $x.md")
-        self.assertEqual(call["argv"], ["--name=第 1 組", "--", "你是這一組的 owner。"])
+        self.assertEqual(call["argv"][1:], ["--name=第 1 組", "--", "你是這一組的 owner。"])
         self.assertEqual(call["cwd"], str(folder))
+
+    def test_names_that_mean_something_to_tmux(self):
+        for name in "a#S", "-t", "b;", "c\\;":
+            with self.subTest(name):
+                self.assertEqual(self.opened(name)["argv"][1], f"--name={name}")
+                self.assertEqual((self.out.splitlines()[1], self.err.count("\n")), (f"name: {name}", 1), self.err)
+                shown = self.windows()[-1]
+                self.assertEqual(shown.replace("\\\\", "\\"), f"user:{name}")
+
+    def test_folders_that_mean_something_to_the_shell_or_tmux(self):
+        for name in "a;", "b\\;", "#S":
+            with self.subTest(name):
+                (self.tmp / name).mkdir()
+                self.assertEqual(self.opened(folder=self.tmp / name)["cwd"], str(self.tmp / name))
+        (self.tmp / "other/repo").mkdir(parents=True)
+        self.assertEqual(self.opened(folder="repo", CDPATH=str(self.tmp / "other"))["cwd"], str(self.tmp / "repo"))
+
+    def test_says_so_at_once_when_the_shell_ends(self):
+        self.write_rc("exit")
+        for keep in "off", "on":
+            self.tmux("set-option", "-g", "remain-on-exit", keep)
+            start = time.monotonic()
+            self.assertNotIn("No such file", self.refused("the shell ended"))
+            self.assertLess(time.monotonic() - start, 5)
 
     def test_an_instruction_may_start_with_a_dash(self):
         self.file.write_text("-p 開頭\n")
@@ -182,7 +268,9 @@ class OpenOwner:
         self.refused("no such folder", folder="nothing")
         self.refused("needs a name", name="")
         self.refused("not inside tmux", TMUX=None)
-        for text, reason in ("\n \n", "empty"), ("/problem-router 開工\n", "starts with /"), ("字" * 43691, "128 KiB"):
+        for text, reason in (("\n \n", "empty"), ("/problem-router 開工\n", "starts with /"),
+                             ("\n \t/cost\n", "starts with /"), ("\u3000\u00a0/cost\n", "starts with /"),
+                             ("字" * 43691, "128 KiB")):
             self.file.write_text(text)
             self.refused(reason)
 

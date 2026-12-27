@@ -6,9 +6,12 @@ whatever the prompt says: a prompt `CALL {"name": ..., "input": ...}` answers wi
 """
 import http.server
 import json
+import os
 import pathlib
 import re
 import shlex
+import signal
+import socket
 import subprocess
 import sys
 import threading
@@ -20,6 +23,7 @@ SCRIPT = str(SKILL / "open-owner.sh")
 KEY = "sk-ant-api03-" + "fake" * 10 + "-FAKEKEY0000AA"
 REPO = HOME / "repo"
 SECONDS = 2  # how long the fake API thinks
+CONTAINER = "open-owner-real"  # the host name that run.sh gives it
 
 prompts = []
 
@@ -210,6 +214,16 @@ def case_untrusted_folder():
     expect("no session is left", list(sessions()), ["main-session"])
 
 
+def case_not_logged_in():
+    """The transcript has an answer, but it only says that there is no login."""
+    rc = HOME / ".zshrc"
+    rc.write_text(rc.read_text().replace("ANTHROPIC_API_KEY=", "NO_KEY="))
+    result = open_owner(env="OPEN_OWNER_TIMEOUT=8")
+    expect(f"it fails, output {result!r}", "exit=1" in result and "did not start working" in result)
+    expect("it shows why", "login" in result.lower())
+    expect("no window is left", windows(), ["main"])
+
+
 def case_name_in_use():
     """Claude Code renames the second session of a name."""
     first, _ = opened()
@@ -219,9 +233,41 @@ def case_name_in_use():
     talk(second)
 
 
-def case_own_name():
+def case_quick_first_turn():
+    """The first turn is over before anyone can see the owner busy."""
+    global SECONDS
+    SECONDS = 0
+    name, _ = opened()
+    talk(name)
+
+
+def case_background_session_without_process():
+    """Claude Code lists a background session whose process died without a pid, until it starts it again."""
+    global SECONDS
+    SECONDS = 60  # keeps the background session working
+    sh("zsh", "-ic", f"cd {REPO} && claude --bg --name old hello")
+    wait("the background session", lambda: "old" in sessions())
+    SECONDS = 2
+
+    def keep_killing():
+        while True:
+            if pid := sessions().get("old", {}).get("pid"):
+                os.kill(pid, signal.SIGKILL)
+            time.sleep(0.2)
+    threading.Thread(target=keep_killing, daemon=True).start()
+    wait("the session without a process", lambda: "pid" not in sessions()["old"])
+    name, _ = opened()
+    expect("the name of the main session", own_name(), "main-session")
+    talk(name)
+
+
+def own_name():
     command, = re.findall(r"^claude agents --json \|.*$", (SKILL / "owners.md").read_text(), re.M)
-    expect("name", main_calls("Bash", {"command": command, "description": "own name"}).strip(), "main-session")
+    return main_calls("Bash", {"command": command, "description": "own name"}).strip()
+
+
+def case_own_name():
+    expect("name", own_name(), "main-session")
 
 
 def case_dash_and_length():
@@ -232,6 +278,9 @@ def case_dash_and_length():
 
 
 def set_up():
+    if socket.gethostname() != CONTAINER:
+        sys.exit("cases.py replaces settings of Claude Code and zsh in the home folder, so it only runs inside the "
+                 "container that run.sh starts")
     REPO.mkdir()
     sh("git", "init", "-q", str(REPO))
     (HOME / ".claude").mkdir(exist_ok=True)
