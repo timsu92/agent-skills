@@ -132,7 +132,7 @@ git -C <integration branch 的 worktree> merge --no-ff <ticket branch>
 
 **對外界的斷言附證據**：規範怎麼規定、函式庫怎麼表現、常數是多少，都附上規範條號、實測輸出或程式碼位置。拿不出證據的先跑一次確認，再照結果做。
 
-**manual**：改到 manual 描述的行為時，在同一條 branch 更新。看著做完的程式寫，照 `docs/agents/manual.md`、[單頁規則](../linting-a-manual/page-rules.md) 與 [可讀性規則](../linting-a-manual/readability.md)，寫完照單頁規則的〈連結的方向與斷連結〉跑一次 `check-links.py`。
+**manual**：改到 manual 描述的行為時，在同一條 branch 更新。先用 `doc-formats:reading-obsidian-markdown` 印出目錄，找到該寫的那一節，再看著做完的程式寫，照 `docs/agents/manual.md`、[單頁規則](../linting-a-manual/page-rules.md) 與 [可讀性規則](../linting-a-manual/readability.md)，寫完照單頁規則的〈連結的方向與斷連結〉跑一次 `check-links.py`。
 
 **發現 ticket 涵蓋、做法卻漏掉的情況**，在這張修完，不寫成已知限制。
 
