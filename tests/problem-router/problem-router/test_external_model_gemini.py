@@ -35,6 +35,7 @@ BWRAP = "bwrap: setting up uid map: Permission denied\n"
 LOGIN = ".gemini/antigravity-cli/antigravity-oauth-token-unified"
 SIGNED_OUT = {"exit": 1, "stderr": "Error: not signed in; run 'agy login' to sign in\n"}
 OFFLINE = {"exit": 1, "stderr": 'Error: could not verify saved credentials: Post "https://x": dial tcp: lookup x: no such host\n'}
+NOTHING_SAID = [{"step_type": "agent_response"}, {"step_type": "error_message"}]  # as agy 1.6.4 shows an empty message
 QUOTA = "Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 35h30m23s."
 MINUTE = 60
 
@@ -163,7 +164,7 @@ class ContentTests(GeminiCase):
         other = {"event": "step_update", "step_update": {"conversation_id": "c-2", "step_index": 99, "step_type": "agent_response",
                                                          "text_delta": "something else\n"}}
         self.run_cli()
-        stream = subprocess.run([str(self.bin / "agy"), "--no-server"], input=b"x", capture_output=True, check=True).stdout.decode()
+        stream = subprocess.run([str(self.bin / "agy"), "--no-server", "--output-format=stream-json"], input=b"x", capture_output=True, check=True).stdout.decode()
         lines = stream.splitlines()
         result = self.run_cli(runs=[{"stdout": "\n".join([*lines[:-1], json.dumps(other), "not json", "[1]", "{}", lines[-1]])}])
         self.assertStatus(result, "ok")
@@ -479,6 +480,29 @@ class TimeAndLimitTests(GeminiCase):
             with self.subTest(name), mock.patch.object(external_model, name, 1.0):
                 self.assertStatus(self.run_cli(runs=[{"sleep": 30}]), "skipped timeout", "agy ran over")
                 self.assertGone()
+
+    def test_a_model_that_only_sends_empty_messages_is_stopped_soon(self):
+        for name, messages in (("from the start", NOTHING_SAID * 5), ("after a file", ["I'll look.", *NOTHING_SAID * 5]),
+                               ("many", NOTHING_SAID * 40), ("the last one later", [*NOTHING_SAID * 4, 1, *NOTHING_SAID])):
+            with self.subTest(name), mock.patch.object(external_cli, "CHECK_INTERVAL", 0.2):
+                started = time.monotonic()
+                result = self.run_cli(runs=[{"messages": [*messages, 30, "the answer"]}])
+                self.assertStatus(result, "skipped error", "5 empty messages in a row")
+                self.assertLess(time.monotonic() - started, 15)
+                self.assertEqual(len(result.runs), 1)
+                self.assertGone()
+
+    def test_a_model_that_goes_on_after_empty_messages_is_not_stopped(self):
+        cut_off = [{"step_type": "agent_response", "state": "ERROR"}, {"step_type": "error_message"}]
+        tool = {"step_type": "tool", "tool_name": "read_file"}
+        for name, messages in (("an answer after four", NOTHING_SAID * 4), ("a file in between", [*NOTHING_SAID * 4, tool, *NOTHING_SAID * 4]),
+                               ("text in between", [*NOTHING_SAID * 4, {"step_type": "agent_response", "text_delta": "Hm.\n"}, *NOTHING_SAID * 4]),
+                               ("files and no text", [{"step_type": "agent_response"}, tool] * 9),
+                               ("the server fails", [{"step_type": "error_message"}] * 10), ("cut off", cut_off * 9)):
+            with self.subTest(name), mock.patch.object(external_cli, "CHECK_INTERVAL", 0.2):
+                result = self.run_cli(runs=[{"messages": [*messages, 1, "the answer"]}])
+                self.assertStatus(result, "ok")
+                self.assertEqual(self.answer.read_text(), "the answer")
 
     def test_a_login_check_or_a_sandbox_probe_over_its_time_is_skipped_timeout(self):
         for name, fake, said in (("SANDBOX_PROBE_TIMEOUT", {"bwrap": [{"sleep": 30}]}, "`test ! -w /tmp` ran over"),

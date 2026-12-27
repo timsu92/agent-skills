@@ -9,12 +9,15 @@ this file and `bwrap` into a folder of their own and write that file there. All 
   "runs"       a list of steps. The Nth run does the Nth, and the last one repeats
 A step is {"exit", "stdout", "stderr", "sleep"}. One of a run may also have "messages", what the model says one
 after the other with a tool call in between (by default ["the answer"]), "result", which is merged into the last
-event, and "child", a FIFO that a child in a session of its own opens for 30 seconds.
+event, and "child", a FIFO that a child in a session of its own opens for 30 seconds. A message may also be an
+object, which is printed as an event of its own, or a number, the seconds to wait before the next one. Without
+--output-format=stream-json a run prints the last message and no events, as the real one does.
 
 In the real bwrap `fake.json` can't be seen. Then the question is a JSON object that says what to try, and the
 answer is a JSON object with what came of it, see attempt(). With "child" in it, a FIFO as above, the answer comes
 30 seconds late.
 """
+import itertools
 import json
 import os
 import socket
@@ -62,23 +65,31 @@ def attempt(what):
 def events(messages, result):
     conversation = "c-1"
 
-    def step(index, kind, **more):
-        return {"event": "step_update", "step_update": {"conversation_id": conversation, "step_index": index,
-                                                        "state": "DONE", "step_type": kind, **more}}
+    index = itertools.count()
+
+    def step(step_type, **more):
+        return {"event": "step_update", "step_update": {"conversation_id": conversation, "state": "DONE",
+                                                        "step_type": step_type, "step_index": next(index), **more}}
 
     yield {"event": "init", "conversation_id": conversation, "init": {"cwd": os.getcwd()}}
-    yield step(0, "user_input")
+    yield step("user_input")
     for number, message in enumerate(messages):
-        index = 2 * number + 1
-        if number:
-            yield step(index - 1, "tool", tool_name="read_file")
+        if isinstance(message, dict):
+            yield step(**message)
+            continue
+        if isinstance(message, (int, float)):
+            time.sleep(message)
+            continue
         text = message + "\n" if message else ""
         half = len(text) // 2
-        yield step(index, "agent_response", state="ACTIVE", text_delta=text[:half])
-        yield step(index, "agent_response", text_delta=text[half:])
-    yield step(2 * len(messages), "checkpoint")
-    yield {"event": "result", "result": {"conversation_id": conversation, "status": "SUCCESS",
-                                         "response": "".join(message + "\n" for message in messages if message), **result}}
+        first = step("agent_response", state="ACTIVE", text_delta=text[:half])
+        yield first
+        yield step("agent_response", text_delta=text[half:], step_index=first["step_update"]["step_index"])
+        if number < len(messages) - 1:
+            yield step("tool", tool_name="read_file")
+    yield step("checkpoint")
+    said = "".join(message + "\n" for message in messages if message and isinstance(message, str))
+    yield {"event": "result", "result": {"conversation_id": conversation, "status": "SUCCESS", "response": said, **result}}
 
 
 def start_child(fifo):
@@ -117,9 +128,13 @@ if "--no-server" in argv:
     step = steps[min(runs, len(steps)) - 1]
     if "child" in step:
         start_child(step["child"])
+    messages = step.get("messages", ["the answer"])
+    if "--output-format=stream-json" not in argv:
+        step.setdefault("stdout", "%s\n" % messages[-1])
     if "stdout" not in step:
-        step["stdout"] = "".join(json.dumps(event, ensure_ascii=False) + "\n" for event in events(
-            step.get("messages", ["the answer"]), step.get("result", {})))
+        time.sleep(step.pop("sleep", 0))
+        for event in events(messages, step.get("result", {})):
+            print(json.dumps(event, ensure_ascii=False), flush=True)
     play(step)
 print("fake agy: unexpected arguments: %s" % argv, file=sys.stderr)
 sys.exit(64)

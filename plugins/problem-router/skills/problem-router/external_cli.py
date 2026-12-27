@@ -28,6 +28,7 @@ SANDBOX_PROBE_TIMEOUT = 60  # seconds `codex sandbox` may take
 SANDBOX_PROBE = ["codex", "sandbox", "-c", READ_ONLY, "--", "true"]
 SANDBOX_FIX = ("To let it start, give bwrap an AppArmor profile (Ubuntu 24.04 and later), or allow unprivileged "
                "user namespaces system-wide.")
+CHECK_INTERVAL = 1  # seconds between two calls of run_bounded's `check`
 APP_SERVER_TIMEOUT = 60  # seconds the whole limits query may take
 RETRY_MARGIN = 30  # seconds past the reset before the retry
 RATE_LIMITED = "skipped rate-limited"
@@ -106,17 +107,28 @@ def stop_group(process):
         raise SystemExit(128 + held[0])
 
 
-def run_bounded(argv, timeout, input=None, **options):
+def run_bounded(argv, timeout, input=None, check=None, **options):
     """subprocess.run that, over `timeout` seconds, kills the whole process group and raises
     TimeoutExpired. Codex starts children of its own, which would keep a pipe open and
-    outlive a plain kill of Codex alone."""
+    outlive a plain kill of Codex alone. `check` gets all of stdout so far every CHECK_INTERVAL
+    seconds, and an exception from it ends the run in the same way."""
     if input is not None:
         options["stdin"] = subprocess.PIPE
+    deadline = time.monotonic() + timeout
     process = start_in_own_session(argv, **options)
     with process:
         try:
             release_held_signal()
-            stdout, stderr = process.communicate(input, timeout=timeout)
+            while True:
+                try:
+                    stdout, stderr = process.communicate(
+                        input, timeout=min(CHECK_INTERVAL, time_left(deadline)) if check else timeout)
+                    break
+                except subprocess.TimeoutExpired as expired:
+                    if not check or not time_left(deadline):
+                        raise
+                    check(expired.output or b"")
+                    input = None  # communicate goes on with the first call's, and refuses to get it again
         except BaseException:
             stop_group(process)
             raise

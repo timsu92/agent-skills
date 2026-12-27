@@ -348,6 +348,7 @@ GEMINI_CWD = "/run/agy-cwd"
 GEMINI_AGENT = "external-model"
 GEMINI_PROMPT_LIMIT = 180_000  # bytes. agy passes on about 191 900, cuts off the rest and says nothing.
 GEMINI_LIMIT_WORDS = ("quota", "resource_exhausted", "usage limit")
+EMPTY_MESSAGES = 5  # in a row. agy never gives up by itself, and each new try sends the whole conversation again.
 FILE_LIST_LIMIT = 50_000  # bytes, because the list goes into every request and counts against the user's quota
 FILE_LIST_TIMEOUT = 30  # seconds for each of the two git commands, and for the walk without git
 
@@ -520,25 +521,48 @@ def gemini_agent(folder):
                       "Files in %s:" % real, "", *files, "", "End of the list.", ""]).encode("utf-8", "replace")
 
 
-def read_gemini_events(stdout):
-    """(the answer, why there is none) in what `agy --output-format stream-json` printed. agy exits 0 after some
-    failures too. The answer is the last message, because `response` has all of them in a row, also what the
-    model said before it read a file. agy adds one line break to each."""
-    conversation, messages, result = None, {}, {}
+def gemini_events(stdout):
+    """(kind, content) of each event in what `agy --output-format stream-json` printed."""
     for line in stdout.splitlines():
         try:
             event = json.loads(line)
-        except ValueError:
+        except ValueError:  # also the last line of a run that goes on, which may not be complete
             continue
         kind = event.get("event") if isinstance(event, dict) else None
         body = event.get(kind) if kind else None
-        if not isinstance(body, dict):
-            continue
+        if isinstance(body, dict):
+            yield kind, {"conversation_id": event.get("conversation_id"), **body}
+
+
+class OnlyEmptyMessages(Exception):
+    pass
+
+
+def check_gemini_goes_on(stdout):
+    """Raises OnlyEmptyMessages when the model's last EMPTY_MESSAGES messages had nothing in them. agy reports an
+    error after each such message. A message that only calls a tool has no text either, but the tool follows it."""
+    empty, before = 0, {}
+    for kind, step in gemini_events(stdout):
+        if step.get("text_delta") or step.get("step_type") == "tool":
+            empty = 0
+        elif step.get("step_type") == "error_message" and before.get("step_type") == "agent_response":
+            empty += before.get("state") == "DONE"  # not one that was cut off or blocked, which agy counts itself
+        before = step
+    if empty >= EMPTY_MESSAGES:
+        raise OnlyEmptyMessages
+
+
+def read_gemini_events(stdout):
+    """(the answer, why there is none) in what agy printed. agy exits 0 after some failures too. The answer is the
+    last message, because `response` has all of them in a row, also what the model said before it read a file. agy
+    adds one line break to each."""
+    conversation, messages, result = None, {}, {}
+    for kind, body in gemini_events(stdout):
         if kind == "init":
-            conversation = event.get("conversation_id")
+            conversation = body["conversation_id"]
         elif kind == "result":
             result = body
-        elif body.get("step_type") == "agent_response" and body.get("conversation_id") == conversation:
+        elif body.get("step_type") == "agent_response" and body["conversation_id"] == conversation:
             step = body.get("step_index", 0)
             messages[step] = messages.get(step, "") + body.get("text_delta", "")
     if result.get("status") != "SUCCESS" or result.get("error") or result.get("finished_reason"):
@@ -557,7 +581,9 @@ def read_gemini_events(stdout):
 def run_gemini(run, argv, prompt, timeout):
     """Returns what run_within_limits asks of `run`, with the answer as bytes. `run` is ask_gemini's."""
     try:
-        done = run(argv, timeout, input=prompt)
+        done = run(argv, timeout, input=prompt, check=check_gemini_goes_on)
+    except OnlyEmptyMessages:
+        return "skipped error", b"", said("gemini sent %d empty messages in a row, so agy was stopped" % EMPTY_MESSAGES)
     except subprocess.TimeoutExpired:
         return "skipped timeout", b"", said("agy ran over %g s and was stopped" % timeout)
     except OSError as error:

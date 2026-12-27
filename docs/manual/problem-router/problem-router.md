@@ -112,7 +112,9 @@ Codex 改版時這樣重測「只回答」：在用完就丟的 repo 裡用 `ext
 - `--output-format stream-json` 每行印一個事件。回答是最後一則 `agent_response` 去掉一個換行，因為 `result` 的 `response` 是每一則訊息接在一起，包括「我先讀某個檔」。兩邊對不起來時腳本當成失敗
 - `agy login --status` 不花用量，沒登入、過期或被撤銷時 stderr 有 `not signed in`，連不上網路時則是另一句話。它在 stdout 印出帳號的 email，所以腳本不印它的 stdout
 - 額度用完時，`agy` 以結束碼 3 結束，錯誤裡有 `quota`，stderr 的 `AGY_ERROR` 那一行有 `RESOURCE_EXHAUSTED`。這是用假的 API 回 HTTP 429 測的，真的帳號用完時印什麼還沒看過。重置時間讀自 `agy usage --json` 的 `reset_time`，它不花用量，只看 `remaining_fraction` 是 0 或沒寫的那幾項
-- Google 那邊回 HTTP 503，或模型一直回空的內容時，`agy` 會自己一再重試而不結束，所以要等到腳本的 30 分鐘上限才回 `skipped timeout`。這也是用假的 API 測的
+- Google 那邊一直回 HTTP 503 或斷線時，`agy` 重試約 10 次、過了 150 到 160 秒就自己以結束碼 3 結束，腳本回報 `skipped error`。這也是用假的 API 測的
+- 模型一直回空的內容，或只有思考而沒有文字時，`agy` 會不停重問，而且每次都把整段對話重送一次，很快就會用掉每週的額度。所以腳本每秒看一次 `stream-json`，連續 5 次 (`EMPTY_MESSAGES`) 就停掉。一次空的回答是一個沒有文字、`state` 是 `DONE` 的 `agent_response`，後面接一個 `error_message`，中間有文字或工具就重新數。被截斷或被內容過濾擋下的回答 `state` 是 `ERROR`，`agy` 自己試 5 次就停，不算在內。`agy` 改了這些事件，腳本就認不出來，會退回等到 30 分鐘上限
+- API 正常結束卻沒有說明結束的原因時，`agy` 的輸出跟完整的回答一樣，所以只傳到一半的回答會被當成 `ok`，腳本分不出來
 - 型號與思考程度分開給，型號名稱裡已經有程度而又給了不同的程度時，`agy` 會拒絕
 - 預設的型號寫在 `DEFAULTS`，是寫的當時最新的 Hydrogen。出新型號時用 `agy models` 查名稱再改
 
@@ -127,7 +129,7 @@ sandbox 的參數在 `gemini_sandbox()`，改它時留意這幾項：
 
 改了 `gemini_sandbox()`，要在 `bwrap` 起得來的地方跑 `test_external_model_gemini.py`，因為 `RealSandboxTests` 用真的 `bwrap` 逐一試著寫檔、讀私人檔案與連 socket，起不來時會略過，輸出最後一行的 `skipped=` 看得出來。Docker 裡要裝 `bubblewrap` 並加 `--privileged`，而且 root 與一般使用者各跑一次，因為兩者在 `bwrap` 裡拿到的權限不同。
 
-`agy` 改版時這樣重測，全程不花用量：在用完就丟的 repo 裡放會留下記號的 `.agents/hooks.json` 與 `.agents/mcp_config.json`，在 `PATH` 前面放一個自己寫的 `bwrap`，由它在參數裡加上 `--unshare-net` 與環境變數 `GOOGLE_GEMINI_BASE_URL`、`GEMINI_API_KEY`，並在 `--settings` 的 JSON 加上 `"modelProvider": "gemini"`，讓真的 `agy` 連到 sandbox 裡的一個假 API，再由假 API 扮演模型，依序要求讀 repo 的檔案、讀登入檔、寫檔與跑指令。記號一個都不該出現，而把 `--chdir` 換成 repo 再跑一次時應該出現，否則這個測試什麼都沒證明。登入與型號則用真的登入跑一次 `--model` 寫錯的 `external-model.py`，它會先檢查登入，再因為型號不存在而失敗。額度的格式用 `agy usage --json` 看 `groups`、`buckets`、`remaining_fraction` 與 `reset_time` 還在不在。
+`agy` 改版時這樣重測，全程不花用量：在用完就丟的 repo 裡放會留下記號的 `.agents/hooks.json` 與 `.agents/mcp_config.json`，在 `PATH` 前面放一個自己寫的 `bwrap`，由它在參數裡加上 `--unshare-net` 與環境變數 `GOOGLE_GEMINI_BASE_URL`、`GEMINI_API_KEY`，並在 `--settings` 的 JSON 加上 `"modelProvider": "gemini"`，讓真的 `agy` 連到 sandbox 裡的一個假 API，再由假 API 扮演模型，依序要求讀 repo 的檔案、讀登入檔、寫檔與跑指令，另外跑一次一直回空的內容，腳本應該在幾秒內停下來。記號一個都不該出現，而把 `--chdir` 換成 repo 再跑一次時應該出現，否則這個測試什麼都沒證明。登入與型號則用真的登入跑一次 `--model` 寫錯的 `external-model.py`，它會先檢查登入，再因為型號不存在而失敗。額度的格式用 `agy usage --json` 看 `groups`、`buckets`、`remaining_fraction` 與 `reset_time` 還在不在。
 
 **Claude Code 的行為**：`agents/external-model.md` 依賴下面這幾項，在 Claude Code 2.1.358 上實測過。Claude Code 改版後，或改了那個檔案之後，照[測試 skill 的行為](../testing-skills.md)開一個 session 實際派一次：
 
