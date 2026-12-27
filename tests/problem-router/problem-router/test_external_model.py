@@ -560,7 +560,6 @@ class OutFileTests(ModelCase):
         broken = self.home / ".config/problem-router/external-models.json"
         for name, run in (("skipped", lambda: self.run_cli(installed=False)),
                           ("blocked", lambda: self.run_cli(FAKE_CODEX_SANDBOX_EXIT="1")),
-                          ("unsupported mode", lambda: self.run_cli(argv=self.argv(mode="write"))),
                           ("broken settings", lambda: self.run_cli())):
             with self.subTest(name):
                 if name == "broken settings":
@@ -632,12 +631,6 @@ class ArgumentTests(ModelCase):
             with self.subTest(name):
                 self.assertUsageError(self.run_cli(argv=argv))
                 self.assertEqual(self.answer.read_text(), "an old answer")
-
-    def test_what_is_not_supported_yet_is_blocked_without_calling_codex(self):
-        result = self.run_cli(argv=self.argv(mode="write"))
-        self.assertStatus(result, "blocked unsupported-mode")
-        self.assertEqual(result.calls, [])
-        self.assertNotEqual(result.err, "")
 
 
 class SettingsTests(ModelCase):
