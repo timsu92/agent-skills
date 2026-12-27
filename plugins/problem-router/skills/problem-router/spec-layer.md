@@ -174,7 +174,7 @@ git switch <這一組的 branch> &&
 git merge --no-edit <PR base>
 ```
 
-沒有前面那一組就拿掉那兩種行。哪一行有衝突就在那裡解完並 commit，再從下一行接著做。`<PR base>` 在進度檔記一列，phase 寫 `pr-base`，evidence 寫它。
+沒有前面那一組就拿掉那兩種行。哪一行有衝突就在那裡解完並 commit，再從下一行接著做。`<PR base>` 在進度檔記一列，phase 寫 `pr-base`，evidence 寫它，在它裡面解過衝突的 merge commit 也寫上，審的時候才找得到解法。
 
 `-s ours` 只記下「這一組併過了」，內容以長期主線為準。少了它，用 squash 或 rebase 進去的那一組，在主線上後來刪掉的東西會不出聲地跑回來，所以：
 

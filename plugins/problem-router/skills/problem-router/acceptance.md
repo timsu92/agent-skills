@@ -12,7 +12,9 @@
 | `pstack:interrogate` | 這次改到讀寫資料的地方，而且好幾個程式可能同時改那份資料，或做錯會遺失使用者的資料 | owner 照它派出好幾個 subagent |
 | verify | 改到程式、依賴或設定，小變更也一樣。使用者碰得到的程式完全沒動 (只改文件、註解、CI 或測試) 才跳過 | 主 session 派的驗收者 |
 
-一組只有一張 ticket 時，那張的 review 已經看過這一組的改動，所以只派一個 reviewer 看那之後多出來的，例如解過的衝突、收尾時改的 manual 與補上的 verify skill。`git log -p --remerge-diff <那次 review 看到的 HEAD>..HEAD --not <PR base>` 沒有列出改動就跳過。
+一組只有一張 ticket 時，那張的 review 已經看過這一組的改動，所以只派一個 reviewer 看那之後多出來的，例如解過的衝突、收尾時改的 manual 與補上的 verify skill。`git log -p --remerge-diff <那次 review 看到的 HEAD>..HEAD --not <PR base>` 沒有列出改動，也沒有下一段說的衝突，就跳過。
+
+解在 `<PR base>` 裡的衝突不在任何一份 review 的範圍裡，所以進度檔最後一列 `pr-base` 記了解過衝突的 commit、而且還沒審過時，把 `git show --remerge-diff <那個 commit>` 的輸出也給 reviewer，好幾張 ticket 時給 Standards 與 Spec。
 
 派出去的都是沒寫過這份程式的新 subagent。
 
@@ -22,7 +24,7 @@
 2. **確認 worktree 是乾淨的，再同一個回合派出**。報告都存在 `.problem-router/reviews/<組名>/`：
    - **Standards 與 Spec** (`final-standards-1.md`、`final-spec-1.md`)：呼叫 `mattpocock-skills:code-review`，要它在這一組的 worktree 裡看，比較的起點給 `<PR base>`，spec 的來源給存好的檔案，不讓它從 commit 訊息找。Spec 只對照這一組的 ticket，不然別組還沒做的會被報成漏做
    - **Codex** (`final-codex-1.txt`)：照 [codex-review.md](codex-review.md)，`--base` 給 `<PR base>`，`--spec` 給 spec 與這一組的每張 ticket
-   - **一組只有一張 ticket 時的 reviewer** (`final-reviewer-1.md`)：取代上面三份，給它表格下面那行指令的輸出
+   - **一組只有一張 ticket 時的 reviewer** (`final-reviewer-1.md`)：取代上面三份，給它表格下面那兩個指令的輸出
    - **文件 reviewer** (`final-docs-1.md`)：給它〈文件檢查〉那一節
    - **`pstack:blast-radius`** (`final-blast-radius-1.md`)：它列的 Risks 是 findings，其他的留給 PR 的〈影響範圍〉，包括它證明不了的
    - **`pstack:interrogate`** (`final-interrogate-1.md`)：改動的意圖照 ticket 與 spec 寫，不問使用者。owner 重跑過每一條才寫進這份報告，再用 `git worktree remove --force` 刪掉它替每個 subagent 開的 worktree
@@ -83,7 +85,7 @@ verify skill 教 agent 怎麼啟動、操作一個程式並留下證據，放在
 
 1. **先記一列 `step`**：decision 寫 `收尾退回第 <n> 步：<原因>`，result 寫接下來做什麼，因為上一列寫的是等 PR merge，接手的人會以為只剩等。要修改的退回〈收尾〉第 2 步，再併一次的退回第 1 步
 2. **從那一步照順序重走到第 5 步**，每做完一步照樣記一列，寫成 `重做收尾第 <n> 步做完`，接手的人才知道照這一節只做碰到的部分：
-   - **第 2 步**：要修改的寫成下一輪的 `final-findings-<k>.md`，來源寫 `使用者` 或是誰找到的，修完並 re-review。再併一次的，把上面表格下面那行指令列出來的派一個 reviewer 看，也就是解過的衝突與跟著改的程式
+   - **第 2 步**：要修改的寫成下一輪的 `final-findings-<k>.md`，來源寫 `使用者` 或是誰找到的，修完並 re-review。再併一次的，把〈五種檢查各在什麼時候跑、由誰跑〉表格下面那兩個指令列出來的派一個 reviewer 看，也就是解過的衝突與跟著改的程式
    - **第 3 步**：重驗碰到的項目，加上使用者新要求的行為，有驗收留言的再留一則新的並通知
    - **第 4 步**：push，更新 PR 的本文，另外留言寫改了什麼、為什麼，已經看過的人才知道差在哪裡
    - **第 5 步**：先記回 `next: PR merge 之後收拾`，再告訴使用者更新好了
