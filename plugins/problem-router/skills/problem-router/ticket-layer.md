@@ -2,7 +2,7 @@
 
 **owner** 負責一組 ticket：派 subagent、看結果、做裁決，自己不寫程式。只有一組時，主 session 就是 owner。
 
-每張 ticket 照順序走這七步：讀 ticket 與留言、開 worktree 並列出單位、派實作者、清理註解、review、併入最新內容並測試、收尾。
+每張 ticket 照順序走這七步：讀 ticket 與留言、開 worktree 並列出單位、派實作者、清理、review、併入最新內容並測試、收尾。
 
 **完成判準**：每個單位都是 `done` 或 `dropped`，review 的每條 finding 都有歸類而且要修的都修好了，併入最新內容之後的完整測試是綠的，ticket 上有交接留言。
 
@@ -67,10 +67,12 @@ git worktree add --no-track <path> -b <ticket branch> <base>   # --no-track：�
 - **改了清單外的檔案**：由 owner 更新那張 ticket 的「會改的檔案」，這一節是本文凍結的例外。它跟架構一節的檔案清單不同時以它為準，架構那邊不用跟著改
 - **別張正在改同一個狀態、函式或文件的同一節**：這張等那一張，worktree 留著。同一組的列為 blocker，別組的請主 session 照 [spec-layer.md](spec-layer.md)〈分組寫回 spec issue 的架構一節〉寫上這張要等那一組。等到之後先把 `<base>` 併進來，把那一張的交接留言轉告實作者，再接著做
 
-## 4. review 之前先清理註解
+## 4. review 之前先清理
 
-- 另派一個 subagent 看這張新增或改過的每一條註解與 docstring，逐條問：「刪掉它之後，改這段程式的人會不會做錯？」不會就刪，會就只留下現在的限制那一句。它只改註解，改完跑測試再 commit。`git diff <base>...HEAD` 裡一條都沒有才跳過
-- `zyx:alint` 有裝、而且 repo 有規定要跑時才跑
+先跑 alint 再清註解，因為修 alint 找到的問題時可能又多寫了註解：
+
+1. **`zyx:alint` 有裝才跑，沒有就略過**：owner 自己在 ticket 的 worktree 照它跑，`--base` 給 `<base>`。它帶著自己的一套規則，跟 repo 的規定或現有寫法衝突的那一條不算，其他的一次交給實作者修，不修的寫一句理由
+2. **清理註解**：另派一個 subagent 看這張新增或改過的每一條註解與 docstring，逐條問：「刪掉它之後，改這段程式的人會不會做錯？」不會就刪，會就只留下現在的限制那一句。它只改註解，改完跑測試再 commit。`git diff <base>...HEAD` 裡一條都沒有才跳過
 
 ## 5. 一位獨立 reviewer 加 Codex 同時看，一次修完，再只看修正的範圍
 

@@ -20,7 +20,7 @@ claude plugin install tools@timsu92
 claude plugin install anatomy@timsu92
 ```
 
-安裝 `problem-router` 時會一起裝好這個 marketplace 的 `pstack`，以及 `claude-plugins-official` 的 `superpowers` 和 `mattpocock-skills`。沒先加官方 marketplace 的話，安裝本身會成功，但 `problem-router` 會因為缺少依賴而載入失敗。
+安裝 `problem-router` 時會一起裝好這個 marketplace 的 `doc-formats` 與 `pstack`，以及 `claude-plugins-official` 的 `superpowers` 和 `mattpocock-skills`。沒先加官方 marketplace 的話，安裝本身會成功，但 `problem-router` 會因為缺少依賴而載入失敗。
 
 ### Codex
 
@@ -28,7 +28,7 @@ claude plugin install anatomy@timsu92
 codex plugin marketplace add https://github.com/timsu92/agent-skills.git
 codex plugin add problem-router@timsu92
 codex plugin add pstack@timsu92   # problem-router 需要它
-codex plugin add doc-formats@timsu92
+codex plugin add doc-formats@timsu92   # problem-router 需要它
 codex plugin add tools@timsu92
 codex plugin add anatomy@timsu92
 # Codex 不會載入放在 repo 根目錄的 SKILL.md，所以把 anatomy 連到 skill 目錄
@@ -36,7 +36,7 @@ mkdir -p ~/.agents/skills
 ln -s ~/.codex/plugins/cache/timsu92/anatomy/local ~/.agents/skills/anatomy
 ```
 
-Codex 會忽略 plugin 的依賴，所以上面另外裝了 `pstack`，而 `problem-router` 需要的另外兩個 plugin 要自己從 Codex 的官方 marketplace 裝：
+Codex 會忽略 plugin 的依賴，所以上面另外裝了 `pstack` 與 `doc-formats`，而 `problem-router` 需要的另外兩個 plugin 要自己從 Codex 的官方 marketplace 裝：
 
 ```bash
 codex plugin add superpowers@openai-curated-remote
@@ -53,7 +53,7 @@ Codex 直接讀這個 repo 給 Claude Code 用的 marketplace 和 plugin manifes
 
 | Plugin | Skill | 依賴 |
 |---|---|---|
-| `problem-router` | `problem-router`、`setup-problem-router`、`upgrade-problem-router`、`closing-a-plan`、`linting-a-manual` | `pstack`、`superpowers`、`mattpocock-skills` |
+| `problem-router` | `problem-router`、`setup-problem-router`、`upgrade-problem-router`、`closing-a-plan`、`linting-a-manual` | `doc-formats`、`pstack`、`superpowers`、`mattpocock-skills` |
 | `doc-formats` | `writing-obsidian-markdown`、`checking-drawio-diagrams`、`generating-pdf-documents` | 無 |
 | `tools` | `tmux` | 無 (需要系統裝有 tmux) |
 | `anatomy` | `anatomy` (第三方，來自 [wheresryan22/anatomy](https://github.com/wheresryan22/anatomy)，MIT，Codex 需要另外建 symlink) | 無 |
