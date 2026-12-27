@@ -2,33 +2,35 @@
 
 ## 什麼時候用
 
-一份 plan 的最終 review 乾淨之後、`superpowers:finishing-a-development-branch` 之前，[`problem-router`](problem-router.md) 會在 ticket 層的尾端叫它。spec 只有一張 ticket 時，排在合成的 review 的 findings 處理完之後。執行結果和 spec 或 manual 寫的不一樣時，模型也會自己叫它，你也可以直接叫。
+一張 ticket review 完、merge 回 integration branch 之後，關掉之前，[`problem-router`](problem-router.md) 在 ticket 層的最後一步叫它。一組只有一張 ticket 或是小變更時，merge 由你按，所以它在那之前就跑。做出來的東西和 spec 或 manual 寫的不一樣時，模型也會自己叫它，你也可以直接叫。
 
-「manual 跟實作不一致」也是 [`linting-a-manual`](linting-a-manual.md) 的觸發條件，兩支的差別在範圍，這支只看這份 plan 動到的地方，`linting-a-manual` 掃整份 manual。
+「manual 跟實作不一致」也是 [`linting-a-manual`](linting-a-manual.md) 的觸發條件，兩支的差別在範圍，這支只看一張 ticket 動到的地方，`linting-a-manual` 掃整份 manual。
 
 ## 會動到什麼
 
-- spec、manual 的修訂、新的 ADR，以及 plan 的回填，都 commit 進目前這條分支
-- 前提被推翻的 ticket (被這張擋住的，或同時進行中的) 多一則 comment
-- 前提被推翻、還沒執行的 plan，header 多一行標記
-- spec issue 上多一則 comment，說明只換了做法的地方，或驗收條件的改變
-- 實作改了 spec 的功能或意思時，照 [`problem-router`](problem-router.md#會動到什麼) 的方式暫停這張 ticket 問人
-- ticket 上多一則 resolution comment，Codex 在這台機器上沒用 sandbox 時也寫在這裡
-- 關掉 ticket，但 spec 只有一張 ticket 時這張就是 spec issue，等 PR merge 才關
-- 刪掉 plan 的 workspace，連同 `superpowers:subagent-driven-development` 的 ledger (它逐 task 記下進度與裁決的檔案)
+- 這張 ticket 上多一則交接留言，之後要知道這張做到哪裡、跟原本說的差在哪裡、有什麼沒修，看這一則就夠
+- 同一份 spec 底下還開著的 ticket，照著做會做錯的，各多一則留言，包括別組的與沒被這張擋住的。不受影響的不留言，看過的結論記在進度檔
+- spec 寫的已經跟做出來的不同時，spec issue 的本文會更新並多一則留言。只有主 session 會改它，其他 owner 請主 session 改
+- manual 的修訂與新的 ADR 都 commit 在這張 ticket 的 branch，再 merge 回 integration branch 一次
+- 對照 spec 時發現程式做錯了，會派 subagent 修好、review 過，再 merge 一次，所以收尾有時比平常久
+- 它覺得 spec 寫明的功能該改，或分不出是 spec 對還是程式對時，照 [`problem-router`](problem-router.md#會動到什麼) 的方式暫停這張 ticket 問人
+
+關 ticket 與刪 worktree 不是它做的，由 `problem-router` 接著做。
 
 ## 需要什麼
 
-下面三項都缺不得：
-
-- **ledger**：`superpowers:subagent-driven-development` 留在 workspace 裡，不進版控
-- **plan header 的 `**Spec:**`、`**Ticket:**`、`**Base:**`**：`**Spec:**` 是 `superpowers:writing-plans` 原本就有的，後兩個是 `problem-router` 的 `ticket-layer.md` 要它多寫的
-- **`docs/agents/issue-tracker.md`**：查 blocking 關係、留 comment、關 ticket，暫停時還要它的〈待決問題的操作〉一節
+- **`docs/agents/issue-tracker.md`**：列出 spec 底下的 ticket、留言，暫停時還要它的〈待決問題的操作〉一節
+- **進度檔與 `.problem-router/reviews/`**：裁決、誤報與沒修的 Minor 從這裡抄進交接留言。交接之前把它們刪掉，這些理由就找不回來了
+- **`mattpocock-skills`**：寫 ADR 時照 `mattpocock-skills:domain-modeling` 的格式
 
 ## 維護注意
 
-- `superpowers:subagent-driven-development` 改了 ledger 的位置或 `Ruling:` 的格式時，`closing-a-ticket` 的 `SKILL.md`〈五項判斷〉的〈1. 回填〉會找不到東西。problem-router 在 `pausing.md`〈不暫停的裁決〉把 `Ruling:` 擴充成三段，所以 `superpowers:subagent-driven-development` 的格式一變，要看這個擴充還接不接得上
-- `superpowers:writing-plans` 改了 header 的格式時，三個欄位可能不再被寫進 plan
-- `SKILL.md`〈五項判斷〉的〈2. 上游漂移〉逐段掃 spec 的 Implementation Decisions 與 Testing Decisions，是 `mattpocock-skills:to-spec` 範本的小標題。〈3. 下游失效〉讀 ticket 的 What to build 與 acceptance criteria，是 `mattpocock-skills:to-tickets` 範本的，以及 plan 的 `Interfaces: Consumes` 與 Global Constraints，是 `superpowers:writing-plans` 範本的。上游改了這些名稱，這兩節就對不到
-- `SKILL.md`〈五項判斷〉的〈5. 回寫 tracker〉收的 ledger 行是 `problem-router` 的 `findings.md` 定的形狀 (`誤報：`、`minor (deferred)`、`minor (unfixed)`、`Task final:`)，而 `spec-layer.md`〈收尾〉的 PR 靠 `Task final:` 前綴找出 spec 層的項目，改其中一處時三處一起改
-- 〈5. 回寫 tracker〉找 Codex 沒用 sandbox 的說明，靠的是 `codex-review.md` 定的輸出檔名 (workspace 的 `codex-*.txt` 與 `compare-*.txt`) 與那一行的開頭，見 [`problem-router` 的維護注意](problem-router.md#維護注意)
+- 它讀的檔案與欄位由 `problem-router` 的其他檔案規定，改那邊時這支的〈先讀齊〉與第 4 步要一起改：進度檔的位置與裁決那種列在 `progress-file.md`，review 的檔名在 `ticket-layer.md` 第 5 步，〈不修〉一節、「要使用者決定」那幾個字與來源的寫法在 `findings.md`
+- 交接留言是 `spec-layer.md`〈收尾〉第 3 步寫 PR 的材料，少寫一項，PR 就少那一項
+- 它用小標題指到 `spec-layer.md`〈只有主 session 改 spec issue，每次修改留一則留言〉，用第幾步指到 `ticket-layer.md` 的第 5 步第 4 小步、第 6 步與第 7 步。`validate.py` 只檢查檔案在不在，所以改標題或步驟時要自己找
+- `spec-layer.md` 那一節要求介面改了就在每一張 ticket 留言，這支改成每一張都看、受影響的才留，並由收尾的 owner 留，不然主 session 與 owner 會各留一次。改其中一邊的規則時，兩邊要一起看
+- 讀這張的改動靠 merge commit 的第一個 parent，所以 `ticket-layer.md` 第 6 步的 `--no-ff` 拿掉時，那個指令會失敗或看到別的範圍
+- 找 Codex 沒用 sandbox 的說明，靠的是 `codex-review.py` 的 `SANDBOX_NOTE` 開頭那幾個字
+- `mattpocock-skills:domain-modeling` 改了寫 ADR 的三個條件時，第 2 步抄的那一句要跟著改
+
+**驗證**：派一個沒看過改動的 subagent，在用完就丟的 repo 裡收一張 ticket，底下擺三張還開著的：被它擋住而前提被改掉、沒被擋住但也受影響、不受影響。看它是不是三張都有結論、留言寫得出該改成怎麼做。repo 的擺法見[測試 skill 的行為](../testing-skills.md#準備測試用的%20repo)。
