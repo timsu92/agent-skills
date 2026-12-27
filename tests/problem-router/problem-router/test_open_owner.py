@@ -1,7 +1,6 @@
-"""open-owner.sh with a real tmux and a real shell, and a fake `claude`. Every test runs its own tmux server with
-`-L` and `-f /dev/null`, so it never touches the developer's tmux. The tests run once for each shell the script
-supports. In CI (CI=true) a missing tmux or zsh fails instead of being left out, so the checks cannot silently stop.
-What the real Claude Code does with the command is checked by open-owner-real/run.sh."""
+"""Every test runs its own tmux server with `-L` and `-f /dev/null`, so it never touches the developer's tmux. In CI
+(CI=true) a missing tmux or zsh fails instead of being left out, so the checks cannot silently stop. What the real
+Claude Code does with the command is checked by open-owner-real/run.sh."""
 import json
 import os
 import pathlib
@@ -68,14 +67,12 @@ class OpenOwner:
         return process.returncode, out, err
 
     def opened(self, *args, **kwargs):
-        """The `claude` command the owner was started with."""
         code, self.out, self.err = self.open(*args, **kwargs)
         self.assertEqual(code, 0, self.err)
         newest = max((self.tmp / "fake/calls").iterdir(), key=lambda path: path.stat().st_mtime_ns)
         return json.loads(newest.read_text())
 
     def refused(self, text, *args, **kwargs):
-        """Nothing was opened, or it was closed again, and stderr says why."""
         code, out, err = self.open(*args, **kwargs)
         self.assertEqual((code, out), (1, ""), err)
         self.assertIn(text, err)

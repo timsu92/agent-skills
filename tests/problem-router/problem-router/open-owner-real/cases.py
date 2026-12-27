@@ -1,4 +1,5 @@
-"""One case of run.sh, in a container of its own: `cases.py <case>`. It overwrites ~/.claude.json and ~/.zshrc.
+"""One case of run.sh, in a container of its own: `cases.py <case>`. It overwrites ~/.claude.json,
+~/.claude/settings.json and ~/.zshrc.
 
 A main session, opened in tmux like a user does, runs open-owner.sh with its Bash tool. The fake API makes Claude do
 whatever the prompt says: a prompt `CALL {"name": ..., "input": ...}` answers with that tool call, any other with "ok".
@@ -16,11 +17,11 @@ import time
 HOME = pathlib.Path.home()
 SKILL = pathlib.Path("/repo/plugins/problem-router/skills/problem-router")
 SCRIPT = str(SKILL / "open-owner.sh")
-KEY = "sk-ant-api03-" + "fake" * 10 + "-FAKEKEY0000AA"  # nothing checks it, and the container has no network
+KEY = "sk-ant-api03-" + "fake" * 10 + "-FAKEKEY0000AA"
 REPO = HOME / "repo"
 SECONDS = 2  # how long the fake API thinks
 
-prompts = []  # the text of every user message the API saw
+prompts = []
 
 
 class Api(http.server.BaseHTTPRequestHandler):
@@ -113,7 +114,6 @@ def type_in(target, text):
 
 
 def start_main(mode="default"):
-    """The user's own session, called `main-session`."""
     sh("tmux", "new-session", "-d", "-s", "user", "-n", "main", "-x", "160", "-y", "50", "-c", str(REPO))
     wait("zsh", lambda: "ready>" in screen("user:main"))
     type_in("user:main", f"claude --name main-session --permission-mode {mode} hello")
@@ -121,7 +121,6 @@ def start_main(mode="default"):
 
 
 def main_calls(tool, arguments):
-    """Has the main session use a tool, and gives back what the tool answered."""
     prompt = "CALL " + json.dumps({"name": tool, "input": arguments}, ensure_ascii=False)
     before = len(transcript())
     type_in("user:main", prompt)
@@ -150,7 +149,6 @@ def open_owner(text="你是 owner。\n", name="75-main-flow", folder=REPO, env="
 
 
 def opened(**kwargs):
-    """The name and pane of an owner that did start."""
     result = open_owner(**kwargs)
     match = re.fullmatch(r"pane: (%\d+)\nname: (\S+)\nexit=0", result.strip())
     expect(f"open-owner.sh succeeds, its output {result!r}", bool(match))
@@ -160,14 +158,12 @@ def opened(**kwargs):
 
 
 def talk(owner):
-    """A message in each direction arrives and starts a turn."""
     answer = main_calls("SendMessage", {"to": owner, "summary": "s", "message": "ping-to-owner"})
     expect(f"the message is accepted, answer {answer!r}", '"success":true' in answer.replace(" ", ""))
     wait("the owner to read the message", lambda: any("ping-to-owner" in p and "cross-session" in p for p in prompts))
 
 
 def case_first_prompt():
-    """The owner gets every character of the file, works by the time the script ends, and can be talked to both ways."""
     text = "a\tb `date` $HOME $(date) \"q\" 's' \\ !! 中文；結尾;\n\n第二段\n;"
     name, pane = opened(text=text + "\n")
     expect("the owner had its first prompt when the script ended", text in prompts)
@@ -185,7 +181,6 @@ def case_bypass():
 
 
 def case_ctrl_z():
-    """Ctrl+Z in the owner's window goes back to zsh, and `fg` brings the owner back."""
     name, pane = opened()
     wait("the owner to be idle", lambda: sessions()[name]["status"] == "idle")
     sh("tmux", "send-keys", "-t", pane, "C-z")
@@ -206,7 +201,6 @@ def case_startup_question():
 
 
 def case_untrusted_folder():
-    """The folder is not trusted: the script says what Claude Code asked, and leaves no session without instructions."""
     folder = HOME / "other"
     folder.mkdir()
     result = open_owner(folder=folder, env="OPEN_OWNER_TIMEOUT=8")
@@ -217,7 +211,7 @@ def case_untrusted_folder():
 
 
 def case_name_in_use():
-    """Claude Code renames the second session of a name. The script prints the name that messages reach."""
+    """Claude Code renames the second session of a name."""
     first, _ = opened()
     second, _ = opened()
     expect("another name", second != first and second.startswith(first))
@@ -226,7 +220,6 @@ def case_name_in_use():
 
 
 def case_own_name():
-    """The command in owners.md prints the name that owners can send messages to."""
     command, = re.findall(r"^claude agents --json \|.*$", (SKILL / "owners.md").read_text(), re.M)
     expect("name", main_calls("Bash", {"command": command, "description": "own name"}).strip(), "main-session")
 

@@ -8,6 +8,7 @@
 #
 # Once the owner is working on the instruction, prints `pane: <pane>` and `name: <name>`, exit 0. The name is not
 # <name> when another session already had that one. Otherwise says why on stderr, leaves no window behind, exit 1.
+# Wrong usage exits 2.
 #
 # $OPEN_OWNER_TIMEOUT is how many seconds the shell, and then the owner, may take to get ready (default 50 each).
 set -uo pipefail
@@ -52,7 +53,7 @@ for session in json.load(sys.stdin):
   [ -n "$actual" ]
 }
 
-# The mode of the last prompt in this session's transcript, whose last line may still be half written.
+# The transcript's last line may still be half written.
 permission_mode() {
   [ -n "${CLAUDE_CODE_SESSION_ID:-}" ] || return 0
   cat "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"/projects/*/"$CLAUDE_CODE_SESSION_ID.jsonl" 2>/dev/null | python3 -c '

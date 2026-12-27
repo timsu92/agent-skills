@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # open-owner.sh with the real tmux, zsh and Claude Code, in Docker and without network, behind a fake Messages API.
-# Not part of the unit tests: the first run downloads Claude Code. Run it when open-owner.sh or Claude Code changes.
+# Not part of the unit tests, so run it when open-owner.sh or Claude Code changes. The first run downloads Claude Code.
 #
 #   bash tests/problem-router/problem-router/open-owner-real/run.sh [Claude Code version] [case...]
 #
-# Without a version it takes the latest one, like scripts/docker_test.sh. `cases.py` lists the cases.
+# Without a version it takes the latest one. `cases.py` lists the cases.
 set -euo pipefail
 version=${1:-latest}
 [ "$version" != latest ] || version=$(curl -fsS https://downloads.claude.ai/claude-code-releases/latest)

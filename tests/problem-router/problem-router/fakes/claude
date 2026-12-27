@@ -1,13 +1,6 @@
 #!/usr/bin/env python3
-"""A stand-in for the `claude` CLI, for test_open_owner.py. Everything lives in the folder $FAKE_CLAUDE_DIR.
-
-  claude agents --json   print the entries of sessions/ whose process is alive
-  claude ... -- PROMPT   an interactive session: write its argv, cwd and environment to calls/<pid>.json, then do what
-                         the file `behaviour` says:
-    (no such file)       register in sessions/ as idle, turn busy after 1 second and stay busy. Like Claude Code, take
-                         another name when a live session already has the one asked for
-    trust                ask whether to trust the folder, and never register
-"""
+"""A stand-in for the `claude` CLI, for test_open_owner.py. Like Claude Code, a session is idle before it is busy, and
+takes another name when a live session already has the one asked for."""
 import json
 import os
 import pathlib
