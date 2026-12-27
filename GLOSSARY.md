@@ -69,7 +69,7 @@ _Avoid_: 上游 (那是第三方依賴的來源)、blocker (那是 ticket 之間
 ## 進度
 
 **進度檔**:
-一組 ticket 的工作紀錄，放在主 checkout 的 `.problem-router/progress/`，一列一件事，只往後加。session 壓縮或換人接手之後，從它知道做到哪裡。
+一組 ticket 的工作紀錄，有好幾組時總機另有一份自己的。放在主 checkout 的 `.problem-router/progress/`，一列一件事，只往後加。session 壓縮或換人接手之後，從它知道做到哪裡。
 _Avoid_: ledger、日誌
 
 **單位**:
