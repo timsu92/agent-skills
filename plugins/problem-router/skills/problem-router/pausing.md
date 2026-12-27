@@ -89,7 +89,7 @@ Ruling: <做法> — <考慮過的其他做法與不選的理由> — <後續要
 
 三段都要填，這個格式取代 SDD 原本的三段。fix-loop 的 `Task <N>: parked` 與 `Task <N>: Ruling` 那幾行，`Ruling:` 後面的部分也用這三段。裁決的去向：
 
-- `problem-router:closing-a-plan` 把它們寫進 ticket 的結案 comment，有 ADR 記錄的連到 ADR
+- `problem-router:closing-a-ticket` 把它們寫進 ticket 的結案 comment，有 ADR 記錄的連到 ADR
 - spec 層把每張 ticket 結案 comment 裡的裁決，與 spec 層紀錄 (`## spec 層 review 的紀錄`) 裡自己的 `Ruling:`，彙整進 PR 的〈偏離〉
 - 小變更沒有 ledger，code-review 的 `Ruling:` 記在 `## 小變更 review 的紀錄`，再列進 PR 的 `## 沒有修的 findings`
 - 給使用者的回報帶同樣三段，有 ADR 時指向 ADR

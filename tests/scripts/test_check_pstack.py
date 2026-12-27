@@ -13,6 +13,7 @@ from check_third_party import ThirdParty  # noqa: E402
 
 FOLDER = "harness/pstack/claude-code"
 LOG = "skills/show-me-your-work/scripts/log.sh"
+PROTOTYPE = "skills/poteto-mode/playbooks/prototype.md"
 LOG_SH = r"""#!/usr/bin/env bash
 file=$1; shift
 mkdir -p "$(dirname "$file")"
@@ -31,7 +32,7 @@ class PstackTests(unittest.TestCase):
         self.git("config", "uploadpack.allowFilter", "true")
         folder = self.upstream / FOLDER
         for name, text in {"skills/how/SKILL.md": "how", "agents/critic.md": "critic",
-                           "docs/harness/claude-code.md": "names", LOG: LOG_SH}.items():
+                           "docs/harness/claude-code.md": "names", PROTOTYPE: "steps", LOG: LOG_SH}.items():
             (folder / name).parent.mkdir(parents=True, exist_ok=True)
             (folder / name).write_text(text)
         (folder / LOG).chmod(0o755)
@@ -102,6 +103,13 @@ class PstackTests(unittest.TestCase):
         page = self.installed / "docs/harness/claude-code.md"
         page.rename(page.with_name("claude.md"))
         self.assertError("docs/harness/claude-code.md: missing")
+
+    def test_the_prototype_steps_moved_in_a_new_version(self):
+        for folder in (self.upstream / FOLDER, self.installed):
+            (folder / PROTOTYPE).rename(folder / "skills/poteto-mode/prototype.md")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "move a playbook")
+        self.assertEqual(self.errors(), [f"{PROTOTYPE}: missing"])
 
     def test_log_sh_that_moved_is_found_without_running_it(self):
         for folder in (self.upstream / FOLDER, self.installed):

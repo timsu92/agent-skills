@@ -6,9 +6,9 @@
 
 它的觸發條件跟下面四種 skill 重疊，重疊時各自的分工是：
 
-- **`mattpocock-skills:wayfinder`、`grill-with-docs`、`to-spec`、`to-tickets`、`implement`**：這五支只有人能觸發，所以分流落在它們時，它說出要打的全名，例如 `/mattpocock-skills:grill-with-docs`，然後等你打
+- **`mattpocock-skills:wayfinder`、`grill-with-docs`、`to-spec`、`to-tickets`、`implement`**：這五支只有人能觸發，所以流程走到它們時，它給你可以直接貼上的完整一行，然後等你打。自己只打 `/mattpocock-skills:grill-with-docs` 也能用，只是少了這套流程的覆寫，例如能實測的事它可能會來問你
 - **`superpowers` 裡寫計畫、照計畫派工、收尾分支的 skill**：它們在要開始實作或做完時也會自己觸發，但這套流程的 ticket 由 `ticket-layer.md` 的七步從開工帶到開 PR，不另外寫計畫檔
-- **`superpowers:brainstorming`**：它也說開始做新東西之前要用，但這套流程的釐清走 `mattpocock-skills:grill-with-docs`，brainstorming 只被借用目錄裡的 `visual-companion.md`
+- **`superpowers:brainstorming`**：它也說開始做新東西之前要用，但這套流程的釐清走 `clarify.md` 的六步，提問用的是 `mattpocock-skills:grill-with-docs`
 - **[`linting-a-manual`](linting-a-manual.md)**：manual 長大了一截或某頁看起來過期時，它把工作轉給那支
 
 ## 會動到什麼
@@ -17,7 +17,7 @@
 - spec 的全文就是 spec issue 的本文，repo 裡不會多一份檔案，理由見 [ADR 0004](../../adr/0004-spec-lives-only-on-the-tracker.md)。定完架構、切完 ticket 與實作中改到設計時，它會更新本文，每次都留一則留言寫改了什麼。改到的是介面時，每一張還開著的 ticket 上也各多一則留言
 - 架構有爭議時，把同一個設計問題交給 Codex 與 Gemini 各做一版，花的是你在那兩家的用量
 - 做到一半要改清單外的檔案時，更新 ticket 本文的〈會改的檔案〉
-- review 找到這次改動以前就有的問題時，另開一張 issue，貼 `needs-triage` 角色的標籤
+- review 找到這次改動以前就有的問題時，另開一張 issue，貼 `needs-triage` 角色的標籤。會讓你遺失資料、或讓專案主打的功能失效的例外，在當下那張 ticket 修，程式裡沒有類似的做法可照時先問你
 - 要人決定的事寫成 tracker 上的一則 comment，並在 ticket 或 spec issue 本文的〈待決問題〉節加一行 checklist，session 照樣做別的 ticket，理由見 [ADR 0001](../../adr/0001-pause-the-ticket-not-the-session.md)
 - harness 有推播工具時，暫停一張 ticket 就發一次推播通知
 - 每張做完的 ticket 上多一則交接留言，而同一份 spec 裡前提被它改掉的其他 ticket 上，也各多一則留言。review 找到的問題屬於另一張還開著的 ticket 時，留言在那一張上，這張不修
@@ -26,8 +26,11 @@
 - 一份 spec 有好幾組時，每一組驗收過都在 spec issue 留一則留言。都驗收過之後另開一條名稱以 `-acceptance` 結尾的 branch 與 worktree，把各組併在一起再驗一次，它不會 push，全部 merge 並比對過之後刪掉
 - 一組驗收過、PR 開好時告訴你一次，harness 有推播工具時也發推播，單張 ticket 做完不說
 - 過夜的工作結束時，把進度檔、`git log`、交接留言與 findings 給 Codex 或 Gemini 檢查一次，花的是你在那兩家的用量。對話紀錄不會給它們
-- 在主 checkout 的根目錄建 `.problem-router/`，放進度檔與 review 的報告，裡面有一個內容是 `*` 的 `.gitignore`，所以不會出現在 `git status`。這些檔案不會自動刪，PR 都 merge 之後可以整個資料夾刪掉，還沒 merge 時刪掉的話，中斷的工作就接不回來
+- 在主 checkout 的根目錄建 `.problem-router/`，放進度檔、review 與驗收的報告，以及實測與 demo 用的 prototype，裡面有一個內容是 `*` 的 `.gitignore`，所以不會出現在 `git status`。這些檔案不會自動刪，PR 都 merge 之後可以整個資料夾刪掉，還沒 merge 時刪掉的話，中斷的工作就接不回來
 - 改到 manual 描述的行為時，在同一條分支改 manual
+- 談需求時不改 repo 裡的檔案，談定的事先記在 `.problem-router/prototypes/<主題>/NOTES.md`，`GLOSSARY.md` 與 ADR 由實作的 ticket 在自己的分支改，所以你在 PR 裡看得到。某則 ADR 的決定被取代時，舊的檔案會刪掉，舊的做法與放棄的理由寫在新的那則，全文從 git 找
+- 用 `mattpocock-skills:wayfinder` 時，每張 map 從長期主線開一條 `map/<編號>-<slug>` 分支與 worktree，manual、ADR 與 `GLOSSARY.md` 都 commit 在那裡，所有的票都解完就替它開一個 PR，由你 merge，之後的 spec 不會停下來等
+- 談需求時會自己寫小腳本實測，不先問你。要花錢、會動到別人的系統或收不回來的實驗才會先問
 - 每個 review 點在背景跑一次 Codex，修了它提的問題之後再跑一次，一次最久 50 分鐘，花的是你的 Codex 用量
 - Codex 在 container 裡與 sandbox 起不來的 host 上不用 sandbox (Codex 限制自己能讀寫什麼的隔離機制)，以你的身分跑，沒有寫入限制，也不要求核准，理由見 [ADR 0002](../../adr/0002-bypass-codex-sandbox-that-cannot-start.md)
 
@@ -35,7 +38,7 @@
 
 缺了前三項流程就走不下去，後兩項是選用的：
 
-- **`pstack`、`doc-formats`、`superpowers` 與 `mattpocock-skills`**：plugin 的依賴，進度檔就是用 [`pstack`](../pstack/index.md) 的 `log.sh` 寫的，檢查文件時靠 [`doc-formats`](../doc-formats/index.md) 列出長文件的目錄。在 Codex 上要自己裝，見 [README 的安裝](../../../README.md#安裝)。點名了哪幾支 skill，見[依賴圖與升級矩陣](../dependencies.md)
+- **`pstack`、`doc-formats`、`superpowers` 與 `mattpocock-skills`**：plugin 的依賴。談需求時讀程式、翻歷史與做 prototype，以及驗收整個 PR 時，照的是 [`pstack`](../pstack/index.md) 的 skill，進度檔也用它的 `log.sh` 寫。看長文件時靠 [`doc-formats`](../doc-formats/index.md) 列出目錄。在 Codex 上要自己裝，見 [README 的安裝](../../../README.md#安裝)。點名了哪幾支 skill，見[依賴圖與升級矩陣](../dependencies.md)
 - **repo 的設定**：`docs/agents/` 的 `workflow.md`、`issue-tracker.md` (含〈待決問題的操作〉一節)、`triage-labels.md`、`domain.md`，有 manual 的 repo 再加 `manual.md`，以及 tracker 上的 triage、`wayfinder:*` 與種類標籤。缺了它會請你跑 [`setup-problem-router`](setup-problem-router.md)，`workflow.md` 記的版本比 plugin 舊時會提醒你跑 [`upgrade-problem-router`](upgrade-problem-router.md)
 - **Python 3**：跑 `codex-review.py`，只用標準函式庫，在 Claude Code 上也用它讀出 `pstack` 的安裝路徑
 - **`zyx`**：選用，不在依賴裡。裝了就在 review 之前跑 `zyx:alint`，檢查文件時跑 `zyx:human-voice`，沒裝就略過，也不通知你
@@ -58,7 +61,12 @@
 - `mattpocock-skills:to-spec` 改了範本的節名、改了跟使用者確認測試位置的那一步，或不再禁止寫檔案路徑，以及 `mattpocock-skills:to-tickets` 改了問使用者切法的那一步、不再禁止寫檔案路徑，或不再禁止改 parent issue (`spec-layer.md` 裡給使用者貼上的兩行)，因為那兩行覆寫的就是這些
 - `mattpocock-skills:codebase-design` 的 `DESIGN-IT-TWICE.md` 改名或搬走，或 `pstack:architect` 改了挑設計的三個標準 (`spec-layer.md` 的架構一節)。標準是抄過來的，因為原文只有一句，而叫 agent 去讀的話，它會照原文改走 `pstack` 的另一支 skill `arena`
 - `mattpocock-skills:implement` 改了 commit 的時機，或最後不再跑 `mattpocock-skills:code-review` (`SKILL.md`〈小變更〉第 3 步)，因為給使用者貼上的那一行覆寫了這兩件事
-- `superpowers:brainstorming` 搬動或改名了 `visual-companion.md` (`clarify.md` 與 `setup-problem-router` 的 Step 1)
+- `mattpocock-skills:grilling` 改了事實由誰查、查的時候其他題目等不等 (`clarify.md` 第 4 步的覆寫)。1.3.1 的原文寫了不等，1.3.2 拿掉那一句，所以覆寫要在兩種寫法下都說得通
+- `mattpocock-skills:domain-modeling` 不再當場改 `GLOSSARY.md` 與 ADR，或會改別的檔案 (`clarify.md` 第 4 步的覆寫，以及貼給使用者的那一行)
+- `mattpocock-skills:domain-modeling` 的 `ADR-FORMAT.md` 改了決定被取代時怎麼做 (`clarify.md`〈ADR 被取代時，寫新的、刪掉舊的〉)。1.3.1 用 `status` 標記，從 1.3.2 起跟我們一樣刪掉舊的
+- `mattpocock-skills:wayfinder` 改了票的類型，或 prototype 票不再叫 `mattpocock-skills:prototype` (`clarify.md` 的 wayfinder 那一節)
+- `pstack:poteto-mode` 的 `playbooks/prototype.md` 搬走、改名或改了步驟 (`clarify.md` 的 prototype 那一節)。檔案還在不在由 `scripts/check_pstack.py` 檢查，步驟改了要自己看。覆寫的是原文的 control skill、scratch dir，以及做完接 Feature 或 architect
+- `pstack:sharpen`、`how`、`why`、`teach`、`reframe` 改了用途 (`clarify.md` 的第 1 到第 4 步)，因為什麼情況用哪一支是照它們現在的用途寫的
 - `superpowers:subagent-driven-development` 改了「只有四種情況會停」的措辭或位置 (`pausing.md`〈覆寫 SDD 的三個地方〉)，它逐處覆寫 `SKILL.md`〈Rulings, not stalls〉、`references/fix-loop.md`〈The breaker〉與 `references/final-review.md` 的原文
 - `zyx:alint` 改了 `--base` 參數或規則從哪裡讀 (`ticket-layer.md` 第 4 步)，或 `zyx:human-voice` 改名 (`acceptance.md`〈文件檢查〉)。`zyx` 不在依賴裡，每週檢查看不到它
 - GitHub、GitLab 的 `Closes` 這類關鍵字不再接受跨 repo 的寫法 (`spec-layer.md`〈引用 issue〉)，依據是 [GitHub](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue) 與 [GitLab](https://docs.gitlab.com/user/project/issues/managing_issues/) 的文件
@@ -74,14 +82,17 @@
 - `spec-layer.md` 的架構一節與 `acceptance.md` 的過夜一節用檔名指到 `external-models.md`，怎麼叫 Codex 與 Gemini 只寫在那裡。`acceptance.md` 也用檔名指到 `owners.md`，怎麼通知別的 session 只寫在那裡
 - `spec-layer.md` 規定的架構一節是 `ticket-layer.md` 第 1 步檢查前提與測試切入點的依據，它也用小標題指到〈只有主 session 改 spec issue，每次修改留一則留言〉、〈分組寫回 spec issue 的架構一節〉與〈開 integration branch〉，節名改了要一起改
 - `ticket-layer.md` 第 7 步看 `worktree-leftovers.sh` 有沒有輸出決定能不能刪 worktree，也寫了被忽略的檔案標 `!!`
-- 這幾份檔案用小標題互相指：`ticket-layer.md` 指到 `findings.md`〈派 reviewer 時附上的回報欄位〉與〈修了三輪還有要修的，先檢查方向再往下修〉、`closing-a-plan` 的〈2. 上游漂移〉與〈4. ADR 收成〉，`findings.md` 與 `codex-review.md` 指回 `ticket-layer.md` 的第 1、5、7 步、`acceptance.md`〈審整個 PR：該跑的同時派出去，一次修完〉與 `pausing.md`〈什麼會暫停〉，`spec-layer.md`〈收尾〉的每一步與 `acceptance.md` 的小節互相指，`codex-review.md` 還指到 `progress-file.md`〈壓縮之後或換 session 接手：先讀進度檔，再動手〉的第 4 點。`validate.py` 只檢查檔案在不在，不檢查〈〉裡的小標題，所以改標題時要自己找
+- 這幾份檔案用小標題互相指：`ticket-layer.md` 指到 `findings.md`〈派 reviewer 時附上的回報欄位〉與〈修了三輪還有要修的，先檢查方向再往下修〉，`findings.md`、`codex-review.md` 與 [`closing-a-ticket`](closing-a-ticket.md#維護注意) 指回 `ticket-layer.md` 的步驟、`acceptance.md`〈審整個 PR：該跑的同時派出去，一次修完〉與 `pausing.md`〈什麼會暫停〉，`spec-layer.md`〈收尾〉的每一步與 `acceptance.md` 的小節互相指，`codex-review.md` 還指到 `progress-file.md`〈壓縮之後或換 session 接手：先讀進度檔，再動手〉的第 4 點。`validate.py` 只檢查檔案在不在，不檢查〈〉裡的小標題，所以改標題時要自己找
 - `SKILL.md`〈小變更〉、`spec-layer.md`〈收尾〉、`acceptance.md` 與 `progress-file.md` 用第幾步指到 `ticket-layer.md`，`acceptance.md` 還指到它第 5 步的第幾小步，`progress-file.md` 也寫了〈收尾〉有五步，增減步驟時一起改
 - 後面的組能不能開工，看的是 `acceptance.md` 規定主 session 留在 spec issue 的驗收留言，而 `spec-layer.md`〈用到前面那一組的程式碼時，併它的 branch，不等使用者 merge〉照留言裡的 commit 併，所以留言要寫的欄位兩邊一致
 - PR 的〈要決定的事〉從 findings 檔與交接留言裡找開頭寫著「要使用者決定」的，那幾個字由 `findings.md` 的分類表規定
 - `acceptance.md` 每一處要先看目錄的地方都寫出 `doc-formats:reading-obsidian-markdown` 的全名，因為它不一定會自己觸發，只寫「先看目錄」時 agent 可能直接用 grep 找。它改名時一起改
+- 給使用者貼上的指令裡寫著 `clarify.md` 第幾步、`clarify.md` 的 wayfinder 那一節與 `ticket-layer.md`〈實作者的規則〉，改步驟的編號或標題時，連那幾行指令一起改
+- `clarify.md` 第 6 步寫出 spec 的「依賴的外部行為」一節，名稱在 `spec-layer.md`
+- `clarify.md` 把做完的 map 當成一組，靠 `spec-layer.md`〈ticket 迴圈〉與 `ticket-layer.md` 要等別組的那一段併它的分支，靠〈開工對帳〉收它的 worktree，改這三處時要看 map 還適不適用
 - `codex-review.py review` 讀 `findings.md` 的 `## 派 reviewer 時附上的回報欄位` 底下的 fenced block，標題改了或沒有 fenced block 時，Codex 能用的情況下以結束碼 1 停下，刻意不當成 `skipped error`，因為少了回報欄位的 review 不能默默照跑。兩個檔案也要留在同一個資料夾
 - `compare-schema.json` 不允許多餘的欄位，`implementer`、`reviewer`、`recommendation`、`reason` 都必填，`recommendation` 只能是三個值之一，而腳本只檢查答案是 JSON 物件而且有這四個欄位，不檢查型別與值
-- `ticket-layer.md` 第 7 步找的 `codex-review.py: codex ran without its sandbox` 那一行，是 `codex-review.py` 的 `SANDBOX_NOTE` 開頭
+- `closing-a-ticket` 找的 `codex-review.py: codex ran without its sandbox` 那一行，是 `codex-review.py` 的 `SANDBOX_NOTE` 開頭
 
 **Codex CLI 的行為**：Codex CLI 不在每週檢查裡，要自己留意它改版，而且 `tests/problem-router/problem-router/test_codex_review.py` 用假的 `codex` 跑，真的 CLI 變了測試也不會紅，所以要照 [`docs/agents/workflow.md`〈Codex CLI 改版時的重測〉](../../agents/workflow.md#Codex%20CLI%20改版時的重測) 在 Docker 裡重測。`codex-review.py` 依賴的是下面這幾項：
 

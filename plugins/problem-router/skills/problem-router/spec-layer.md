@@ -25,7 +25,7 @@ issue 的本文是唯一的一份 spec。範本的七節之外多三節：
 - **怎麼證明做完**：一列一個要驗證的功能，寫照使用者的方式怎麼操作、看到什麼才算完成，驗收時直接照它做
 - **架構**：發完之後的下一步才寫
 
-**spec 連 manual 與 ADR。** 設計的來由住在 manual，決策的理由住在 ADR，spec 引用它們，不重述。每個決策只寫在一個地方：
+**spec 連 manual 與 ADR。** 設計的來由住在 manual，決策的理由住在 ADR，spec 引用它們，不重述。還沒寫成 ADR 的，理由先寫在 spec 並指定 ADR 的號碼，避開還開著的 spec 已經指定的，由實作它的 ticket 寫，因為同時做的 ticket 各自取號會撞。每個決策只寫在一個地方：
 
 | 決策 | 落點 |
 |---|---|
@@ -102,14 +102,14 @@ ticket 寫端到端的行為與 acceptance criteria，加上連回 spec、manual
 
 跨組的依賴只寫在這裡，不列成 ticket 的 blocker。寫上之前先看那一組有沒有直接或間接在等這一組，有的話由主 session 決定誰先做，不然兩邊會一直等下去。
 
-**完成判準**：每條 user story 與「怎麼證明做完」的每一列都有 ticket 做，除了上面「不算同一組」的情況，沒有兩組改到同一個狀態或函式，每組第一張是骨架 (只拆檔的那一組除外)，分組已經寫回 spec issue。
+**完成判準**：每條 user story 與「怎麼證明做完」的每一列都有 ticket 做，spec 裡每一項 `GLOSSARY.md`、ADR 與註解的改動都在某張 ticket 的 acceptance criteria，除了上面「不算同一組」的情況，沒有兩組改到同一個狀態或函式，每組第一張是骨架 (只拆檔的那一組除外)，分組已經寫回 spec issue。
 
 ## 授權
 
 `to-tickets` 發布完、進 ticket 迴圈之前，向人要兩項授權，一次問完：
 
 - **merge**：每張 ticket 的 `superpowers:finishing-a-development-branch` 直接選「Merge back to <base-branch> locally」，merge 回 integration branch，不再逐張詢問
-- **關 ticket**：每張 ticket 的 `problem-router:closing-a-plan` 收尾時照〈關 issue〉關掉它
+- **關 ticket**：每張 ticket 的 `problem-router:closing-a-ticket` 收尾時照〈關 issue〉關掉它
 
 `superpowers:subagent-driven-development` 把「merge 進共用分支」列為四種停止情況之一，沒有這份授權，每張 ticket 收尾時都會照 [pausing.md](pausing.md) 暫停。授權以 comment 留在 spec issue 上。SDD 的 ledger 在每份 plan 收尾後就刪了，spec issue 才是之後每張 ticket 的 controller 都讀得到的地方。
 

@@ -104,15 +104,9 @@ git -C <integration branch 的 worktree> merge --no-ff <ticket branch>
 
 ## 7. 收尾：寫交接留言，通知每一張還開著的 ticket，關掉這張
 
-1. **對照上游**：做出來的東西跟 spec、manual 寫的不一樣，或做了難以逆轉的決定時，照 `problem-router:closing-a-plan`〈2. 上游漂移〉與〈4. ADR 收成〉處理，它說的 plan 與 ledger 換成 ticket 與進度檔。要改檔案時在 ticket 的 branch 改，再做一次第 6 步
-2. **通知下游**：列出同一份 spec 底下**每一張**還開著的 ticket，不管是不是被這張擋住，逐張讀它的本文。前提被這張改掉的，在那張留言，寫明什麼變了、在哪個 commit、影響它的哪一條。看過哪幾張、哪幾張留了言，在進度檔記一列
-3. **交接留言**：留在這張 ticket 上，讓之後接手或寫 PR 的人不用翻程式就知道：
-   - 做到什麼程度，commit 範圍
-   - 跟 ticket 或 spec 寫的不一樣的地方，包括第 1 步發現不成立的前提，一條一行
-   - 裁決、誤報與沒修的 Minor，一條一行，寫理由
-   - Codex 的輸出檔裡有 `codex-review.py: codex ran without its sandbox` 開頭的那一行時，寫「Codex 在這台機器上沒有 sandbox」，告訴使用者這一組做完時也說一次
-4. **關 ticket**：照 [spec-layer.md](spec-layer.md)〈關 issue〉。一組只有一張 ticket 時，這一項與下一項都等 PR merge 才做
-5. **刪 worktree**：先跑 `bash <這支 skill 的資料夾>/worktree-leftovers.sh <path>`，它列出只存在那裡、刪掉就救不回來的東西。有輸出就留著，告訴使用者列出了什麼，只剩標 `!!` 而且都能重新產生的 (例如 `__pycache__/`) 不算。可以刪才 `git worktree remove <path>`，git 因為有 submodule 而拒絕時加 `--force`
+1. **檢查與留言**：照 `problem-router:closing-a-ticket` 做完它的四步
+2. **關 ticket**：照 [spec-layer.md](spec-layer.md)〈關 issue〉。ticket 的 branch 兼當 integration branch 時，這一項與下一項都等 PR merge 才做
+3. **刪 worktree**：先跑 `bash <這支 skill 的資料夾>/worktree-leftovers.sh <path>`，它列出只存在那裡、刪掉就救不回來的東西。有輸出就留著，告訴使用者列出了什麼，只剩標 `!!` 而且都能重新產生的 (例如 `__pycache__/`) 不算。可以刪才 `git worktree remove <path>`，git 因為有 submodule 而拒絕時加 `--force`
 
 做完回到 [spec-layer.md](spec-layer.md)〈ticket 迴圈〉取下一張，這一組都做完了就進〈收尾〉。
 

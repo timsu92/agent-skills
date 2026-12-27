@@ -35,10 +35,10 @@
 
 | `mattpocock-skills` 的 skill | 我們用到它的 skill |
 |---|---|
-| `mattpocock-skills:code-review` | [`problem-router:closing-a-plan`](problem-router/closing-a-plan.md#維護注意)、[`problem-router:problem-router`](problem-router/problem-router.md#維護注意)、[`problem-router:setup-problem-router`](problem-router/setup-problem-router.md#維護注意)、[`problem-router:upgrade-problem-router`](problem-router/upgrade-problem-router.md#維護注意) |
+| `mattpocock-skills:code-review` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意)、[`problem-router:setup-problem-router`](problem-router/setup-problem-router.md#維護注意)、[`problem-router:upgrade-problem-router`](problem-router/upgrade-problem-router.md#維護注意) |
 | `mattpocock-skills:codebase-design` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意) |
 | `mattpocock-skills:diagnosing-bugs` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意)、[`problem-router:setup-problem-router`](problem-router/setup-problem-router.md#維護注意) |
-| `mattpocock-skills:domain-modeling` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意)、[`problem-router:setup-problem-router`](problem-router/setup-problem-router.md#維護注意) |
+| `mattpocock-skills:domain-modeling` | [`problem-router:closing-a-ticket`](problem-router/closing-a-ticket.md#維護注意)、[`problem-router:problem-router`](problem-router/problem-router.md#維護注意)、[`problem-router:setup-problem-router`](problem-router/setup-problem-router.md#維護注意) |
 | `mattpocock-skills:grill-with-docs` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意)、[`problem-router:setup-problem-router`](problem-router/setup-problem-router.md#維護注意) |
 | `mattpocock-skills:grilling` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意)、[`problem-router:setup-problem-router`](problem-router/setup-problem-router.md#維護注意) |
 | `mattpocock-skills:implement` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意)、[`problem-router:setup-problem-router`](problem-router/setup-problem-router.md#維護注意) |
@@ -59,16 +59,22 @@
 | `pstack:architect` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意) |
 | `pstack:blast-radius` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意) |
 | `pstack:create-verification-skill` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意) |
+| `pstack:how` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意) |
 | `pstack:interrogate` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意) |
+| `pstack:poteto-mode` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意) |
+| `pstack:reframe` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意) |
+| `pstack:sharpen` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意) |
 | `pstack:show-me-your-work` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意) |
+| `pstack:teach` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意) |
+| `pstack:why` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意) |
 
 ### superpowers
 
 | `superpowers` 的 skill | 我們用到它的 skill |
 |---|---|
-| `superpowers:brainstorming` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意)、[`problem-router:setup-problem-router`](problem-router/setup-problem-router.md#維護注意) |
-| `superpowers:finishing-a-development-branch` | [`problem-router:closing-a-plan`](problem-router/closing-a-plan.md#維護注意)、[`problem-router:problem-router`](problem-router/problem-router.md#維護注意)、[`problem-router:setup-problem-router`](problem-router/setup-problem-router.md#維護注意) |
-| `superpowers:subagent-driven-development` | [`problem-router:closing-a-plan`](problem-router/closing-a-plan.md#維護注意)、[`problem-router:problem-router`](problem-router/problem-router.md#維護注意)、[`problem-router:setup-problem-router`](problem-router/setup-problem-router.md#維護注意) |
+| `superpowers:brainstorming` | [`problem-router:setup-problem-router`](problem-router/setup-problem-router.md#維護注意) |
+| `superpowers:finishing-a-development-branch` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意)、[`problem-router:setup-problem-router`](problem-router/setup-problem-router.md#維護注意) |
+| `superpowers:subagent-driven-development` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意)、[`problem-router:setup-problem-router`](problem-router/setup-problem-router.md#維護注意) |
 | `superpowers:systematic-debugging` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意)、[`problem-router:setup-problem-router`](problem-router/setup-problem-router.md#維護注意) |
 | `superpowers:test-driven-development` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意)、[`problem-router:setup-problem-router`](problem-router/setup-problem-router.md#維護注意) |
 | `superpowers:writing-plans` | [`problem-router:setup-problem-router`](problem-router/setup-problem-router.md#維護注意) |

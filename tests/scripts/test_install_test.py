@@ -46,7 +46,8 @@ class InstallTestTests(unittest.TestCase):
         marketplace = json.loads((self.root / ctp.MARKETPLACE).read_text())
         source = next(p for p in marketplace["plugins"] if p["name"] == "pstack")["source"]
         folder = upstream / source["path"]
-        texts = {LOG_SH: LOG_SH_TEXT, "docs/harness/claude-code.md": "names"}
+        texts = {LOG_SH: LOG_SH_TEXT, "docs/harness/claude-code.md": "names",
+                 "skills/poteto-mode/playbooks/prototype.md": "steps"}
         for name in ctp.skill_users(ctp.skill_usage(self.root / "plugins", "pstack")):
             texts[f"skills/{name}/SKILL.md"] = name
         for name, text in texts.items():
