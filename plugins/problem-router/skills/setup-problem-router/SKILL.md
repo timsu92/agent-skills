@@ -50,11 +50,16 @@ grep -rhoE --include='*.md' '(mattpocock-skills|superpowers|pstack|doc-formats|z
 - **`zyx:` 開頭的**：有裝才跑，沒裝標「不適用」
 - **其他的**：缺了流程會斷。在那個 plugin 的安裝路徑裡找得到 `<名稱>/SKILL.md` 才算有，路徑的查法照 `problem-router:problem-router` 的 [progress-file.md](../problem-router/progress-file.md)〈用 pstack 的 `log.sh` 寫，先找出它裝在哪裡〉，把 `pstack` 換成那個 plugin 的名稱。Skill 工具的清單裡看不到不算缺，因為有些 skill 只有人能叫用
 
-缺的先請使用者更新或安裝那個 plugin。真的裝不到的，走到對應階段時要改用什麼，寫進 `docs/agents/workflow.md`。
+缺的請使用者更新或安裝那個 plugin，把指令換成實際的名稱寫給他，不用等他做完就接著下一步。`doc-formats` 與 `pstack` 在 `timsu92` 這個 marketplace，`superpowers` 與 `mattpocock-skills` 在 `claude-plugins-official`，Codex 上是 `openai-curated-remote`：
+
+- **Claude Code**：先 `claude plugin marketplace update <marketplace>`，不然會說已經是最新版，再 `claude plugin update <plugin>@<marketplace>`，沒裝過的把 `update` 換成 `install`
+- **Codex**：先 `codex plugin marketplace upgrade <marketplace>`，再 `codex plugin add <plugin>@<marketplace>`。它不會自動帶上依賴，所以四個 plugin 都要各自裝
+
+真的裝不到的，走到對應階段時要改用什麼，寫進 `docs/agents/workflow.md`。
 
 ### 指令
 
-- **必要**：`git` 2.36 以上 (審整個 PR 時用到 `--remerge-diff`)、`python3`，以及 tracker 的 `gh` 或 `glab`
+- **必要**：`git` 2.36 以上 (審整個 PR 時用到 `--remerge-diff`，Ubuntu 22.04 內建的 2.34 不夠)、`python3`，tracker 是 GitHub 或 GitLab 時加上 `gh` 或 `glab`
 - **選用**，沒有就標「不適用」：`tmux` 加上 zsh 或 bash (好幾組 ticket 才能平行做，不然一組做完再做下一組)、`codex` (review 時的第二個 reviewer)
 
 **Step 1 完成的判準**：上面每一項都有「有 / 缺 / 不適用」的結論。
@@ -143,7 +148,7 @@ repo 有 manual 才做，沒有就跳過並在盤點表標「不適用」。
 
 `docs/agents/manual.md` 只寫這個 repo 專屬的值與規則。通用的寫法在 `problem-router:linting-a-manual` 的 `page-rules.md` 與 `readability.md`，在檔案裡寫這一句引用它們：「通用的寫法見 `problem-router:linting-a-manual` 的單頁規則與可讀性規則」。
 
-**Step 5 完成的判準**：六題都有具體的值，第 5、6 題的答案能直接當成 `problem-router:linting-a-manual` 的旗標值貼上去。檔案裡有那一句引用，沒有抄進通用規則。
+**Step 5 完成的判準**：六題都有具體的值，第 5 題的字串能直接拿去搜尋，`problem-router:linting-a-manual`〈連結〉的四個旗標都寫了值。檔案裡有那一句引用，沒有抄進通用規則。
 
 ## Step 6：接上指向
 

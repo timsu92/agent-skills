@@ -107,10 +107,7 @@
 ### 依賴與工具
 
 - **偵測**：照 setup Step 1 的〈skill〉與〈指令〉檢查這台機器，看有沒有缺的
-- **改法**：由使用者執行，因為只更新 problem-router 時，已經裝好的 `doc-formats` 與 `pstack` 會留在舊版。先更新 marketplace，不然會說已經是最新版：
-  - **Claude Code**：`claude plugin marketplace update timsu92`，再對缺的那個執行 `claude plugin update doc-formats@timsu92` 或 `claude plugin update pstack@timsu92`
-  - **Codex**，它不會自動帶上依賴：`codex plugin marketplace upgrade timsu92`，再執行 `codex plugin add pstack@timsu92` 與 `codex plugin add doc-formats@timsu92`
-  - **`git` 比 2.36 舊**：請使用者更新，Ubuntu 22.04 內建的 2.34 就不夠
+- **改法**：由使用者執行，指令照 setup Step 1 寫。會缺是因為只更新 problem-router 時，已經裝好的 `doc-formats` 與 `pstack` 留在舊版，而 Codex 不會自動帶上依賴
 
 ### `problem-router:closing-a-plan` 改名成 `problem-router:closing-a-ticket`
 
