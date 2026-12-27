@@ -74,9 +74,10 @@
 - `spec-layer.md`〈開工對帳〉靠進度檔的 `worktree` 列認出哪些 worktree 是這條流程開的，那一列的寫法在 `progress-file.md`
 - `spec-layer.md` 的架構一節用檔名指到 `external-models.md`，怎麼叫 Codex 與 Gemini 只寫在那裡
 - `spec-layer.md` 規定的架構一節是 `ticket-layer.md` 第 1 步檢查前提與測試切入點的依據，它也用小標題指到〈只有主 session 改 spec issue，每次修改留一則留言〉、〈分組寫回 spec issue 的架構一節〉與〈開 integration branch〉，節名改了要一起改
-- `owners.md` 寫出 `open-owner.sh` 的三個參數與它印的 `name:`，`spec-layer.md` 的〈授權〉與〈只有主 session 改 spec issue，每次修改留一則留言〉、`pausing.md` 的〈角色〉與 `SKILL.md` 的尺寸表都指到 `owners.md`
+- `owners.md` 寫出 `open-owner.sh` 的三個參數、它印的 `name:` 與 `has begun`，`spec-layer.md` 的〈授權〉與〈只有主 session 改 spec issue，每次修改留一則留言〉、`pausing.md` 的〈角色〉與 `SKILL.md` 的尺寸表都指到 `owners.md`
 - `owners.md` 的第一則指示點名 `ticket-layer.md` 的七步與 `spec-layer.md` 的〈收尾〉，並把授權留言的內容抄給 owner，所以〈授權〉的項目增減時，看範本涵蓋得到嗎
-- `pausing.md` 規定的 `paused` 那一列寫在進度檔，phase 不能是編號的樣子，不然 `progress-file.md` 的指令會把它算成單位
+- `SKILL.md` 的分岔、`progress-file.md` 的接手步驟與 `owners.md` 的表格都指到 `owners.md`〈壓縮之後或換 session：先認出自己是總機還是 owner〉，靠指示檔裡總機的名字與最後一行 owner 的名字分辨角色，所以改範本的那兩處時要一起看
+- `pausing.md` 規定的 `paused` 與 `progress-file.md` 規定的 `waiting` 寫在進度檔，phase 不能是編號的樣子，不然 `progress-file.md` 的指令會把它算成單位
 - `ticket-layer.md` 第 7 步看 `worktree-leftovers.sh` 有沒有輸出決定能不能刪 worktree，也寫了被忽略的檔案標 `!!`
 - 這幾份檔案用小標題互相指：`ticket-layer.md` 指到 `findings.md`〈派 reviewer 時附上的回報欄位〉與〈修了三輪還有要修的，先檢查方向再往下修〉，`findings.md`、`codex-review.md` 與 [`closing-a-ticket`](closing-a-ticket.md#維護注意) 指回 `ticket-layer.md` 的步驟、`spec-layer.md`〈1. 整個 PR 的 final review〉與 `pausing.md`〈什麼會暫停〉，`codex-review.md` 還指到 `progress-file.md`〈壓縮之後或換 session 接手：先讀進度檔，再動手〉的第 4 點。`validate.py` 只檢查檔案在不在，不檢查〈〉裡的小標題，所以改標題時要自己找
 - `SKILL.md`〈小變更〉、`spec-layer.md`〈收尾〉與 `progress-file.md` 用第幾步指到 `ticket-layer.md`，`progress-file.md` 也寫了〈收尾〉有四步，增減步驟時一起改
@@ -102,10 +103,12 @@
 - `codex app-server` 以標準輸入輸出講 JSON-RPC，腳本依序送 `initialize`、`initialized` 通知與 `account/rateLimits/read`，從回應 `rateLimits` 的 `primary` 與 `secondary` 取 `resetsAt` (epoch 秒) 與 `usedPercent`。參數或回應的形狀變了，腳本讀不到 `resetsAt`，就不等重置而回 `skipped rate-limited`。回應裡有帳號 ID，腳本不印它
 - 環境變數 `CODEX_THREAD_ID`、`CODEX_SESSION_ID` 有值就代表跑在 Codex 裡
 
-**Claude Code 的行為**：`open-owner.sh` 與 `owners.md` 依賴下面這幾項，都在 2.1.358 上看過。Claude Code 改版後跑 `bash tests/problem-router/problem-router/open-owner-real/run.sh`，它在 Docker 裡用真的 tmux、zsh 與最新的 Claude Code 接假的 API 跑過前四項，第一次會下載 Claude Code：
+**Claude Code 的行為**：`open-owner.sh` 與 `owners.md` 依賴下面這幾項，都在 2.1.358 上看過。Claude Code 改版後跑 `bash tests/problem-router/problem-router/open-owner-real/run.sh`，它在 Docker 裡用真的 tmux、zsh 與最新的 Claude Code 接假的 API 跑過前五項，第一次會下載 Claude Code：
 
-- `claude agents --json` 列出別的 window 裡的互動 session，有 `pid`、`name` 與 `status`，開始做事時 `status` 是 `busy`。[官方文件](https://code.claude.com/docs/en/agent-view)寫互動 session 不會列在裡面，跟實際看到的不同，所以哪天照文件改了，腳本會每次都說 owner 沒有開始做事
-- 同名的 session 已經存在時，後開的在 `busy` 之前就換好名字
+- `--session-id` 可以跟 `--name` 一起用，腳本自己指定 id，再用它認出 owner
+- 送出第一則訊息時，transcript 就有一列 `type` 是 `user`，更前面有一列 `agent-name` 寫著定案的名字，而沒登入這類失敗的回答帶著 `isApiErrorMessage`。這三樣官方文件都沒寫，所以改版時最先看它們
+- `claude agents --json` 列出別的 window 裡的互動 session，開始做事時 `status` 是 `busy`，欄位見[官方文件](https://code.claude.com/docs/en/agent-view#list-sessions-as-json)。程序已經不在的背景 session 也會列出來，而且沒有 `pid` 與 `status`。同一頁開頭說互動 session 不會出現，講的是 agent view 的畫面，不是這個指令。腳本把它當成第二個來源，因為使用者可以關掉 transcript
+- 同名的 session 已經存在時，後開的在送出第一則訊息之前就換好名字
 - `claude -- "<文字>"` 原樣送出第一則訊息，`/` 開頭的當成指令執行
 - 兩個 session 的權限模式一個跳過詢問、另一個沒有時，訊息被扣住，其他組合直接送達，規則見[官方文件](https://code.claude.com/docs/en/cross-session-messaging)。目前的權限模式只有 transcript 裡最後一則 `permissionMode` 看得到，讀不到時腳本會在 stderr 說明，並照你預設的模式開
 - `owners.md` 那張表引用了訊息送不到時看到的三種原文 (`held by the receiving session`、`Failed to send`、`No agent named … is reachable`)，這三句測試不會檢查，改版後要自己看

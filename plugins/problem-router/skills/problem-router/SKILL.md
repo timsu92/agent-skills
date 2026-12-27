@@ -31,7 +31,8 @@ description: Routes a task into the right skill and carries it from idea to PR, 
 
 | 這件事的形狀 | 去哪 |
 |---|---|
-| 做到一半的工作，主 checkout 的 `.problem-router/progress/` 有它的進度檔 | [progress-file.md](progress-file.md)〈壓縮之後或換 session 接手：先讀進度檔，再動手〉 |
+| 做到一半的工作，主 checkout 的 `.problem-router/owners/` 有這份 spec 的指示 | [owners.md](owners.md)〈壓縮之後或換 session：先認出自己是總機還是 owner〉 |
+| 其他做到一半的工作，`.problem-router/progress/` 有它的進度檔 | [progress-file.md](progress-file.md)〈壓縮之後或換 session 接手：先讀進度檔，再動手〉 |
 | tracker 上已經有寫好的 ticket，要把它做完 | 照 [ticket-layer.md](ticket-layer.md) 的七步做，再接 [spec-layer.md](spec-layer.md)〈收尾〉開 PR。底下有好幾張 ticket 的 spec 從 [spec-layer.md](spec-layer.md)〈授權〉開始。底下沒有 ticket、也沒貼 `ticket` 的 spec 還沒走完 spec 層，從它的〈架構〉開始，寫好了就接下一步 |
 | 壞了、報錯、變慢 | [debugging.md](debugging.md) |
 | manual 長大了一截，或某頁看起來過期了 | `problem-router:linting-a-manual` |

@@ -25,9 +25,9 @@
 
 - **實作者**：回報 owner，不直接問使用者
 - **owner**：照上一節判斷。要使用者決定的，在 ticket 上寫問題 comment、在本文的〈待決問題〉加一行、暫停這張 ticket，並在進度檔記一列：phase 寫 `paused`，decision 寫在等哪一題 (例如 `#73 等 Q1`)，evidence 寫 comment 的連結，result 寫有回答之後從哪裡接 (例如 `next: 有回答之後接第 5 步`)
-- **主 session**：拿 comment 的連結問使用者，harness 有推播工具時也發一次推播。spec 層冒出的問題由它寫在 spec issue 上，因為那時沒有 ticket 可放
+- **主 session**：拿 comment 的連結問使用者，harness 有推播工具時也發一次推播。要使用者同意才能動手的，只告訴使用者哪一個 window 在等他同意。spec 層冒出的問題由它寫在 spec issue 上，因為那時沒有 ticket 可放
 
-只有一組時 owner 就是主 session，兩邊的事都由它做。有好幾組時，owner 先問主 session，它也決定不了才寫成待決問題，見 [owners.md](owners.md)〈owner 決定不了的事先問總機〉。
+只有一組時 owner 就是主 session，兩邊的事都由它做。有好幾組時，owner 先問主 session，它也決定不了才寫成待決問題。動手之前一定要有使用者同意的不用先問它，直接寫成待決問題，由 owner 在自己的 window 問使用者，推播也由它發。見 [owners.md](owners.md)〈owner 決定不了的事先問總機〉。
 
 ## 暫停的 ticket 在 tracker 上
 
@@ -59,7 +59,12 @@ spec issue 的本文也有同樣的〈待決問題〉節。那裡有一行沒打
 
 ## 回答
 
-使用者在對話裡回答，或貼 comment 的連結回答。答案由當初寫那一題的 session 寫回 tracker，所以別的 session 聽到回答時，把使用者的原話與連結傳給它。
+使用者在對話裡回答，或貼 comment 的連結回答。先看那一題是哪一種：
+
+- **動手之前一定要有使用者同意的**：只有使用者在要動手的那個 session 的 window 裡說的才算。別的 session 聽到同意時不轉述，請使用者到那個 window 再說一次。收到轉述的 session 不打勾也不動手，在自己的 window 請使用者回答。照這樣拿到、已經寫回 tracker 的，之後接手的 session 不用再問
+- **其他的**：答案由當初寫那一題的 session 寫回 tracker，所以別的 session 聽到回答時，把使用者的原話與連結傳給它
+
+寫回 tracker 的步驟：
 
 1. 先讀那則 comment 取回背景
 2. 判斷接下來是哪一種：追問 (過程留在對話裡)、開新的問題 comment、已經有結論。開新的問題 comment 時，原本那一行打勾並註明由新的一題接手，再加新的一行，ticket 才不會一直暫停
@@ -71,7 +76,9 @@ spec issue 的本文也有同樣的〈待決問題〉節。那裡有一行沒打
 
 ## session 什麼時候停
 
-還有不受暫停影響的工作時，session 繼續做。沒有任何能做的工作時，才停下來，把所有還沒回答的待決問題一次列給使用者。好幾組時，owner 列給主 session，由它列給使用者，聯絡不上它時見 [owners.md](owners.md)〈要等主 session 做完才能往下時，不默默停著〉。
+還有不受暫停影響的工作時，session 繼續做。沒有任何能做的工作時，才停下來，把還沒問過使用者的待決問題一次列給他，問過的只說還在等哪一題。
+
+好幾組時，把連結傳給主 session 就算問過了，因為由它去問。owner 停下來時告訴主 session 自己在等哪一題、沒有別的可做。聯絡不上它時見 [owners.md](owners.md)〈要等主 session 做完才能往下時，不默默停著〉。
 
 ## tracker 操作
 

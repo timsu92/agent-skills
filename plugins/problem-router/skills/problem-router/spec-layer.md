@@ -36,7 +36,7 @@ issue 的本文是唯一的一份 spec。範本的七節之外多三節：
 
 ### 只有主 session 改 spec issue，每次修改留一則留言
 
-主 session 是現在跟使用者對話、負責這份 spec 的那一個，原本的不在了就由接手的擔任，一次只有一個。更新本文會整份覆寫，兩個 session 同時改就會蓋掉對方的，所以其他 owner 發現 spec 要改時，請主 session 改，傳法見 [owners.md](owners.md)〈用 SendMessage 傳，每一則都要求做完回報〉。
+主 session 是現在跟使用者對話、負責這份 spec 的那一個，原本的不在了就由接手的擔任，一次只有一個。更新本文會整份覆寫，兩個 session 同時改就會蓋掉對方的，所以其他 owner 發現 spec 要改時，請主 session 改，傳法見 [owners.md](owners.md)〈用 SendMessage 傳，要對方做事的都要求做完回報〉。
 
 每次修改都先讀回 issue 現在的本文，改好寫回去，再留一則留言，寫改了什麼、為什麼。改到架構的介面時，還要在這份 spec 每一張還開著的 ticket 留言寫明新的介面，並通知每一組的 owner 轉告已經開工的實作者，因為開工之後不會再讀留言。
 
