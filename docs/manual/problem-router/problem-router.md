@@ -22,25 +22,26 @@
 - harness 有推播工具時，暫停一張 ticket 就發一次推播通知
 - 每張做完的 ticket 上多一則交接留言，而同一份 spec 裡前提被它改掉的其他 ticket 上，也各多一則留言。review 找到的問題屬於另一張還開著的 ticket 時，留言在那一張上，這張不修
 - 每一組 ticket 從長期主線開一條 integration branch，每張 ticket 再開自己的分支與 worktree，做完在本機 merge 回 integration branch。一組都做完、審過、由沒寫過它的 agent 實際操作過，才 push 並開一個 PR，裁決與完整的 review 與驗收報告放在 PR 的留言。merge 進長期主線由你按，之後還開著的 issue 與留著的 worktree 由在場的 agent 收拾，沒有 agent 在場時等下一份 spec 開工才收。worktree 裡有只存在那裡的東西 (例如沒 commit 的改動、submodule 裡沒 push 的 commit、`.env`)，或進度檔已經被你刪掉時，它會留著，要自己刪。submodule 是淺層的 (`shallow = true`)，或上游有不在任何 branch 上的 tag 時，也可能每次都留著，因為離線分不出那個 commit 是抓來的還是只有你這裡有
-- 驗收時實際啟動你的程式並操作。這一組改到的操作介面 (例如命令列、網頁) 還沒有 verify skill 時，在 `.claude/skills/verify-<名稱>/` 建一支，跟那一組的 PR 一起進來，之後的驗收都用它，小變更則不建
-- 一份 spec 有好幾組時，每一組驗收過都在 spec issue 留一則留言。都驗收過之後另開一條名稱以 `-acceptance` 結尾的 branch 與 worktree，把各組併在一起再驗一次，它不會 push，全部 merge 並比對過之後刪掉
-- 一組驗收過、PR 開好時告訴你一次，harness 有推播工具時也發推播，單張 ticket 做完不說
-- 過夜的工作結束時，把進度檔、`git log`、交接留言與 findings 給 Codex 或 Gemini 檢查一次，花的是你在那兩家的用量。對話紀錄不會給它們
+- 驗收時實際啟動你的程式並操作。這一組改到的操作介面 (例如命令列、網頁) 還沒有 verify skill 時，在 `.claude/skills/verify-<名稱>/` 建一支，跟那一組的 PR 一起進來，之後的驗收都用它，小變更則不建。好幾組都改到同一個介面時只由其中一組建，寫在 spec issue 的分組裡
+- 一份 spec 有好幾組時，每一組驗收完都在 spec issue 留一則留言，標題寫驗收過或還沒驗收過。主要功能沒辦法實際操作時 (例如要真的帳號或硬體) 是後者，PR 照樣開，但是等它的組會停著，等你說可以或自己試過。都驗收過之後另開一條名稱以 `-acceptance` 結尾的 branch 與 worktree，把各組併在一起再驗一次，它不會 push，全部 merge 並比對過之後刪掉
+- 一組驗收過、PR 開好時告訴你一次，harness 有推播工具時也發推播，單張 ticket 做完不說。PR 要等別的 PR 先 merge 時，會請你 merge 完說一聲，因為它看不到你在網頁上按了 merge，要你說了才會更新下一個 PR
+- 過夜的工作結束時，把進度檔、`git log`、交接留言與 findings 給 Codex 或 Gemini 檢查一次，花的是你在那兩家的用量。找到而且查證成立的寫進那一組的 PR，對話紀錄不會給它們
 - 在主 checkout 的根目錄建 `.problem-router/`，放進度檔、review 與驗收的報告，以及實測與 demo 用的 prototype，裡面有一個內容是 `*` 的 `.gitignore`，所以不會出現在 `git status`。這些檔案不會自動刪，PR 都 merge 之後可以整個資料夾刪掉，還沒 merge 時刪掉的話，中斷的工作就接不回來
 - 改到 manual 描述的行為時，在同一條分支改 manual
 - 談需求時不改 repo 裡的檔案，談定的事先記在 `.problem-router/prototypes/<主題>/NOTES.md`，`GLOSSARY.md` 與 ADR 由實作的 ticket 在自己的分支改，所以你在 PR 裡看得到。某則 ADR 的決定被取代時，舊的檔案會刪掉，舊的做法與放棄的理由寫在新的那則，全文從 git 找
 - 用 `mattpocock-skills:wayfinder` 時，每張 map 從長期主線開一條 `map/<編號>-<slug>` 分支與 worktree，manual、ADR 與 `GLOSSARY.md` 都 commit 在那裡，所有的票都解完就替它開一個 PR，由你 merge，之後的 spec 不會停下來等
 - 談需求時會自己寫小腳本實測，不先問你。要花錢、會動到別人的系統或收不回來的實驗才會先問
-- 每個 review 點在背景跑一次 Codex，修了它提的問題之後再跑一次，一次最久 50 分鐘，花的是你的 Codex 用量
+- 每個 review 點在背景跑一次 Codex，修了它提的問題，或你在 PR 上要求的修改做完之後再跑一次，一次最久 50 分鐘，花的是你的 Codex 用量
 - Codex 在 container 裡與 sandbox 起不來的 host 上不用 sandbox (Codex 限制自己能讀寫什麼的隔離機制)，以你的身分跑，沒有寫入限制，也不要求核准，理由見 [ADR 0002](../../adr/0002-bypass-codex-sandbox-that-cannot-start.md)
 
 ## 需要什麼
 
-缺了前三項流程就走不下去，後兩項是選用的：
+缺了前四項流程就走不下去，後兩項是選用的：
 
 - **`pstack`、`doc-formats`、`superpowers` 與 `mattpocock-skills`**：plugin 的依賴。談需求時讀程式、翻歷史與做 prototype，以及驗收整個 PR 時，照的是 [`pstack`](../pstack/index.md) 的 skill，進度檔也用它的 `log.sh` 寫。看長文件時靠 [`doc-formats`](../doc-formats/index.md) 列出目錄。在 Codex 上要自己裝，見 [README 的安裝](../../../README.md#安裝)。點名了哪幾支 skill，見[依賴圖與升級矩陣](../dependencies.md)
 - **repo 的設定**：`docs/agents/` 的 `workflow.md`、`issue-tracker.md` (含〈待決問題的操作〉一節)、`triage-labels.md`、`domain.md`，有 manual 的 repo 再加 `manual.md`，以及 tracker 上的 triage、`wayfinder:*` 與種類標籤。缺了它會請你跑 [`setup-problem-router`](setup-problem-router.md)，`workflow.md` 記的版本比 plugin 舊時會提醒你跑 [`upgrade-problem-router`](upgrade-problem-router.md)
 - **Python 3**：跑 `codex-review.py`，只用標準函式庫，在 Claude Code 上也用它讀出 `pstack` 的安裝路徑
+- **git 2.36 以上**：審整個 PR 之前，用 `git log --remerge-diff` 列出解過的衝突，[2.36 才有這個參數](https://github.com/git/git/blob/master/Documentation/RelNotes/2.36.0.adoc)。Ubuntu 22.04 內建的是 2.34，跑到那一步會失敗
 - **`zyx`**：選用，不在依賴裡。裝了就在 review 之前跑 `zyx:alint`，檢查文件時跑 `zyx:human-voice`，沒裝就略過，也不通知你
 - **Codex CLI (`codex`)**：每個 review 點的第二個 reviewer。沒裝、沒登入、撞到用量上限、逾時或跑失敗時都略過那一次，只剩 subagent reviewer，流程不停，也不通知你。所以登入過期時沒有人會提醒，想確認它有沒有在用，就看 `.problem-router/reviews/` 底下每一組的資料夾裡，檔名有 `codex` 的那幾份，第一行是不是 `ok`。斷網時 Codex 不會自己結束，那一次要等滿 30 分鐘才略過，所以 review 那一步會特別久
 
@@ -84,12 +85,15 @@
 - `ticket-layer.md` 第 7 步看 `worktree-leftovers.sh` 有沒有輸出決定能不能刪 worktree，也寫了被忽略的檔案標 `!!`
 - 這幾份檔案用小標題互相指：`ticket-layer.md` 指到 `findings.md`〈派 reviewer 時附上的回報欄位〉與〈修了三輪還有要修的，先檢查方向再往下修〉，`findings.md`、`codex-review.md` 與 [`closing-a-ticket`](closing-a-ticket.md#維護注意) 指回 `ticket-layer.md` 的步驟、`acceptance.md`〈審整個 PR：該跑的同時派出去，一次修完〉與 `pausing.md`〈什麼會暫停〉，`spec-layer.md`〈收尾〉的每一步與 `acceptance.md` 的小節互相指，`codex-review.md` 還指到 `progress-file.md`〈壓縮之後或換 session 接手：先讀進度檔，再動手〉的第 4 點。`validate.py` 只檢查檔案在不在，不檢查〈〉裡的小標題，所以改標題時要自己找
 - `SKILL.md`〈小變更〉、`spec-layer.md`〈收尾〉、`acceptance.md` 與 `progress-file.md` 用第幾步指到 `ticket-layer.md`，`acceptance.md` 還指到它第 5 步的第幾小步，`progress-file.md` 也寫了〈收尾〉有五步，增減步驟時一起改
-- 後面的組能不能開工，看的是 `acceptance.md` 規定主 session 留在 spec issue 的驗收留言，而 `spec-layer.md`〈用到前面那一組的程式碼時，併它的 branch，不等使用者 merge〉照留言裡的 commit 併，所以留言要寫的欄位兩邊一致
+- 後面的組能不能開工，看的是 `acceptance.md` 規定主 session 留在 spec issue 的驗收留言，而 `spec-layer.md`〈用到前面那一組的程式碼時，併它的 branch，不等使用者 merge〉看標題是不是「驗收過」，再照留言裡的 commit 併，所以標題與欄位兩邊一致
+- 主要功能測不了時寫在 spec issue 的待決問題，不擋那一組開 PR，這個例外寫在 `spec-layer.md`〈收尾〉的開頭，因為其他還沒打勾的都會擋
+- PR 開好之後回頭重做，靠 `acceptance.md`〈驗收之後又要改時，退回前面的步驟重做碰到的部分〉先記的那一列 `step`，不然 `progress-file.md` 的接手步驟會照舊的那一列以為只剩等 merge
+- `spec-layer.md`〈收尾〉第 1 步那段指令改了，就在用完就丟的 repo 裡重試，前面那一組分別用 squash、rebase 與 merge commit 進主線，主線再刪掉它加的檔案，看檔案有沒有跑回來。〈整份 spec 的驗收〉第 1 步用的是同一行
 - PR 的〈要決定的事〉從 findings 檔與交接留言裡找開頭寫著「要使用者決定」的，那幾個字由 `findings.md` 的分類表規定
 - `acceptance.md`、`spec-layer.md`、`ticket-layer.md` 與 `closing-a-ticket` 裡要先看目錄的地方都寫出 `doc-formats:reading-obsidian-markdown` 的全名，因為它不一定會自己觸發，只寫「先看目錄」時 agent 可能直接用 grep 找。它改名時一起改
 - 給使用者貼上的指令裡寫著 `clarify.md` 第幾步、`clarify.md` 的 wayfinder 那一節與 `ticket-layer.md`〈實作者的規則〉，改步驟的編號或標題時，連那幾行指令一起改
 - `clarify.md` 第 6 步寫出 spec 的「依賴的外部行為」一節，名稱在 `spec-layer.md`
-- `clarify.md` 把做完的 map 當成一組，靠 `spec-layer.md`〈用到前面那一組的程式碼時，併它的 branch，不等使用者 merge〉併它的分支，靠〈開工對帳〉收它的 worktree，改這兩處時要看 map 還適不適用
+- `clarify.md` 做完的 map 不算一組 ticket，但是別組照樣能等它，靠 `spec-layer.md`〈用到前面那一組的程式碼時，併它的 branch，不等使用者 merge〉併它的分支，靠〈開工對帳〉收它的 worktree，改這兩處時要看 map 還適不適用
 - `codex-review.py review` 讀 `findings.md` 的 `## 派 reviewer 時附上的回報欄位` 底下的 fenced block，標題改了或沒有 fenced block 時，Codex 能用的情況下以結束碼 1 停下，刻意不當成 `skipped error`，因為少了回報欄位的 review 不能默默照跑。兩個檔案也要留在同一個資料夾
 - `compare-schema.json` 不允許多餘的欄位，`implementer`、`reviewer`、`recommendation`、`reason` 都必填，`recommendation` 只能是三個值之一，而腳本只檢查答案是 JSON 物件而且有這四個欄位，不檢查型別與值
 - `closing-a-ticket` 與 `acceptance.md` 找的 `codex-review.py: codex ran without its sandbox` 那一行，是 `codex-review.py` 的 `SANDBOX_NOTE` 開頭

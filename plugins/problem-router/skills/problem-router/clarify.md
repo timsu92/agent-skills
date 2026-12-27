@@ -130,7 +130,7 @@
 
 ticket 的 resolution comment 主要連 ADR (精確、單一決策，一眼看完)，次要連 manual 章節。map 的 Decisions-so-far 那一行連 manual 章節。
 
-**map 清空之後**，也就是沒有開著的票，〈Not yet specified〉也空了，map 就是做完的一組：
+**map 清空之後**，也就是沒有開著的票，〈Not yet specified〉也空了，map 就做完了，它不算一組 ticket，不用驗收：
 
 1. **替每一份 spec 做第 5 步**：推翻的決定改在 map 的 branch
 2. **替 map 開一個 PR**：push 它的 branch，本文寫定了哪些事、換掉哪幾則 ADR。不等使用者 merge 就往下做，merge 之後才刪掉 worktree 與 branch

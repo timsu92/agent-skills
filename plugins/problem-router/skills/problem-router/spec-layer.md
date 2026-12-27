@@ -83,6 +83,7 @@ ticket 寫端到端的行為與 acceptance criteria，加上連回 spec、manual
 - **大檔先拆**：好幾張 ticket 要改的檔案大到改動會交錯在一起時，先拆檔再改，拆的時候只搬程式、不改行為。分組照拆完之後的樣子判斷。只有一組要改它時，拆檔放在骨架那張最先做，好幾組都要改它時，拆檔自己成一組最先做，那一組不用骨架
 - **共用文件各寫各的**：manual 由每張 ticket 寫自己改到的部分，先用 `doc-formats:reading-obsidian-markdown` 印出目錄，找到該寫的章節。衝突由後 merge 的那張解，解的時候重讀整節，因為兩邊各自都對，合起來可能重複或互相矛盾
 - **版本號**：每一組只由第一張 ticket 調一次。好幾組時，照預計的 merge 順序替每一組選好遞增的號碼，寫在分組裡，因為兩組調成同一個號碼時 git 不會報衝突
+- **verify skill**：好幾組都改到同一個操作介面，而 repo 還沒有它的 verify skill 時，指定一組建，因為各建一支一定衝突。分組裡寫哪一組建 `verify-<名稱>`、其他組各補 `features/` 的哪個檔案，建的那一組寫索引時把它們也列進去，見 [acceptance.md](acceptance.md)〈每個操作介面一支 verify skill，審 PR 之前先補好〉
 
 ### 每張 ticket 列出會改的檔案，開頭那一段照抄
 
@@ -98,7 +99,7 @@ ticket 寫端到端的行為與 acceptance criteria，加上連回 spec、manual
 
 ### 分組寫回 spec issue 的架構一節
 
-一組一列，寫組名 (怎麼取見 [progress-file.md](progress-file.md))、照順序排的 ticket、跟別組的關係 (哪一張要等哪一組，或沒有)，以及這一組的版本號。之後的 session 靠它知道有哪幾組、各從哪張開始。
+一組一列，寫組名 (怎麼取見 [progress-file.md](progress-file.md))、照順序排的 ticket、跟別組的關係 (哪一張要等哪一組，或沒有)、這一組的版本號，以及 verify skill 由誰建。之後的 session 靠它知道有哪幾組、各從哪張開始。
 
 跨組的依賴只寫在這裡，不列成 ticket 的 blocker。寫上之前先看那一組有沒有直接或間接在等這一組，有的話由主 session 決定誰先做，不然兩邊會一直等下去。
 
@@ -130,7 +131,7 @@ git worktree add --no-track <path> -b <integration branch> origin/<長期主線>
 
 每張 ticket 照 [ticket-layer.md](ticket-layer.md) 走完七步，每關掉或暫停一張就查一次 frontier：
 
-**frontier**：這一組裡還開著、tracker 上的 blocker 都已關閉、分組寫它要等的組都做完並驗收過 (wayfinder 的 map 開了 PR 就算)、而且〈待決問題〉沒有未打勾那一行的 ticket。要等別組的，開工或接著做之前先照〈用到前面那一組的程式碼時，併它的 branch，不等使用者 merge〉併進來。暫停的 ticket 不在 frontier 裡，辨認方式見 [pausing.md](pausing.md)〈暫停的 ticket 在 tracker 上〉。
+**frontier**：這一組裡還開著、tracker 上的 blocker 都已關閉 (是同一份 spec 別組的 ticket 時，那一組驗收過就算，也當成要等的組)、分組寫它要等的組都做完並驗收過 (wayfinder 的 map 開了 PR 就算)、而且〈待決問題〉沒有未打勾那一行的 ticket。要等別組的，開工或接著做之前先照〈用到前面那一組的程式碼時，併它的 branch，不等使用者 merge〉併進來。暫停的 ticket 不在 frontier 裡，辨認方式見 [pausing.md](pausing.md)〈暫停的 ticket 在 tracker 上〉。
 
 frontier 空了而這一組還有開著的 ticket，要先看剩下的是不是都是暫停的 ticket 或被它們擋住的 ticket。是的話照 [pausing.md](pausing.md)〈session 什麼時候停〉停下來，列出待決問題。不是的話，在等分組裡寫明的那一組就繼續等，其他的代表依賴圖有環或某個 blocker 在別的 spec，請主 session 照 [pausing.md](pausing.md) 把問題寫在 spec issue 上。
 
@@ -140,16 +141,12 @@ frontier 空了而這一組還有開著的 ticket，要先看剩下的是不是�
 
 **前面那一組**是分組寫明要等的，什麼時候能併，看它是哪一種：
 
-- **一組 ticket**：spec issue 上有主 session 留的驗收留言，才算做完並驗收過，見 [acceptance.md](acceptance.md)〈主 session 對照原始輸出，逐項判斷過了沒有〉。併留言寫的那個 commit，不用自己再驗一次
+- **一組 ticket**：spec issue 上有主 session 留的、標題寫「驗收過」的留言，見 [acceptance.md](acceptance.md)〈主 session 對照原始輸出，逐項判斷過了沒有〉。併留言寫的那個 commit，不用自己再驗一次
 - **wayfinder 的 map**：開了 PR 就能併，因為裡面只有文件。併它的 branch 最新的 commit
 
 **怎麼併**：不論什麼時候都用〈收尾〉第 1 步那一段指令，跑完整測試，再替併進來的每一組在進度檔記一列，phase 寫 `upstream`，decision 寫哪一組，evidence 寫它的 commit。
 
-**再併一次的時機**：主 session 通知它又改了，或它的 PR merge 了。這一組已經審過整個 PR 的，併完之後還要：
-
-- 因為這次併入而改的程式與解過的衝突，用 [acceptance.md](acceptance.md)〈五種檢查各在什麼時候跑、由誰跑〉表格下面那行指令列出來，派一個 reviewer 看
-- 重驗碰到的項目，請主 session 留新的驗收留言
-- PR 已經開了的，push 上去、更新本文並留言
+**再併一次的時機**：主 session 通知它又改了，或它的 PR merge 了。這一組已經在〈收尾〉的，照 [acceptance.md](acceptance.md)〈驗收之後又要改時，退回前面的步驟重做碰到的部分〉做。
 
 ### 一次一張還是並行
 
@@ -161,7 +158,7 @@ frontier 上有好幾張 ticket，而且它們的測試彼此不搶外部資源�
 
 ## 收尾：一組 ticket 都走完七步，驗收過才開 PR
 
-照順序做下面五步，每做完一步先在進度檔記一列，再做下一步。spec issue 本文的〈待決問題〉有跟這一組有關、還沒打勾的，就不往下走，見 [pausing.md](pausing.md)。
+照順序做下面五步，每做完一步先在進度檔記一列，再做下一步。spec issue 本文的〈待決問題〉有跟這一組有關、還沒打勾的，就不往下走，見 [pausing.md](pausing.md)，只有問「主要功能測不了」的那一題照樣往下。
 
 ### 1. 併入最新的內容，定出 `<PR base>`，補好 verify skill
 
@@ -170,13 +167,19 @@ frontier 上有好幾張 ticket，而且它們的測試彼此不搶外部資源�
 ```bash
 git fetch origin &&
 git switch --detach origin/<長期主線> &&
-git merge --no-edit <前面那一組的 commit> &&   # 前面的每一組各一行，沒有就拿掉
-git rev-parse HEAD &&                          # 這就是 <PR base>
+git merge -s ours --no-edit <它的 PR 最後的 commit> &&   # 已經 merge 的，每一組一行
+git merge --no-edit <前面那一組的 commit> &&             # 還沒 merge 的，每一組一行
+git rev-parse HEAD &&                                    # 這就是 <PR base>
 git switch <這一組的 branch> &&
 git merge --no-edit <PR base>
 ```
 
-前面那一組的 PR merge 之後，它那一行還是要留著，因為用 squash merge 進去的，少了這一行，同一段改動會跟自己衝突，這一組刪掉的檔案也會跑回來。這一組的 branch 開出來之前就 merge 的才不用。哪一行有衝突就在那裡解完並 commit，再從下一行接著做。`<PR base>` 在進度檔記一列，phase 寫 `pr-base`，evidence 寫它。
+沒有前面那一組就拿掉那兩種行。哪一行有衝突就在那裡解完並 commit，再從下一行接著做。`<PR base>` 在進度檔記一列，phase 寫 `pr-base`，evidence 寫它。
+
+`-s ours` 只記下「這一組併過了」，內容以長期主線為準。少了它，用 squash 或 rebase 進去的那一組，在主線上後來刪掉的東西會不出聲地跑回來，所以：
+
+- **已經 merge 的都列，而且排在還沒 merge 的前面**：這一組開工前就 merge 的，與前面那一組自己在等的，也都算
+- **commit 從 PR 上查，不拿那條 branch 最新的**：merge 之後才多出來的 commit 會被當成已經在主線上，它的改動就不見了
 
 跑完整測試，紅了派一個 subagent 修，再照 [acceptance.md](acceptance.md)〈每個操作介面一支 verify skill，審 PR 之前先補好〉補齊。
 
@@ -190,7 +193,7 @@ git merge --no-edit <PR base>
 
 照 [acceptance.md](acceptance.md)〈驗收：沒寫過的人照使用者的方式操作一次〉。
 
-整份 spec 只有這一組時，這就是整份 spec 的驗收，所以要驗的是〈怎麼證明做完〉的每一列，owner 也跑 `docs/agents/workflow.md` 標明「整份 spec 只跑一次」的測試，輸出存進同一個 `verify-<k>/`，之後又修過就重跑。有好幾組時，那些測試留到〈整份 spec 的驗收〉。小變更沒有 spec，照樣驗收，只是不跑那些測試。
+整份 spec 只有這一組時 (map 不算)，這就是整份 spec 的驗收，所以要驗的是〈怎麼證明做完〉的每一列，owner 也跑 `docs/agents/workflow.md` 標明「整份 spec 只跑一次」的測試，輸出存進同一個 `verify-<k>/`，之後又修過就重跑。有好幾組時，那些測試留到〈整份 spec 的驗收〉，小變更不跑。
 
 ### 4. 開 PR
 
@@ -204,14 +207,14 @@ PR merge 之後，有別組併過這一組的，由主 session 通知它們再�
 
 ## 整份 spec 的驗收：每一組都驗收過之後，使用者 merge 之前
 
-只有一組時跳過。每一組單獨都對，合在一起不一定對，而在 merge 之前找到的問題還能退回那一組修，所以每一組都有驗收留言時，由主 session 做：
+只有一組時跳過，wayfinder 的 map 不算一組。每一組單獨都對，合在一起不一定對，而在 merge 之前找到的問題還能退回那一組修，所以每一組都有「驗收過」的留言時，由主 session 做：
 
-1. **併在一起**：照〈開 integration branch〉從長期主線另開一條 branch 與 worktree，名稱最後一段用 `<spec 編號>-acceptance`，依預計的 merge 順序併入每一組驗收過的 commit，PR 已經 merge 的也併。進度檔與報告照這個名稱放。它不 push，也不開 PR。兩組衝突時不在這裡解，由後 merge 的那一組把先 merge 的當成前面那一組併進去解，並把這個關係寫回 spec issue 的分組，先 merge 的又改時才知道要通知誰
+1. **併在一起**：照〈開 integration branch〉從長期主線另開一條 branch 與 worktree，名稱最後一段用 `<spec 編號>-acceptance`，先照〈收尾〉第 1 步 `-s ours` 那一行記下 PR 已經 merge 的每一組與 map，再依預計的 merge 順序併入其他組驗收過的 commit。進度檔與報告照這個名稱放。它不 push，也不開 PR。兩組衝突時不在這裡解，由後 merge 的那一組把先 merge 的當成前面那一組併進去解，並把這個關係寫回 spec issue 的分組，先 merge 的又改時才知道要通知誰
 2. **檢查三件事**：
    - **測試**：完整測試，加上 `docs/agents/workflow.md` 標明「整份 spec 只跑一次」的
    - **verify**：照 [acceptance.md](acceptance.md)〈驗收：沒寫過的人照使用者的方式操作一次〉派新的驗收者，項目是〈怎麼證明做完〉的每一列
    - **Spec**：派一個沒寫過的 subagent，用 `mattpocock-skills:code-review` 給 Spec 那個 subagent 的寫法，拿整份 spec 與它的每一則留言，對照合在一起的程式與每一組的 `git diff <它的 PR base>...<驗收過的 commit>`。不跟長期主線比，因為先 merge 的組已經在裡面，會被報成漏做
-3. **有問題退回那一組修**：照 [findings.md](findings.md) 分類，要修的交給那一組的 owner。那一組修完並重驗過，再把新的 commit 併進來，重跑沒過的與碰到的
+3. **有問題退回那一組修**：照 [findings.md](findings.md) 分類，要修的交給那一組的 owner。那一組照 [acceptance.md](acceptance.md)〈驗收之後又要改時，退回前面的步驟重做碰到的部分〉做完，再把新的 commit 併進來，重跑沒過的與碰到的
 4. **都過了**：在 spec issue 留一則留言，寫整份 spec 驗收過的 commit，再照 [acceptance.md](acceptance.md)〈通知：一組驗收過、PR 開好就說一聲，說完接著做〉說一次
 
 ### 全部 merge 之後，內容跟驗收過的不一樣才再驗一次

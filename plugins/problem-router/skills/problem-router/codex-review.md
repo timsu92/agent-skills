@@ -2,11 +2,11 @@
 
 Codex (OpenAI 的 CLI) 跟 subagent reviewer 同時看同一份改動，因為同一家模型的盲點會一起漏掉。它是選用的，不能用的時候略過那一次，review 照樣做完。
 
-## 每張 ticket 與每個 PR 各跑一次，re-review 只在修了它提的 finding 時跑
+## 每張 ticket 與每個 PR 各跑一次，re-review 只在有它要確認的才跑
 
 - **每張 ticket 的 review**，包括小變更：一定跑
 - **每個 PR 的 final review**：照 [acceptance.md](acceptance.md)〈審整個 PR：該跑的同時派出去，一次修完〉要跑時才跑，參數跟 ticket 的差在哪裡也見那裡
-- **修正之後的 re-review**：上一輪 findings 檔的「要修」有來源是 Codex 的才跑，因為別人提的它沒有東西要確認
+- **修正之後的 re-review**：上一輪 findings 檔的「要修」有來源是 Codex 或 `使用者` 的才跑，因為別人提的它沒有東西要確認，而使用者新要求的行為還沒有人看過
 
 上一次不能用不影響下一次，該跑的時候都照樣呼叫。
 

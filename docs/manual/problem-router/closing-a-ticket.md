@@ -27,7 +27,7 @@
 ## 維護注意
 
 - 它讀的檔案與欄位由 `problem-router` 的其他檔案規定，改那邊時這支的〈先讀齊〉與第 4 步要一起改：進度檔的位置與裁決那種列在 `progress-file.md`，review 的檔名在 `ticket-layer.md` 第 5 步，〈不修〉一節、「要使用者決定」那幾個字與來源的寫法在 `findings.md`
-- 交接留言是 `acceptance.md`〈PR〉的材料，少寫一項，PR 就少那一項。改了哪一項的名稱或固定的那幾個字時，讀它的地方要一起改：`acceptance.md` 認「要使用者決定」、〈使用者的決定〉與「Codex 在這台機器上沒有 sandbox」，`spec-layer.md`〈收尾〉第 2 步認「spec 還沒改」
+- 交接留言是 `acceptance.md`〈PR〉的材料，少寫一項，PR 就少那一項。改了哪一項的名稱或固定的那幾個字時，讀它的地方要一起改：`acceptance.md` 認「要使用者決定」與〈使用者的決定〉，`spec-layer.md`〈收尾〉第 2 步認「spec 還沒改」
 - 它用小標題指到 `spec-layer.md`〈只有主 session 改 spec issue，每次修改留一則留言〉，用第幾步指到 `ticket-layer.md` 的第 5 步第 4 小步、第 6 步與第 7 步。`validate.py` 只檢查檔案在不在，所以改標題或步驟時要自己找
 - 介面改了要通知每一張 ticket 的規則只寫在 `spec-layer.md` 那一節，由主 session 留言。這支的第 3 步遇到已經講清楚的留言就不重複，但是不等主 session，因為它沒空時整張會停住，所以 owner 先留時同一件事會有兩則。那一節改成由別人通知時，第 3 步要一起改
 - 讀這張的改動靠 merge commit 的第一個 parent，所以 `ticket-layer.md` 第 6 步的 `--no-ff` 拿掉時，那個指令會失敗或看到別的範圍
