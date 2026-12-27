@@ -12,7 +12,7 @@
 - **`anatomy`**：沒有依賴，也還沒有 plugin 依賴它 <!-- TODO: winlab-addons 加入後補上它對 anatomy 的依賴 -->
 - **`pstack`**：沒有依賴
 
-官方 marketplace 的那兩個依賴沒有寫版本範圍，因為版本範圍只認 `<plugin>--v<version>` 格式的 git tag，而 `superpowers` 與 `mattpocock-skills` 沒有發佈這種 tag。所以新版本會透過官方 marketplace 自動送到使用者的機器上，這個 repo 擋不住，只能事後檢查，做法見[依賴出新版時](#依賴出新版時)。`pstack` 則釘在我們 marketplace 裡的某個 commit，上游出新版時要等我們合併升級的 PR 才會送出去。
+官方 marketplace 的那兩個依賴沒有寫版本範圍，因為版本範圍只認 `<plugin>--v<version>` 格式的 git tag，而 `superpowers` 與 `mattpocock-skills` 沒有發佈這種 tag。所以新版本會透過官方 marketplace 自動送到使用者的機器上，這個 repo 擋不住，只能事後檢查，做法見[依賴出新版時](#依賴出新版時)。`pstack` 則釘在我們 marketplace 裡的某個 commit，上游出新版時要等我們合併升級的 PR 才會送出去。`doc-formats` 跟 `problem-router` 在同一個 repo，每週檢查不會提醒，所以改它的 skill 時自己照下面的矩陣回頭看用到它的地方。
 
 ## 升級矩陣
 

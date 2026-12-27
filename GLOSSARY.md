@@ -52,6 +52,20 @@ _Avoid_: 主 agent、orchestrator
 有好幾組 ticket 時，跟使用者討論並開出各個 owner 的那個 session，負責回答 owner 決定不了的事，自己不帶組。
 _Avoid_: dispatcher、主 owner
 
+**驗收者**:
+沒寫過也沒審過這份程式的 subagent，由主 session 派出，照使用者的方式操作成品，回報每一項過、沒過還是測不了。
+_Avoid_: reviewer (那是讀程式碼找問題的)、tester
+
+## 驗收
+
+**驗收**:
+審完之後由驗收者實際操作成品的那一步，過了才開 PR 並通知使用者。對象是一組 ticket，有好幾組時每一組各驗一次，全部併在一起再驗一次。
+_Avoid_: 測試 (那是自動跑的)、QA
+
+**前面那一組**:
+這一組要用到它的程式碼或文件，而 PR 可能還沒 merge 的另一條 branch。一種是分組寫明要等的那一組，驗收過才能併，另一種是 wayfinder 的 map，隨時能併。
+_Avoid_: 上游 (那是第三方依賴的來源)、blocker (那是 ticket 之間的)
+
 ## 進度
 
 **進度檔**:
