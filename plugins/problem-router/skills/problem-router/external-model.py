@@ -96,12 +96,13 @@ CLOSED = ["--ignore-user-config", "--ignore-rules",
 ANSWER_ONLY = ["--sandbox", "read-only", *CLOSED]
 # The first two in ONLY_THE_FOLDER win over /etc/codex/config.toml. Without the two excludes Codex lets commands write to
 # /tmp and $TMPDIR too. Many tests need a temporary folder, and /dev/shm can be it only because the sandbox gives each
-# command a new /dev of its own.
+# command a new /dev of its own. Codex runs commands in the user's shell, and zsh goes by TMPPREFIX, not by TMPDIR, when a
+# command has a here-document.
 SANDBOX_TMPDIR = "/dev/shm"
 ONLY_THE_FOLDER = ["-c", "sandbox_workspace_write.writable_roots=[]", "-c", "sandbox_workspace_write.network_access=false",
                    "-c", "sandbox_workspace_write.exclude_slash_tmp=true",
                    "-c", "sandbox_workspace_write.exclude_tmpdir_env_var=true",
-                   "-c", 'shell_environment_policy.set={TMPDIR="%s"}' % SANDBOX_TMPDIR]
+                   "-c", 'shell_environment_policy.set={TMPDIR="%s", TMPPREFIX="%s/zsh"}' % (SANDBOX_TMPDIR, SANDBOX_TMPDIR)]
 WRITE = ["--sandbox", "workspace-write", *ONLY_THE_FOLDER, *CLOSED]
 WRITE_WITHOUT_SANDBOX = ["--dangerously-bypass-approvals-and-sandbox", *CLOSED]  # only in a container
 # Runs in the sandbox: arguments are the device of the /dev/shm outside, then what must not be writable.

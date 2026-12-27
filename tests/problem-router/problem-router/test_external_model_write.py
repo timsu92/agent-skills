@@ -86,7 +86,7 @@ class AccessTests(WriteCase):
                 self.assertIn("--cd=%s" % self.work, call)
                 settings = self.settings(call)
                 self.assertEqual(settings["sandbox_workspace_write"], self.ONLY_THE_FOLDER)
-                self.assertEqual(settings["shell_environment_policy"], {"set": {"TMPDIR": "/dev/shm"}})
+                self.assertEqual(settings["shell_environment_policy"], {"set": {"TMPDIR": "/dev/shm", "TMPPREFIX": "/dev/shm/zsh"}})
                 self.assertEqual((settings["approval_policy"], settings["approvals_reviewer"], settings["notify"]), ("never", "user", []))
                 for feature in ("hooks", "apps", "plugins", "image_generation"):
                     self.assertIn(("--disable", feature), pairs)

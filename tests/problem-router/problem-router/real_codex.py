@@ -866,6 +866,9 @@ def write_new_shm():
         expect(not os.path.exists("/dev/shm/" + name), "a command could write to the /dev/shm of this machine")
         second = place.run(*sandbox, 'ls "$TMPDIR/$0"', name)
         expect(second.returncode != 0, "a command sees what the one before left in $TMPDIR")
+        if shutil.which("zsh"):
+            third = place.run(*sandbox[:-2], "zsh", "-c", "cat <<X\nhere\nX")
+            expect(third.stdout == "here\n", "zsh can't make the file for a here-document: " + third.stderr.strip())
 
 
 @check("write-instructions", "`-c developer_instructions=...` reaches the model in `codex exec`",
