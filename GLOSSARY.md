@@ -63,7 +63,7 @@ _Avoid_: reviewer (那是讀程式碼找問題的)、tester
 _Avoid_: 測試 (那是自動跑的)、QA
 
 **前面那一組**:
-這一組要用到它的程式碼或文件，而 PR 可能還沒 merge 的另一條 branch。一種是分組寫明要等的那一組，驗收過才能併，另一種是 wayfinder 的 map，隨時能併。
+分組寫明要等的那一組，因為這一組要用到它的程式碼或文件。它是一組 ticket 時驗收過才能併，是 wayfinder 的 map 時開了 PR 就能併。
 _Avoid_: 上游 (那是第三方依賴的來源)、blocker (那是 ticket 之間的)
 
 ## 進度

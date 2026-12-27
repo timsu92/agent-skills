@@ -31,7 +31,7 @@
 3. **分類、修、re-review** 照 [ticket-layer.md](ticket-layer.md) 第 5 步的第 3 到第 5 小步，這幾處不同：
    - 檔名開頭用 `final`，修 findings 的單位編號是 `final.1`、`final.2`，findings 的來源寫是哪一種檢查
    - 派一個新的 subagent，直接在這一組的 branch 上修，小變更由主 session 自己修
-   - 要人決定的事寫在 spec issue 上，因為 ticket 都關了，沒有 spec 時寫在那張 issue
+   - 要人決定的事寫在 spec issue 上，寫明是哪一組的，因為 ticket 都關了，沒有 spec 時寫在那張 issue
    - 第 2 輪起只派一個 reviewer (`final-reviewer-<k>.md`)，視情況加 Codex，其他檢查不重跑
 
 ## 文件檢查：先看目錄，再讀相關的章節
@@ -69,7 +69,7 @@ verify skill 教 agent 怎麼啟動、操作一個程式並留下證據，放在
 
 - **沒過**：owner 寫成下一輪的 `final-findings-<k>.md`，來源寫 `驗收`，照〈審整個 PR〉的第 3 點修完並 re-review，再派驗收者重驗沒過的與修正碰到的項目
 - **測不了**：先看原因成不成立，換一種做法再試一次。還是測不了的不算過，把原因寫進 PR 的〈證據〉，它是這一組的主要功能時，也列進〈要決定的事〉
-- **沒有剩下沒過的**：owner 在進度檔記一列，evidence 寫驗收過的 commit，result 寫還有哪幾項測不了。spec 有好幾組時，主 session 另外在 spec issue 留一則驗收留言，寫組名、branch 與 commit，再通知分組裡在等它的每一組，因為它們只看這則留言決定能不能併，怎麼通知見同一個資料夾的 `owners.md`
+- **沒有剩下沒過的**，包括沒有東西可以操作而跳過 verify 的：owner 在進度檔記一列，phase 寫 `verify`，evidence 寫驗收過的 commit，result 寫還有哪幾項測不了。spec 有好幾組時，主 session 另外在 spec issue 留一則驗收留言，寫組名、branch、commit 與 `<PR base>`，再通知分組裡在等它的每一組，因為它們只看這則留言決定能不能併，怎麼通知見同一個資料夾的 `owners.md`
 
 **驗收之後又要改時**，例如使用者看了 PR 要求修改，寫成下一輪的 `final-findings-<k>.md`，來源寫 `使用者`，照同樣的做法修、re-review、重驗碰到的項目。有驗收留言的再留一則新的並通知。使用者要的跟 spec 不一樣時，主 session 也改 spec issue。
 
@@ -80,7 +80,7 @@ push 這一組的 branch、開 PR，base 是長期主線。這是流程的一部
 本文從第一行到 `Closes` 那一行最多 40 行，空行與程式碼區塊都算，本地 markdown 的 PR 檔開頭的欄位與 `## Comments` 不算。使用者不會逐行讀程式碼，所以只有下面四節，各用一個 `##` 標題，標題文字就是粗體的那幾個字：
 
 - **行為的前後對照**：以前會怎樣，現在會怎樣，用使用者看得到的行為寫。圖或 diff 的畫法從 `mattpocock-skills:pr` 的 Summary 一節挑最小的一種，它的其他節不用
-- **要決定的事**：merge 之前要使用者決定的，一條一行，寫出選項、各會怎樣與你的建議，沒有就寫「無」。findings 檔與交接留言裡開頭寫著「要使用者決定」的都要列。前面那一組的 PR 還沒 merge 時，第一條寫先 merge 哪一個，因為在那之前這個 PR 的 diff 會連它的改動一起顯示，並附上只看這一組改動的比較連結 (`<PR base>...<branch>`)。自己裁決掉的只放留言
+- **要決定的事**：merge 之前要使用者決定的，一條一行，寫出選項、各會怎樣與你的建議，沒有就寫「無」。findings 檔與交接留言裡開頭寫著「要使用者決定」的都要列。這個 PR 的 diff 還帶著前面那一組的改動時，第一條寫先 merge 哪一個、merge 完等這個 PR 更新過再按，並附上只看這一組改動的比較連結 (`<PR base>...<branch>`)。自己裁決掉的只放留言
 - **證據**：一項只回答一個問題，寫出問題、在什麼條件下做了什麼、看到什麼。數字要帶著條件，例如多大的輸入、跑幾次、跟什麼比。還沒證明的也列出來
 - **影響範圍**：這次的 diff 以外哪裡可能跟著變，怎麼確認沒壞，沒確認的寫沒確認
 
