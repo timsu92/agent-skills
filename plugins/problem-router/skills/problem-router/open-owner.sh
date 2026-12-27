@@ -1,0 +1,151 @@
+#!/usr/bin/env bash
+# open-owner.sh <name> <folder> <file with the first instruction>
+#
+# Opens a window in the tmux session this runs in, starts Claude Code under the user's shell (zsh or bash) there, and
+# gives it the file's text as its first prompt. Run it from the session the owner will talk to: the owner gets the same
+# permission mode and config folder, because Claude Code holds messages between a session that skips permission prompts
+# and one that does not, and sessions with different config folders do not see each other.
+#
+# Once the owner is working on the instruction, prints `pane: <pane>` and `name: <name>`, exit 0. The name is not
+# <name> when another session already had that one. Otherwise says why on stderr, closes the window again unless it can
+# see that the owner has begun, exit 1. Wrong usage exits 2.
+#
+# $OPEN_OWNER_TIMEOUT is how many seconds the shell, and then the owner, may take to get ready (default 50 each).
+set -uo pipefail
+
+pane='' tty='' actual='' trouble=''
+id=$(python3 -c 'import uuid; print(uuid.uuid4())')
+
+fail() {
+  echo "open-owner.sh: $1" >&2
+  exit 1
+}
+
+# An owner that has begun may already have changed files, so this looks once more, also when the script gets stopped.
+close_window() {
+  local screen
+  [ -n "$pane" ] || return
+  if owner_working; then
+    echo "open-owner.sh: the owner \"$actual\" has begun, so its window $pane stays open. Do not open it again" >&2
+    return
+  fi
+  screen=$(tmux capture-pane -p -J -t "$pane" 2>/dev/null | grep -v '^ *$')
+  tmux kill-pane -t "$pane" 2>/dev/null
+  echo "The window is closed again.${screen:+ This was on it:}" >&2
+  [ -z "$screen" ] || printf '%s\n' "$screen" >&2
+}
+trap close_window EXIT
+
+wait_until() {
+  local end=$((SECONDS + ${OPEN_OWNER_TIMEOUT:-50}))
+  until "$@"; do
+    case $'\n'$(tmux list-panes -a -F '#{pane_id} #{pane_dead}')$'\n' in
+      *$'\n'"$pane 0"$'\n'*) ;;
+      *) fail "the shell ended, and the window with it" ;;
+    esac
+    [ "$SECONDS" -lt "$end" ] || return 1
+    sleep 0.3
+  done
+}
+
+# Keys typed before the shell reads a command line go to whatever its startup files run, such as a question. Only the
+# line editor of zsh turns inlcr on, and that of bash turns icrnl off. A question by `read` does neither.
+shell_ready() {
+  case $(tmux display-message -p -t "$pane" '#{pane_current_command}'):$({ stty -a <"$tty"; } 2>/dev/null) in
+    zsh:*[[:space:]]inlcr* | bash:*-icrnl*) ;;
+    *) return 1 ;;
+  esac
+}
+
+# $trouble keeps the last thing that went wrong with looking, also when later looks work. The first turn can be over
+# between two looks, so `busy` alone would miss it. The transcript has the final name before the first prompt. Its last
+# line may still be half written. The user can turn transcripts off, and then only the list knows.
+owner_working() {
+  local seen
+  if seen=$(python3 -c '
+import glob, json, os, subprocess, sys
+name, begun = "", False
+config = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
+for path in glob.glob(glob.escape(config) + "/projects/*/" + sys.argv[1] + ".jsonl"):
+    for line in open(path, encoding="utf-8", errors="replace"):
+        row = json.loads(line) if line.endswith("\n") else {}
+        if row.get("type") == "agent-name":
+            name = row["agentName"]
+        elif row.get("type") in ("user", "assistant") and not row.get("isMeta"):
+            begun = not row.get("isApiErrorMessage")
+trouble = ""
+if not (begun and name):
+    try:
+        listed = subprocess.run(["claude", "agents", "--json"], capture_output=True, text=True, timeout=5)
+        for session in json.loads(listed.stdout or "[]"):
+            if session.get("sessionId") == sys.argv[1] and (begun or session.get("status") == "busy"):
+                name, begun = session["name"], True
+        trouble = listed.stderr.strip()
+    except Exception as error:
+        trouble = str(error)
+print((name or sys.argv[2]) if begun else trouble)
+sys.exit(not begun)' "$id" "$name" 2>&1); then
+    actual=${seen##*$'\n'}
+  else
+    seen=${seen##*$'\n'}
+    trouble=${seen:-$trouble}
+    return 1
+  fi
+}
+
+# The transcript's last line may still be half written.
+permission_mode() {
+  [ -n "${CLAUDE_CODE_SESSION_ID:-}" ] || return 0
+  cat "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"/projects/*/"$CLAUDE_CODE_SESSION_ID.jsonl" 2>/dev/null | python3 -c '
+import json, sys
+mode = ""
+for line in sys.stdin:
+    if "\"permissionMode\"" in line and line.endswith("\n"):
+        mode = json.loads(line).get("permissionMode") or mode
+print(mode)' 2>/dev/null
+}
+
+# In names and folders, tmux expands what follows a #, and takes a ; at the end as the end of the command.
+literal() {
+  local text=${1//#/##}
+  case $text in *\;) text=${text%;}\\\; ;; esac
+  printf %s "$text"
+}
+
+[ $# -eq 3 ] || { echo "usage: open-owner.sh <name> <folder> <file with the first instruction>" >&2; exit 2; }
+name=$1 file=$3
+[ -n "$name" ] || fail "the owner needs a name"
+folder=$(CDPATH='' cd -- "$2" 2>/dev/null && pwd) || fail "no such folder: $2"
+case $file in /*) ;; *) file=$PWD/$file ;; esac
+[ -f "$file" ] && [ -r "$file" ] || fail "cannot read the instruction file: $file"
+# Linux takes at most 128 KiB in one argument.
+[ "$(wc -c <"$file")" -lt 131072 ] || fail "the instruction is too long: $file has 128 KiB or more"
+# Claude Code leaves out every kind of space at the start, more kinds than the shell knows.
+case $(python3 -c '
+import sys
+text = open(sys.argv[1], encoding="utf-8", errors="replace").read().strip()
+print("command" if text.startswith("/") else "text" if text else "empty")' "$file") in
+  command) fail "the instruction starts with /, so Claude Code would run it as a command. Put a sentence first" ;;
+  empty) fail "the instruction file is empty: $file" ;;
+esac
+[ -n "${TMUX:-}" ] || fail "this session is not inside tmux, so there is nowhere to open a window"
+
+mode=$(permission_mode)
+[ -n "$mode" ] || echo "open-owner.sh: this session's permission mode is unknown, so the owner starts in your default mode" >&2
+
+pane=$(tmux new-window -d -P -F '#{pane_id}' -n "$(literal "$name")" -c "$(literal "$folder")") || fail "tmux did not open a window"
+tty=$(tmux display-message -p -t "$pane" '#{pane_tty}')
+
+wait_until shell_ready || fail "the shell is not ready for a command. It has to be zsh or bash"
+# Under the shell, so that Ctrl+Z goes back to it. `env` gets past the user's aliases and functions, and past a config
+# folder that the shell's startup files set. NO_FLICKER: without it, keys that a hook sends to the pane get lost while
+# the user has scrolled up.
+config="-u CLAUDE_CONFIG_DIR"
+[ -z "${CLAUDE_CONFIG_DIR:-}" ] || config=CLAUDE_CONFIG_DIR=$(printf %q "$CLAUDE_CONFIG_DIR")
+tmux send-keys -t "$pane" -l "env $config CLAUDE_CODE_NO_FLICKER=1 claude --session-id=$id --name=$(printf %q "$name")${mode:+ --permission-mode $mode} -- \"\$(<$(printf %q "$file"))\""
+tmux send-keys -t "$pane" Enter
+wait_until owner_working || fail "the owner did not start working${trouble:+. Looking at it went wrong at least once, the last time with: $trouble}"
+
+opened=$pane pane=''
+tmux rename-window -t "$opened" -- "$(literal "$actual")"
+printf 'pane: %s\nname: %s\n' "$opened" "$actual"

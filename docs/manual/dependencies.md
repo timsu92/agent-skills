@@ -73,8 +73,8 @@
 | `superpowers` 的 skill | 我們用到它的 skill |
 |---|---|
 | `superpowers:brainstorming` | [`problem-router:setup-problem-router`](problem-router/setup-problem-router.md#維護注意) |
-| `superpowers:finishing-a-development-branch` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意)、[`problem-router:setup-problem-router`](problem-router/setup-problem-router.md#維護注意) |
-| `superpowers:subagent-driven-development` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意)、[`problem-router:setup-problem-router`](problem-router/setup-problem-router.md#維護注意) |
+| `superpowers:finishing-a-development-branch` | [`problem-router:setup-problem-router`](problem-router/setup-problem-router.md#維護注意) |
+| `superpowers:subagent-driven-development` | [`problem-router:setup-problem-router`](problem-router/setup-problem-router.md#維護注意) |
 | `superpowers:systematic-debugging` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意)、[`problem-router:setup-problem-router`](problem-router/setup-problem-router.md#維護注意) |
 | `superpowers:test-driven-development` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意)、[`problem-router:setup-problem-router`](problem-router/setup-problem-router.md#維護注意) |
 | `superpowers:writing-plans` | [`problem-router:setup-problem-router`](problem-router/setup-problem-router.md#維護注意) |

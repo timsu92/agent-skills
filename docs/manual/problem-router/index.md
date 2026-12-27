@@ -20,4 +20,4 @@
 - **上游的覆寫**：好幾支 skill 覆寫 `pstack`、`superpowers` 與 `mattpocock-skills` 的預設，上游一改，覆寫就可能失效或變成多餘。每週檢查在依賴出新版時開的 PR (見[依賴圖與升級矩陣](../dependencies.md)) 要連同每支 skill 頁的〈維護注意〉一起看，覆寫最多的在 [`problem-router` 的維護注意](problem-router.md#維護注意)
 - **Codex CLI**：它是選用的外部工具，不在每週檢查裡，改版時要重測什麼見 [`problem-router` 的維護注意](problem-router.md#維護注意)
 - **與 `doc-formats` 的一致**：錨點的寫法與缺 PyMuPDF 時的 `uv` 退路兩處要跟 `doc-formats` 保持一致，見 [`linting-a-manual` 的維護注意](linting-a-manual.md#維護注意)
-- **測試**：`tests/problem-router/` 只測 `codex-review.py` 與 `check-links.py` 兩支腳本，其他檔案都是給 agent 讀的 markdown，只有 `scripts/validate.py` 的結構檢查。改了步驟之後 agent 會不會照著做，要開真的 session 跑一次，見[測試 skill 的行為](../testing-skills.md)
+- **測試**：`tests/problem-router/` 只測 skill 附的腳本，其他檔案都是給 agent 讀的 markdown，只有 `scripts/validate.py` 的結構檢查。改了步驟之後 agent 會不會照著做，要開真的 session 跑一次，見[測試 skill 的行為](../testing-skills.md)

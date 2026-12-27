@@ -1,50 +1,43 @@
 # 暫停：需要人決定時，停的是 ticket
 
-`superpowers:subagent-driven-development` (下面簡稱 SDD) 只在四種情況停下來問人，其餘都由 controller 裁決後繼續做。這份檔案在它之上加一條，也就是遇到那四種情況，或遇到真的要人決定的事，**暫停那張 ticket**，session 照樣做其他不受影響的工作。
+遇到只有使用者能決定的事時**暫停那張 ticket**，把問題寫在 tracker 上，session 照樣做其他不受影響的工作。其他的事由 owner 自己裁決，照 [progress-file.md](progress-file.md)〈其他的列：接手、步驟與裁決〉記一列，然後繼續做。
 
 ## 什麼會暫停
 
-暫停的條件有兩類：
+**動手之前一定要有使用者同意的**，再有把握也不自己做。有不用同意就走得通的做法時改走那一條，沒有才問：
 
-- SDD 的四種停止情況：不可逆或破壞性的操作、安全敏感的操作、worktree 外需要先問的副作用 (merge、push 到共用分支、publish)、plan 壞到每條路都是猜
-- 真的要人決定的事
+- 不可逆或破壞性的操作，例如刪掉救不回來的資料、改寫已經 push 的歷史
+- 安全敏感的操作，例如動到憑證、權限或對外開放的範圍
+- worktree 外需要先問的副作用，例如 merge 進長期主線、push 到共用的 branch、發版、把檔案傳到外部的服務
 
-要人決定的事先排除三種，那三種由 controller 裁決：
+使用者已經同意過的不再問，見 [spec-layer.md](spec-layer.md)〈授權〉。
 
-- 再想一下答案就很明顯
-- 有一個做法明顯較好
-- 副作用不大
+**查過、試過，還是只有使用者能決定的**：
 
-排除之後，下面三種才是要人決定的：
+- **走不通**：前提查過、合理的做法都試過，還是走不通
+- **事實互相衝突**：標準、第三方實作與 spec 說的不一樣，而且看過每一邊的證據各證明了什麼之後，還是沒有明顯該以誰為準
+- **會改變 spec 承諾的功能或意思**
+- **幾個做法難以取捨，事後又很難改**：例如介面、資料格式。能實測分出好壞的先測，測完還分不出來才問
 
-- 事實之間互相衝突 (標準、第三方實作、spec)，而且沒有明顯該以誰為準
-- 會改變 spec 承諾的功能或意思
-- 幾個做法優劣相近，但事後很難改，例如介面、資料格式
-
-spec 層的授權已經回答過的事 (例如 merge 回 integration branch) 不再暫停。
-
-## 覆寫 SDD 的三個地方
-
-SDD 在三處重申「只有四種情況會停」，controller 照最近的原文行動，所以三處都覆寫。這三處原文說停下來問人的地方，一律改成照這份檔案暫停那張 ticket，停的條件是〈什麼會暫停〉：
-
-- `SKILL.md` 〈Rulings, not stalls〉列完四種情況之後的那句停下來問人
-- `references/fix-loop.md` 〈The breaker〉裡 plan defect 那一項的最後一句，把停下來限定在 plan 壞到每條路都是猜
-- `references/final-review.md` 說只有 SKILL.md 開頭那四件事會讓你停的那一句
+再想一下答案就很明顯、有一個做法明顯較好、或副作用不大的，不算這四種，由 owner 裁決。
 
 ## 角色
 
-- **implementer**：照 SDD 回報 `NEEDS_CONTEXT` 或 `BLOCKED` 給 controller，不直接問人。只有 controller 判斷過的問題才會到人那裡
-- **controller**：判斷這是不是要人決定的事。是的話寫問題 comment、在本文的〈待決問題〉加一行、在 ledger 寫一行 `Task <N>: paused — Q<k> <comment 連結>`、暫停這張 ticket
-- **coordinator** (並行時)：收到暫停的回報，harness 有推播工具時發推播通知，然後派其他不受影響的 ticket。spec 層冒出的問題由它寫在 spec issue 上，因為那時沒有 ticket 可放，寫的時候 harness 有推播工具也發推播通知
-- **一個 session 兼任**：一次一張、只有一張 ticket 或小變更時，同一個 session 同時是 controller 與 coordinator，兩邊的事都由它做，推播通知也由它發
+- **實作者**：回報 owner，不直接問使用者
+- **owner**：照上一節判斷。要使用者決定的，在 ticket 上寫問題 comment、在本文的〈待決問題〉加一行、暫停這張 ticket，並在進度檔記一列：phase 寫 `paused`，decision 寫在等哪一題 (例如 `#73 等 Q1`)，evidence 寫 comment 的連結，result 寫有回答之後從哪裡接 (例如 `next: 有回答之後接第 5 步`)
+- **主 session**：拿 comment 的連結問使用者，harness 有推播工具時也發一次推播。要使用者同意才能動手的，只告訴使用者哪一個 window 在等他同意。它自己遇到的 spec 層問題寫在 spec issue 上，因為那時沒有 ticket 可放
+
+只有一組時 owner 就是主 session，兩邊的事都由它做。有好幾組時，owner 先問主 session，它也決定不了才寫成待決問題。動手之前一定要有使用者同意的不用先問它，直接寫成待決問題，由 owner 在自己的 window 問使用者，推播也由它發。見 [owners.md](owners.md)〈owner 決定不了的事先問總機〉。
 
 ## 暫停的 ticket 在 tracker 上
 
-暫停的 ticket 保持開著，worktree 與 ledger 都留著，本文的〈待決問題〉有一行還沒打勾。
+暫停的 ticket 保持開著，worktree 留著，本文的〈待決問題〉有一行還沒打勾。
 
 壓縮之後或在新的 session 裡，靠讀〈待決問題〉判斷哪張 ticket 暫停了，不靠記憶。
 
-spec issue 的本文也有同樣的〈待決問題〉節。那裡有一行沒打勾，就是 spec 層暫停了，spec 層不往下一步走。
+spec issue 的本文也有同樣的〈待決問題〉節。那裡有一行沒打勾，就是 spec 層暫停了，跟那一題有關的組不往收尾的下一步走。
+
+例外是問「主要功能測不了」(例如缺帳號或硬體) 的那一題：這一組照樣往下走、照樣開 PR，其他組也照常做，只有要用到它程式碼的組會等，直到使用者說可以、自己試過，或直接 merge 了那個 PR。
 
 ## 待決問題
 
@@ -56,43 +49,36 @@ spec issue 的本文也有同樣的〈待決問題〉節。那裡有一行沒打
 - [ ] Q1 [<問題標題>](<comment 連結>)
 ```
 
-**問題 comment**：一個問題一則，寫兩件事：
+**問題 comment**：一個問題一則，寫三件事，讓不在場的人只看這一則就能回答：
 
 1. 在什麼情況下遇到什麼問題
-2. 現有的解法有哪些，或有什麼難處要人抉擇
+2. 查過、試過、測過什麼，各得到什麼結果
+3. 剩下哪些選擇，各有什麼好處與代價，你建議哪一個
 
-寫在 spec issue 上的問題用同一套格式，〈待決問題〉節也放在 spec issue 的本文。
+寫在 spec issue 上的問題用同一套格式，〈待決問題〉節也放在 spec issue 的本文。好幾組時 owner 只寫問題 comment 與之後的決定，本文那一行請主 session 加與打勾，理由見 [spec-layer.md](spec-layer.md)〈只有主 session 改 spec issue，每次修改留一則留言〉。
 
 ## 回答
 
-人在對話裡貼 comment 連結回答。
+使用者在對話裡回答，或貼 comment 的連結回答。先看那一題是哪一種：
 
-1. controller 先讀那則 comment 取回背景
+- **動手之前一定要有使用者同意的**：只有使用者在要動手的那個 session 的 window 裡說的才算。別的 session 聽到同意時不轉述，請使用者到那個 window 再說一次。收到轉述的 session 不打勾也不動手，在自己的 window 請使用者回答。照這樣拿到、已經寫回 tracker 的，之後接手的 session 不用再問
+- **其他的**：答案由當初寫那一題的 session 寫回 tracker，所以別的 session 聽到回答時，把使用者的原話與連結傳給它
+
+寫回 tracker 的步驟：
+
+1. 先讀那則 comment 取回背景
 2. 判斷接下來是哪一種：追問 (過程留在對話裡)、開新的問題 comment、已經有結論。開新的問題 comment 時，原本那一行打勾並註明由新的一題接手，再加新的一行，ticket 才不會一直暫停
 3. 只有在有結論時，才在那則 comment 的 `---` 分隔線下寫上決定與理由，再把本文那一行打勾
 
 回答不清楚時追問，照錯的意思做下去比多問一句貴。
 
-一張 ticket 的〈待決問題〉全部打勾之後，它回到 frontier，在原本的 worktree 照 ledger 的 `paused` 那一行，從暫停的那一步接著做，帶著這個決定。
+一張 ticket 的〈待決問題〉全部打勾之後，它回到 frontier，在原本的 worktree 照進度檔的 `paused` 那一列，從暫停的那一步接著做，帶著這個決定。
 
 ## session 什麼時候停
 
-還有不受暫停影響的工作時，session 繼續做。沒有任何能做的工作時，才停下來，把所有還沒回答的待決問題一次列出來。
+還有不受暫停影響的工作時，session 繼續做。沒有任何能做的工作時，才停下來，把還沒問過使用者的待決問題一次列給他，問過的只說還在等哪一題。
 
-## 不暫停的裁決
-
-不是要人決定的事，controller 自己裁決，記進 ledger，格式是：
-
-```
-Ruling: <做法> — <考慮過的其他做法與不選的理由> — <後續要注意的事>
-```
-
-三段都要填，這個格式取代 SDD 原本的三段。fix-loop 的 `Task <N>: parked` 與 `Task <N>: Ruling` 那幾行，`Ruling:` 後面的部分也用這三段。裁決的去向：
-
-- `problem-router:closing-a-ticket` 把它們寫進 ticket 的結案 comment，有 ADR 記錄的連到 ADR
-- spec 層把每張 ticket 結案 comment 裡的裁決，與 spec 層紀錄 (`## spec 層 review 的紀錄`) 裡自己的 `Ruling:`，彙整進 PR 的〈偏離〉
-- 小變更沒有 ledger，code-review 的 `Ruling:` 記在 `## 小變更 review 的紀錄`，再列進 PR 的 `## 沒有修的 findings`
-- 給使用者的回報帶同樣三段，有 ADR 時指向 ADR
+好幾組時，把連結傳給主 session 就算問過了，因為由它去問。owner 停下來時告訴主 session 自己在等哪一題、沒有別的可做。聯絡不上它時見 [owners.md](owners.md)〈要等主 session 做完才能往下時，不默默停著〉。
 
 ## tracker 操作
 
