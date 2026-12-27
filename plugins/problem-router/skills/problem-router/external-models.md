@@ -30,13 +30,13 @@
 ## 派 `write`：先建 worktree，回來先看 diff，commit 由你做
 
 1. **先建一個 worktree 給它**，用 `git worktree add <新的路徑> -b <branch>`，派工的「資料夾」就是它的根目錄。主 checkout、worktree 的子資料夾、submodule，以及裡面還包著別的 checkout 或家目錄的 worktree 都不收，會回報 `failed`。裡面可以有還沒 commit 的改動，模型會接著改，但你之後看 diff 時分不出哪些是它改的，所以先 commit 比較好
-2. **先裝好要用的套件**，因為 `codex` 能跑指令與測試但沒有網路，而 `gemini` 完全不能跑指令
+2. **先裝好要用的套件**，因為 `codex` 能跑指令與測試但沒有網路，而 `gemini` 完全不能跑指令。repo 有 submodule 時先跑 `git submodule update --init --recursive`，因為新的 worktree 裡它們是空的
 3. **問題檔寫明要改什麼、怎樣算做完、哪些不要動**，給 `codex` 時再寫要跑哪些測試。回答檔放在 worktree 外面，放在裡面會回報 `failed`。它的內容是外部模型最後說它做了什麼
 4. **跑的時候不要動那個 worktree**，也不要同時派第二個進去，因為腳本把這段時間裡的改動都算成它做的
 5. **回來先看狀態再跑 git**，`unsafe git` 時不能跑 git，見下面的表
 6. **狀態是 `ok` 就先看它改了什麼，看過才跑測試**，因為測試是在沙箱外面執行它寫的程式。要看的有兩份：
    - **git 看得到的**：`git status -u` 加 `git diff`，因為新檔案不會出現在 `git diff` 裡。裡面有 submodule 或別的 repo 時，在它們的資料夾裡也各看一次
-   - **被 git 忽略的**：回報在回答檔路徑下面列出它改了 (`changed`)、刪了 (`gone`)、新增 (`new`) 的這種檔案，沒有就不列。`__pycache__` 這類快取不用理，其他的先打開看，因為 git 不會顯示它們，而跑測試時會執行到。數量太多，或最後寫著還有幾個沒列時，不用逐一看：看過 diff 就先 commit，另建一個 worktree 裝好套件，在那裡跑測試，因為被忽略的檔案不會跟著 commit 過去
+   - **被 git 忽略的**：回報在回答檔路徑下面列出它改了 (`changed`)、刪了 (`gone`)、新增 (`new`) 的這種檔案，沒有就不列。`__pycache__` 這類快取不用理，其他的先打開看，因為 git 不會顯示它們，而跑測試時會執行到。數量太多、最後寫著還有幾個沒列，或回報裡有 `can't tell all changed files` (git 分不出哪些被忽略，所以清單不完整) 時，不用逐一看：看過 diff 就先 commit，另建一個 worktree 裝好套件，在那裡跑測試，因為被忽略的檔案不會跟著 commit 過去
 7. **測試由你跑**。`gemini` 沒有跑過任何測試。`codex` 說測試過了也要自己跑一次，因為它是在沒有網路的沙箱裡跑的。它直接改了 `node_modules` 或 `.venv` 裡的套件來修 bug 時，那個修正不會進 commit，所以先重裝套件再跑測試
 8. **沒過就再派一次**，資料夾用同一個 worktree，把失敗的輸出寫進新的問題檔，回答檔也換新的路徑。過了就由你 commit，外部模型不 commit
 

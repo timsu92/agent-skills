@@ -319,9 +319,10 @@ class Watch:
         data = tuple(path + os.sep for path in self.data)
         links = tuple(path + os.sep for path in self.changed if stat.S_ISLNK(self.now.get(path, (0,))[0]))
         # Without what a link took the place of, because git refuses to look behind one.
-        files = [path for path in self.changed if not stat.S_ISDIR((self.now.get(path) or self.states[path])[0])
-                 and not path.startswith(data + links)]
-        # git tells nothing about the files in a submodule, so each repository is asked about its own.
+        files = [path for path in self.changed if not path.startswith(data + links)
+                 and any(path in states and not stat.S_ISDIR(states[path][0]) for states in (self.states, self.now))]
+        # git tells nothing about any file when one is in a submodule, so each repository is asked about its own, and nobody
+        # about those in a submodule that isn't checked out, which git doesn't show.
         tops = sorted({os.path.dirname(path) if os.path.basename(path) == ".git" else path for path in self.data
                        if path.startswith(self.folder + os.sep)}, key=len, reverse=True)
         asked = {top: [] for top in tops}
@@ -331,8 +332,11 @@ class Watch:
         for top, paths in asked.items():
             if paths:
                 try:
-                    found = git(top, "check-ignore", "-z", "--stdin", input=b"\0".join(map(os.fsencode, paths)))
-                    ignored.update(map(os.fsdecode, found.split(b"\0")[:-1]))
+                    index = map(os.fsdecode, git(top, "ls-files", "--stage", "-z").split(b"\0"))
+                    submodules = tuple(os.path.join(top, entry.partition("\t")[2], "") for entry in index if entry.startswith("160000 "))
+                    ignored.update(path for path in paths if path.startswith(submodules))
+                    rest = b"\0".join(os.fsencode(path) for path in paths if path not in ignored)
+                    ignored.update(map(os.fsdecode, git(top, "check-ignore", "-z", "--stdin", input=rest).split(b"\0")[:-1]))
                 except (OSError, ValueError) as error:
                     problems.append(str(error))
         hidden = tuple(top + os.sep for top in tops if top in ignored)

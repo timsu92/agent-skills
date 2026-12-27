@@ -717,6 +717,18 @@ class IgnoredTests(WriteCase):
         self.assertEqual(self.listed(script), ["changed: node_modules/.bin/jest", "changed: node_modules/a/index.js", "gone: .env.log",
                                                "gone: node_modules/old/", "new: a.log", "new: node_modules/new/", "new: tools/__pycache__/"])
 
+    def test_a_file_that_a_folder_took_the_place_of_is_a_change(self):
+        self.write("node_modules/x", "a.log")
+        self.assertEqual(self.listed("rm node_modules/x a.log; mkdir node_modules/x a.log; echo > a.log/in"), ["changed: a.log", "changed: node_modules/x", "new: a.log/in"])
+        result = self.run_steps({"text": "done", "sh": "rm code.py; mkdir code.py"})
+        self.assertStatus(result, "ok")
+        self.assertEqual((len(self.execs(result)), result.err), (1, ""))  # git shows it, so the model has begun
+
+    def test_a_folder_that_a_file_took_the_place_of_keeps_nothing_else_off_the_list(self):
+        self.write("node_modules/a/x", "zz.log")
+        self.assertEqual(self.listed("rm -r node_modules/a tools; echo > node_modules/a; echo > tools; echo y >> zz.log"),
+                         ["changed: zz.log", "changed: node_modules/a", "gone: node_modules/a/x"])
+
     def test_a_run_that_changed_none_has_no_list(self):
         self.write("node_modules/x")
         self.assertIsNone(self.listed("cat node_modules/x; echo > new; mkdir node_modules/empty"))
@@ -747,6 +759,17 @@ class IgnoredTests(WriteCase):
                                      "git -C nested add -A"),
                          ["new: a.log", "new: zz.log", "new: nested/b.tmp", "new: vendor/a.tmp", "new: node_modules/inner/shown"])
 
+    def test_files_in_a_submodule_that_was_not_checked_out_are_listed_and_hide_no_others(self):
+        self.git("submodule", "add", "-q", str(self.main), "deep/vendor")
+        self.git("submodule", "add", "-q", str(self.main), "there")
+        self.git("commit", "-qm", "x")
+        self.git("submodule", "--quiet", "deinit", "-f", "deep/vendor")
+        self.assertFalse(os.listdir(self.work / "deep/vendor"))
+        result = self.run_steps({"text": "done", "sh": "echo > deep/vendor/stub.h; mkdir deep/vendor/inc; echo > deep/vendor/inc/a.h; echo > a.log; echo > there/shown"})
+        self.assertStatus(result, "ok")
+        self.assertEqual(result.err.partition("before you run anything there:\n")[2], "new: a.log\nnew: deep/vendor/stub.h\nnew: deep/vendor/inc/\n")
+        self.assertNotIn("vendor", self.git("status", "--short", "-u"))
+
     def test_what_a_link_took_the_place_of_keeps_nothing_else_off_the_list(self):
         self.write("stuff/x", "zz.log")
         self.assertEqual(self.listed("rm -r stuff; ln -s tools stuff; echo y >> zz.log"), ["changed: zz.log"])
@@ -757,7 +780,7 @@ class IgnoredTests(WriteCase):
         result = self.run_steps({"text": "done", "sh": "echo > broken/x; echo > a.log"})
         self.assertStatus(result, "ok")
         self.assertIn("new: a.log\n", result.err)
-        self.assertIn("can't tell all changed files that git ignores: `git check-ignore` fails in %s" % (self.work / "broken"), result.err)
+        self.assertIn("can't tell all changed files that git ignores: `git ls-files` fails in %s" % (self.work / "broken"), result.err)
 
     def test_a_model_that_changed_only_ignored_files_is_not_told_that_it_changed_none(self):
         self.write("node_modules/x")
