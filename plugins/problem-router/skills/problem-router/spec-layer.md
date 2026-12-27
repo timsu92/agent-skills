@@ -190,7 +190,7 @@ git merge --no-edit <PR base>
 
 ### 5. 告訴使用者，PR merge 之後收拾
 
-告訴使用者這一組完成了什麼、PR 在哪裡，然後接著做其他工作，不停下來等 merge。
+照 [acceptance.md](acceptance.md)〈通知：一組驗收過、PR 開好就說一聲，說完接著做〉。
 
 PR merge 之後照〈關 issue〉關掉這一組還開著的 issue，照 [ticket-layer.md](ticket-layer.md) 第 7 步刪掉這一組留著的 worktree。spec issue 等每一組的 PR 都 merge，而且照〈全部 merge 之後，內容跟驗收過的不一樣才再驗一次〉比對過才關。merge 時 agent 不在場的，由下一份 spec 的〈開工對帳〉補。
 
@@ -204,7 +204,7 @@ PR merge 之後照〈關 issue〉關掉這一組還開著的 issue，照 [ticket
    - **verify**：照 [acceptance.md](acceptance.md)〈驗收：沒寫過的人照使用者的方式操作一次〉派新的驗收者，項目是〈怎麼證明做完〉的每一列
    - **Spec**：派一個沒寫過的 subagent，用 `mattpocock-skills:code-review` 給 Spec 那個 subagent 的寫法，拿整份 spec 與它的每一則留言，對照 `git diff origin/<長期主線>...HEAD`
 3. **有問題退回那一組修**：照 [findings.md](findings.md) 分類，要修的交給那一組的 owner。那一組修完並重驗過，再把新的 commit 併進來，重跑沒過的與碰到的
-4. **都過了**：在 spec issue 留一則留言，寫整份 spec 驗收過的 commit
+4. **都過了**：在 spec issue 留一則留言，寫整份 spec 驗收過的 commit，再照 [acceptance.md](acceptance.md)〈通知：一組驗收過、PR 開好就說一聲，說完接著做〉說一次
 
 ### 全部 merge 之後，內容跟驗收過的不一樣才再驗一次
 
