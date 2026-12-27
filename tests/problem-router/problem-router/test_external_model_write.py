@@ -481,13 +481,17 @@ class GitDataTests(WriteCase):
                                   *(("filter.x.clean", value, "tools/clean.sh") for value in (
                                       '"$(git rev-parse --show-toplevel)"/tools/clean.sh %f', "$PWD/tools/clean.sh", '"${PWD}/tools/clean.sh"',
                                       "cd tools && ./clean.sh", "cd tools; sh clean.sh", "env -C tools ./clean.sh", '"`pwd`"/tools/clean.sh',
-                                      "cd %s/tools && ./clean.sh" % self.work)),
+                                      "cd %s/tools && ./clean.sh" % self.work, "clean.sh %f", "ssh -F /etc/clean.sh")),
+                                  *(("filter.x.clean", value.replace("TOP", str(self.work)), "tools/my clean.sh") for value in (
+                                      '"TOP/tools/my clean.sh"', "'TOP/tools/my clean.sh' %f", "sh TOP/tools/my\\ clean.sh", 'tools/"my clean".sh')),
+                                  ("filter.x.clean", "sed -fclean.sed", "tools/clean.sed"), ("filter.x.clean", '"tools/it\'s.sh"', "tools/it's.sh"),
+                                  ("init.templateDir", "tools/new", "tools/new/hooks/post-checkout"),
                                   ("filter.x.clean", "cat; code.py", "code.py"), ("remote.x.url", "ext::sh tools/clean.sh", "tools/clean.sh"),
                                   ("include.path", str(self.work / ".gitconfig"), ".gitconfig"),
                                   ("includeIf.gitdir:%s/.path" % self.main, "../../tree/.gitconfig", ".gitconfig")):
             with self.subTest(name, value=value):
                 self.git("config", name, value)
-                self.assertUnsafe("mkdir -p $(dirname %s); echo y >> %s" % (file, file), "named in git's settings, and changed: %s" % (self.work / file))
+                self.assertUnsafe('mkdir -p "$(dirname "%s")"; echo y >> "%s"' % (file, file), "named in git's settings, and changed: %s" % (self.work / file))
                 self.git("config", "--unset", name)
                 self.clean()
 
@@ -534,13 +538,15 @@ class GitDataTests(WriteCase):
 
     def test_a_file_that_gits_settings_only_seem_to_name_is_fine(self):
         for name, value in (("core.editor", "code --wait"), ("credential.helper", "!gh auth git-credential"), ("alias.x", "!tools/clean.sh code.py"),
-                            ("safe.directory", str(self.work)), ("user.name", "Me"), ("filter.x.clean", "clean.sh %f"), ("core.hooksPath", ""),
+                            ("safe.directory", str(self.work)), ("user.name", "Me code.py"), ("core.hooksPath", ""),
                             ("commit.template", "tools/clean.sh"), ("blame.ignoreRevsFile", "code.py"), ("core.excludesFile", "clean.sh"),
                             ("gpg.ssh.allowedSignersFile", "tools/clean.sh"), ("remote.x.url", "https://example.com/me/code.py"),
                             ("remote.x.fetch", "+refs/heads/code.py:refs/remotes/x/code.py"), ("init.defaultBranch", "code.py"),
-                            ("core.sshCommand", "ssh -F /etc/code.py -i ~/clean.sh"), ("merge.x.driver", "merge %f x-code.py")):
+                            ("gitflow.prefix.support", "tools/"), ("gitflow.branch.develop", "code.py"), ("lfs.fetchInclude", "tools/clean.sh"),
+                            ("lfs.fetchExclude", "tools/clean.sh,code.py"), ("remote.x.gh-resolved", "code.py"), ("core.autocrlf", "input"),
+                            ("tag.sort", "version:refname"), ("merge.x.driver", "merge %f x-code.py")):
             self.git("config", name, value)
-        self.assertSafe("mkdir code auth; for file in code/x auth/x tools/clean.sh code.py clean.sh f; do echo y >> $file; done")
+        self.assertSafe("mkdir code auth; for file in code/x auth/x tools/clean.sh code.py clean.sh f input version; do echo y >> $file; done")
         nested = self.repository(self.work / "nested", "x")
         self.git("config", "safe.directory", str(self.work), cwd=nested)
         self.assertSafe("echo y >> code.py")
@@ -677,8 +683,14 @@ class PathTests(WriteCase):
     def test_a_command_of_gits_settings_that_the_path_leads_to_is_unsafe(self):
         self.git("config", "filter.x.clean", "tidy --fast")
         self.assertRun("echo x > bin/tidy; chmod +x bin/tidy", self.bin / "tidy", self.bin)
+        links = self.tmp / "links"
+        links.mkdir()
+        (links / "tidy").symlink_to(self.work / "tools/clean.sh")
+        self.assertRun("chmod +x tools/clean.sh", links / "tidy", links)
         self.git("config", "--unset", "filter.x.clean")
         self.assertRun("echo x > bin/tidy; chmod +x bin/tidy", None, self.bin)
+        self.git("config", "filter.x.clean", "tidy", cwd=self.repository(self.work / "nested", "x"))
+        self.assertRun("echo x > bin/tidy; chmod +x bin/tidy", self.bin / "tidy", self.bin)
 
 
 class IgnoredTests(WriteCase):

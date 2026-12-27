@@ -87,7 +87,7 @@
 
 1. 用 Read 看列出的路徑，不要在那個 worktree 跑 git，也不要刪或搬任何東西，因為裡面可能有使用者自己的檔案。列出的路徑在主 checkout 的 `.git` 裡時 (只有 container 裡會發生)，主 checkout 也先不要跑 git。有 `on the PATH` 時，在任何地方都不要打列出的那幾個名稱，要用就寫系統那一支的完整路徑 (例如 `/usr/bin/git`)，也不要再派這個 agent，因為它用 `PATH` 找到的 `python3` 跑腳本
 2. 在回覆裡告訴使用者是哪個 worktree、哪些路徑、裡面寫了什麼，由使用者決定要不要刪。不停下來等
-3. 要繼續這件工作，就從原本的 commit 另建一個 worktree 重派或自己做。想沿用它改好的檔案，就用 Read 看過再自己寫進新的 worktree
+3. 要繼續這件工作，就從原本的 commit 另建一個 worktree 重派或自己做。有 `named in git's settings` 時自己做，因為 git 設定是所有 worktree 共用的，重派會得到一樣的結果。想沿用它改好的檔案，就用 Read 看過再自己寫進新的 worktree
 
 有一種情況狀態是 `ok` 而腳本看不出來：git 設定裡的程式又去載入 worktree 裡的其他檔案，例如 `filter` 是 `.venv/bin/python -m <套件>`，而外部模型改的是那個套件。repo 設了 `filter`、`textconv` 或 `core.fsmonitor` 時 (`git config --list` 看得到，跑它不會執行那些程式)，先用 Read 看過它們會載入的檔案，再跑 `git status` 與 `git diff`。
 

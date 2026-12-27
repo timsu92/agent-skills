@@ -23,11 +23,10 @@ HARMLESS_DATA = {"HEAD", "index", "objects", "refs", "logs", "packed-refs", "inf
                  "BISECT_LOG", "BISECT_START", "BISECT_TERMS", "BISECT_NAMES", "BISECT_EXPECTED_REV", "BISECT_ANCESTORS_OK"}
 # The settings whose value names nothing that git runs or takes settings from. Any other may be a command, also one that a
 # later git adds. An alias is one, but it runs only when asked for.
-NO_PROGRAM = re.compile(r"(alias|branch|user|safe|url)\..*|(remote|submodule)\..*\.(url|pushurl|fetch|push|branch)|"
-                        r"core\.(worktree|excludesfile|attributesfile)|commit\.template|blame\.ignorerevsfile|mailmap\.file|"
-                        r"gpg\.ssh\.(allowedsignersfile|revocationfile)", re.DOTALL)
+NO_PROGRAM = re.compile(r"(alias|branch|user|safe|url|gitflow)\..*|(remote|submodule)\..*\.(url|pushurl|fetch|push|branch|gh-resolved)|"
+                        r"core\.(worktree|excludesfile|attributesfile|autocrlf)|init\.defaultbranch|commit\.template|tag\.sort|"
+                        r"blame\.ignorerevsfile|mailmap\.file|gpg\.ssh\.(allowedsignersfile|revocationfile)|lfs\.fetch(in|ex)clude", re.DOTALL)
 EDITORS = ("EDITOR", "VISUAL", "PAGER")  # what git runs besides, when no setting and no GIT_ variable has another
-ABSOLUTE_PATH = re.compile(r"""(?<![^\s'"=,;&|(!<>])[/~][^\s'";&|)]*""")
 CREATE_ONE = "Give the top folder of a worktree made with `git worktree add`, so that the checkout you work in stays as it is"
 
 
@@ -174,6 +173,10 @@ def repositories(folders):
             yield folder
 
 
+def unquoted(text):
+    return re.sub(r"[\\'\"]", "", text)
+
+
 def git(folder, *argv, **options):
     """What `git` with `argv` prints in `folder`, as bytes. Raises OSError, or ValueError when it fails."""
     try:
@@ -221,15 +224,14 @@ class Watch:
         and which a sandbox keeps from being changed. Raises OSError or ValueError."""
         self.outside = data_folders(self.folder) if git_data_too else ()
         self.states, self.data, self.closed, self.programs = self.look()
-        self.paths, self.texts, self.commands, self.links = set(), [], set(), {}
+        self.paths, self.commands, self.links = set(), [], {}
         self.read_settings(self.folder)
         for path in self.data.keys() - {os.path.join(self.folder, ".git"), *self.outside}:
             with contextlib.suppress(OSError, ValueError):  # git doesn't work in that one, so it runs nothing there either
                 self.read_settings(os.path.dirname(path) if os.path.basename(path) == ".git" else path)
         self.links.update((path, os.path.realpath(path)) for path, state in self.states.items()
                           if stat.S_ISLNK(state[0]) and self.is_mentioned(path))
-        for link, real in self.links.items():
-            self.add_path(os.path.dirname(link), real)
+        self.paths.update(real for real in self.links.values() if real.startswith(self.folder + os.sep))
 
     def look(self):
         closed = set()
@@ -250,41 +252,22 @@ class Watch:
         return states, data, closed, programs
 
     def read_settings(self, folder):
-        """Remember what in the worktree git's settings for the repository `folder` name, such as hooks, filters and included
-        settings: `paths` (one that may be a folder is there a second time with a slash at its end), `texts` with names of
-        files that may be in any folder, `commands` that are looked up on the PATH, and `links` to hooks. Raises OSError or
-        ValueError."""
+        """Remember what git's settings for the repository `folder` name: `commands`, each with its folder, `paths` of what git
+        looks for in one place, and `links` to hooks. Raises OSError or ValueError."""
         fields = list(map(os.fsdecode, git(folder, "config", "--list", "--null", "--show-origin").split(b"\0")[:-1]))
         environment = ["%s\n%s" % each for each in os.environ.items() if each[0].startswith("GIT_") or each[0] in EDITORS]
         for origin, setting in [*zip(fields[::2], fields[1::2]), *(("", each) for each in environment)]:
             name, _, value = setting.partition("\n")
-            if NO_PROGRAM.fullmatch(name) and not (name.startswith("remote.") and "::" in value):  # `ext::` runs a command
-                continue
-            if re.fullmatch(r"include(if\..*)?\.path", name, re.DOTALL):
-                self.add_path(os.path.join(folder, os.path.dirname(origin.removeprefix("file:"))), value)
-                continue
-            if name == "core.hookspath":
-                self.add_path(folder, value, may_be_all=bool(value))
-                continue
-            words = [word for word in re.split(r"[\s'\"`;&|()<>=,!]+", value) if word]
-            for word in words:
-                if "/" in word:
-                    self.add_path(folder, word)
-            # In a shell even `/tools/clean.sh` may be a file in the worktree, after "$(git rev-parse --show-toplevel)".
-            text = value if re.search("[$`]", value) else ABSOLUTE_PATH.sub(" ", value)
-            if words and "/" not in words[0]:
-                self.commands.add(words[0])
-                text = text.partition(words[0])[2]
-            self.texts.append((folder, text))
+            included = re.fullmatch(r"include(if\..*)?\.path", name, re.DOTALL)
+            if value and (included or name in ("core.hookspath", "init.templatedir")):
+                start = os.path.join(folder, os.path.dirname(origin.removeprefix("file:")) if included else "")
+                path = os.path.join(start, os.path.expanduser(value))
+                self.paths.update(each for each in (os.path.normpath(path), os.path.realpath(path)) if within(each, self.folder))
+            elif not NO_PROGRAM.fullmatch(name) or name.startswith("remote.") and "::" in value:  # `ext::` runs a command
+                self.commands.append((folder, unquoted(value)))
         hooks = os.path.normpath(os.path.join(folder, os.fsdecode(git(folder, "rev-parse", "--git-path", "hooks")).removesuffix("\n")))
         if hooks != folder:
             self.links.update((path, os.path.realpath(path)) for path, state in walk(hooks) if stat.S_ISLNK(state.st_mode))
-
-    def add_path(self, start, name, may_be_all=False):
-        path = os.path.join(start, os.path.expanduser(name))
-        for each in (os.path.normpath(path), os.path.realpath(path)):
-            if (each + os.sep).startswith(self.folder + os.sep) and (may_be_all or each not in (start, self.folder)):
-                self.paths.update((each, each + os.sep))
 
     def compare(self):
         """What git might run a program from since begin(), a line for each. Empty when git is as safe to run in the worktree as
@@ -309,19 +292,21 @@ class Watch:
         return dangers
 
     def is_named(self, path, mode):
-        if stat.S_ISDIR(mode):
-            return False
-        return self.is_mentioned(path) or any(path == named or named.endswith(os.sep) and path.startswith(named)
-                                              or stat.S_ISLNK(mode) and named.startswith(path + os.sep) for named in self.paths)
+        return not stat.S_ISDIR(mode) and (self.is_mentioned(path) or any(
+            (path + os.sep).startswith(named + os.sep) or stat.S_ISLNK(mode) and named.startswith(path + os.sep) for named in self.paths))
 
     def is_mentioned(self, path):
-        name = os.path.basename(path)
-        return any(name in text and path.startswith(folder + os.sep) and re.search(r"(?<![\w.%%-])%s(?![\w.-])" % re.escape(name), text)
-                   for folder, text in self.texts)
+        """Whether the name of the file `path` is anywhere in a command of the repository around it. That is all that can be
+        told, because a command may be for a shell, as in `cd "$(git rev-parse --show-toplevel)"/tools && ./clean.sh`."""
+        name = unquoted(os.path.basename(path))
+        # Not as a part of a longer name, but also right after a one-letter option, as in `sed -fclean.sed`.
+        return any(name in command and path.startswith(folder + os.sep)
+                   and re.search(r"((?<![\w.%%-])|(?<=-\w))%s(?![\w.-])" % re.escape(name), command) for folder, command in self.commands)
 
     def is_wanted(self, name):
         """Whether git or whoever runs a program by this name means the one of the system, or one of git's settings does."""
-        if re.fullmatch("git(-.*)?", name, re.DOTALL | re.IGNORECASE) or name in self.commands:
+        if re.fullmatch("git(-.*)?", name, re.DOTALL | re.IGNORECASE) or any(
+                self.is_mentioned(os.path.join(folder, name)) for folder in {folder for folder, _ in self.commands}):
             return True
         others = (os.path.join(place, name) for place in self.places if os.path.isabs(place) and place not in self.inside)
         return any(os.path.isfile(other) and os.access(other, os.X_OK) and not self.holds(other) for other in others)
