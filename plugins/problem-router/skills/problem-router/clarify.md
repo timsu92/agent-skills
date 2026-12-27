@@ -135,7 +135,7 @@ ticket 的 resolution comment 主要連 ADR (精確、單一決策，一眼看�
 1. **替每一份 spec 做第 5 步**：推翻的決定改在 map 的 branch
 2. **替 map 開一個 PR**：push 它的 branch，本文寫定了哪些事、換掉哪幾則 ADR。不等使用者 merge 就往下做，merge 之後才刪掉 worktree 與 branch
 3. **寫每一份 spec**：照 [spec-layer.md](spec-layer.md) 寫。PR 還沒 merge 時，manual、ADR 與 `GLOSSARY.md` 讀 map 的 worktree 裡的。票的答案寫的程式碼與註解改動也收進 spec
-4. **PR 還沒 merge 的，在 spec 的分組寫每一組都要等 map 這一組**：只有一張 ticket 的也寫，各組的 owner 才會照 [spec-layer.md](spec-layer.md)〈ticket 迴圈〉併它的 branch。同一處也提醒：map 的 PR 用 squash merge 時，再併長期主線會有衝突，而 map 新增、這份 spec 刪掉的 ADR 會不報衝突地加回來，要再刪一次
+4. **PR 還沒 merge 的，在 spec 的分組寫每一組都要等 map 這一組**：只有一張 ticket 的也寫，各組的 owner 才會照 [spec-layer.md](spec-layer.md)〈用到前面那一組的程式碼時，併它的 branch，不等使用者 merge〉併它的 branch
 
 ## `mattpocock-skills:research`
 
