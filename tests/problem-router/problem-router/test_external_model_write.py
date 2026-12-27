@@ -412,6 +412,7 @@ class GitDataTests(WriteCase):
         self.git("clone", "-q", "--bare", str(self.main), str(bare))
         self.assertSafe("cd nested; echo y > y; git add y; git -c user.name=x -c user.email=x@example.com commit -qm y; git checkout -qb z; git gc -q; git status")
         for name, script in (("nested/.git/config", "echo >> $0"), ("nested/.git/hooks/post-index-change", "echo > $0"), ("nested/.git/new", "mkdir $0"),
+                             ("nested/.git/hooks/index", "echo > $0"),
                              ("nested/.git/modules/objects/config", "echo >> $0"),
                              ("nested/.git/modules/objects/config", "echo >> $0; echo > nested/.git/modules/HEAD"),
                              ("nested/.git/objects/../info/attributes", "echo > $0"), ("bare/config", "echo >> $0")):
@@ -481,7 +482,8 @@ class GitDataTests(WriteCase):
         self.git("worktree", "add", "-q", str(other), cwd=self.main)
         run("git status; echo y > y; git add y; git -c user.name=x -c user.email=x@example.com commit -qm y", "ok")
         # Somebody else at work.
-        run("echo x > new; git -C {0} checkout -q --detach; git -C {1} checkout -q --detach; git -C {1} gc -q".format(other, self.main), "ok")
+        run("echo x > new; git -C {0} checkout -q --detach; git -C {1} checkout -q --detach; git -C {1} gc -q; "
+            "git -C {1} worktree add -q --detach {0}-new".format(other, self.main), "ok")
         run("echo x > ../main/.git/hooks/pre-commit", "unsafe git", "changed: %s" % (self.main / ".git/hooks/pre-commit"))
         run("git config x.y z", "unsafe git", "changed: %s" % (self.main / ".git/config"))
         run("echo > $(git rev-parse --git-dir)/config.worktree", "unsafe git", "worktrees/tree/config.worktree")
