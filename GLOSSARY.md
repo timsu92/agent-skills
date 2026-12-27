@@ -52,6 +52,20 @@ _Avoid_: 主 agent、orchestrator
 有好幾組 ticket 時，跟使用者討論並開出各個 owner 的那個 session，負責回答 owner 決定不了的事，自己不帶組。
 _Avoid_: dispatcher、主 owner
 
+**驗收者**:
+沒寫過也沒審過這份程式的 subagent，由主 session 派出，照使用者的方式操作成品，回報每一項過、沒過還是測不了。
+_Avoid_: reviewer (那是讀程式碼找問題的)、tester
+
+## 驗收
+
+**驗收**:
+審完之後由驗收者實際操作成品的那一步，沒過的修好才開 PR 並通知使用者。主要功能測不了時 PR 照樣開，但是不算驗收過。對象是一組 ticket，有好幾組時每一組各驗一次，全部併在一起再驗一次。
+_Avoid_: 測試 (那是自動跑的)、QA
+
+**前面那一組**:
+分組寫明要等的那一組，因為這一組要用到它的程式碼或文件。它是一組 ticket 時驗收過才能併，是 wayfinder 的 map 時開了 PR 就能併。
+_Avoid_: 上游 (那是第三方依賴的來源)、blocker (那是 ticket 之間的)
+
 ## 進度
 
 **進度檔**:
@@ -65,7 +79,7 @@ _Avoid_: task、步驟
 ## review
 
 **review 點**:
-流程裡固定會做一次 review 的位置，共有兩個：每張 ticket (含小變更) 的 review，以及每個 PR 的 final review，一組只有一張 ticket 時兩個合成一次。修正之後只看修正範圍的 re-review 不算另一個 review 點，它是所屬 review 點修正之後的那一次，視情況讓 Codex 加入。
+流程裡固定會做一次 review 的位置，共有兩個：每張 ticket (含小變更) 的 review，以及每個 PR 的 final review，一組只有一張 ticket 時，後者只看那張的 review 之後多出來的改動。修正之後只看修正範圍的 re-review 不算另一個 review 點，它是所屬 review 點修正之後的那一次，視情況讓 Codex 加入。
 _Avoid_: review 階段、checkpoint
 
 **finding**:
