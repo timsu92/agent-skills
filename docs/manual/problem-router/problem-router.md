@@ -28,8 +28,10 @@
 - 派 `problem-router:external-model` 時，外部模型的回答寫進派的人指定的檔案。那裡原本有檔案的話，開跑之前就先刪掉，所以失敗時舊的內容也不在了。指到問題檔、型號設定檔或登入檔時不會跑，也不會刪。一次最久 50 分鐘，花的是你的 Codex 或 Gemini 用量，加上一個 Haiku subagent 的少量 Claude 用量
 - 問題檔的內容與模型讀過的檔案會送到 OpenAI 或 Google。問 Gemini 時還會送出那個資料夾的檔案清單，也就是檔案的名稱，不含 git 忽略的檔案
 - 派它改檔案時，外部模型改得到的只有派的人指定的那個 worktree，改不到主 checkout、別的 worktree、`/tmp`、家目錄，也改不到那個 worktree 的 `.git`。沙箱起不來時不會跑。例外是在 container 裡派 Codex 時可以不用沙箱，那時它改得到 container 裡的任何檔案，理由見 [ADR 0005](../../adr/0005-sandbox-required-to-write.md)。它不會 commit，由派的人看過 diff 再 commit
-- 改檔案之前，worktree 裡跟外面共用內容的檔案 (hard link) 會先換成自己的一份，因為改其中一個名稱，另一個名稱的內容也跟著變。uv 與 pnpm 裝的套件就是這樣連到家目錄的快取，所以那個 worktree 的 `.venv` 或 `node_modules` 會多佔磁碟空間，最多是那些套件的大小
+- 改檔案之前，worktree 裡跟外面共用內容的檔案 (hard link) 會先換成自己的一份，因為改其中一個名稱，另一個名稱的內容也跟著變。uv 與 pnpm 裝的套件就是這樣連到家目錄的快取，所以那個 worktree 的 `.venv` 或 `node_modules` 會多佔磁碟空間，最多是那些套件的大小。裡面有讀不了的資料夾時不會跑，並告訴 agent 是哪一個，因為看不出裡面有沒有這種檔案，而模型仍可能打開它們
 - 改完之後，腳本會檢查 worktree 裡有沒有多出或改到 git 會拿來執行程式的東西，例如子資料夾裡多了一個 `.git`。有的話回報 `unsafe git`，而 agent 會告訴你是哪些路徑，不會自己刪。你看過之前，不要在那個 worktree 跑任何 git 指令，編輯器的 git 面板也會跑，所以也先不要用編輯器打開它
+- 你從啟動了 worktree 裡的 `.venv` 的終端機開 Claude Code 時，`PATH` 有 worktree 裡的資料夾，外部模型寫進去的程式會蓋掉系統的指令。所以跑的時候腳本不從那裡找任何程式 (`codex` 只裝在那裡就算沒裝)，跑完發現那裡多了或改了 `git` 或跟系統指令同名的程式時，一樣回報 `unsafe git`
+- 外部模型改到被 git 忽略的檔案時，例如 `node_modules` 裡的套件，回報會列出是哪些，因為 `git status` 看不到，commit 裡也不會有
 - 那個 agent 的「只回答」模式改不到其他檔案，也寫不到 GitHub 這類外部服務。問 Codex 時的做法是 Codex 一定在唯讀的 sandbox 裡跑，而且那一次不載入你的 `config.toml`、hook、放行規則、外掛與 ChatGPT 的連接器，所以你在 `config.toml` 設的型號與 MCP server 對它沒有作用。`/etc/codex/` 裡給整台機器的設定會照樣載入，所以能從指令列關掉的在那一次會被關掉，其餘的只要有一項不能確定無害就不跑。例外是 Codex 照常把自己的 session 紀錄寫進 `~/.codex`。改檔案時也一樣關掉這些，另外 Codex 會在 `/dev/shm` 留下一個 `codex-bwrap-` 開頭的小資料夾，那是它自己記錄 sandbox 用的
 - 問 Gemini 時，整個 `agy` (Gemini 的命令列工具) 在唯讀的 sandbox 裡跑，模型只有讀檔的工具。除了指定的資料夾，它只看得到系統的 `/usr` 與 `/etc`，所以家目錄、`/tmp`、`/opt`、`/srv`、`/var` 與 `/mnt` 裡的檔案都讀不到，除非指定的資料夾就在裡面。repo 自帶的 hook 與 MCP server 不會啟動，你在 `~/.gemini` 的設定與外掛也不會載入。`~/.gemini` 裡什麼都不會改，所以那一次的對話不會出現在 `agy` 的紀錄裡
 
@@ -83,7 +85,7 @@ Ubuntu 26.04 已經內建這份 profile，只要裝 `bubblewrap`，不用跑後�
 - `ticket-layer.md` 裡 ledger 的 `Override:` 那一行抄了 `codex-review.md` 的等級對應、`codex-task-<N>.txt` 與 `codex-final.txt` 的檔名、re-review 什麼時候讓 Codex 加入，以及 `Codex off for this session`
 - `codex-review.py review` 讀 `findings.md` 的 `## 派 reviewer 時附上的回報欄位` 底下的 fenced block，標題改了或沒有 fenced block 時，Codex 能用的情況下以結束碼 1 停下，刻意不當成 `skipped error`，因為少了回報欄位的 review 不能默默照跑。兩個檔案也要留在同一個資料夾
 - `codex-review.py` 與 `external-model.py` 都從同一個資料夾的 `external_cli.py` 拿共用的部分 (啟動與停掉外部程式、登入檢查、判斷 container 與 sandbox、時間上限、等用量重置)，所以三個檔案要留在一起，改 `external_cli.py` 就是同時改兩支。`external-model.py` 另外從 `worktree.py` 拿改檔案前後的檢查，它也要留在同一個資料夾。兩支腳本會自己把那個資料夾加進 Python 的搜尋路徑並關掉 bytecode，少了前者，Python 的 safe-path 模式下會找不到模組，少了後者，安裝好的 plugin 資料夾會多出 `__pycache__`
-- `agents/external-model.md` 寫了 `external-model.py` 在 plugin 裡的路徑與它的參數，並靠輸出的第一行是不是 `ok`、`skipped`、`blocked`、`partial`、`unsafe` 開頭分類。`external-models.md` 的表列出每一種狀態，範例裡的型號抄自 `external-model.py` 的 `DEFAULTS`，問題檔的長度上限抄自 `GEMINI_PROMPT_LIMIT`。改狀態、參數或預設的型號時三個檔案一起改。「回答檔在就是 `ok`」靠派的人每次用新的路徑，因為參數錯誤時腳本不動舊的檔案
+- `agents/external-model.md` 寫了 `external-model.py` 在 plugin 裡的路徑與它的參數，並靠輸出的第一行是不是 `ok`、`skipped`、`blocked`、`partial`、`unsafe` 開頭分類，第一行以下的內容一律照抄，被 git 忽略的改動就是這樣送到派的人手上。`external-models.md` 的表列出每一種狀態，範例裡的型號抄自 `external-model.py` 的 `DEFAULTS`，問題檔的長度上限抄自 `GEMINI_PROMPT_LIMIT`。改狀態、參數或預設的型號時三個檔案一起改。「回答檔在就是 `ok`」靠派的人每次用新的路徑，因為參數錯誤時腳本不動舊的檔案
 - `compare-schema.json` 不允許多餘的欄位，`implementer`、`reviewer`、`recommendation`、`reason` 都必填，`recommendation` 只能是三個值之一，而腳本只檢查答案是 JSON 物件而且有這四個欄位，不檢查型別與值
 - `codex-review.md`〈沒有 sandbox 時的通知〉與 [`closing-a-plan`](closing-a-plan.md) 用 `grep '^codex-review.py: codex ran without its sandbox'` 找的那一行，是 `codex-review.py` 的 `SANDBOX_NOTE` 開頭
 
@@ -132,7 +134,8 @@ python3 tests/problem-router/problem-router/real_codex.py          # 全部，�
 改檔案時另外依賴這幾項，在 Codex 0.179.0 與 0.180.0 上實測過：
 
 - `--sandbox workspace-write` 預設連 `/tmp` 與 `$TMPDIR` 都可寫，所以腳本用 `ONLY_THE_FOLDER` 那幾個參數關掉，也明寫沒有其他可寫的資料夾與沒有網路。`.git`、`.codex/`、`.agents/` 與 `.aws/` 在可寫的資料夾裡仍然是唯讀的，Codex 為此在 worktree 裡建出暫時的空資料夾，跑完或被強制停掉時會自己拿走。只收到 SIGTERM 時不會拿走，所以腳本一律用 SIGKILL 停它，腳本自己被強制停掉時則靠 `end_with_parent()` 讓 Codex 一起被 SIGKILL
-- 很多測試需要暫存資料夾，所以腳本把 `$TMPDIR` 設成 `/dev/shm`，因為 sandbox 給每個指令一份全新的 `/dev`，寫在那裡的東西出不去，指令結束就消失。代價是下一個指令看不到上一個留下的暫存檔，而且內容放在記憶體裡，上限是記憶體的一半
+- 很多測試需要暫存資料夾，所以腳本把 `$TMPDIR` 設成 `/dev/shm`，因為 sandbox 給每個指令一份全新的 `/dev`，寫在那裡的東西出不去，指令結束就消失。代價是下一個指令看不到上一個留下的暫存檔，而且內容放在記憶體裡，上限是記憶體的一半。Codex 用使用者的 shell 跑指令，而 zsh 的 heredoc 不看 `$TMPDIR`，只看 `$TMPPREFIX`，所以兩個都要設
+- 給模型的規則分成有 sandbox 與沒有 sandbox 兩份 (`IN_SANDBOX`、`WITHOUT_SANDBOX`)，因為「其他資料夾唯讀」「沒有網路」只在有 sandbox 時成立。改 sandbox 擋什麼的時候，兩份都要看
 - 開跑前在同一組參數的 sandbox 裡跑一小段 Python (`WRITE_PROBE`)，檢查 worktree 與 `$TMPDIR` 可寫、其他地方不可寫、`/dev/shm` 不是本機那一份。跑 `true` 看不出這些
 - 在 worktree 裡，Codex 從 worktree 自己的 `.codex/` 讀 MCP server，hook 卻是從主 checkout 的 `.codex/` 讀，而且 worktree 也要有 `.codex/` 才會讀。兩種都關掉了，但 `real_codex.py` 的陷阱要兩邊都放，對照組才會響
 - 給模型的規則 (直接開始、不要 commit、不用改時最後一行寫什麼) 用 `-c developer_instructions=...` 傳，問題檔照樣一字不差。`managed_config.toml` 也設了它的話會蓋過這一份，模型就看不到規則，後果是它可能先回問，不影響改得到哪裡
@@ -178,11 +181,13 @@ sandbox 的參數在 `sandbox()`，`agy` 與列檔案清單的 `git` 都用它�
 
 **改檔案前後的檢查 (`worktree.py`)**：派的人在外部模型改完之後會跑 git，而 git 會執行 repo 的資料與設定裡指定的程式，所以 `unsafe git` 是保證的一部分。改它時留意這幾項：
 
-- 檢查只比對檔案系統，不跑 git，因為 git 自己就會執行到要找的東西。確定沒有問題之後才用 `git check-ignore` 分出哪些改動是 git 忽略的
+- 檢查只比對檔案系統，不跑 git，因為 git 自己就會執行到要找的東西。確定沒有問題之後才用 `git check-ignore` 分出哪些改動是 git 忽略的。它遇到 submodule 裡的檔案會整個停下來，所以每個 repo 各問一次
+- 腳本一開始就把 `PATH` 換成 `Watch.safe_path`，之後才啟動第一個程式，因為 `git`、`codex` 與 Codex 自己再啟動的程式都照 `PATH` 找。拿掉的是相對路徑、在 worktree 裡的，以及裡面有連結指進 worktree 的資料夾。模型的指令也拿到這一份，少了哪些資料夾寫在給它的規則裡，因為不確定 Codex 在 sandbox 外面會不會照那份 `PATH` 找自己的工具
+- 被忽略的改動全部列出，不排除 `__pycache__` 這類快取，因為排除清單漏掉或寫得太寬時，會執行的檔案就跟著不見。最多列 `IGNORED_LIST` 行，原本就有的排前面
 - git 會把兩種東西當成 repo：有 `.git` (檔案、資料夾或 symlink) 的資料夾，以及直接放著 `HEAD`、`objects/`、`refs/` 的資料夾，也就是 bare repo。原本就有的 repo 與 submodule 不會被當成問題，除非裡面的東西被改了
-- 比對 git 資料時，`HARMLESS_DATA` 列的是 git 平常就會改、而且不會從那裡執行程式的項目，其他的一律算改動，所以 git 之後多出新的檔案時會多報，不會漏報
-- 你的 git 設定可能指到 worktree 裡的檔案，例如 husky 的 `core.hooksPath`，或 `filter` 用的腳本。開跑前從 `git config --list` 讀出設定裡看起來像路徑的字，那些檔案被改了也算。它看不出來的是那支程式自己再去讀的其他檔案，例如 `filter` 執行 `tools/clean.py`，而外部模型改的是 `tools/clean.py` 載入的另一個模組，因為要知道一支程式會讀什麼就得執行它
-- 只看外部模型有沒有改 git 沒忽略的檔案來判斷它有沒有動工，因為跑測試會留下 `__pycache__` 這類檔案。只要有任何改動，包括被忽略的，失敗時的狀態就是 `partial`
+- 比對 git 資料時，`HARMLESS_DATA` 列的是 git 平常就會改、而且不會從那裡執行程式的項目，其他的一律算改動，所以 git 之後多出新的檔案時會多報，不會漏報。`rebase-merge/` 不在裡面，因為 `git rebase --continue` 會執行它裡面的 `exec` 行，代價是在沒有 sandbox 的 container 裡，別人在主 checkout rebase 到一半時也會回報 `unsafe git`
+- 你的 git 設定可能指到 worktree 裡的檔案，例如 husky 的 `core.hooksPath`，或 `filter` 用的腳本。開跑前讀 `git config --list` 與 `GIT_` 開頭的環境變數，被改的檔案只要檔名出現在設定的值裡就算，因為值可以是一段 shell，例如 `"$(git rev-parse --show-toplevel)"/tools/clean.sh` 或 `cd tools && ./clean.sh`，從文字算不出它指到哪裡。代價是剛好同名時會多報，例如裝了 Git LFS (設定裡有 `git-lfs clean`) 而外部模型改了一個叫 `clean` 的檔案。`NO_PROGRAM` 列的是不會被執行的設定，不在裡面的都當成指令。它看不出來的是那支程式自己再去讀的其他檔案，例如 `filter` 執行 `tools/clean.py`，而外部模型改的是 `tools/clean.py` 載入的另一個模組，因為要知道一支程式會讀什麼就得執行它
+- 只看外部模型有沒有改 git 沒忽略的檔案來判斷它有沒有動工，因為跑測試會留下 `__pycache__` 這類檔案。只要有任何改動，包括被忽略的，失敗時的狀態就是 `partial`。例外是第一次已經有回答、叫它直接開始的那一次才失敗，而 git 看得到的檔案都沒有改，這時狀態是 `ok`，回答檔是第一次的回答
 - 叫它直接開始放在腳本裡而不是 Haiku，因為腳本比得出 worktree 有沒有變，Haiku 只看得到文字，還要多跑一輪才能再派一次。不用改的時候模型會在最後一行寫 `NO CHANGES NEEDED`，腳本看到就不再叫它
 
 **Claude Code 的行為**：`agents/external-model.md` 依賴下面這幾項，在 Claude Code 2.1.358 上實測過。Claude Code 改版後，或改了那個檔案之後，照[測試 skill 的行為](../testing-skills.md)開一個 session 實際派一次：

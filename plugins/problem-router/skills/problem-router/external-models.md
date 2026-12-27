@@ -33,11 +33,14 @@
 2. **先裝好要用的套件**，因為 `codex` 能跑指令與測試但沒有網路，而 `gemini` 完全不能跑指令
 3. **問題檔寫明要改什麼、怎樣算做完、哪些不要動**，給 `codex` 時再寫要跑哪些測試。回答檔放在 worktree 外面，放在裡面會回報 `failed`。它的內容是外部模型最後說它做了什麼
 4. **跑的時候不要動那個 worktree**，也不要同時派第二個進去，因為腳本把這段時間裡的改動都算成它做的
-5. **回來先看狀態再跑 git**，`unsafe git` 時不能在那裡跑 git，見下面的表
-6. **狀態是 `ok` 就先看 diff，看過才跑測試**，因為測試是在沙箱外面執行它寫的程式。`gemini` 沒有跑過任何測試。`codex` 說測試過了也要自己跑一次，因為它是在沒有網路的沙箱裡跑的
-7. **沒過就再派一次**，資料夾用同一個 worktree，把失敗的輸出寫進新的問題檔，回答檔也換新的路徑。過了就由你 commit，外部模型不 commit
+5. **回來先看狀態再跑 git**，`unsafe git` 時不能跑 git，見下面的表
+6. **狀態是 `ok` 就先看它改了什麼，看過才跑測試**，因為測試是在沙箱外面執行它寫的程式。要看的有兩份：
+   - **git 看得到的**：`git status -u` 加 `git diff`，因為新檔案不會出現在 `git diff` 裡。裡面有 submodule 或別的 repo 時，在它們的資料夾裡也各看一次
+   - **被 git 忽略的**：回報在回答檔路徑下面列出它改了 (`changed`)、刪了 (`gone`)、新增 (`new`) 的這種檔案，沒有就不列。`__pycache__` 這類快取不用理，其他的先打開看，因為 git 不會顯示它們，而跑測試時會執行到。數量太多或最後寫著還有幾個沒列時，把那些套件重裝一次就不用逐一看
+7. **測試由你跑**。`gemini` 沒有跑過任何測試。`codex` 說測試過了也要自己跑一次，因為它是在沒有網路的沙箱裡跑的。它直接改了 `node_modules` 或 `.venv` 裡的套件來修 bug 時，那個修正不會進 commit，所以先重裝套件再跑測試
+8. **沒過就再派一次**，資料夾用同一個 worktree，把失敗的輸出寫進新的問題檔，回答檔也換新的路徑。過了就由你 commit，外部模型不 commit
 
-狀態是 `ok` 而 diff 是空的時候讀回答檔，裡面是它認為不用改的理由，或它想先問的事。外部模型沒有改任何檔案、也沒有說不用改時，腳本已經自己叫它直接開始過一次，所以它想問的事要由你寫進問題檔再派。
+狀態是 `ok` 而 `git status` 沒有改動的時候讀回答檔，裡面是它認為不用改的理由，或它想先問的事。這時腳本已經自己叫它直接開始過一次，除非它說了不用改，所以它想問的事要由你寫進問題檔再派。那一次失敗時，回答檔裡是它第一次的回答，失敗的原因附在回報裡。
 
 `codex` 改不到 worktree 裡的 `.codex/`、`.agents/` 與 `.aws/`，要改這些就自己改或派 `gemini`。
 
@@ -51,9 +54,9 @@
 
 | 狀態 | 意思 | 你做什麼 |
 |---|---|---|
-| `ok` | 回答在回答檔裡，`write` 時檔案也改好了 | 讀回答檔。它是另一個模型的意見，照平常查證過才採用。`write` 接著做上面的第 6 步 |
-| `partial rate-limited`、`partial timeout`、`partial error`、`partial no-sandbox` | 只有 `write` 會有。它沒做完就停了，而 worktree 裡已經有它改的檔案。停下的原因跟下面同名的 `skipped`、`blocked` 一樣 | 先看 diff，再選一種：自己接著改完、留著改動再派一次 (模型會先看已經有的改動再接著做)，或還原它改的檔案。之後還能不能派這個工具，照下面同名的那一列 |
-| `unsafe git` | 只有 `write` 會有。worktree 裡多了或改了 git 會拿來執行程式的東西，例如子資料夾裡多出一個 `.git`。在那裡跑任何 git 指令，都可能在沙箱外面執行外部模型寫的程式，`git status` 與 `git diff` 也算 | 照下面的〈`unsafe git`〉做 |
+| `ok` | 回答在回答檔裡，`write` 時檔案也改好了 | 讀回答檔。它是另一個模型的意見，照平常查證過才採用。`write` 從上面的第 6 步接著做 |
+| `partial rate-limited`、`partial timeout`、`partial error`、`partial no-sandbox` | 只有 `write` 會有。它沒做完就停了，或做完了而回答檔存不下來，而 worktree 裡已經有它改的檔案。停下的原因跟下面同名的 `skipped`、`blocked` 一樣 | 先照上面的第 6 步看它改了什麼，再選一種：自己接著改完、留著改動再派一次 (模型會先看已經有的改動再接著做)，或還原它改的檔案。之後還能不能派這個工具，照下面同名的那一列 |
+| `unsafe git` | 只有 `write` 會有。worktree 裡多了或改了 git 會拿來執行程式的東西，例如子資料夾裡多出一個 `.git`，或 `PATH` 找得到的一支 `git`。在那裡跑任何 git 指令，都可能在沙箱外面執行外部模型寫的程式，`git status` 與 `git diff` 也算 | 照下面的〈`unsafe git`〉做 |
 | `skipped not-installed`、`skipped not-logged-in` | 這台機器沒有裝這個工具，或沒有登入 | 略過，這個 session 不再派這個工具 |
 | `skipped inside-codex` | 你自己就跑在 Codex 裡，而指定的工具也是 `codex` | 略過，這個 session 不再派這個工具 |
 | `blocked no-sandbox` | 這個工具的沙箱在這台機器起不來，而沒有沙箱就擋不住它改到不該改的檔案，所以沒有跑。例外是 `codex` 在 container 裡派 `write` 時不用沙箱照樣跑，因為 container 本身就是隔離 | 略過，這個 session 不再派這個工具 |
@@ -76,14 +79,17 @@
 - `new`：多出一個 `.git`，或一個內容像 git 資料的資料夾
 - `changed`：原本就有的 git 資料 (例如裡面的另一個 repo 或 submodule 的) 被改了
 - `gone`：原本就有的 git 資料不見了
-- `named in git's settings, and changed`：你的 git 設定會執行或載入這個檔案 (例如 `core.hooksPath` 指到的資料夾、`filter` 用的腳本)，而它被改了
+- `named in git's settings, and changed`：你的 git 設定會執行或載入這個檔案 (例如 `core.hooksPath` 指到的資料夾、`filter` 用的腳本)，而它被改了。設定裡只要出現同樣的檔名就算，所以有時只是剛好同名
+- `on the PATH, and changed`：你的 `PATH` 有 worktree 裡的資料夾 (例如啟動了那裡的 `.venv`)，而那裡多了或改了一支 `git` 或跟系統指令同名的程式。不管在哪個資料夾，打那個名稱都會執行到它
 - `can't be read any more`：這個資料夾變成打不開，所以不知道裡面有什麼
 
 接下來這樣做：
 
-1. 用 Read 看列出的路徑，不要在那個 worktree 跑 git，也不要刪或搬任何東西，因為裡面可能有使用者自己的檔案。列出的路徑在主 checkout 的 `.git` 裡時 (只有 container 裡會發生)，主 checkout 也先不要跑 git
+1. 用 Read 看列出的路徑，不要在那個 worktree 跑 git，也不要刪或搬任何東西，因為裡面可能有使用者自己的檔案。列出的路徑在主 checkout 的 `.git` 裡時 (只有 container 裡會發生)，主 checkout 也先不要跑 git。有 `on the PATH` 時，在任何地方都不要打列出的那幾個名稱，要用就寫系統那一支的完整路徑 (例如 `/usr/bin/git`)，也不要再派這個 agent，因為它用 `PATH` 找到的 `python3` 跑腳本
 2. 在回覆裡告訴使用者是哪個 worktree、哪些路徑、裡面寫了什麼，由使用者決定要不要刪。不停下來等
 3. 要繼續這件工作，就從原本的 commit 另建一個 worktree 重派或自己做。想沿用它改好的檔案，就用 Read 看過再自己寫進新的 worktree
+
+有一種情況狀態是 `ok` 而腳本看不出來：git 設定裡的程式又去載入 worktree 裡的其他檔案，例如 `filter` 是 `.venv/bin/python -m <套件>`，而外部模型改的是那個套件。repo 設了 `filter`、`textconv` 或 `core.fsmonitor` 時 (`git config --list` 看得到，跑它不會執行那些程式)，先用 Read 看過它們會載入的檔案，再跑 `git status` 與 `git diff`。
 
 ## 型號設定
 
