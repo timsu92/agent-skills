@@ -23,11 +23,13 @@ FALLBACK_FILENAMES = 'project_doc_fallback_filenames=["CLAUDE.md"]'
 READ_ONLY = 'sandbox_mode="read-only"'
 TOTAL_LIMIT = 50 * 60  # seconds one call of a script may take in all, from its start
 MIN_RETRY_TIME = 10 * 60  # seconds that must be left for the retry, after the wait for a usage limit's reset
-LOGIN_TIMEOUT = 60  # seconds `codex login status` may take
-SANDBOX_PROBE_TIMEOUT = 60  # seconds `codex sandbox` may take
+LOGIN_TIMEOUT = 60  # seconds the login check may take
+SANDBOX_PROBE_TIMEOUT = 60  # seconds the sandbox check may take
 SANDBOX_PROBE = ["codex", "sandbox", "-c", READ_ONLY, "--", "true"]
-SANDBOX_FIX = ("To let it start, give bwrap an AppArmor profile (Ubuntu 24.04 and later), or allow unprivileged "
-               "user namespaces system-wide.")
+SANDBOX_FIX = ("To let it start on Ubuntu 24.04 and later, install the packages bubblewrap and apparmor-profiles and "
+               "load the AppArmor profile bwrap-userns-restrict. problem-router's manual has the commands: "
+               "docs/manual/problem-router/problem-router.md in github.com/timsu92/agent-skills. Elsewhere, allow "
+               "unprivileged user namespaces.")
 CHECK_INTERVAL = 1  # seconds between two calls of run_bounded's `check`
 APP_SERVER_TIMEOUT = 60  # seconds the whole limits query may take
 RETRY_MARGIN = 30  # seconds past the reset before the retry

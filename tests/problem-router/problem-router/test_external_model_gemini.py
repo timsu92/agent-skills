@@ -23,6 +23,7 @@ from unittest import mock
 HERE = Path(__file__).resolve().parent
 FAKES = HERE / "fakes"
 SCRIPT = HERE.parents[2] / "plugins/problem-router/skills/problem-router/external-model.py"
+MANUAL = Path("docs/manual/problem-router/problem-router.md")
 spec = importlib.util.spec_from_file_location("external_model_gemini", SCRIPT)
 assert spec and spec.loader
 external_model = importlib.util.module_from_spec(spec)
@@ -757,11 +758,12 @@ class SandboxTests(GeminiCase):
             for name, step in (("says why", {"exit": 1, "stderr": BWRAP}), ("says nothing", {"exit": 1})):
                 with self.subTest(name, markers=markers), mock.patch.object(external_cli, "CONTAINER_MARKERS", markers):
                     result = self.run_cli(bwrap=[step])
-                    self.assertStatus(result, "blocked no-sandbox", step.get("stderr", "").strip())
+                    self.assertStatus(result, "blocked no-sandbox", step.get("stderr", "").strip(), "bwrap-userns-restrict", str(MANUAL))
                     self.assertEqual([call["command"] for call in result.calls], [PROBE])
         (self.bin / "bwrap").unlink()
         self.assertStatus(self.run_cli(), "blocked no-sandbox", "bubblewrap")
         self.assertFalse(self.questions.exists())
+        self.assertIn("sudo apparmor_parser -r /etc/apparmor.d/bwrap-userns-restrict\n", (HERE.parents[2] / MANUAL).read_text())
 
     def test_a_bwrap_that_only_runs_the_command_is_no_sandbox(self):
         (self.bin / "bwrap").write_text('#!/bin/sh\nwhile [ "$1" != -- ]; do shift; done; shift; exec "$@"\n')

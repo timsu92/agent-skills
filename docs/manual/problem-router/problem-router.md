@@ -38,13 +38,25 @@
 - **repo 的設定**：`docs/agents/` 的 `workflow.md`、`issue-tracker.md` (含〈待決問題的操作〉一節)、`triage-labels.md`、`domain.md`，有 manual 的 repo 再加 `manual.md`，以及 tracker 上的 triage、`wayfinder:*` 與種類標籤。缺了它會請你跑 [`setup-problem-router`](setup-problem-router.md)，`workflow.md` 記的版本比 plugin 舊時會提醒你跑 [`upgrade-problem-router`](upgrade-problem-router.md)
 - **Python 3**：跑 `codex-review.py`，每個 session 開工都會跑它的 `check`，只用標準函式庫
 - **Codex CLI (`codex`)**：每個 review 點的第二個 reviewer。沒裝或沒登入時，不論是開工時還是中途，session 整個停下來問你要安裝、登入還是不用 Codex 繼續。選了不用，這個 session 的 review 點只剩 subagent reviewer，比較兩種做法改由一個用最強模型的 subagent 做。流程本身跑在 Codex 裡時不呼叫也不問，Codex 跑失敗、撞到用量上限或逾時則只略過那一次，不通知你。`problem-router:external-model` 也用它，但缺了它或在這台機器跑不起來時都只是略過，不停下來問
-- **Gemini 的命令列工具 (`agy`) 與 `bwrap`**：只有要用 `problem-router:external-model` 問 Gemini 時才需要，缺了就略過，不停下來問。`bwrap` 在 Ubuntu 與 Debian 上的套件名稱是 `bubblewrap`，裝了之後跑 `bwrap --ro-bind / / true`，沒有印錯誤就是起得來。`agy` 的執行檔可以放在任何地方，但 `git` 要裝在 `/usr` 底下，否則腳本分不出哪些檔案被 git 忽略，會把它們的名稱也列進清單。登入要存在 `~/.gemini` 的檔案裡，因為在 sandbox 裡連不到桌面的 keyring。登入只存在 keyring 的機器會回報 `skipped not-logged-in`，這時設環境變數 `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1` 再跑一次 `agy login` 應該就會存成檔案 (沒有實測)。要經過代理伺服器才能上網時，`HTTPS_PROXY`、`HTTP_PROXY` 與 `NO_PROXY` 會照樣傳進去，其他環境變數都不會
-- **`problem-router:external-model` 要的 sandbox**：Codex 或 Gemini 的 sandbox 起不來時它直接回報 `blocked no-sandbox`，不像 review 會改成不用 sandbox 跑，在 container 裡也一樣，因為它的保證就是改不到檔案。讓 sandbox 起得來的做法見下一段
+- **Gemini 的命令列工具 (`agy`) 與 `bwrap`**：只有要用 `problem-router:external-model` 問 Gemini 時才需要，缺了就略過，不停下來問。`bwrap` 在 Ubuntu 與 Debian 上的套件名稱是 `bubblewrap`，裝了之後跑 `bwrap --ro-bind / / --unshare-pid --proc /proc true`，沒有印錯誤就是起得來，印了錯誤就照下面的〈讓 sandbox 在 Ubuntu 24.04 以後起得來〉做。`agy` 的執行檔可以放在任何地方，但 `git` 要裝在 `/usr` 底下，否則腳本分不出哪些檔案被 git 忽略，會把它們的名稱也列進清單。登入要存在 `~/.gemini` 的檔案裡，因為在 sandbox 裡連不到桌面的 keyring。登入只存在 keyring 的機器會回報 `skipped not-logged-in`，這時設環境變數 `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1` 再跑一次 `agy login` 應該就會存成檔案 (沒有實測)。要經過代理伺服器才能上網時，`HTTPS_PROXY`、`HTTP_PROXY` 與 `NO_PROXY` 會照樣傳進去，其他環境變數都不會
+- **`problem-router:external-model` 要的 sandbox**：Codex 或 Gemini 的 sandbox 起不來時它直接回報 `blocked no-sandbox`，不像 review 會改成不用 sandbox 跑，在 container 裡也一樣，因為它的保證就是改不到檔案。讓 sandbox 起得來的做法見下面的〈讓 sandbox 在 Ubuntu 24.04 以後起得來〉
 - **`/etc/codex/` 裡只有確定無害的設定**：大多數機器沒有這個資料夾，有的話通常是公司管理的電腦，沒有的機器不受影響。常見的公司設定照樣能跑，例如指定型號、思考程度、sandbox 與核准的方式、遙測、登入方式、禁止讀的檔案。`config.toml` 的 MCP server、`notify`、信任的資料夾、交給另一個模型核准 (`auto_review`) 與打開的功能也不影響，因為那一次會先關掉。出現清單以外的項目時，`problem-router:external-model` 回報 `blocked machine-settings` 並指出是哪個檔案的哪一項，例如 `managed_config.toml` 或 `requirements.toml` 只准由另一個模型核准，或任何一個檔案關掉 `shell_tool`、設了自訂的模型供應商或權限設定檔 (`allowed_permission_profiles`)，而 `rules/` 裡只要有 `.rules` 檔就算，不看規則的內容。讀這些檔案要 Python 3.11 以上，讀不懂也一樣回報
 - **`~/.config/problem-router/external-models.json` (選用)**：你想讓外部模型固定用哪個型號與思考程度時才需要，格式見 `external-models.md`。檔案寫錯時那一次不會跑，並回報哪裡錯，不會改用預設。型號寫錯或已經下架時，要等 Codex 或 Gemini 拒絕才知道，那一次回報 `skipped error`，session 會把它的訊息轉告你
 - **執行 `python3` 的權限**：`problem-router:external-model` 在背景跑一條 `python3` 指令，在會逐項詢問的權限模式下，每派一次就在主 session 問你一次。被拒絕時它回報 `failed` 與拒絕的訊息，不會換別的方式跑
 
-想知道自己的 host 屬於哪一種，就跑 `codex sandbox -c 'sandbox_mode="read-only"' -- true`，結束碼不是 0 而且印出 `bwrap:` 開頭的行，就是 sandbox 起不來。bwrap 是 Codex 用來建 sandbox 的工具，問 Gemini 時也用它，Ubuntu 24.04 以後預設不讓它建 user namespace (Linux 讓程式在自己的隔離範圍裡當管理者的功能)，所以要讓 Codex 保持唯讀，就給 bwrap 一份 AppArmor profile (Linux 限制單一程式能做什麼的設定)，或在整台機器允許 unprivileged user namespaces。host 上真的沒用 sandbox 時，結束一份 spec 或小變更的報告會說一次「Codex 在這台機器上沒有 sandbox」，ticket 的 resolution comment 或那份 review 紀錄裡也有這一句。container 裡不說，因為那裡本來就不期待 sandbox 能用。
+想知道自己的 host 屬於哪一種，就跑 `codex sandbox -c 'sandbox_mode="read-only"' -- true`，結束碼不是 0 而且印出 `bwrap:` 開頭的行，就是 sandbox 起不來。bwrap 是 Codex 用來建 sandbox 的工具，問 Gemini 時也用它，Ubuntu 24.04 以後預設不讓它建 user namespace (Linux 讓程式在自己的隔離範圍裡當管理者的功能)，所以要讓 Codex 保持唯讀，就給 bwrap 一份 AppArmor profile (Linux 限制單一程式能做什麼的設定)，或在整台機器允許 unprivileged user namespaces。做法見下一節。host 上真的沒用 sandbox 時，結束一份 spec 或小變更的報告會說一次「Codex 在這台機器上沒有 sandbox」，ticket 的 resolution comment 或那份 review 紀錄裡也有這一句。container 裡不說，因為那裡本來就不期待 sandbox 能用。
+
+### 讓 sandbox 在 Ubuntu 24.04 以後起得來
+
+Ubuntu 的套件 `apparmor-profiles` 裡有一份現成的 profile，讓 `bwrap` 建得了 user namespace，但它預設不啟用，要自己複製過去再載入：
+
+```bash
+sudo apt install bubblewrap apparmor-profiles
+sudo cp /usr/share/apparmor/extra-profiles/bwrap-userns-restrict /etc/apparmor.d/
+sudo apparmor_parser -r /etc/apparmor.d/bwrap-userns-restrict
+```
+
+這三行沒有在一台全新的機器上從頭跑過。確認過的是 Ubuntu 24.04 的那個套件裡有這個檔案，而且內容跟一台 sandbox 起得來的機器上正在用的完全相同。profile 放在 `/etc/apparmor.d/`，所以重開機後仍然有效。做完再跑一次上面檢查 `bwrap` 的那一行，沒有印錯誤就好了。
 
 ## 維護注意
 
