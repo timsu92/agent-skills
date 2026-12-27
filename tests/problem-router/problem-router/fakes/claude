@@ -20,7 +20,8 @@ def sessions():
 if sys.argv[1:] == ["agents", "--json"]:
     if "list hangs" in behaviour:
         time.sleep(60)
-    if "list fails" in behaviour:
+    if "list fails" in behaviour and not ("only once" in behaviour and (folder / "failed").exists()):
+        (folder / "failed").touch()
         sys.exit("the list is broken")
     print(json.dumps(sessions()))
     sys.exit()

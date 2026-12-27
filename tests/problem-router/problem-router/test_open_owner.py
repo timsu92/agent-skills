@@ -81,6 +81,7 @@ class OpenOwner:
 
     def behave(self, *how):
         (self.tmp / "fake/behaviour").write_text(", ".join(how))
+        (self.tmp / "fake/failed").unlink(missing_ok=True)
 
     def wait(self, condition):
         deadline = time.monotonic() + 15
@@ -149,9 +150,11 @@ class OpenOwner:
         self.behave("never busy", "api error")
         self.assertIn("Not logged in", self.refused("did not start working", OPEN_OWNER_TIMEOUT="4"))
 
-    def test_says_what_went_wrong_with_the_last_check(self):
-        self.behave("trust", "list fails")
-        self.assertIn("the list is broken", self.refused("did not start working", OPEN_OWNER_TIMEOUT="3"))
+    def test_says_what_went_wrong_with_looking_even_when_later_looks_work(self):
+        for how in ["list fails"], ["list fails", "only once"]:
+            with self.subTest(how):
+                self.behave("trust", *how)
+                self.assertIn("the list is broken", self.refused("did not start working", OPEN_OWNER_TIMEOUT="3"))
 
     def test_leaves_the_window_when_it_is_stopped_after_the_owner_began(self):
         self.behave("no transcript", "never busy")

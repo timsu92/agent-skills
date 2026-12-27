@@ -57,9 +57,10 @@ shell_ready() {
   esac
 }
 
-# Sets $actual to the owner's name once it has begun, or $trouble to what went wrong with looking. The first turn can be
-# over between two looks, so `busy` alone would miss it. The transcript has the final name before the first prompt.
-# Its last line may still be half written. The user can turn transcripts off, and then only the list knows.
+# Sets $actual to the owner's name once it has begun. Until then, $trouble keeps the last thing that went wrong with
+# looking, also when later looks work. The first turn can be over between two looks, so `busy` alone would miss it. The
+# transcript has the final name before the first prompt. Its last line may still be half written. The user can turn
+# transcripts off, and then only the list knows.
 owner_working() {
   local seen
   if seen=$(python3 -c '
@@ -87,7 +88,8 @@ print((name or sys.argv[2]) if begun else trouble)
 sys.exit(not begun)' "$id" "$name" 2>&1); then
     actual=${seen##*$'\n'}
   else
-    trouble=${seen##*$'\n'}
+    seen=${seen##*$'\n'}
+    trouble=${seen:-$trouble}
     return 1
   fi
 }
@@ -143,7 +145,7 @@ config="-u CLAUDE_CONFIG_DIR"
 [ -z "${CLAUDE_CONFIG_DIR:-}" ] || config=CLAUDE_CONFIG_DIR=$(printf %q "$CLAUDE_CONFIG_DIR")
 tmux send-keys -t "$pane" -l "env $config CLAUDE_CODE_NO_FLICKER=1 claude --session-id=$id --name=$(printf %q "$name")${mode:+ --permission-mode $mode} -- \"\$(<$(printf %q "$file"))\""
 tmux send-keys -t "$pane" Enter
-wait_until owner_working || fail "the owner did not start working${trouble:+. The last look at it went wrong: $trouble}"
+wait_until owner_working || fail "the owner did not start working${trouble:+. Looking at it went wrong at least once, the last time with: $trouble}"
 
 opened=$pane pane=''
 tmux rename-window -t "$opened" -- "$(literal "$actual")"
