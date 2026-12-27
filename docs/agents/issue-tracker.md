@@ -98,3 +98,16 @@ gh issue edit <n> -R <owner>/<repo> --body-file $d/body.new
 ```
 
 由新的一題接手時，同一行還要註明，把大括號裡的 `sub(...)` 換成 `{sub(/^- \[ \] /,"- [x] "); sub(/\r?$/," (由 Q<m> 接手)&")}`。送出前用 `diff $d/body.md $d/body.new` 確認恰好差那一行，沒有差異代表沒找到那一行，不要送出。
+
+## PR 的操作
+
+`problem-router:problem-router` 的 `acceptance.md` 靠這一節開 PR、讀回與更新本文、留言、看 merge 了沒有。`<owner>/<repo>` 是 branch 所在的 repo，`<n>` 是 PR 的編號，`$d` 是 `mktemp -d` 建出來的資料夾，用完刪掉。
+
+```bash
+git push -u origin <branch>
+gh pr create -R <owner>/<repo> --base <長期主線> --head <branch> --title "<標題>" --body-file $d/pr.md   # 印出 PR 的連結
+gh pr view <n> -R <owner>/<repo> --json body --jq .body
+gh pr edit <n> -R <owner>/<repo> --body-file $d/pr.md        # 本文整份換掉
+gh pr comment <n> -R <owner>/<repo> --body-file $d/comment.md   # 印出留言的連結
+gh pr view <n> -R <owner>/<repo> --json state,headRefOid --jq '.state, .headRefOid'   # 狀態與最後的 commit
+```
