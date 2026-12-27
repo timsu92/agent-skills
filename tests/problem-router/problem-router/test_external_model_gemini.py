@@ -577,8 +577,8 @@ class TimeAndLimitTests(GeminiCase):
                                ("text in between", [*NOTHING_SAID * 4, {"step_type": "agent_response", "text_delta": "Hm.\n"}, *NOTHING_SAID * 4]),
                                ("files and no text", [{"step_type": "agent_response"}, tool] * 9),
                                ("the server fails", [{"step_type": "error_message"}] * 10), ("cut off", cut_off * 9)):
-            with self.subTest(name), mock.patch.object(external_cli, "CHECK_INTERVAL", 0.2):
-                result = self.run_cli(runs=[{"messages": [*messages, 1, "the answer"]}])
+            with self.subTest(name), mock.patch.object(external_cli, "CHECK_INTERVAL", 0.1):
+                result = self.run_cli(runs=[{"messages": [*messages, 0.5, "the answer"]}])
                 self.assertStatus(result, "ok")
                 self.assertEqual(self.answer.read_text(), "the answer")
 
