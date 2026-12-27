@@ -68,6 +68,8 @@ description: Routes a task into the right skill and carries it from idea to PR, 
    /mattpocock-skills:implement <issue 編號>，在 <worktree 路徑> 做，照 problem-router 的 ticket-layer.md〈實作者的規則〉，每個單位做完就 commit，最後不跑 code-review，接著做 problem-router〈小變更〉的第 4 點
    ```
 
+   修的是已經 merge 的組、問題也查證過時，不等使用者打。那支 skill 只有使用者叫得動，所以主 session 直接照 [ticket-layer.md](ticket-layer.md)〈實作者的規則〉寫
+
 4. 接著做第 4 步到第 7 步，再照 [spec-layer.md](spec-layer.md)〈收尾〉開 PR
 
 ## 種類標籤
@@ -90,17 +92,20 @@ spec 層 ── 一份 spec 一次
   開工對帳 → /mattpocock-skills:to-spec → 架構 → /mattpocock-skills:to-tickets → 授權
           │ 分成一組或好幾組，每一組一條 integration branch、一個 PR
 ticket 層 ── owner 帶每一張 ticket 走七步
-  1 讀 ticket 與每一則留言，檢查前提 → 2 worktree 與單位 → 3 派實作者 → 4 清理註解
+  1 讀 ticket 與每一則留言，檢查前提 → 2 worktree 與單位 → 3 派實作者 → 4 清理
   → 5 reviewer 加 Codex → 6 併入最新內容並測試 → 7 收尾，通知其他 ticket
           │ 這一組的 ticket 都做完
-收尾 ── 整個 PR 的 final review → 整份 spec 只跑一次的測試 → 開 PR → 使用者 merge → 關 issue
+收尾 ── 一組一次
+  併入最新內容 → 審整個 PR → 沒寫過的 agent 驗收 → 開 PR → 通知 → 使用者 merge → 關 issue
+  有好幾組時，每一組都驗收過之後，把整份 spec 合起來再驗收一次
 ```
 
 走到哪一層，讀那一層的檔案：
 
 - **釐清層**：[clarify.md](clarify.md)。什麼事不問使用者、prototype 怎麼做、ADR 被取代時怎麼辦也在那裡
-- **spec 層與收尾**：[spec-layer.md](spec-layer.md)。spec 寫什麼、架構怎麼定、ticket 怎麼切都在這裡，PR 怎麼寫也在那裡
+- **spec 層與收尾**：[spec-layer.md](spec-layer.md)。spec 寫什麼、架構怎麼定、ticket 怎麼切、好幾組之間怎麼等也在那裡
 - **ticket 層**：[ticket-layer.md](ticket-layer.md)。它取代 superpowers 裡寫計畫、照計畫派工與收尾分支的那幾支 skill，所以不另外寫計畫檔
+- **驗收與 PR**：[acceptance.md](acceptance.md)。整個 PR 怎麼審、誰驗收、PR 怎麼寫、什麼時候通知使用者、他問起時怎麼介紹、過夜的工作做到哪裡
 - **做到哪裡**：[progress-file.md](progress-file.md)。每一步都記在進度檔，壓縮或換 session 之後從它接著做
 - **好幾組 ticket**：[owners.md](owners.md)。怎麼開 owner、第一則指示寫什麼、總機怎麼回答、訊息送不到怎麼辦都在那裡
 - **遇到要人決定的事**：[pausing.md](pausing.md)

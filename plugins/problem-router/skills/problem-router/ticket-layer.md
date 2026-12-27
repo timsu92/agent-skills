@@ -2,7 +2,7 @@
 
 **owner** 負責一組 ticket：派 subagent、看結果、做裁決，自己不寫程式。只有一組時，主 session 就是 owner。
 
-每張 ticket 照順序走這七步：讀 ticket 與留言、開 worktree 並列出單位、派實作者、清理註解、review、併入最新內容並測試、收尾。
+每張 ticket 照順序走這七步：讀 ticket 與留言、開 worktree 並列出單位、派實作者、清理、review、併入最新內容並測試、收尾。
 
 **完成判準**：每個單位都是 `done` 或 `dropped`，review 的每條 finding 都有歸類而且要修的都修好了，併入最新內容之後的完整測試是綠的，ticket 上有交接留言。
 
@@ -10,12 +10,12 @@
 
 ## 一組只有一張 ticket 時，ticket 的 branch 兼當 integration branch
 
-分組寫這一組要等別組時，不照這一節，做到一半才要等的也一樣：照 [spec-layer.md](spec-layer.md)〈ticket 迴圈〉等到那一組，再照〈開 integration branch〉另開一條當 `<base>`，名稱最後一段用原本的組名，把那一組的 branch 併進去。直接併進 ticket branch 的話，`git diff <base>...HEAD` 會混進那一組的改動。
+分組寫這一組要等別組時，不照這一節，做到一半才要等的也一樣：照 [spec-layer.md](spec-layer.md)〈開 integration branch〉另開一條當 `<base>`，名稱最後一段用原本的組名，再照它的〈用到前面那一組的程式碼時，併它的 branch，不等使用者 merge〉把那一組併進去。直接併進 ticket branch 的話，`git diff <base>...HEAD` 會混進那一組的改動。
 
 七步照走，只有這幾處不同：
 
 - **`<base>`** 是 `origin/<長期主線>`，ticket branch 直接從它分出來。第 1、2、6 步用它之前先 `git fetch origin`，因為本機的長期主線可能是舊的。沒有 remote 時用本機的長期主線、不 fetch，remote 叫別的名字就換成那個名字。本機有還沒 push 的 commit 時先告訴使用者，因為新的 worktree 裡不會有它們
-- **第 5 步**的 review 同時是這個 PR 的 final review，所以只做一次
+- **第 5 步**的 review 也算這個 PR 的 final review，〈收尾〉只再看那之後多出來的改動
 - **第 6 步**把 `<base>` 併進 ticket branch、跑完測試就停在這裡，因為 merge 進長期主線由使用者按
 - **第 7 步**做完，接 [spec-layer.md](spec-layer.md)〈收尾〉開 PR
 
@@ -67,10 +67,12 @@ git worktree add --no-track <path> -b <ticket branch> <base>   # --no-track：�
 - **改了清單外的檔案**：由 owner 更新那張 ticket 的「會改的檔案」，這一節是本文凍結的例外。它跟架構一節的檔案清單不同時以它為準，架構那邊不用跟著改
 - **別張正在改同一個狀態、函式或文件的同一節**：這張等那一張，worktree 留著。同一組的列為 blocker，別組的請主 session 照 [spec-layer.md](spec-layer.md)〈分組寫回 spec issue 的架構一節〉寫上這張要等那一組。等到之後先把 `<base>` 併進來，把那一張的交接留言轉告實作者，再接著做
 
-## 4. review 之前先清理註解
+## 4. review 之前先清理
 
-- 另派一個 subagent 看這張新增或改過的每一條註解與 docstring，逐條問：「刪掉它之後，改這段程式的人會不會做錯？」不會就刪，會就只留下現在的限制那一句。它只改註解，改完跑測試再 commit。`git diff <base>...HEAD` 裡一條都沒有才跳過
-- `zyx:alint` 有裝、而且 repo 有規定要跑時才跑
+先跑 alint 再清註解，因為修 alint 找到的問題時可能又多寫了註解：
+
+1. **`zyx:alint` 有裝才跑，沒有就略過**：owner 自己在 ticket 的 worktree 照它跑，`--base` 給 `<base>`。它帶著自己的一套規則，跟 repo 的規定或現有寫法衝突的那一條不算，其他的一次交給實作者修，不修的寫一句理由
+2. **清理註解**：另派一個 subagent 看這張新增或改過的每一條註解與 docstring，逐條問：「刪掉它之後，改這段程式的人會不會做錯？」不會就刪，會就只留下現在的限制那一句。它只改註解，改完跑測試再 commit。`git diff <base>...HEAD` 裡一條都沒有才跳過
 
 ## 5. 一位獨立 reviewer 加 Codex 同時看，一次修完，再只看修正的範圍
 
@@ -130,7 +132,7 @@ git -C <integration branch 的 worktree> merge --no-ff <ticket branch>
 
 **對外界的斷言附證據**：規範怎麼規定、函式庫怎麼表現、常數是多少，都附上規範條號、實測輸出或程式碼位置。拿不出證據的先跑一次確認，再照結果做。
 
-**manual**：改到 manual 描述的行為時，在同一條 branch 更新。看著做完的程式寫，照 `docs/agents/manual.md`、[單頁規則](../linting-a-manual/page-rules.md) 與 [可讀性規則](../linting-a-manual/readability.md)，寫完照單頁規則的〈連結的方向與斷連結〉跑一次 `check-links.py`。
+**manual**：改到 manual 描述的行為時，在同一條 branch 更新。先用 `doc-formats:reading-obsidian-markdown` 印出目錄，找到該寫的那一節，再看著做完的程式寫，照 `docs/agents/manual.md`、[單頁規則](../linting-a-manual/page-rules.md) 與 [可讀性規則](../linting-a-manual/readability.md)，寫完照單頁規則的〈連結的方向與斷連結〉跑一次 `check-links.py`。
 
 **發現 ticket 涵蓋、做法卻漏掉的情況**，在這張修完，不寫成已知限制。
 
