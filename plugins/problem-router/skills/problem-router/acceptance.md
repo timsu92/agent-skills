@@ -10,17 +10,18 @@
 | 文件檢查 | 改到文件、新增了使用者會用到的東西，或這次改到的名稱與行為在文件裡搜得到 | owner 派的文件 reviewer |
 | `pstack:blast-radius` | 改到共用的底層邏輯，也就是這次沒打算改的功能也會經過的函式、資料格式或設定 | owner 派的 subagent |
 | `pstack:interrogate` | 這次改到讀寫資料的地方，而且好幾個程式可能同時改那份資料，或做錯會遺失使用者的資料 | owner 照它派出好幾個 subagent |
-| verify | 改到程式、依賴或設定，小變更也一樣。使用者碰得到的程式完全沒動 (只改文件、註解、CI 或測試) 才跳過 | 主 session 派的驗收者 |
+| verify | 改到程式、依賴或設定，小變更也一樣，給 agent 讀的 skill 與 prompt 也算程式。使用者碰得到的程式完全沒動 (只改文件、註解、CI 或測試) 才跳過 | 主 session 派的驗收者 |
 
-一組只有一張 ticket 時，那張的 review 已經看過這一組的改動，所以只派一個 reviewer 看那之後多出來的，例如解過的衝突、收尾時改的 manual 與補上的 verify skill。`git log -p --remerge-diff <那次 review 看到的 HEAD>..HEAD --not <PR base>` 沒有列出改動，也沒有下一段說的衝突，就跳過。
+一組只有一張 ticket 時，那張的 review 已經看過這一組的改動，所以只派一個 reviewer 看那之後多出來的，例如解過的衝突、收尾時改的 manual 與補上的 verify skill。用這兩個指令列，都沒有改動就跳過：
 
-解在 `<PR base>` 裡的衝突不在任何一份 review 的範圍裡，所以進度檔最後一列 `pr-base` 記了解過衝突的 commit、而且還沒審過時，把 `git show --remerge-diff <那個 commit>` 的輸出也給 reviewer，好幾張 ticket 時給 Standards 與 Spec。
+- `git log -p --remerge-diff <上次審到的 commit>..HEAD --not <PR base>`：上次審到的 commit 是最後一份 `final-findings-<k>.md` 寫的 HEAD，還沒有那一份就用那張 ticket 最後一份 findings 檔寫的
+- `git show --remerge-diff <解過衝突的 commit>`：解在 `<PR base>` 裡的衝突，commit 在進度檔最後一列 `pr-base`，審過的不用再看。好幾張 ticket 時，第 1 輪也把它給 Standards 與 Spec
 
 派出去的都是沒寫過這份程式的新 subagent。
 
 ## 審整個 PR：該跑的同時派出去，一次修完
 
-1. **存下 ticket 與 spec，記下這一輪要哪幾份報告**：照 [ticket-layer.md](ticket-layer.md) 第 5 步的第 1 小步，重存這一組的每張 ticket 與 spec，spec 的檔名用 `spec.md`。對照上面的表，在進度檔記一列，phase 寫 `review`，decision 寫這一輪要的檔名，壓縮之後照它補還沒有的。前四種都不用跑時，這一步就做完了
+1. **存下 ticket 與 spec，記下這一輪要哪幾份報告**：照 [ticket-layer.md](ticket-layer.md) 第 5 步的第 1 小步，重存這一組的每張 ticket 與 spec，spec 的檔名用 `spec.md`。對照上面的表，每一輪派出之前都在進度檔記一列，phase 寫 `review`，decision 寫這一輪要的檔名，壓縮之後照它補還沒有的。前四種都不用跑時，這一步就做完了
 2. **確認 worktree 是乾淨的，再同一個回合派出**。報告都存在 `.problem-router/reviews/<組名>/`：
    - **Standards 與 Spec** (`final-standards-1.md`、`final-spec-1.md`)：呼叫 `mattpocock-skills:code-review`，要它在這一組的 worktree 裡看，比較的起點給 `<PR base>`，spec 的來源給存好的檔案，不讓它從 commit 訊息找。Spec 只對照這一組的 ticket，不然別組還沒做的會被報成漏做
    - **Codex** (`final-codex-1.txt`)：照 [codex-review.md](codex-review.md)，`--base` 給 `<PR base>`，`--spec` 給 spec 與這一組的每張 ticket
@@ -34,7 +35,7 @@
    - 檔名開頭用 `final`，修 findings 的單位編號是 `final.<第幾個>`，findings 的來源寫是哪一種檢查
    - 派一個新的 subagent，直接在這一組的 branch 上修，小變更由主 session 自己修
    - 要人決定的事寫在 spec issue 上，寫明是哪一組的，因為 ticket 都關了，沒有 spec 時寫在那張 issue
-   - 第 2 輪起只派一個 reviewer (`final-reviewer-<k>.md`)，視情況加 Codex，其他檢查不重跑。上一輪有來源是 `使用者` 的例外，因為那是還沒有人看過的新行為：Codex 一定叫，其他檢查照上面的表重新判斷，都只看修正的範圍
+   - 第 2 輪起只派一個 reviewer (`final-reviewer-<k>.md`)，視情況加 Codex，其他檢查只有照〈進了收尾又要改時，退回前面的步驟重做碰到的部分〉重做時才重新判斷
 
 ## 文件檢查：先看目錄，再讀相關的章節
 
@@ -77,20 +78,22 @@ verify skill 教 agent 怎麼啟動、操作一個程式並留下證據，放在
 沒過的都修好了才下結論。owner 在進度檔記一列，phase 寫 `verify`，evidence 寫驗收的 commit，result 寫結論與測不了的項目。spec 有好幾組時，主 session 另外在 spec issue 留一則驗收留言，標題寫結論，內容寫組名、branch、commit、`<PR base>` 與測不了的項目。結論只有兩種：
 
 - **驗收過**：主要功能都操作過，或照五種檢查的表不用操作。通知分組裡在等它的每一組，因為它們只看這則留言決定能不能併，怎麼通知見同一個資料夾的 `owners.md`
-- **還沒驗收過**：主要功能測不了。PR 照樣開，但是等它的組不能併，所以有好幾組時，主 session 照 [pausing.md](pausing.md) 在 spec issue 寫成待決問題。使用者說可以、或自己試過之後，才改留一則驗收過的並更新 PR 的本文，之後再驗時同一項不再問
+- **還沒驗收過**：主要功能測不了。PR 照樣開，在〈要決定的事〉問使用者。有好幾組時，等它的組不能併，所以主 session 也照 [pausing.md](pausing.md) 在 spec issue 寫成待決問題
 
-### 驗收之後又要改時，退回前面的步驟重做碰到的部分
+使用者說可以、自己試過，或直接 merge 了那個 PR，都算同意。把他的話留言在 spec issue (小變更是它自己的 issue)，再照上面下一次「驗收過」的結論，PR 還開著就更新本文。之後再驗時，沒有再改到的同一項不再問。
 
-使用者看了 PR 要求修改、整份 spec 的驗收或日誌檢查找到要修的，或前面那一組要再併一次時：
+### 進了收尾又要改時，退回前面的步驟重做碰到的部分
 
-1. **先記一列 `step`**：decision 寫 `收尾退回第 <n> 步：<原因>`，result 寫接下來做什麼，因為上一列寫的是等 PR merge，接手的人會以為只剩等。要修改的退回〈收尾〉第 2 步，再併一次的退回第 1 步
-2. **從那一步照順序重走到第 5 步**，每做完一步照樣記一列，寫成 `重做收尾第 <n> 步做完`，接手的人才知道照這一節只做碰到的部分：
-   - **第 2 步**：要修改的寫成下一輪的 `final-findings-<k>.md`，來源寫 `使用者` 或是誰找到的，修完並 re-review。再併一次的，把〈五種檢查各在什麼時候跑、由誰跑〉表格下面那兩個指令列出來的派一個 reviewer 看，也就是解過的衝突與跟著改的程式
-   - **第 3 步**：重驗碰到的項目，加上使用者新要求的行為，有驗收留言的再留一則新的並通知
-   - **第 4 步**：push，更新 PR 的本文，另外留言寫改了什麼、為什麼，已經看過的人才知道差在哪裡
-   - **第 5 步**：先記回 `next: PR merge 之後收拾`，再告訴使用者更新好了
+這一組的 PR 已經 merge 時不退回：要修的照 [SKILL.md](SKILL.md)〈小變更〉從最新的長期主線另開一個 PR，前面那一組的變動不用管。其他時候：
 
-使用者要的跟 spec 不一樣時，主 session 也改 spec issue。
+1. **先做完手上那一步**，包括等報告回來、修好要修的，不然沒審完的會被當成審過
+2. **記一列 `step`**，decision 寫 `收尾退回第 <n> 步：<原因>`，result 寫接下來做什麼，接手的人才不會以為只剩等 merge：
+   - **退回第 1 步**：前面那一組又改了，或它的 PR merge 了
+   - **退回第 2 步**：使用者要求修改，或整份 spec 的驗收、日誌檢查找到要修的。跟 spec 不一樣時主 session 先改好 spec issue，再寫成下一輪的 `final-findings-<k>.md`，來源寫 `使用者` 或是誰找到的
+3. **照順序重走到第 5 步**，每一步記成 `重做收尾第 <n> 步做完`。沒走過的步驟照平常做，走過的只差在：
+   - **第 2 步**：一個 reviewer 看修正的範圍，或〈五種檢查各在什麼時候跑、由誰跑〉表格下面那兩個指令列出來的。文件檢查等另外三種照表重新判斷，只看這次的改動。新的行為也補進 verify skill
+   - **第 3 步**：只重驗這次改動碰到的項目與新要求的行為，都沒有碰到就沿用上次的結論，換成新的 commit
+   - **第 4 步**：push、更新本文，另外留言寫改了什麼、為什麼，看過的人才知道差在哪裡
 
 ## PR：第一屏 40 行以內，讓使用者幾分鐘就能決定要不要 merge
 
@@ -125,7 +128,7 @@ PR 的留言放這兩項：
 
 由主 session 說，有推播工具時也發一次推播。幾句話就好：現在能做什麼、PR 的連結、有沒有要決定的事。下面幾種要多說一句：
 
-- **主要功能測不了**：說還沒驗收過，不說成做完，並請他試什麼
+- **主要功能測不了**：說還沒驗收過，不說成做完
 - **要先 merge 別的 PR**：先按哪一個，並請他 merge 完說一聲，更新之後再按這個，因為他在網頁上按的這裡看不到
 - **`.problem-router/reviews/<組名>/` 裡 Codex 的檔案有 `codex-review.py: codex ran without its sandbox` 開頭的那一行**：Codex 在這台機器上沒有 sandbox
 
@@ -151,6 +154,6 @@ PR 的留言放這兩項：
 - 現在看來有風險的選擇
 - 使用者快速看過會漏掉的事
 
-對話紀錄不給，因為裡面有跟這份工作無關的私人內容。找到的逐條查證，日誌寫錯的補一列更正。成立的寫進那一組的 PR，因為使用者早上看的是 PR：要他決定的進〈要決定的事〉，其他寫進〈證據〉還沒證明的。要修的照〈驗收之後又要改時，退回前面的步驟重做碰到的部分〉做。
+對話紀錄不給，因為裡面有跟這份工作無關的私人內容。找到的逐條查證，日誌寫錯的補一列更正。成立的寫進那一組的 PR，因為使用者早上看的是 PR：要他決定的進〈要決定的事〉，其他寫進〈證據〉還沒證明的。要修的照〈進了收尾又要改時，退回前面的步驟重做碰到的部分〉做。
 
 最後的回報寫：開好的 PR、自己做的決定與理由 (一條一行)、待決問題，以及日誌檢查裡查證後成立的，並寫是哪一個模型看的。
