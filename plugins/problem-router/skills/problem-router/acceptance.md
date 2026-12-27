@@ -12,9 +12,11 @@
 | `pstack:interrogate` | 這次改到讀寫資料的地方，而且好幾個程式可能同時改那份資料，或做錯會遺失使用者的資料 | owner 照它派出好幾個 subagent |
 | verify | 改到程式、依賴或設定，小變更也一樣，給 agent 讀的 skill 與 prompt 也算程式。使用者碰得到的程式完全沒動 (只改文件、註解、CI 或測試) 才跳過 | 主 session 派的驗收者 |
 
-一組只有一張 ticket 時，那張的 review 已經看過這一組的改動，所以只派一個 reviewer 看那之後多出來的，例如解過的衝突、收尾時改的 manual 與補上的 verify skill。用這兩個指令列，都沒有印出 diff 就跳過：
+一組只有一張 ticket 時，那張的 review 已經看過這一組的改動，所以只派一個 reviewer 看那之後多出來的，例如解過的衝突、收尾時改的 manual 與補上的 verify skill。下面兩個指令都沒有印出 diff 就跳過。
 
-- `git log -p --remerge-diff <上次審到的 commit>..HEAD --not <PR base>`：上次審到的 commit 是最後一份 `final-findings-<k>.md` 寫的 HEAD，還沒有那一份就用那張 ticket 最後一份 findings 檔寫的
+**上次審過之後多出來的改動**用這兩個指令列，好幾張 ticket 的組重做時也用：
+
+- `git log -p --remerge-diff <上次審到的 commit>..HEAD --not <PR base>`：上次審到的 commit 是最後一份 `final-findings-<k>.md` 寫的 HEAD。只有一張 ticket、還沒有那一份時，用那張 ticket 最後一份 findings 檔寫的
 - `git show --remerge-diff <解過衝突的 commit>`：解在 `<PR base>` 裡的衝突，commit 在進度檔最後一列 `pr-base`，審過的不用再看。好幾張 ticket 時，第 1 輪也把它給 Standards 與 Spec
 
 派出去的都是沒寫過這份程式的新 subagent。
@@ -85,16 +87,16 @@ verify skill 教 agent 怎麼啟動、操作一個程式並留下證據，放在
 
 ### 進了收尾又要改時，退回前面的步驟重做碰到的部分
 
-這一組的 PR 已經 merge 時不退回：要修的照 [SKILL.md](SKILL.md)〈小變更〉從最新的長期主線另開一個 PR，前面那一組的變動不用管。其他時候：
+這一組的 PR 已經 merge 時不退回：要修的由主 session 照 [SKILL.md](SKILL.md)〈小變更〉從最新的長期主線另開一個 PR，前面那一組的變動不用管。其他時候：
 
-1. **馬上記一列 `step`**，decision 寫 `收尾退回第 <n> 步：<原因>`，result 寫接下來做什麼，例如 `next: 先做完第 3 步，再從第 1 步重走`，接手的人才知道要退回：
+1. **馬上記一列 `step`**，decision 寫 `收尾退回第 <n> 步：<原因>`，result 寫接下來做什麼，例如 `next: 先做完第 3 步，再從第 1 步重走`，接手的人才知道要退回。兩種原因都有就退回第 1 步，兩個原因都寫：
    - **退回第 1 步**：前面那一組又改了，或它的 PR merge 了
-   - **退回第 2 步**：使用者要求修改，或整份 spec 的驗收、日誌檢查找到要修的。spec 沒寫或寫得不一樣時，主 session 先改好 spec issue。寫成下一輪的 `final-findings-<k>.md`，來源寫 `使用者`、`整份 spec 的驗收` 或 `日誌檢查`
-2. **先做完手上那一步**，包括等報告回來、修好要修的，不然沒審完的會被當成審過
+   - **退回第 2 步**：使用者要求修改，或整份 spec 的驗收、日誌檢查找到要修的。spec 沒寫或寫得不一樣時，主 session 先改好 spec issue。寫成下一輪的 `final-findings-<k>.md`，來源寫 `使用者`、`整份 spec 的驗收` 或 `日誌檢查`，HEAD 寫上次審到的 commit
+2. **先做完手上那一步**，包括等報告回來、修好要修的，不然沒審完的會被當成審過。PR 已經開著的，也請使用者先不要按 merge
 3. **照順序重走到第 5 步**，每一步記成 `重做收尾第 <n> 步做完`。沒走過的步驟照平常做，走過的只差在：
-   - **第 2 步**：新的行為先補進 verify skill，再派一個 reviewer 看修正的範圍，或〈五種檢查各在什麼時候跑、由誰跑〉表格下面那兩個指令列出來的。文件檢查等另外三種照表重新判斷，只看這次的改動
+   - **第 2 步**：先修，再把新的行為補進 verify skill，然後派一個 reviewer 看〈五種檢查各在什麼時候跑、由誰跑〉表格下面那兩個指令列出來的，修正與併入都在裡面。文件檢查等另外三種照表重新判斷，只看這次的改動
    - **第 3 步**：只重驗這次改動碰到的項目與新要求的行為，都沒有碰到就沿用上次的結論，換成新的 commit
-   - **第 4 步**：push、更新本文，另外留言寫改了什麼、為什麼，看過的人才知道差在哪裡
+   - **第 4 步**：先看 PR 還開著才 push、更新本文，另外留言寫改了什麼、為什麼，看過的人才知道差在哪裡。已經 merge 了就照這一節開頭另開 PR，把這次的修正搬過去，因為 push 到已經 merge 的 PR 不會報錯
 
 ## PR：第一屏 40 行以內，讓使用者幾分鐘就能決定要不要 merge
 

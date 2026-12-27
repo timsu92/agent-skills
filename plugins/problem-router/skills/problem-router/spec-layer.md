@@ -216,7 +216,7 @@ PR merge 之後，有別組併過這一組的，由主 session 通知它們再�
    - **測試**：完整測試，加上 `docs/agents/workflow.md` 標明「整份 spec 只跑一次」的
    - **verify**：照 [acceptance.md](acceptance.md)〈驗收：沒寫過的人照使用者的方式操作一次〉派新的驗收者，項目是〈怎麼證明做完〉的每一列
    - **Spec**：派一個沒寫過的 subagent，用 `mattpocock-skills:code-review` 給 Spec 那個 subagent 的寫法，拿整份 spec 與它的每一則留言，對照合在一起的程式與每一組的 `git diff <它的 PR base>...<驗收過的 commit>`。不跟長期主線比，因為先 merge 的組已經在裡面，會被報成漏做
-3. **有問題退回那一組修**：照 [findings.md](findings.md) 分類，要修的交給那一組的 owner。那一組照 [acceptance.md](acceptance.md)〈進了收尾又要改時，退回前面的步驟重做碰到的部分〉做完，驗收過就把新的 commit 併進來，不等 merge，重跑沒過的與碰到的
+3. **有問題退回那一組修**：照 [findings.md](findings.md) 分類，要修的交給那一組的 owner。那一組照 [acceptance.md](acceptance.md)〈進了收尾又要改時，退回前面的步驟重做碰到的部分〉做完，驗收過就把新的 commit 併進來，不等 merge，重跑沒過的與碰到的。那一組的 PR 已經 merge 時，驗收的 branch 先從第 1 點重建再併，不然用 squash 進去的會衝突
 4. **都過了**：在 spec issue 留一則留言，寫整份 spec 驗收過的 commit，再照 [acceptance.md](acceptance.md)〈通知：一組驗收過、PR 開好就說一聲，說完接著做〉說一次
 
 ### 全部 merge 之後，內容跟驗收過的不一樣才再驗一次

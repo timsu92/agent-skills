@@ -67,6 +67,8 @@ description: Routes a task into the right skill and carries it from idea to PR, 
    /mattpocock-skills:implement <issue 編號>，在 <worktree 路徑> 做，照 problem-router 的 ticket-layer.md〈實作者的規則〉，每個單位做完就 commit，最後不跑 code-review，接著做 problem-router〈小變更〉的第 4 點
    ```
 
+   修的是已經 merge 的組、問題也查證過時，不等使用者打。那支 skill 只有使用者叫得動，所以主 session 直接照 [ticket-layer.md](ticket-layer.md)〈實作者的規則〉寫
+
 4. 接著做第 4 步到第 7 步，再照 [spec-layer.md](spec-layer.md)〈收尾〉開 PR
 
 ## 種類標籤
