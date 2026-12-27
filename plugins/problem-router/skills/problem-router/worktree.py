@@ -265,9 +265,9 @@ class Watch:
                 self.paths.update(each for each in (os.path.normpath(path), os.path.realpath(path)) if within(each, self.folder))
             elif not NO_PROGRAM.fullmatch(name) or name.startswith("remote.") and "::" in value:  # `ext::` runs a command
                 self.commands.append((folder, unquoted(value)))
-        hooks = os.path.normpath(os.path.join(folder, os.fsdecode(git(folder, "rev-parse", "--git-path", "hooks")).removesuffix("\n")))
-        if hooks != folder:
-            self.links.update((path, os.path.realpath(path)) for path, state in walk(hooks) if stat.S_ISLNK(state.st_mode))
+        hooks = Path(folder, os.fsdecode(git(folder, "rev-parse", "--git-path", "hooks")).removesuffix("\n"))
+        if hooks != Path(folder):  # as with an empty core.hooksPath, which turns hooks off
+            self.links.update((str(path), os.path.realpath(path)) for path in hooks.glob("*") if path.is_symlink())
 
     def compare(self):
         """What git might run a program from since begin(), a line for each. Empty when git is as safe to run in the worktree as

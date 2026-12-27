@@ -546,10 +546,22 @@ class GitDataTests(WriteCase):
                             ("lfs.fetchExclude", "tools/clean.sh,code.py"), ("remote.x.gh-resolved", "code.py"), ("core.autocrlf", "input"),
                             ("tag.sort", "version:refname"), ("merge.x.driver", "merge %f x-code.py")):
             self.git("config", name, value)
+        (self.work / "same").symlink_to("code.py")
         self.assertSafe("mkdir code auth; for file in code/x auth/x tools/clean.sh code.py clean.sh f input version; do echo y >> $file; done")
         nested = self.repository(self.work / "nested", "x")
         self.git("config", "safe.directory", str(self.work), cwd=nested)
         self.assertSafe("echo y >> code.py")
+
+    def test_an_included_file_and_the_hooks_are_told_by_their_path(self):
+        outside, link = self.home / "team.gitconfig", self.home / "linked.gitconfig"
+        outside.write_text("")
+        link.symlink_to(self.work / "team")
+        self.git("config", "include.path", str(outside))
+        self.git("config", "core.hooksPath", str(self.work.parent))
+        self.assertSafe("echo x > team.gitconfig; echo x > team")
+        (self.work / "team").write_text("")
+        self.git("config", "include.path", str(link))
+        self.assertUnsafe("echo '[x]' > team", "named in git's settings, and changed: %s" % (self.work / "team"))
 
     def test_a_folder_that_cannot_be_looked_into_any_more_is_not_safe(self):
         if os.geteuid() == 0:
