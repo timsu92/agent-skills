@@ -200,7 +200,7 @@ class Watch:
         self.inside = {place for place in self.places if os.path.isabs(place) and self.holds(place)}
         self.left_out = [place for place in dict.fromkeys(self.places) if not os.path.isabs(place) or place in self.inside
                          or any(self.programs_in(place))]
-        self.safe_path = os.pathsep.join(place for place in self.places if place not in self.left_out)
+        self.safe_path = os.pathsep.join(place for place in self.places if place not in self.left_out) or os.defpath
 
     def holds(self, path):
         return within(path, self.folder) or within(os.path.realpath(path), self.folder)

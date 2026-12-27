@@ -624,6 +624,11 @@ class PathTests(WriteCase):
                 self.assertFalse(self.mark.exists())
         self.assertEqual(self.run_cli(installed=False).err, "")
 
+    def test_a_path_of_which_nothing_is_left_never_means_the_folder_that_the_script_runs_in(self):
+        for path in (str(self.bin), "bin", "", ":", "%s::." % self.bin):
+            with self.subTest(path), mock.patch.dict(os.environ, {"PATH": path}):
+                self.assertEqual(external_model.Watch(str(self.work)).safe_path, os.defpath)
+
     def assertRun(self, script, unsafe, *places):
         with self.subTest(script, places=places):
             result = self.run_steps({"text": "done", "sh": script}, **self.with_path(*places))
