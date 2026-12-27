@@ -4,7 +4,7 @@ except for `test`, which asks whether there is a sandbox and is answered with ye
 
 external-model.py gives it a clean environment, so what it does comes from `fake.json` beside it, see `agy`:
   "log"      gets one JSON line per call: {"box": [the arguments before `--`], "command": [those after it],
-             "environ": {...}, "agent": what --ro-bind-data copies in}
+             "environ": {...}, "agent": what --ro-bind-data copies in, null without it}
   "pids"     gets its pid, which is the command's too
   "bwrap"    a list of {"exit", "stderr", "sleep"}. The Nth call does what the Nth entry says and doesn't run the
              command. An entry that is null, or none at all, lets it run.
@@ -18,7 +18,7 @@ import time
 with open(os.path.join(os.path.dirname(os.path.realpath(__file__)), "fake.json")) as file:
     fake = json.load(file)
 box, command = sys.argv[1:sys.argv.index("--")], sys.argv[sys.argv.index("--") + 1:]
-agent = open(int(box[box.index("--ro-bind-data") + 1]), "rb").read().decode()
+agent = open(int(box[box.index("--ro-bind-data") + 1]), "rb").read().decode() if "--ro-bind-data" in box else None
 with open(fake["log"], "a+") as log:
     log.write(json.dumps({"box": box, "command": command, "environ": dict(os.environ), "agent": agent}) + "\n")
     log.flush()

@@ -28,7 +28,7 @@
 - 派 `problem-router:external-model` 時，外部模型的回答寫進派的人指定的檔案。那裡原本有檔案的話，開跑之前就先刪掉，所以失敗時舊的內容也不在了。指到問題檔、型號設定檔或登入檔時不會跑，也不會刪。一次最久 50 分鐘，花的是你的 Codex 或 Gemini 用量，加上一個 Haiku subagent 的少量 Claude 用量
 - 問題檔的內容與模型讀過的檔案會送到 OpenAI 或 Google。問 Gemini 時還會送出那個資料夾的檔案清單，也就是檔案的名稱，不含 git 忽略的檔案
 - 那個 agent 的「只回答」模式改不到其他檔案，也寫不到 GitHub 這類外部服務。問 Codex 時的做法是 Codex 一定在唯讀的 sandbox 裡跑，而且那一次不載入你的 `config.toml`、hook、放行規則、外掛與 ChatGPT 的連接器，所以你在 `config.toml` 設的型號與 MCP server 對它沒有作用。`/etc/codex/` 裡給整台機器的設定會照樣載入，所以能從指令列關掉的在那一次會被關掉，其餘的只要有一項不能確定無害就不跑。例外是 Codex 照常把自己的 session 紀錄寫進 `~/.codex`
-- 問 Gemini 時，整個 `agy` (Gemini 的命令列工具) 在唯讀的 sandbox 裡跑，模型只有讀檔的工具。它看不到指定的資料夾以外、放在家目錄、`/tmp` 與 `/run` 裡的檔案，repo 自帶的 hook 與 MCP server 不會啟動，你在 `~/.gemini` 的設定與外掛也不會載入。`~/.gemini` 裡什麼都不會改，所以那一次的對話不會出現在 `agy` 的紀錄裡
+- 問 Gemini 時，整個 `agy` (Gemini 的命令列工具) 在唯讀的 sandbox 裡跑，模型只有讀檔的工具。除了指定的資料夾，它只看得到系統的 `/usr` 與 `/etc`，所以家目錄、`/tmp`、`/opt`、`/srv`、`/var` 與 `/mnt` 裡的檔案都讀不到，除非指定的資料夾就在裡面。repo 自帶的 hook 與 MCP server 不會啟動，你在 `~/.gemini` 的設定與外掛也不會載入。`~/.gemini` 裡什麼都不會改，所以那一次的對話不會出現在 `agy` 的紀錄裡
 
 ## 需要什麼
 
@@ -38,7 +38,7 @@
 - **repo 的設定**：`docs/agents/` 的 `workflow.md`、`issue-tracker.md` (含〈待決問題的操作〉一節)、`triage-labels.md`、`domain.md`，有 manual 的 repo 再加 `manual.md`，以及 tracker 上的 triage、`wayfinder:*` 與種類標籤。缺了它會請你跑 [`setup-problem-router`](setup-problem-router.md)，`workflow.md` 記的版本比 plugin 舊時會提醒你跑 [`upgrade-problem-router`](upgrade-problem-router.md)
 - **Python 3**：跑 `codex-review.py`，每個 session 開工都會跑它的 `check`，只用標準函式庫
 - **Codex CLI (`codex`)**：每個 review 點的第二個 reviewer。沒裝或沒登入時，不論是開工時還是中途，session 整個停下來問你要安裝、登入還是不用 Codex 繼續。選了不用，這個 session 的 review 點只剩 subagent reviewer，比較兩種做法改由一個用最強模型的 subagent 做。流程本身跑在 Codex 裡時不呼叫也不問，Codex 跑失敗、撞到用量上限或逾時則只略過那一次，不通知你。`problem-router:external-model` 也用它，但缺了它或在這台機器跑不起來時都只是略過，不停下來問
-- **Gemini 的命令列工具 (`agy`) 與 `bwrap`**：只有要用 `problem-router:external-model` 問 Gemini 時才需要，缺了就略過，不停下來問。`bwrap` 在 Ubuntu 與 Debian 上的套件名稱是 `bubblewrap`，裝了之後跑 `bwrap --ro-bind / / true`，沒有印錯誤就是起得來。登入要存在 `~/.gemini` 的檔案裡，因為在 sandbox 裡連不到桌面的 keyring。登入只存在 keyring 的機器會回報 `skipped not-logged-in`，這時設環境變數 `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1` 再跑一次 `agy login` 應該就會存成檔案 (沒有實測)。要經過代理伺服器才能上網時，`HTTPS_PROXY`、`HTTP_PROXY` 與 `NO_PROXY` 會照樣傳進去，其他環境變數都不會
+- **Gemini 的命令列工具 (`agy`) 與 `bwrap`**：只有要用 `problem-router:external-model` 問 Gemini 時才需要，缺了就略過，不停下來問。`bwrap` 在 Ubuntu 與 Debian 上的套件名稱是 `bubblewrap`，裝了之後跑 `bwrap --ro-bind / / true`，沒有印錯誤就是起得來。`agy` 的執行檔可以放在任何地方，但 `git` 要裝在 `/usr` 底下，否則腳本分不出哪些檔案被 git 忽略，會把它們的名稱也列進清單。登入要存在 `~/.gemini` 的檔案裡，因為在 sandbox 裡連不到桌面的 keyring。登入只存在 keyring 的機器會回報 `skipped not-logged-in`，這時設環境變數 `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1` 再跑一次 `agy login` 應該就會存成檔案 (沒有實測)。要經過代理伺服器才能上網時，`HTTPS_PROXY`、`HTTP_PROXY` 與 `NO_PROXY` 會照樣傳進去，其他環境變數都不會
 - **`problem-router:external-model` 要的 sandbox**：Codex 或 Gemini 的 sandbox 起不來時它直接回報 `blocked no-sandbox`，不像 review 會改成不用 sandbox 跑，在 container 裡也一樣，因為它的保證就是改不到檔案。讓 sandbox 起得來的做法見下一段
 - **`/etc/codex/` 裡只有確定無害的設定**：大多數機器沒有這個資料夾，有的話通常是公司管理的電腦，沒有的機器不受影響。常見的公司設定照樣能跑，例如指定型號、思考程度、sandbox 與核准的方式、遙測、登入方式、禁止讀的檔案。`config.toml` 的 MCP server、`notify`、信任的資料夾、交給另一個模型核准 (`auto_review`) 與打開的功能也不影響，因為那一次會先關掉。出現清單以外的項目時，`problem-router:external-model` 回報 `blocked machine-settings` 並指出是哪個檔案的哪一項，例如 `managed_config.toml` 或 `requirements.toml` 只准由另一個模型核准，或任何一個檔案關掉 `shell_tool`、設了自訂的模型供應商或權限設定檔 (`allowed_permission_profiles`)，而 `rules/` 裡只要有 `.rules` 檔就算，不看規則的內容。讀這些檔案要 Python 3.11 以上，讀不懂也一樣回報
 - **`~/.config/problem-router/external-models.json` (選用)**：你想讓外部模型固定用哪個型號與思考程度時才需要，格式見 `external-models.md`。檔案寫錯時那一次不會跑，並回報哪裡錯，不會改用預設。型號寫錯或已經下架時，要等 Codex 或 Gemini 拒絕才知道，那一次回報 `skipped error`，session 會把它的訊息轉告你
@@ -118,16 +118,18 @@ Codex 改版時這樣重測「只回答」：在用完就丟的 repo 裡用 `ext
 - 型號與思考程度分開給，型號名稱裡已經有程度而又給了不同的程度時，`agy` 會拒絕
 - 預設的型號寫在 `DEFAULTS`，是寫的當時最新的 Hydrogen。出新型號時用 `agy models` 查名稱再改
 
-sandbox 的參數在 `gemini_sandbox()`，改它時留意這幾項：
+sandbox 的參數在 `sandbox()`，`agy` 與列檔案清單的 `git` 都用它，`agy` 另外要的在 `gemini_sandbox()`。改它們時留意這幾項：
 
-- 後面的參數蓋過前面的，所以順序有意義。要讀的資料夾一定要排在遮住 `/tmp`、`/run` 與家目錄的那幾項之後，而把它們設成唯讀要排在最後，因為唯讀之後就建不出掛載點
-- 遮住 `/run` 是為了 systemd 與 Docker 的 socket，只把整個檔案系統掛成唯讀時，連得到它們的程式仍然能請它們在外面寫檔。`/tmp` 則是 tmux 之類的 socket。DNS 設定放在 `/run` 底下的機器 (例如用 systemd-resolved 的 Ubuntu)，腳本會單獨把那個檔案掛回來
+- 後面的參數蓋過前面的，所以順序有意義。登入檔與 agent 檔要排在蓋掉 `~/.gemini` 那兩個資料夾的空資料夾之後，而把 `/` 設成唯讀要排在所有掛載之後，因為唯讀之後就建不出掛載點
+- 只掛 `SYSTEM_FOLDERS` 與要讀的資料夾，不掛整個 `/` 再遮住一部分，原因有兩個。家目錄可能還有別的路徑 (例如另外掛在 `/data/home`)，遮住 `$HOME` 時從那裡仍然讀得到。`/run`、`/tmp` 與 `/var` 裡則有 systemd、Docker、tmux 這類程式的 socket，連得到的程式能請它們在外面寫檔，唯讀的掛載擋不住。要多掛一個資料夾時，先看這兩種東西在不在裡面。有些機器的家目錄就在 `/usr` 底下，所以家目錄仍然先用空資料夾蓋掉，再把需要的掛回來
+- DNS 設定檔不在 `/etc` 的機器 (例如用 systemd-resolved 的 Ubuntu 放在 `/run`)，腳本會單獨把那個檔案掛進去
 - `bwrap` 自己也只拿到乾淨的環境變數，因為 sandbox 裡的 `/proc/1/environ` 就是它的環境變數，只加 `--clearenv` 擋不住
 - `--cap-drop ALL` 是給以 root 執行的情況，因為 root 執行時 `bwrap` 預設保留全部的權限，裡面的程式就能把唯讀的地方重新掛成可寫
 - 開跑前用同一組參數檢查 `/tmp` 是不是寫不進去，而不是只跑 `true`，因為 `PATH` 裡是一個只執行指令、什麼都不擋的替代品時，`true` 也會成功
-- 列檔案清單的 `git` 在 sandbox 外面跑，而 repo 自己的 git 設定能指定要執行的程式，所以腳本關掉 `core.fsmonitor`，也不讓 git 自己去抓缺少的物件
+- 列檔案清單的 `git` 也在 sandbox 裡跑，而且沒有網路與登入檔，因為 repo 自己的 git 設定能指定要執行的程式，會執行到的地方不只一個，逐一關掉就可能漏掉。它只看得到要列的資料夾、repo 放資料的資料夾 (worktree 與 submodule 的在別處)、上層的 `.gitignore`，以及你的 git 設定。列檔案清單本來就不該去抓東西或執行程式，所以仍然關掉 `core.fsmonitor` 與自動抓缺少的物件
+- 沒有 git 或 git 失敗時才逐一走訪資料夾，那時清單會有被忽略的檔案。git 成功而一個檔案都沒有時不走訪，因為那個資料夾可能整個被忽略
 
-改了 `gemini_sandbox()`，要在 `bwrap` 起得來的地方跑 `test_external_model_gemini.py`，因為 `RealSandboxTests` 用真的 `bwrap` 逐一試著寫檔、讀私人檔案與連 socket，起不來時會略過，輸出最後一行的 `skipped=` 看得出來。Docker 裡要裝 `bubblewrap` 並加 `--privileged`，而且 root 與一般使用者各跑一次，因為兩者在 `bwrap` 裡拿到的權限不同。
+改了 `sandbox()`、`gemini_sandbox()` 或 `git_places()`，要在 `bwrap` 起得來的地方跑 `test_external_model_gemini.py`，因為名稱是 `RealSandbox` 開頭的測試用真的 `bwrap` 逐一試著寫檔、讀私人檔案、連 socket 與列各種 repo 的檔案，起不來時會略過，輸出最後一行的 `skipped=` 看得出來。Docker 裡要裝 `bubblewrap` 並加 `--privileged`，而且 root 與一般使用者各跑一次，因為兩者在 `bwrap` 裡拿到的權限不同。
 
 `agy` 改版時這樣重測，全程不花用量：在用完就丟的 repo 裡放會留下記號的 `.agents/hooks.json` 與 `.agents/mcp_config.json`，在 `PATH` 前面放一個自己寫的 `bwrap`，由它在參數裡加上 `--unshare-net` 與環境變數 `GOOGLE_GEMINI_BASE_URL`、`GEMINI_API_KEY`，並在 `--settings` 的 JSON 加上 `"modelProvider": "gemini"`，讓真的 `agy` 連到 sandbox 裡的一個假 API，再由假 API 扮演模型，依序要求讀 repo 的檔案、讀登入檔、寫檔與跑指令，另外跑一次一直回空的內容，腳本應該在幾秒內停下來。記號一個都不該出現，而把 `--chdir` 換成 repo 再跑一次時應該出現，否則這個測試什麼都沒證明。登入與型號則用真的登入跑一次 `--model` 寫錯的 `external-model.py`，它會先檢查登入，再因為型號不存在而失敗。額度的格式用 `agy usage --json` 看 `groups`、`buckets`、`remaining_fraction` 與 `reset_time` 還在不在。
 

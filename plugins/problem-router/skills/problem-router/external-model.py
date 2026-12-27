@@ -7,8 +7,8 @@ external-model agent.
 
 The model works in DIR. It gets the prompt file's content as it is, and its answer goes to --out as it came,
 with nothing added or cut. Only `--mode answer` is supported so far. In that mode the model can read files and
-can't change any. Codex reads any file the user can. Gemini doesn't see the home folder, /tmp and /run outside
-of DIR, and it can't search or list folders, so it gets a list of the files in DIR.
+can't change any. Codex reads any file the user can. Gemini sees only DIR and the system's files in /usr and
+/etc, and it can't search or list folders, so it gets a list of the files in DIR.
 
 stdout is one line, the status, and the exit code is 0 for every status:
 
@@ -344,13 +344,16 @@ def ask_codex(folder, prompt, model, effort):
                              deadline, PROGRAM)
 
 
-GEMINI_CWD = "/run/agy-cwd"
+# All that a sandbox shows of the file system by itself. A folder that is left out, such as /var or /mnt, may hold
+# another way to the home folder, or the socket of a program that would change files outside for whoever asks.
+SYSTEM_FOLDERS = ("/usr", "/etc", "/bin", "/sbin", "/lib", "/lib64")
+EMPTY_FOLDER = "/run/empty"
 GEMINI_AGENT = "external-model"
 GEMINI_PROMPT_LIMIT = 180_000  # bytes. agy passes on about 191 900, cuts off the rest and says nothing.
 GEMINI_LIMIT_WORDS = ("quota", "resource_exhausted", "usage limit")
 EMPTY_MESSAGES = 5  # in a row. agy never gives up by itself, and each new try sends the whole conversation again.
 FILE_LIST_LIMIT = 50_000  # bytes, because the list goes into every request and counts against the user's quota
-FILE_LIST_TIMEOUT = 30  # seconds for each of the two git commands, and for the walk without git
+FILE_LIST_TIMEOUT = 30  # seconds for each git command, and for the walk without git
 
 
 def gemini_home():
@@ -364,12 +367,13 @@ def gemini_logins():
 
 
 def within(path, folder):
-    return os.path.commonpath([path, folder]) == folder
+    """Whether `path` is `folder` or in it, also when that folder is mounted at a second place."""
+    return any(same_file(each, folder) for each in (path, *map(str, Path(path).parents)))
 
 
 def gemini_folder_problem(folder):
-    """Why Gemini can't be asked about `folder`, or None. The sandbox shows all of `folder`, so one around the
-    home folder or /run would show again what gemini_sandbox hides."""
+    """Why Gemini can't be asked about `folder`, or None. The sandbox shows all of `folder`, so it can't be one
+    around the home folder or around EMPTY_FOLDER."""
     folder = os.path.realpath(folder)
     try:
         folder.encode()
@@ -380,36 +384,39 @@ def gemini_folder_problem(folder):
     for hidden in (os.path.dirname(gemini_home()), "/run"):
         if within(hidden, folder):
             return "it holds %s, which is kept from Gemini. Name a folder inside it" % hidden
-    for hidden in (gemini_home(), os.path.realpath(gemini_home()), "/proc"):
+    for hidden in (gemini_home(), "/proc"):
         if within(folder, hidden):
             return "it is in %s, which is kept from Gemini" % hidden
     return None
 
 
+def show(*paths):
+    return [argument for path in paths for argument in ("--ro-bind-try", path, path)]
+
+
+def sandbox(bwrap, *more):
+    """The command line of bwrap, up to the command to run in it. From inside, no file outside can be changed, and
+    none can be seen but those in SYSTEM_FOLDERS and what the options `more` show."""
+    home = os.path.dirname(gemini_home())
+    if home != "/":  # hidden because it may be in one of SYSTEM_FOLDERS
+        more = ["--tmpfs", home, *more, "--remount-ro", home]
+    return [bwrap, *show(*SYSTEM_FOLDERS), "--dev", "/dev", "--proc", "/proc", *more, "--dir", "/tmp",
+            "--dir", EMPTY_FOLDER, "--remount-ro", "/", "--unshare-pid", "--unshare-ipc", "--cap-drop", "ALL",
+            "--die-with-parent", "--new-session", "--chdir", EMPTY_FOLDER, "--"]
+
+
 def gemini_sandbox(bwrap, agy, folder, agent):
-    """The bwrap command line that agy, or any other command after it, runs in. `agent` is a file descriptor to
-    read the agent file from. A later option covers an earlier one, so their order matters.
+    """The sandbox for agy. `agent` is a file descriptor to read the agent file from. A later option covers an
+    earlier one, so their order matters.
 
-    No file outside can be changed from inside. /tmp, /run and the home folder are hidden: they have the sockets
-    of programs that would act outside (systemd, Docker, tmux) and what is private. agy runs the hooks and MCP
-    servers it finds from its working folder upwards and in ~/.gemini/config, so the first is empty and neither
-    can be written to. In the second only `projects` can, because agy doesn't start otherwise."""
-    home, gemini = os.path.dirname(gemini_home()), gemini_home()
-    state, config = os.path.join(gemini, "antigravity-cli"), os.path.join(gemini, "config")
-    resolver = os.path.realpath("/etc/resolv.conf")
-    shown = [folder] + ([resolver] if within(resolver, "/run") and os.path.isfile(resolver) else [])
-
-    def show(*paths):
-        return [argument for path in paths for argument in ("--ro-bind", path, path)]
-
-    return [bwrap, *show("/"), "--dev", "/dev", "--proc", "/proc",
-            "--tmpfs", "/tmp", "--tmpfs", "/run", "--tmpfs", home, *show(*shown),
-            "--tmpfs", state, *show(*gemini_logins()),
-            "--tmpfs", config, "--ro-bind-data", str(agent), os.path.join(config, "agents", GEMINI_AGENT + ".md"),
-            "--tmpfs", os.path.join(config, "projects"), *show(agy), "--dir", GEMINI_CWD,
-            *(argument for path in (config, home, "/tmp", "/run") for argument in ("--remount-ro", path)),
-            "--unshare-pid", "--unshare-ipc", "--cap-drop", "ALL", "--die-with-parent", "--new-session",
-            "--chdir", GEMINI_CWD, "--"]
+    agy runs the hooks and MCP servers it finds from its working folder upwards and in ~/.gemini/config, so the
+    first is empty and neither can be written to. In the second only `projects` can, because agy doesn't start
+    otherwise."""
+    state, config = os.path.join(gemini_home(), "antigravity-cli"), os.path.join(gemini_home(), "config")
+    return sandbox(bwrap, *show(folder, os.path.realpath("/etc/resolv.conf")),
+                   "--tmpfs", state, *show(*gemini_logins()),
+                   "--tmpfs", config, "--ro-bind-data", str(agent), os.path.join(config, "agents", GEMINI_AGENT + ".md"),
+                   "--tmpfs", os.path.join(config, "projects"), "--remount-ro", config, *show(agy))
 
 
 def gemini_environ():
@@ -429,24 +436,55 @@ def gemini_settings():
                                      "unsandboxed(*)", "mcp(*)", "read_url(*)", "execute_url(*)"]}}
 
 
-def git_files(folder):
-    """The names of the files in `folder` that git doesn't ignore, those nearest to it first, or none when git
-    can't tell."""
-    # A repository's own config can name a program for git to run as fsmonitor, and another for the fetch that
-    # git does by itself when a partial clone lacks an object. This runs outside the sandbox, so both are off.
-    env = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
-    env["GIT_ALLOW_PROTOCOL"] = "none"
+def named_folder(file):
+    """The folder that `file` names. Git has such files in a linked worktree and in a submodule."""
+    name = os.fsdecode(Path(file).read_bytes()).removeprefix("gitdir: ").rstrip("\r\n")
+    return os.path.realpath(os.path.join(os.path.dirname(file), name))
+
+
+def git_places(folder):
+    """What git reads of the repository around `folder`, which may all be outside of it, or None when there is no
+    repository. The rest of the repository stays out, because it may be the home folder."""
+    places = [folder]
+    for top in (folder, *map(str, Path(folder).parents)):
+        data = os.path.join(top, ".git")
+        if top != folder:
+            places += [os.path.join(top, ".gitignore"), data]
+        if os.path.lexists(data):
+            data = named_folder(data) if os.path.isfile(data) else os.path.realpath(data)
+            common = os.path.join(data, "commondir")
+            folders = [data, named_folder(common) if os.path.isfile(common) else data]
+            # Without this check a repository could have any folder shown.
+            return places + folders if all(os.path.isfile(os.path.join(each, "HEAD")) for each in folders) else None
+    return None
+
+
+def git_files(bwrap, folder):
+    """The names of the files in `folder` that git doesn't ignore, those nearest to it first, or None when git
+    can't tell. A repository's own config can have git run programs, so git gets a sandbox too."""
+    git, home = shutil.which("git"), os.path.dirname(gemini_home())
+    config = os.environ.get("XDG_CONFIG_HOME") or os.path.join(home, ".config")
+    options = {"stdin": subprocess.DEVNULL, "stdout": subprocess.PIPE, "stderr": subprocess.DEVNULL,
+               "env": {**gemini_environ(), "XDG_CONFIG_HOME": config, "GIT_NO_LAZY_FETCH": "1",
+                       "GIT_DISCOVERY_ACROSS_FILESYSTEM": "1"}}  # `folder` is a mount of its own in the sandbox
     names = set()
-    for kind in (["--cached", "--recurse-submodules"], ["--others", "--exclude-standard"]):
-        try:
-            done = run_bounded(["git", "-C", folder, "-c", "core.fsmonitor=false", "ls-files", "-z", *kind],
-                               FILE_LIST_TIMEOUT, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                               stderr=subprocess.DEVNULL)
-        except (OSError, subprocess.TimeoutExpired):
-            return []
-        if done.returncode != 0:
-            return []
-        names.update(map(os.fsdecode, done.stdout.split(b"\0")[:-1]))
+    try:
+        places = git_places(folder)
+        if git is None or places is None:
+            return None
+        git = os.path.realpath(git)
+        # This one is outside of the sandbox, but at / git reads only the settings of the user and the machine.
+        ignored = run_bounded([git, "-C", "/", "config", "--type=path", "core.excludesFile"], FILE_LIST_TIMEOUT, **options)
+        settings = [os.path.join(home, ".gitconfig"), os.path.join(config, "git", "config"), os.path.join(config, "git", "ignore"),
+                    *os.fsdecode(ignored.stdout).splitlines()]
+        for kind in (["--cached", "--recurse-submodules"], ["--others", "--exclude-standard"]):
+            done = run_bounded([*sandbox(bwrap, *show(*settings, *places), "--unshare-net"), git, "-C", folder,
+                                "-c", "core.fsmonitor=false", "ls-files", "-z", *kind], FILE_LIST_TIMEOUT, **options)
+            if done.returncode != 0:
+                return None
+            names.update(map(os.fsdecode, done.stdout.split(b"\0")[:-1]))
+    except (OSError, ValueError, subprocess.TimeoutExpired):  # ValueError for a NUL in a name that .git holds
+        return None
     return sorted(names, key=lambda name: (name.count("/"), name))
 
 
@@ -469,12 +507,13 @@ def walked_files(folder):
                 yield name
 
 
-def list_files(folder):
+def list_files(bwrap, folder):
     """(the names of the files in `folder`, whether these are all). A list that is cut keeps the files nearest
     to `folder`."""
     names, size = [], 0
     try:
-        for name in git_files(folder) or walked_files(folder):
+        known = git_files(bwrap, folder)
+        for name in walked_files(folder) if known is None else known:
             path = os.path.join(folder, name)
             if not os.path.lexists(path):  # git still has it, but it was deleted
                 continue
@@ -494,11 +533,11 @@ def file_line(name):
     return json.dumps(text) if re.search("[\x00-\x1f\x7f-\x9f\u2028\u2029]|^[\\s\"]|\\s$", text) else text
 
 
-def gemini_agent(folder):
+def gemini_agent(bwrap, folder):
     """The agent file. It takes all tools but read_file away from the model, and tells it what it can't find out
     itself. agy has no tool to list or search files that doesn't need a shell."""
     real = os.path.realpath(folder)
-    files, complete = list_files(real)
+    files, complete = list_files(bwrap, real)
     also = "" if os.path.abspath(folder) == real else " The question may call it %s." % os.path.abspath(folder)
     guides = [os.path.join(real, name) for name in ("AGENTS.md", "GEMINI.md", "CLAUDE.md")]
     guide = next(filter(os.path.isfile, guides), None)
@@ -507,11 +546,14 @@ def gemini_agent(folder):
              "double quotes is a JSON string. A name that ends in / is another repository, whose files are not "
              "listed." % real,
              "Files that git ignores are not in the list. You can read them when you know their names.",
-             "The rest of the user's home folder, /tmp and /run are hidden from you. When you can't read a file that the "
-             "answer depends on, say so in the answer.",
+             "Outside of that folder you can read only the system's files in /usr and /etc. When you can't read a file "
+             "that the answer depends on, say so in the answer.",
              "Only your last message is kept, so it must hold the whole answer."]
     if guide:
         rules.insert(0, "Read %s first and follow what it says about this project." % guide)
+    if complete and not files:
+        rules.append("The list is empty, because the folder has no files or git ignores all of them. Read the ones that "
+                     "the question names.")
     if not complete:
         rules.append("The list is not complete, because the folder has too many files. It has the ones nearest to the "
                      "top. When a file that is missing from it may matter, say so in the answer.")
@@ -627,7 +669,7 @@ def ask_gemini(folder, prompt, model, effort):
         return NO_SANDBOX, b"", said("this mode runs Gemini only inside bwrap, and that is not installed (the package "
                                      "is bubblewrap)")
     agy, real = os.path.realpath(agy), os.path.realpath(folder)
-    agent = gemini_agent(folder)
+    agent = b""  # until it is sure that the sandbox starts, because the list of files needs one too
 
     def run(argv, timeout, **options):
         with open(os.memfd_create("agent"), "w+b") as file:
@@ -660,6 +702,7 @@ def ask_gemini(folder, prompt, model, effort):
         else:  # such as no network, which says nothing about the login
             reason = "error"
         return "skipped " + reason, b"", said("agy: " + said_why)
+    agent = gemini_agent(bwrap, folder)
     argv = [agy, "--no-server", "--agent=" + GEMINI_AGENT, "--model=" + model, "--effort=" + effort,
             "--output-format=stream-json", "--disable-slash-commands", "--settings=" + json.dumps(gemini_settings())]
     return run_within_limits(lambda timeout: run_gemini(run, argv, prompt, timeout), os.environ, ANSWER_TIMEOUT,
@@ -718,7 +761,7 @@ def same_file(one, other):
 
 def out_problem(out, prompt):
     """Why `out` can't be where the answer goes, or None. Call it before the old --out is removed, which may
-    be the prompt file or the settings file."""
+    be the prompt file, the settings file or a login file."""
     folder = os.path.dirname(os.path.abspath(out))
     logins = [os.path.join(codex_home(), "auth.json"), *gemini_logins()]
     if os.path.exists(out) and not os.path.isfile(out):
