@@ -17,7 +17,7 @@
 - spec 的全文就是 spec issue 的本文，repo 裡不會多一份檔案，理由見 [ADR 0004](../../adr/0004-spec-lives-only-on-the-tracker.md)。定完架構、切完 ticket 與實作中改到設計時，它會更新本文，每次都留一則留言寫改了什麼。改到的是介面時，每一張還開著的 ticket 上也各多一則留言
 - 架構有爭議時，把同一個設計問題交給 Codex 與 Gemini 各做一版，花的是你在那兩家的用量
 - 做到一半要改清單外的檔案時，更新 ticket 本文的〈會改的檔案〉
-- review 找到這次改動以前就有的問題時，另開一張 issue，貼 `needs-triage` 角色的標籤
+- review 找到這次改動以前就有的問題時，另開一張 issue，貼 `needs-triage` 角色的標籤。會讓你遺失資料、或讓專案主打的功能失效的例外，在當下那張 ticket 修，程式裡沒有類似的做法可照時先問你
 - 要人決定的事寫成 tracker 上的一則 comment，並在 ticket 或 spec issue 本文的〈待決問題〉節加一行 checklist，session 照樣做別的 ticket，理由見 [ADR 0001](../../adr/0001-pause-the-ticket-not-the-session.md)
 - harness 有推播工具時，暫停一張 ticket 就發一次推播通知
 - 每張做完的 ticket 上多一則交接留言，而同一份 spec 裡前提被它改掉的其他 ticket 上，也各多一則留言。review 找到的問題屬於另一張還開著的 ticket 時，留言在那一張上，這張不修
@@ -73,14 +73,14 @@
 - `spec-layer.md` 的架構一節用檔名指到 `external-models.md`，怎麼叫 Codex 與 Gemini 只寫在那裡
 - `spec-layer.md` 規定的架構一節是 `ticket-layer.md` 第 1 步檢查前提與測試切入點的依據，它也用小標題指到〈只有主 session 改 spec issue，每次修改留一則留言〉、〈分組寫回 spec issue 的架構一節〉與〈開 integration branch〉，節名改了要一起改
 - `ticket-layer.md` 第 7 步看 `worktree-leftovers.sh` 有沒有輸出決定能不能刪 worktree，也寫了被忽略的檔案標 `!!`
-- 這幾份檔案用小標題互相指：`ticket-layer.md` 指到 `findings.md`〈派 reviewer 時附上的回報欄位〉與〈修了三輪還有要修的，先檢查方向再往下修〉、`closing-a-plan` 的〈2. 上游漂移〉與〈4. ADR 收成〉，`findings.md` 與 `codex-review.md` 指回 `ticket-layer.md` 的第 1、5、7 步、`spec-layer.md`〈1. 整個 PR 的 final review〉與 `pausing.md`〈什麼會暫停〉，`codex-review.md` 還指到 `progress-file.md`〈壓縮之後或換 session 接手：先讀進度檔，再動手〉的第 4 點。`validate.py` 只檢查檔案在不在，不檢查〈〉裡的小標題，所以改標題時要自己找
+- 這幾份檔案用小標題互相指：`ticket-layer.md` 指到 `findings.md`〈派 reviewer 時附上的回報欄位〉與〈修了三輪還有要修的，先檢查方向再往下修〉，`findings.md`、`codex-review.md` 與 [`closing-a-ticket`](closing-a-ticket.md#維護注意) 指回 `ticket-layer.md` 的步驟、`spec-layer.md`〈1. 整個 PR 的 final review〉與 `pausing.md`〈什麼會暫停〉，`codex-review.md` 還指到 `progress-file.md`〈壓縮之後或換 session 接手：先讀進度檔，再動手〉的第 4 點。`validate.py` 只檢查檔案在不在，不檢查〈〉裡的小標題，所以改標題時要自己找
 - `SKILL.md`〈小變更〉、`spec-layer.md`〈收尾〉與 `progress-file.md` 用第幾步指到 `ticket-layer.md`，`progress-file.md` 也寫了〈收尾〉有四步，增減步驟時一起改
 - 給使用者貼上的指令裡寫著 `clarify.md` 第幾步、`clarify.md` 的 wayfinder 那一節與 `ticket-layer.md`〈實作者的規則〉，改步驟的編號或標題時，連那幾行指令一起改
 - `clarify.md` 第 6 步寫出 spec 的「依賴的外部行為」一節，名稱在 `spec-layer.md`
 - `clarify.md` 把做完的 map 當成一組，靠 `spec-layer.md`〈ticket 迴圈〉與 `ticket-layer.md` 要等別組的那一段併它的分支，靠〈開工對帳〉收它的 worktree，改這三處時要看 map 還適不適用
 - `codex-review.py review` 讀 `findings.md` 的 `## 派 reviewer 時附上的回報欄位` 底下的 fenced block，標題改了或沒有 fenced block 時，Codex 能用的情況下以結束碼 1 停下，刻意不當成 `skipped error`，因為少了回報欄位的 review 不能默默照跑。兩個檔案也要留在同一個資料夾
 - `compare-schema.json` 不允許多餘的欄位，`implementer`、`reviewer`、`recommendation`、`reason` 都必填，`recommendation` 只能是三個值之一，而腳本只檢查答案是 JSON 物件而且有這四個欄位，不檢查型別與值
-- `ticket-layer.md` 第 7 步找的 `codex-review.py: codex ran without its sandbox` 那一行，是 `codex-review.py` 的 `SANDBOX_NOTE` 開頭
+- `closing-a-ticket` 找的 `codex-review.py: codex ran without its sandbox` 那一行，是 `codex-review.py` 的 `SANDBOX_NOTE` 開頭
 
 **Codex CLI 的行為**：Codex CLI 不在每週檢查裡，要自己留意它改版，而且 `tests/problem-router/problem-router/test_codex_review.py` 用假的 `codex` 跑，真的 CLI 變了測試也不會紅，所以要照 [`docs/agents/workflow.md`〈Codex CLI 改版時的重測〉](../../agents/workflow.md#Codex%20CLI%20改版時的重測) 在 Docker 裡重測。`codex-review.py` 依賴的是下面這幾項：
 
