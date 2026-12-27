@@ -26,6 +26,8 @@ HARMLESS_DATA = {"HEAD", "index", "objects", "refs", "logs", "packed-refs", "inf
 NO_PROGRAM = re.compile(r"(alias|branch|user|safe|url|gitflow)\..*|(remote|submodule)\..*\.(url|pushurl|fetch|push|branch|gh-resolved)|"
                         r"core\.(worktree|excludesfile|attributesfile|autocrlf)|init\.defaultbranch|commit\.template|tag\.sort|"
                         r"blame\.ignorerevsfile|mailmap\.file|gpg\.ssh\.(allowedsignersfile|revocationfile)|lfs\.fetch(in|ex)clude", re.DOTALL)
+# A value that is no command in any setting. Each repository has a core.repositoryformatversion of 0.
+NO_COMMAND = re.compile(r"-?[0-9]+[kmg]?|true|false|yes|no|on|off", re.IGNORECASE)
 EDITORS = ("EDITOR", "VISUAL", "PAGER")  # what git runs besides, when no setting and no GIT_ variable has another
 CREATE_ONE = "Give the top folder of a worktree made with `git worktree add`, so that the checkout you work in stays as it is"
 
@@ -263,7 +265,8 @@ class Watch:
                 start = os.path.join(folder, os.path.dirname(origin.removeprefix("file:")) if included else "")
                 path = os.path.join(start, os.path.expanduser(value))
                 self.paths.update(each for each in (os.path.normpath(path), os.path.realpath(path)) if within(each, self.folder))
-            elif not NO_PROGRAM.fullmatch(name) or name.startswith("remote.") and "::" in value:  # `ext::` runs a command
+            elif not (NO_PROGRAM.fullmatch(name) or NO_COMMAND.fullmatch(value)) or (
+                    name.startswith("remote.") and "::" in value):  # `ext::` runs a command
                 self.commands.add(unquoted(value))
         hooks = Path(folder, os.fsdecode(git(folder, "rev-parse", "--git-path", "hooks")).removesuffix("\n"))
         if hooks != Path(folder):  # as with an empty core.hooksPath, which turns hooks off

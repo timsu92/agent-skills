@@ -554,6 +554,18 @@ class GitDataTests(WriteCase):
         self.git("config", "safe.directory", str(self.work), cwd=nested)
         self.assertSafe("echo y >> code.py")
 
+    def test_a_setting_that_is_only_a_number_or_on_or_off_names_no_file(self):
+        self.assertSafe("echo > 0; echo > true; echo > false")  # core.repositoryformatversion is 0 in each repository
+        values = ("1", "-1", "512m", "2G", "8k", "True", "yes", "no", "on", "OFF")
+        for value in values:
+            self.git("config", "--add", "x.y", value)
+        self.assertSafe("for name in %s; do echo > ./$name; done" % " ".join(values))
+        for value in ("sh 1", "1.sh", "8kb", "only"):
+            with self.subTest(value=value):
+                self.git("config", "x.z", value)
+                self.assertUnsafe("echo > " + value.split()[-1], "named in git's settings, and changed: %s" % (self.work / value.split()[-1]))
+                self.clean()
+
     def test_an_included_file_and_the_hooks_are_told_by_their_path(self):
         outside, link = self.home / "team.gitconfig", self.home / "linked.gitconfig"
         outside.write_text("")
