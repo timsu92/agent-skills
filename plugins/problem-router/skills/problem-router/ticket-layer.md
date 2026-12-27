@@ -26,7 +26,7 @@ ticket 是開工之前一次切好的。之後別張 ticket 或使用者改掉�
 照 `docs/agents/issue-tracker.md` 的指令讀齊：
 
 - ticket 的本文與**每一則**留言
-- spec 裡這張用得到的段落與架構，以及 spec issue 的每一則留言。spec 有好幾張 ticket 而留言裡沒有使用者的授權時，現在就照 [spec-layer.md](spec-layer.md)〈授權〉問，因為第 6 步的 merge 與第 7 步的關票都要用到，等回答時先往下做
+- spec 裡這張用得到的段落與架構，以及 spec issue 的每一則留言。這張之後要 merge 回 integration branch，而留言裡沒有使用者的授權時，現在就照 [spec-layer.md](spec-layer.md)〈授權〉問，等回答時先往下做
 - `<base>` 上現在的程式，先更新到最新再看：ticket 點名的每個檔案、函式與行為，都去看它還在不在、是不是 ticket 說的那樣
 
 前提不成立時分成兩類：
