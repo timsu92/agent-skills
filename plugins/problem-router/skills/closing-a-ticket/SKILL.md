@@ -25,16 +25,16 @@ owner 在 [ticket-layer.md](../problem-router/ticket-layer.md) 第 7 步跑它�
 - **改程式**：spec 寫的比較對，或程式漏了一種情況。寫成下一輪的 findings 檔 (來源寫 `owner`)，從 [ticket-layer.md](../problem-router/ticket-layer.md) 第 5 步的第 4 小步接著做，修好並 re-review 過才往下
 - **改文字**：做出來的比較好，而且使用者得到的功能與要解決的問題都不變。還沒有裁決的補一列，再改這兩處：
   - **manual**：照做出來的改
-  - **spec issue**，最常要改的是架構一節：只有主 session 能改，做法見 [spec-layer.md](../problem-router/spec-layer.md)〈只有主 session 改 spec issue，每次修改留一則留言〉。你不是主 session 時，把哪一句要改成什麼傳給它
-- **暫停問人**：你覺得該改的是 spec 寫明的功能或要解決的問題，或分不出哪一邊對。照 [pausing.md](../problem-router/pausing.md) 暫停這張 ticket，問題裡並列「spec 這樣寫、實作那樣做」，說明哪一邊比較對、為什麼。等回答時，跟這一題無關的不一致照樣改好、做完第 6 步，再先做第 3 步，因為別張 ticket 可能這時開工，要有回答才知道的就寫在等哪一題，進度檔那一列的 result 寫 `next: 有回答之後接第 1 步`。有回答之後照它改程式或文字，再做第 2 到第 4 步，第 3 步每一張都重看，補上答案
+  - **spec issue**，最常要改的是架構一節：只有主 session 能改，做法見 [spec-layer.md](../problem-router/spec-layer.md)〈只有主 session 改 spec issue，每次修改留一則留言〉。你不是主 session 時，把哪一句要改成什麼傳給它，請它改好之後回覆，不用等就往下做
+- **暫停問人**：你覺得該改的是 spec 寫明的功能或要解決的問題，或分不出哪一邊對。照 [pausing.md](../problem-router/pausing.md) 暫停這張 ticket，問題裡並列「spec 這樣寫、實作那樣做」，說明哪一邊比較對、為什麼。等回答時，跟這一題無關的不一致照樣改好，有改到檔案就做第 6 步，再先做第 3 步，因為別張 ticket 可能這時開工，要有回答才知道的就寫在等哪一題，進度檔那一列的 result 寫 `next: 有回答之後接第 1 步`。有回答之後照它改程式或文字，再做第 2 到第 4 步，第 3 步每一張都重看，補上答案
 
-**完成判準**：spec 的每一段都對照過，每一處不一致都改好了，或寫成待決問題了。請主 session 改的，從 tracker 讀回來確認。
+**完成判準**：spec 的每一段都對照過，每一處不一致都改好了、傳給主 session 了，或寫成待決問題了。
 
 ## 2. 難以逆轉的決定寫成 ADR
 
-這張的每個裁決，以及〈待決問題〉裡使用者回答過的，都對照三個條件，全中才寫：**難以逆轉、不解釋會被誤讀、有真實取捨**。格式照 `mattpocock-skills:domain-modeling`。推翻現有 ADR 的，照 [clarify.md](../problem-router/clarify.md) 寫新的取代它。
+這張的每個裁決，以及〈待決問題〉裡使用者回答過的，都對照三個條件，全中才寫：**難以逆轉、不解釋會被誤讀、有真實取捨**。格式照 `mattpocock-skills:domain-modeling`。推翻現有 ADR 的，照 [clarify.md](../problem-router/clarify.md) 寫新的取代它。spec 指定由這張寫、還沒寫的 ADR 與詞彙也在這一步補上。
 
-前兩步有改到程式、manual 或 ADR 時，commit 在這張 ticket 的 branch，再做一次 [ticket-layer.md](../problem-router/ticket-layer.md) 第 6 步，才往下。
+前兩步有改到檔案時 (tracker 的不算)，commit 在這張 ticket 的 branch，再做一次 [ticket-layer.md](../problem-router/ticket-layer.md) 第 6 步，才往下。
 
 ## 3. 同一份 spec 每一張還開著的 ticket 都看過，會照著做錯的就留言
 
@@ -50,7 +50,7 @@ owner 在 [ticket-layer.md](../problem-router/ticket-layer.md) 第 7 步跑它�
 之後接手、寫 PR 的人只看這一則，因為進度檔與 review 的檔案不進版控，沒抄進來的就沒了。一條一行，沒有的寫「無」：
 
 - **做到什麼程度**：現在能做什麼、怎麼驗證的、哪些還沒驗證，加上 commit 範圍與所在的 branch
-- **跟 ticket 或 spec 不一樣的地方**：包括開工時就發現不成立的前提，改了 spec issue 的也寫
+- **跟 ticket 或 spec 不一樣的地方**：包括開工時就發現不成立的前提，改了 spec issue 的也寫。請主 session 改的先從 tracker 讀回來，還沒改好就寫「spec 還沒改：<哪一句>」，照樣關 ticket
 - **裁決**：進度檔裡這張的每一條，做法、不選其他做法的理由、後續要注意的事三段都寫，有 ADR 的連到 ADR
 - **使用者的決定**：〈待決問題〉裡回答過的每一題，連到那則留言
 - **誤報與沒修的 Minor**：每一輪 findings 檔〈不修〉的每一條，連同理由。開頭寫著「要使用者決定」的保留那幾個字，因為開 PR 時靠它挑出要決定的事
