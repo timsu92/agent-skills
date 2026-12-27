@@ -19,7 +19,7 @@ cd <這次 review 看的 worktree> && python3 <這支 skill 的資料夾>/codex-
 - **`--base`**：第 1 輪跟給 reviewer 的 `<base>` 一樣。re-review 換成修正前的 commit，也就是上一輪 findings 檔寫的 HEAD
 - **`--spec`**：存成檔案的 ticket 與 spec，存了幾份就給幾個，因為 Codex 讀不到 tracker。寫完整路徑，並先確認檔案存在，因為寫錯時照樣回 `ok`
 - **`--findings <上一輪的 findings 檔>`**：re-review 才加，Codex 會逐條回報修好了沒有
-- **`2>&1`**：呼叫錯在哪裡、有沒有 sandbox 都寫在 stderr，少了它就看不到
+- **`2>&1`**：呼叫錯在哪裡、有沒有 sandbox 都寫在 stderr，少了它就看不到。沒有 sandbox 時結果照用，收尾時才告訴使用者
 - **最久 50 分鐘**：登入檢查、等額度重置與逾時都由腳本處理。斷網時 Codex 不會自己結束，要等腳本在 30 分鐘時停掉它，所以等很久不代表卡住
 
 回報欄位、`CLAUDE.md` 與 sandbox 也由腳本處理，不用另外加參數。
@@ -35,7 +35,3 @@ cd <這次 review 看的 worktree> && python3 <這支 skill 的資料夾>/codex-
 壓縮之後不知道結束碼時，看第一行就分得出是哪一列。檔案是空的不算在表裡，照 [progress-file.md](progress-file.md)〈壓縮之後或換 session 接手：先讀進度檔，再動手〉第 4 點處理。
 
 Codex 的等級對應到 findings 的等級：P0、P1 是 Critical，P2 是 Important，P3 是 Minor。
-
-## 沒有 sandbox 時的通知
-
-Codex 的 sandbox 在這台機器上起不來時，結果照用，怎麼告訴使用者見 [ticket-layer.md](ticket-layer.md)〈7. 收尾：寫交接留言，通知每一張還開著的 ticket，關掉這張〉。
