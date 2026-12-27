@@ -84,7 +84,7 @@
 
 做法照 pstack 的 `skills/poteto-mode/playbooks/prototype.md`。只讀這一份，不用讀 `pstack:poteto-mode` 本身。跟原文不同的地方：
 
-- **放在 `.problem-router/prototypes/<主題>/`**：跟 `NOTES.md` 同一個資料夾，不 commit
+- **放在 `.problem-router/prototypes/<主題>/`**：跟 `NOTES.md` 同一個資料夾，不 commit。還沒有這個資料夾時，照這份檔案開頭那一段建
 - **先問再跑的只有三種**：要花錢、會動到別人的系統、做了收不回來
 - **成品的測試由實作它的 ticket 寫**
 - **截圖與操作用手上有的瀏覽器工具**：原文的 control skill 沒有裝。截不了圖就告訴使用者怎麼打開
@@ -112,7 +112,7 @@
 
 **grilling 與 prototype 照這份檔案做。** 畫 map 與 grilling 票的提問照第 4 步對 `mattpocock-skills:grilling` 的覆寫。prototype 票原文叫的是 `mattpocock-skills:prototype`，這裡改照〈prototype：跑過或看過才下結論〉，結論寫在那張票的 resolution comment。
 
-**manual、ADR 與 `GLOSSARY.md` 當場寫，寫在這張 map 自己的 branch。** 畫 map 的 session 從長期主線開 `map/<map 的編號>-<slug>` 與它的 worktree，把 branch 名稱寫進 map 的 Notes，之後每個 session 都在那裡寫，結束前 commit。Notes 沒有寫的就補開一條。程式碼與註解不在這裡改，要改的寫進票的答案，由之後的 ticket 改。
+**manual、ADR 與 `GLOSSARY.md` 當場寫，寫在這張 map 自己的 branch。** map 建好、有了編號，才從長期主線開 `map/<map 的編號>-<slug>` 與它的 worktree，在那之前談定的先記在 `NOTES.md`。開好照 [progress-file.md](progress-file.md) 記一列 `worktree`，把 branch 名稱寫進 map 的 Notes，之後每個 session 都在那裡寫，結束前 commit。Notes 沒有寫的就補開一條。程式碼與註解不在這裡改，要改的寫進票的答案，由之後的 ticket 改。
 
 **Charting 時一併立 manual 骨架。** map 的 destination 就是這次要寫的 manual 範圍，所以在同一個 session 產出目錄結構與每章一段 introduction，內文留空。之後每張票收尾時往裡面填。骨架先立，manual 才會有敘事線，一票一票 bottom-up 填出來的東西會是散片。
 
@@ -130,7 +130,11 @@
 
 ticket 的 resolution comment 主要連 ADR (精確、單一決策，一眼看完)，次要連 manual 章節。map 的 Decisions-so-far 那一行連 manual 章節。
 
-**map 清空之後**，也就是沒有開著的票，〈Not yet specified〉也空了，替每一份 spec 做第 5 步，再接 [spec-layer.md](spec-layer.md) 寫 spec，並在每一份 spec 寫明：開工的 branch 從長期主線分出來之後，先把 map 的 branch 併進去。這時刪掉 map 的 worktree，branch 留著。
+**map 清空之後**，也就是沒有開著的票，〈Not yet specified〉也空了，map 就是做完的一組：
+
+1. **替它開一個 PR**：push map 的 branch，本文寫定了哪些事、換掉哪幾則 ADR。不等使用者 merge 就往下做，merge 之後才刪掉 worktree 與 branch
+2. **寫每一份 spec**：做第 5 步，再照 [spec-layer.md](spec-layer.md) 寫。manual、ADR 與 `GLOSSARY.md` 讀 map 的 worktree 裡的，票的答案寫的程式碼與註解改動也收進 spec
+3. **PR 還沒 merge 就開工的 spec**：分組寫每一組都要等 map 這一組，只有一張 ticket 的也寫，再照 [spec-layer.md](spec-layer.md)〈ticket 迴圈〉直接併它的 branch。已經 merge 的不用併。map 的 PR 之後用 squash merge 時，再併長期主線會有衝突，而 map 新增、這份 spec 刪掉的 ADR 會不報衝突地加回來，要再刪一次
 
 ## `mattpocock-skills:research`
 
