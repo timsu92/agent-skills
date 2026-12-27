@@ -219,10 +219,15 @@ class Watch:
             before, after = self.data[path], data[path]
             dangers += ["changed: " + inner for inner in sorted({*before, *after}) if before.get(inner) != after.get(inner)]
         dangers += ["named in git's settings, and changed: " + path for path in changed
-                    if path in states and not stat.S_ISDIR(states[path][0])
-                    and any(path == named or named.endswith(os.sep) and path.startswith(named) for named in self.named)]
+                    if path in states and self.is_named(path, states[path][0])]
         dangers += ["can't be read any more: " + path for path in sorted(closed - self.closed)]
         return [os.path.relpath(path, self.folder) for path in changed], dangers
+
+    def is_named(self, path, mode):
+        if stat.S_ISDIR(mode):
+            return False
+        return any(path == named or named.endswith(os.sep) and path.startswith(named)
+                   or stat.S_ISLNK(mode) and named.startswith(path + os.sep) for named in self.named)
 
     def not_ignored(self, names):
         """Those of `names` that git doesn't ignore. Runs git, so only when compare() found nothing that it might run."""

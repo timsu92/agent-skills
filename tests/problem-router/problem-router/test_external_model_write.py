@@ -439,6 +439,11 @@ class GitDataTests(WriteCase):
                 self.git("config", "--unset", name)
                 self.clean()
 
+    def test_a_link_in_place_of_a_folder_that_gits_settings_name_is_noticed(self):
+        self.git("config", "core.hooksPath", "tools/hooks")
+        self.assertUnsafe("mkdir -p b/hooks; echo > b/hooks/pre-commit; rm -r tools; ln -s b tools",
+                          "named in git's settings, and changed: %s" % (self.work / "tools"))
+
     def test_a_file_that_the_settings_of_a_repository_in_the_worktree_name_is_noticed(self):
         nested = self.repository(self.work / "nested", "code.py", "clean.sh")
         self.git("config", "filter.x.clean", "sh clean.sh", cwd=nested)
