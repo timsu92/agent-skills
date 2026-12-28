@@ -1,6 +1,6 @@
 ---
 name: problem-router
-description: Routes a task into the right skill and carries it from idea to PR, naming the overrides that apply along the way. Use when starting a feature, investigation, or bug; when asked to implement, finish or resume a ticket, issue or spec; when sizing work after grilling; when choosing among wayfinder, grill-with-docs, to-spec, to-tickets, or implement; and before opening a PR for such work.
+description: Routes a task into the right skill and carries it from idea to PR, naming the overrides that apply along the way. Use when starting a feature, investigation, or bug; when asked to implement, finish or resume a ticket, issue or spec; when the user wants to change something already decided ("我想改…") or says to pause ("先暫停"); when sizing work after grilling; when choosing among wayfinder, grill-with-docs, to-spec, to-tickets, or implement; and before opening a PR for such work.
 ---
 
 # Problem Router
@@ -27,10 +27,19 @@ description: Routes a task into the right skill and carries it from idea to PR, 
 
 **長期主線**：repo 自己的長期分支，例如整個重寫共用的那條，不一定是 default branch。它不叫 integration branch。
 
+## 回答使用者：講用起來的差別，直接說同不同意
+
+回答問題、說明一個改動的影響、寫待決問題的 comment，都照這樣：
+
+- **講他看到的效果**：改之前他做什麼會看到什麼，改之後變成什麼
+- **他提看法或提議時，明說同意、部分同意或不同意，以及原因**
+- **給他審的是行為**：要寫進 spec 或 ticket 的句子是給總機與 owner 記需求用的，不拿給他審，本來就是他看得懂的那種 (例如 user story) 除外
+
 ## Step 1：分岔
 
 | 這件事的形狀 | 去哪 |
 |---|---|
+| 做到一半，使用者想改掉已經決定的事，例如「我想改…」「不要 X 了，改成 Y」 | [changing-decisions.md](changing-decisions.md)，沒有推翻任何決定的小修改它會指回原本的路 |
 | 使用者說先暫停、停一下，沒有要改東西 | [main-session.md](main-session.md)〈使用者叫停：都停好了才回報，他說繼續之前不派新的工作〉 |
 | 做到一半的工作，主 checkout 的 `.problem-router/owners/` 有這份 spec 的指示 (進度檔有 `convert` 而還沒 `closed` 的看第三列) | [main-session.md](main-session.md)〈壓縮之後或換 session：先認出自己是總機還是 owner〉 |
 | 其他做到一半的工作，`.problem-router/progress/` 有它的進度檔 (`convert` 同上) | [progress-file.md](progress-file.md)〈壓縮之後或換 session 接手：先讀進度檔，再動手〉 |

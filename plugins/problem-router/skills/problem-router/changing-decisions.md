@@ -2,7 +2,7 @@
 
 只有要推翻 spec、ADR 或已經回答過的決定時走這份，只有一組時也一樣。三樣都沒推翻的是小修改，照原本的做法改，例如使用者在開好的 PR 上要求多一個範例，照 [acceptance.md](acceptance.md)〈進了收尾又要改時，退回前面的步驟重做碰到的部分〉。整份 spec 的 PR 都 merge 之後才想改的是新的需求，從 [SKILL.md](SKILL.md)〈Step 1：分岔〉走。
 
-下面的**主 session** 是跟使用者對話、走這四步的那一個，只有一組時它也是 owner，好幾組時是總機。新開的 session 先照 [main-session.md](main-session.md)〈壓縮之後或換 session：先認出自己是總機還是 owner〉認出自己是哪一個。使用者在某個 owner 的 window 說想改時，那個 owner 把原話傳給總機，在自己的 window 說接下來由總機跟他討論，再照 [owners.md](owners.md)〈要等主 session 做完才能往下時，不默默停著〉等總機的評估請求，這段期間不派新的工作。
+下面的**主 session** 是跟使用者對話、走這四步的那一個，只有一組時它也是 owner，好幾組時是總機。新開的 session 在有 `.problem-router/owners/` 指示時先照 [main-session.md](main-session.md)〈壓縮之後或換 session：先認出自己是總機還是 owner〉認出角色，沒有指示就是主 session，先照 [progress-file.md](progress-file.md)〈壓縮之後或換 session 接手：先讀進度檔，再動手〉讀進度檔。使用者在某個 owner 的 window 說想改時，那個 owner 把原話傳給總機，在自己的 window 說接下來由總機跟他討論，再照 [owners.md](owners.md)〈要等主 session 做完才能往下時，不默默停著〉等總機的評估請求，這段期間不派新的工作。
 
 **使用者確認之前，程式、文件、spec 與 ticket 都維持原樣**，tracker 上也不留言。這段期間只寫進度檔與 `.problem-router/reviews/` 裡的檔案。
 
@@ -50,7 +50,7 @@
 
 ## 3. 彙整了跟使用者討論，他確認了才往下
 
-把各組的回報彙整起來，照 [SKILL.md](SKILL.md)〈回答使用者〉說：改了之後他用起來差在哪裡、要重做什麼、大約多久、有什麼風險，你同意、部分同意或不同意與原因。有幾個做法時各講差別，建議一個。談出的每一件事補進 `change-<k>.md`。
+把各組的回報彙整起來，照 [SKILL.md](SKILL.md)〈回答使用者：講用起來的差別，直接說同不同意〉說：改了之後他用起來差在哪裡、要重做什麼、大約多久、有什麼風險，你同意、部分同意或不同意與原因。有幾個做法時各講差別，建議一個。談出的每一件事補進 `change-<k>.md`。
 
 **他看過影響之後明確說要改，才走第 4 步。** 一開始那句「我想改…」、追問與「我想想」都不算。
 
@@ -87,7 +87,7 @@ owner 收到通知 (只有一組時就是主 session 改完之後)，把 `改法
 
 - **停著的也問**：訊息寫明只要回答。owner 回答或評估不算在做事，停著那一列不動，所以不占在做事的名額，回答完也不會開始做 ticket
 - **沒有 owner 可問的** (還沒開，或 window 關掉)：不為了問而開 window，總機自己讀那一組的 ticket、進度檔與 worktree，或派 subagent 讀
-- **都回了才回答使用者**：正在開的那一組等它開好再問。彙整照 [SKILL.md](SKILL.md)〈回答使用者〉
+- **都回了才回答使用者**：正在開的那一組等它開好再問。彙整照 [SKILL.md](SKILL.md)〈回答使用者：講用起來的差別，直接說同不同意〉
 
 ## 壓縮之後，從進度檔的 `改法` 列接
 

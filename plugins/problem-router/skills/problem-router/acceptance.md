@@ -87,6 +87,8 @@ verify skill 教 agent 怎麼啟動、操作一個程式並留下證據，放在
 
 ### 進了收尾又要改時，退回前面的步驟重做碰到的部分
 
+使用者要求的修改推翻了 spec、ADR 或回答過的決定時，先照 [changing-decisions.md](changing-decisions.md)，他確認之後才照這一節做。
+
 這一組的 PR 已經 merge 時不退回：要修的由主 session 照 [SKILL.md](SKILL.md)〈小變更〉從最新的長期主線另開一個 PR，前面那一組的變動不用管。其他時候：
 
 1. **馬上記一列 `step`**，decision 寫 `收尾退回第 <n> 步：<原因>`，result 寫接下來做什麼，例如 `next: 先做完第 3 步，再從第 1 步重走`，接手的人才知道要退回。兩種原因都有就退回第 1 步，兩個原因都寫：
