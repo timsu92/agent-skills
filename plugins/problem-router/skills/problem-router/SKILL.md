@@ -1,6 +1,6 @@
 ---
 name: problem-router
-description: Routes a task into the right skill and carries it from idea to PR, naming the overrides that apply along the way. Use when starting a feature, investigation, or bug; when asked to implement, finish or resume a ticket, issue or spec; when the user wants to change something already decided ("我想改…") or says to pause ("先暫停"); when sizing work after grilling; when choosing among wayfinder, grill-with-docs, to-spec, to-tickets, or implement; and before opening a PR for such work.
+description: Routes a task into the right skill and carries it from idea to PR, naming the overrides that apply along the way. Use when starting a feature, investigation, or bug; when asked to implement, finish or resume a ticket, issue or spec; when the user wants to change something a published spec already decided ("我想改…") or says to pause ("先暫停"); when sizing work after grilling; when choosing among wayfinder, grill-with-docs, to-spec, to-tickets, or implement; and before opening a PR for such work.
 ---
 
 # Problem Router
@@ -39,7 +39,7 @@ description: Routes a task into the right skill and carries it from idea to PR, 
 
 | 這件事的形狀 | 去哪 |
 |---|---|
-| 做到一半，使用者想改掉已經決定的事，例如「我想改…」「不要 X 了，改成 Y」 | [changing-decisions.md](changing-decisions.md)，沒有推翻任何決定的小修改它會指回原本的路 |
+| spec 發出去之後，使用者想改掉已經決定的事，例如「我想改…」「不要 X 了，改成 Y」 | [changing-decisions.md](changing-decisions.md) |
 | 使用者說先暫停、停一下，沒有要改東西 | [main-session.md](main-session.md)〈使用者叫停：都停好了才回報，他說繼續之前不派新的工作〉 |
 | 做到一半的工作，主 checkout 的 `.problem-router/owners/` 有這份 spec 的指示 (進度檔有 `convert` 而還沒 `closed` 的看第三列) | [main-session.md](main-session.md)〈壓縮之後或換 session：先認出自己是總機還是 owner〉 |
 | 其他做到一半的工作，`.problem-router/progress/` 有它的進度檔 (`convert` 同上) | [progress-file.md](progress-file.md)〈壓縮之後或換 session 接手：先讀進度檔，再動手〉 |
@@ -121,7 +121,6 @@ ticket 層 ── owner 帶每一張 ticket 走七步
 - **好幾組 ticket**：主 session 讀 [main-session.md](main-session.md)，它是總機。owner 讀 [owners.md](owners.md)，傳訊息的規則與訊息送不到怎麼辦也在那裡
 - **派 Claude 以外的模型回答問題或改檔案**：`external-models.md`。問題檔怎麼寫、派的時候給哪幾項、回來怎麼看
 - **遇到要人決定的事**：[pausing.md](pausing.md)
-- **使用者做到一半想改已經決定的事**：[changing-decisions.md](changing-decisions.md)
 
 ## 文件之間的連結是單向的
 
