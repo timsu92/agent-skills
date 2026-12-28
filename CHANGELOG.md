@@ -42,6 +42,7 @@
 - **problem-router 0.5.0**：一份 spec 不再固定是一條 integration branch、一個 PR，改成一組 ticket 一條、一個，會改到同一批函式的 ticket 分在同一組。branch 的命名要看得出是哪一組，升級時會問 (#77、#79)
 - **problem-router 0.5.0**：PR 本文不再有〈偏離〉與 `## 沒有修的 findings`，改成 40 行以內的四節：行為的前後對照、要決定的事、證據、影響範圍。裁決與完整的 review 報告在 PR 的留言 (#83)
 - **problem-router 0.5.0**：Codex 沒裝、沒登入或用量用完時直接略過，不再停下來問，也不再在 issue 留言記錄。登入過期時沒有人會提醒，想確認就看 `.problem-router/reviews/` 裡檔名有 `codex` 的檔案，第一行是不是 `ok`。原本請 Codex 比較兩種做法的步驟也拿掉，由 agent 對照 spec 自己決定 (#81)
+- **problem-router 0.5.0**：實作者不再一律用 sonnet、修到第 4 輪才換更強的模型。現在先看你指定的，再看 `/pstack:setup-pstack` 寫的 `~/.claude/rules/pstack-models.md`，都沒有才先用 sonnet，而第一次修完還有大問題時就換成跟主 session 同一個模型。跑過 `setup-pstack` 的人會照那份設定，它的預設是 opus，用量會比 sonnet 多。想固定用某個模型時，在 repo 的 `docs/agents/workflow.md` 寫一句，例如「實作者用 sonnet」，它比那份設定優先 (#84)
 - **problem-router 0.5.0**：不再請你確認測試要從哪裡切入，也不再問 ticket 怎麼切，兩件都照 spec 的架構一節。不同意時改 spec issue 的那一節，或直接告訴 agent (#79)
 
 ### 修正的

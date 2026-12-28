@@ -62,6 +62,7 @@
 | `pstack:interrogate` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意) |
 | `pstack:poteto-mode` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意) |
 | `pstack:reframe` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意) |
+| `pstack:setup-pstack` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意) |
 | `pstack:sharpen` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意) |
 | `pstack:show-me-your-work` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意) |
 | `pstack:teach` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意) |
