@@ -117,7 +117,7 @@ owner 照 [owners.md](owners.md)〈owner 決定不了的事先問總機〉傳問
 
 認出是總機或接手的總機時：
 
-1. 從 tracker 重讀 spec issue 的分組、授權與〈待決問題〉，以及每張還開著的 ticket 的〈待決問題〉，再整份讀過自己的進度檔，檔名見 [progress-file.md](progress-file.md) 開頭
+1. 從 tracker 重讀 spec issue 的分組、授權與〈待決問題〉，以及每張還開著的 ticket 的〈待決問題〉，再整份讀過自己的進度檔，檔名見 [progress-file.md](progress-file.md) 開頭。讀完在那一份記一列 `start` (還沒有那一份就建)，decision 寫總機接手，evidence 寫 spec issue，result 寫 `open`
 2. 指示裡總機的名字不是你的，就把每一份都改成你的，還沒開的那一組也改
 3. 照每一份指示最後一行的名字在 ListAgents 裡找 owner，不用組名猜，因為叫那個名字的可能是別的 session：
    - **還在**：傳訊息告訴它你的名字，並請它把正在等你的事重傳一次，沒有就不用回覆，因為之前問過的可能沒有人記得了

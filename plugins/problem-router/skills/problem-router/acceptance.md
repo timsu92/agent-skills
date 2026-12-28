@@ -64,7 +64,7 @@ verify skill 教 agent 怎麼啟動、操作一個程式並留下證據，放在
 
 ### 驗收者只拿到要驗什麼，不知道是怎麼做的
 
-由主 session 派一個沒寫過、也沒審過這份程式的新 subagent。好幾組時 owner 把下面這些與 `<PR base>` 傳給它，請它派並傳回結論，等結果的做法見 [owners.md](owners.md)〈要等主 session 做完才能往下時，不默默停著〉。給它：
+由主 session 派一個沒寫過、也沒審過這份程式的新 subagent。好幾組時 owner 把下面這些與 `<PR base>` 傳給它，請它派並傳回結論。報告的路徑由 owner 定好 `<k>` 一起傳，主 session 照用，等結果的做法見 [owners.md](owners.md)〈要等主 session 做完才能往下時，不默默停著〉。給它：
 
 - worktree 的路徑、commit、verify skill 的路徑，這個 branch 上還沒有的就給 README
 - 要驗的項目：spec〈怎麼證明做完〉裡這一組的每一列，加上每張 ticket 裡使用者看得到的驗收條件。沒有那一節就只用驗收條件，issue 也沒寫條件的小變更用裡面核准的描述。沒打算改行為的 (重構、升依賴、調設定)，項目就是平常的操作
