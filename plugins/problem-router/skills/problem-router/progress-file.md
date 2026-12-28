@@ -2,7 +2,7 @@
 
 一組 ticket 一份進度檔，一列一件事，只往後加，不改也不刪舊的列。session 被壓縮、或換一個 session 接手時，靠它知道哪些做完了、接著做哪一個，不靠記憶，也不靠摘要。
 
-每一份只由負責的人寫。一組的由它的 owner 與派出去的 subagent 寫同一份，小變更也算一組。總機 (見 [main-session.md](main-session.md)) 寫自己的 `<spec 編號>-acceptance.tsv`，第一次要寫時就建，記它正在替哪一組做什麼，以及整份 spec 的驗收。別人當 owner 的組它不代寫，owner 不在時也一樣，因為使用者的 hook 可能把一個 session 最後寫的那一份當成它自己的進度，總機就會因為別組的進度被叫停。
+每一份只由負責的人寫。一組的由它的 owner 與派出去的 subagent 寫同一份，小變更也算一組。總機 (見 [main-session.md](main-session.md)) 寫自己的 `<spec 編號>-acceptance.tsv`，第一次要寫時就建，記它正在替哪一組做什麼、叫了哪一組、哪一組在等空位，以及整份 spec 的驗收。別人當 owner 的組它只讀不寫，owner 不在時也一樣，因為使用者的 hook 可能把一個 session 最後寫的那一份當成它自己的進度，總機就會因為別組的進度被叫停。
 
 ## 檔案都在主 checkout 的 `.problem-router/`，不進版控
 
@@ -78,7 +78,7 @@ phase 寫一個詞，例如 `premise`、`review`，不寫編號，所以這些�
 - **`start`**：每次接手寫一列，也就是壓縮之後，以及新的 session 開始做這一組時。decision 寫從哪個單位或哪一步接著做，evidence 寫 worktree 與現在的 commit，result 寫 `open`
 - **`worktree`**：每開好一個 worktree 寫一列，decision 寫 `git worktree list` 印的完整路徑，evidence 寫 branch，result 寫 `open`。之後收拾時靠它認出哪些是這條流程開的
 - **`step`**：[ticket-layer.md](ticket-layer.md) 的七步與 [spec-layer.md](spec-layer.md)〈收尾〉的五步，加上主 session 做整份 spec 的驗收時的四點，每做完或跳過一步先寫一列，才開始下一步，不把好幾步合成一列，因為單位都 `done` 之後，接手的人只能從這裡知道做到哪一步，漏記的那一步會重做。decision 寫哪一步，例如 `#73 第 5 步做完`、`收尾第 1 步做完`，result 寫接下來是哪一步，例如 `next: 第 6 步`。退回前面的步驟重做時也先記一列，例如 `收尾退回第 2 步：使用者要求修改`，做法見 [acceptance.md](acceptance.md)〈進了收尾又要改時，退回前面的步驟重做碰到的部分〉
-- **`waiting`**：請別的 session 做事、等到結果才能往下時，傳出去的當下就寫一列，等到了再寫一列同樣的 decision，以最後一列為準。decision 寫哪張 ticket 或〈收尾〉哪一步在等什麼，例如 `#73 等總機決定匯出的日期格式`、`收尾第 3 步等驗收結果`，why 寫傳過去的內容，之後才重傳得出來，result 先寫 `open: 等到之後接 <哪一步>`，等到了寫 `closed: <結果>`，總機要你寫成待決問題也算等到了。還沒 `closed` 的 ticket 跟暫停的一樣不在 frontier 裡。好幾組的 owner 停下來時記的 `<組名> 停著` 也是這一種，管的是整組，見 [owners.md](owners.md)〈剩 1 張 ticket、停下來、要重新動工時，都告訴總機〉
+- **`waiting`**：請別的 session 做事、等到結果才能往下時，傳出去的當下就寫一列，等到了再寫一列同樣的 decision，以最後一列為準。decision 寫哪張 ticket 或〈收尾〉哪一步在等什麼，例如 `#73 等總機決定匯出的日期格式`、`收尾第 3 步等驗收結果`，why 寫傳過去的內容，之後才重傳得出來，result 先寫 `open: 等到之後接 <哪一步>`，等到了寫 `closed: <結果>`，總機要你寫成待決問題也算等到了。還沒 `closed` 的 ticket 跟暫停的一樣不在 frontier 裡。好幾組的 owner 停下來時記的 `<組名> 停著` 也是這一種，管的是整組，見 [owners.md](owners.md)
 - **裁決**：不問人、自己做的決定。decision 寫採用的做法，why 寫考慮過的其他做法與不選的理由，result 寫後續要注意的事
 
 ## 壓縮之後或換 session 接手：先讀進度檔，再動手
