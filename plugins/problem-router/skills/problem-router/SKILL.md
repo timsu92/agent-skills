@@ -51,7 +51,7 @@ description: Routes a task into the right skill and carries it from idea to PR, 
 | 小變更 | 對話，再寫成一張 issue | 走下面的〈小變更〉 |
 | 一份 spec、一張 ticket | spec | `/mattpocock-skills:to-spec`，跳過 `to-tickets`，spec issue 本身就是 ticket |
 | 一份 spec、一組 ticket | spec 與 tickets | 完整的 spec 層加 ticket 層，主 session 當 owner |
-| 一份 spec、好幾組 ticket | spec 與 tickets | 每一組照上一列走，各有自己的 owner、integration branch、進度檔與 PR。主 session 照 [main-session.md](main-session.md) 開 owner，自己當總機 |
+| 一份 spec、好幾組 ticket | spec 與 tickets | 每一組照上一列走，各有自己的 owner、integration branch、進度檔與 PR。主 session 照 [main-session.md](main-session.md) 當總機 |
 | 好幾份 spec | wayfinder 的 map | 每份 spec 各自走上面那幾列 |
 
 做到一半發現變大了，停下來說出來，往上換一級。
