@@ -13,8 +13,8 @@ import urllib.parse
 from pathlib import Path
 from unittest import mock
 
-SCRIPT = (Path(__file__).resolve().parents[3]
-          / "plugins/problem-router/skills/linting-a-manual/check-links.py")
+TESTS = Path(__file__).resolve().parents[2]
+SCRIPT = TESTS.parent / "plugins/problem-router/skills/linting-a-manual/check-links.py"
 spec = importlib.util.spec_from_file_location("check_links", SCRIPT)
 assert spec and spec.loader
 check_links = importlib.util.module_from_spec(spec)
@@ -164,7 +164,7 @@ class PdfPageTests(unittest.TestCase):
 
 
 # What a real Obsidian does with each link, measured (see the file's own "how").
-OBSIDIAN = json.loads(Path(__file__).with_name("obsidian_anchors.json").read_text(encoding="utf-8"))
+OBSIDIAN = json.loads((TESTS / "obsidian_anchors.json").read_text(encoding="utf-8"))
 MISSING_BLOCK = "block id ^… not found"
 MISSING_HEADING = "heading anchor not found"
 
@@ -323,7 +323,7 @@ class AnchorTests(unittest.TestCase):
 
 
 # Which links a real Obsidian still reads as links around backticks, measured (see the file's own "how").
-INLINE_CODE = json.loads(Path(__file__).with_name("obsidian_inline_code.json").read_text(encoding="utf-8"))
+INLINE_CODE = json.loads((TESTS / "obsidian_inline_code.json").read_text(encoding="utf-8"))
 MD_LINK = "[m](x1.md)"
 WIKILINK = "[[w1]]"
 
