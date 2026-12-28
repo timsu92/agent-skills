@@ -4,7 +4,7 @@
 
 **repo 還沒升級時** (`docs/agents/workflow.md` 的版本記錄比 0.5.0 舊，或沒有版本記錄)：請使用者先打 `/problem-router:upgrade-problem-router`，跟第 1 步的問題一起問，升級完才做第 2 步。他說現在不升級，就跳過第 2 步，`docs/agents/` 裡照舊流程寫的句子也不照做，哪些算看 [migrations.md](migrations.md) 的 0.5.0 一節，並在進度檔記成一列裁決，接手的 session 才知道。
 
-一份 spec 一次轉換完，整份當成一組，還沒開工的 ticket 想分成好幾組平行做時，才照 [spec-layer.md](../problem-router/spec-layer.md) 補上架構與分組。下面照順序做，沒有任何一張 ticket 開工 (有自己的 branch) 時只做第 3 步，沒有 spec 的小變更跳過第 3 步。spec 只有一張 ticket 或是小變更時沒有 integration branch，下面說的就是 ticket 的 branch：
+一份 spec 一次轉換完，整份當成一組，還沒開工的 ticket 想分成好幾組平行做時，才照 [spec-layer.md](../problem-router/spec-layer.md) 補上架構與分組。下面照順序做，一張 ticket 都還沒開工 (沒有 integration branch，也沒有 ticket 的 branch) 時只做第 3 步，沒有 spec 的小變更跳過第 3 步。spec 只有一張 ticket 或是小變更時沒有 integration branch，下面說的就是 ticket 的 branch：
 
 1. **找出每一張 ticket 的 branch，再一次問完使用者**：關了的、沒貼種類標籤的也要找，plan 開頭的 `**Ticket:**` 與 `**Base:**` 寫著是哪張 ticket、從哪條 branch 分出來。要問的是：
    - **有沒有別的 session 還在做**：有就等它做完手上的 task 並停下來，因為兩邊會改同一個 worktree
