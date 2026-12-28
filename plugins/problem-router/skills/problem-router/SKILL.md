@@ -31,8 +31,8 @@ description: Routes a task into the right skill and carries it from idea to PR, 
 
 | 這件事的形狀 | 去哪 |
 |---|---|
-| 做到一半的工作，主 checkout 的 `.problem-router/owners/` 有這份 spec 的指示 | [owners.md](owners.md)〈壓縮之後或換 session：先認出自己是總機還是 owner〉 |
-| 其他做到一半的工作，`.problem-router/progress/` 有它的進度檔 (`convert` 有 `open` 而沒有 `closed` 的看下一列) | [progress-file.md](progress-file.md)〈壓縮之後或換 session 接手：先讀進度檔，再動手〉 |
+| 做到一半的工作，主 checkout 的 `.problem-router/owners/` 有這份 spec 的指示 (進度檔有 `convert` 而還沒 `closed` 的看第三列) | [main-session.md](main-session.md)〈壓縮之後或換 session：先認出自己是總機還是 owner〉 |
+| 其他做到一半的工作，`.problem-router/progress/` 有它的進度檔 (`convert` 同上) | [progress-file.md](progress-file.md)〈壓縮之後或換 session 接手：先讀進度檔，再動手〉 |
 | 0.5.0 以前開始的工作：轉換到一半，或沒有進度檔而本機或遠端 (先 `git fetch`) 已經有它的 ticket branch 或 integration branch，或 spec issue 本文只有摘要、全文在 repo 的檔案裡 (升級過的 `docs/agents/workflow.md` 還規定 spec 存成檔案的不算) | 先照 [resume-old-work.md](../upgrade-problem-router/resume-old-work.md) 轉換，不然 review 只看得到 spec 的摘要，ledger 裡的裁決與暫停也沒有人知道 |
 | tracker 上已經有寫好的 ticket，要把它做完 | 照 [ticket-layer.md](ticket-layer.md) 的七步做，再接 [spec-layer.md](spec-layer.md)〈收尾〉開 PR。底下有好幾張 ticket 的 spec 從 [spec-layer.md](spec-layer.md)〈授權〉開始。底下沒有 ticket、也沒貼 `ticket` 的 spec 還沒走完 spec 層，從它的〈架構〉開始，寫好了就接下一步 |
 | 壞了、報錯、變慢 | [debugging.md](debugging.md) |
@@ -52,7 +52,7 @@ description: Routes a task into the right skill and carries it from idea to PR, 
 | 小變更 | 對話，再寫成一張 issue | 走下面的〈小變更〉 |
 | 一份 spec、一張 ticket | spec | `/mattpocock-skills:to-spec`，跳過 `to-tickets`，spec issue 本身就是 ticket |
 | 一份 spec、一組 ticket | spec 與 tickets | 完整的 spec 層加 ticket 層，主 session 當 owner |
-| 一份 spec、好幾組 ticket | spec 與 tickets | 每一組照上一列走，各有自己的 owner、integration branch、進度檔與 PR。主 session 照 [owners.md](owners.md) 開 owner，自己當總機 |
+| 一份 spec、好幾組 ticket | spec 與 tickets | 每一組照上一列走，各有自己的 owner、integration branch、進度檔與 PR。主 session 照 [main-session.md](main-session.md) 當總機 |
 | 好幾份 spec | wayfinder 的 map | 每份 spec 各自走上面那幾列 |
 
 做到一半發現變大了，停下來說出來，往上換一級。
@@ -108,7 +108,8 @@ ticket 層 ── owner 帶每一張 ticket 走七步
 - **ticket 層**：[ticket-layer.md](ticket-layer.md)。它取代 superpowers 裡寫計畫、照計畫派工與收尾分支的那幾支 skill，所以不另外寫計畫檔
 - **驗收與 PR**：[acceptance.md](acceptance.md)。整個 PR 怎麼審、誰驗收、PR 怎麼寫、什麼時候通知使用者、他問起時怎麼介紹、過夜的工作做到哪裡
 - **做到哪裡**：[progress-file.md](progress-file.md)。每一步都記在進度檔，壓縮或換 session 之後從它接著做
-- **好幾組 ticket**：[owners.md](owners.md)。怎麼開 owner、第一則指示寫什麼、總機怎麼回答、訊息送不到怎麼辦都在那裡
+- **好幾組 ticket**：主 session 讀 [main-session.md](main-session.md)，它是總機。owner 讀 [owners.md](owners.md)，傳訊息的規則與訊息送不到怎麼辦也在那裡
+- **派 Claude 以外的模型回答問題或改檔案**：`external-models.md`。問題檔怎麼寫、派的時候給哪幾項、回來怎麼看
 - **遇到要人決定的事**：[pausing.md](pausing.md)
 
 ## 文件之間的連結是單向的

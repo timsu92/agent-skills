@@ -49,8 +49,16 @@ _Avoid_: 主 agent、coordinator
 _Avoid_: 主 agent、orchestrator
 
 **總機**:
-有好幾組 ticket 時，跟使用者討論並開出各個 owner 的那個 session，負責回答 owner 決定不了的事，自己不帶組。
+有好幾組 ticket 時，跟使用者討論、一個接一個開出各個 owner 的那個 session，決定什麼時候開哪一組，回答 owner 決定不了的事，自己不帶組。
 _Avoid_: dispatcher、主 owner
+
+**在做事**:
+owner 的 window 開著，而且沒有停著。同時在做事的有上限，總機靠它決定能不能開下一組。
+_Avoid_: 開著 (window 開著的 owner 可能停著)
+
+**停著**:
+owner 和它派出去的都沒有事可做，也不是在等總機。被使用者叫停的也算。之後有了也要等總機或使用者叫。
+_Avoid_: 暫停 (那是一張 ticket)
 
 **驗收者**:
 沒寫過也沒審過這份程式的 subagent，由主 session 派出，照使用者的方式操作成品，回報每一項過、沒過還是測不了。
@@ -69,7 +77,7 @@ _Avoid_: 上游 (那是第三方依賴的來源)、blocker (那是 ticket 之間
 ## 進度
 
 **進度檔**:
-一組 ticket 的工作紀錄，放在主 checkout 的 `.problem-router/progress/`，一列一件事，只往後加。session 壓縮或換人接手之後，從它知道做到哪裡。
+一組 ticket 的工作紀錄，有好幾組時總機另有一份自己的。放在主 checkout 的 `.problem-router/progress/`，一列一件事，只往後加。session 壓縮或換人接手之後，從它知道做到哪裡。
 _Avoid_: ledger、日誌
 
 **單位**:

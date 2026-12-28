@@ -119,7 +119,7 @@ merge 進長期主線與發版不在裡面，那兩件每次都由使用者做�
 
 只有一組、而且 ticket 的 branch 兼當 integration branch 時三項都不用問：merge 由使用者按，ticket 等 PR merge 才關，而 push 這一組的 branch 與開 PR 只是把做完的東西交給他決定要不要 merge。
 
-接下來，只有一組時主 session 自己當 owner，從下一節做起。有好幾組時照 [owners.md](owners.md) 替每一組開一個 owner，從下一節到〈收尾〉由各個 owner 做。
+接下來，只有一組時主 session 自己當 owner，從下一節做起。有好幾組時主 session 照 [main-session.md](main-session.md) 當總機，每一組從下一節到〈收尾〉由它的 owner 做。
 
 ## 開 integration branch
 
@@ -158,6 +158,8 @@ frontier 空了而這一組還有開著的 ticket，要先看剩下的是不是�
 frontier 上有好幾張 ticket，而且它們的測試彼此不搶外部資源、結果不影響彼此、實作項目不互相依賴時，**並行**。其他情況**一次一張**，取 frontier 裡、ticket 清單排最前面的那張。
 
 並行時 owner 同時派好幾個實作者，每張 ticket 各自的 worktree、各自走七步。merge 回 integration branch 仍然一次一張，見 [ticket-layer.md](ticket-layer.md)〈6. 併入 integration branch 最新的內容，測試綠了才 merge 回去〉。
+
+**同時在做的最多 3 張**，從派實作者算到 merge 回 integration branch，暫停的不算，因為同時做的越多，額度用得越快。暫停的那一張有了回答也要有空位才接著做，有空位時先做它，再派新的。只有一組、主 session 自己當 owner 時也一樣。
 
 **跟別組或別份 spec 同時跑時**，會搶外部資源的那幾組測試要排隊跑。
 
@@ -210,7 +212,7 @@ git merge --no-edit <PR base>
 
 照 [acceptance.md](acceptance.md)〈通知：一組驗收過、PR 開好就說一聲，說完接著做〉。說之前先在進度檔記這一步，result 寫 `next: PR merge 之後收拾`，因為說完可能就沒有下一個回合。
 
-PR merge 之後，有別組併過這一組的，由主 session 通知它們再併一次。這一組的 owner 照〈關 issue〉關掉這一組還開著的 issue，照 [ticket-layer.md](ticket-layer.md) 第 7 步刪掉這一組留著的 worktree。spec issue 由主 session 關，等每一組的 PR 都 merge，而且照〈全部 merge 之後，內容跟驗收過的不一樣才再驗一次〉比對過才關。merge 時 agent 不在場的，由下一份 spec 的〈開工對帳〉補。
+PR merge 之後，有別組併過這一組的，由主 session 通知它們再併一次。這一組的 owner 照〈關 issue〉關掉這一組還開著的 issue，照 [ticket-layer.md](ticket-layer.md) 第 7 步刪掉這一組留著的 worktree。收拾完不用再記一列，看 tracker 與 `git worktree list` 就知道做完了沒有。spec issue 由主 session 關，等每一組的 PR 都 merge，而且照〈全部 merge 之後，內容跟驗收過的不一樣才再驗一次〉比對過才關。merge 時 agent 不在場的，由下一份 spec 的〈開工對帳〉補。
 
 ## 整份 spec 的驗收：每一組都驗收過之後，使用者 merge 之前
 

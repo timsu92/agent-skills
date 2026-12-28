@@ -262,7 +262,7 @@ def case_background_session_without_process():
 
 
 def own_name():
-    command, = re.findall(r"^claude agents --json \|.*$", (SKILL / "owners.md").read_text(), re.M)
+    command, = re.findall(r"^claude agents --json \|.*$", (SKILL / "main-session.md").read_text(), re.M)
     return main_calls("Bash", {"command": command, "description": "own name"}).strip()
 
 
