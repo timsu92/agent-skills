@@ -34,8 +34,19 @@
 
 1. **記下欠的回報**：記一列 `waiting`，decision 寫 `改法 <k> 等確認`，why 寫訊息內容，result 寫 `open: 還沒回報`
 2. **暫停會被改到的 ticket，其他照做**：每張記一列 `waiting`，decision 寫 `<#ticket> 等改法 <k>`，result 寫 `open: 之後接 <哪一步>`，照 [pausing.md](pausing.md)〈使用者叫停或要改決定時，在乾淨的地方停〉停。ticket 都做完、正在收尾的改動會被改到時，收尾也停，decision 寫 `收尾第 <n> 步等改法 <k>`。使用者說全部停才全停，見 [main-session.md](main-session.md)〈使用者叫停：都停好了才回報，他說繼續之前不派新的工作〉
-3. **評估**上面訊息列的那幾項，加上暫停了哪幾張
+3. **評估**上面訊息列的那幾項，加上暫停了哪幾張。自己評估，只有下一節的情況派 subagent
 4. **回報**：把路徑傳給總機，再記一列 `改法 <k> 等確認`，result 寫 `open: 已回報 <路徑>`。還沒記停著而這時沒有別的能做，照 [owners.md](owners.md) 記停著，因為等的是使用者
+
+### 要改共用的程式時，派 subagent 照 `pstack:blast-radius` 查
+
+共用的程式是別的功能也會經過的函式、資料格式或設定。這時通常還沒有 diff，所以派工時給它：
+
+- `pstack:blast-radius` 的 `SKILL.md` 路徑，要它照著做。它第 1 步原本讀 diff 與 PR，這裡改讀下面的清單
+- 打算改哪個函式、格式或行為，從什麼變成什麼，一條一行
+- 做到一半的 commit
+- 報告寫到 `.problem-router/reviews/<組名>/change-<k>-blast-radius.md`。worktree 只讀，要動手試就複製到暫存資料夾
+
+它的結論要分兩種：跟現有程式有關的前提，實際跑現在的程式證明；要等新程式寫好才跑得了的，標成還沒證明。兩種都寫進回報。
 
 ## 3. 彙整了跟使用者討論，他確認了才往下
 
@@ -52,6 +63,7 @@
    - 還開著的：留言寫改成什麼，本文不動。整張不需要了就關掉並寫原因
    - 要改的東西屬於已經關掉的 ticket：開新的，不重開，寫進分組
    - 回答過的待決問題被推翻：在那則 comment 下寫新的決定
+   - `pstack:blast-radius` 還沒證明的前提：寫進那張 ticket 的留言當成一條驗收條件，改完照真的 diff 證明一次
    - ADR 被推翻：寫成某張 ticket 的一條驗收條件，照 [clarify.md](clarify.md)〈ADR 被取代時，寫新的、刪掉舊的〉
 3. **通知 owner**：寫改了哪幾則留言、開了哪幾張。停著的照 [main-session.md](main-session.md) 第 3 節寫明接著做或先等，window 關掉的有事可做才重開，開之前拿掉指示裡「先不做」的那幾句
 4. **記 `closed`**：自己的 `改法 <k> 等確認` 記 `closed: 改了`
