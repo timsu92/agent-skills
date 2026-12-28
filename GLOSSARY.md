@@ -49,8 +49,12 @@ _Avoid_: 主 agent、coordinator
 _Avoid_: 主 agent、orchestrator
 
 **總機**:
-有好幾組 ticket 時，跟使用者討論並開出各個 owner 的那個 session，負責回答 owner 決定不了的事，自己不帶組。
+有好幾組 ticket 時，跟使用者討論、一個接一個開出各個 owner 的那個 session，決定什麼時候開哪一組，回答 owner 決定不了的事，自己不帶組。
 _Avoid_: dispatcher、主 owner
+
+**在做事**:
+owner 的 window 開著，而且有不用等人就能接著做的工作。總機靠它決定能不能開下一組，因為同時在做事的 owner 有上限。
+_Avoid_: 開著 (window 開著的 owner 可能只是在等)
 
 **驗收者**:
 沒寫過也沒審過這份程式的 subagent，由主 session 派出，照使用者的方式操作成品，回報每一項過、沒過還是測不了。
