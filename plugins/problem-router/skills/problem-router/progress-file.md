@@ -78,7 +78,7 @@ phase 寫一個詞，例如 `premise`、`review`，不寫編號，所以這些�
 - **`start`**：每次接手寫一列，也就是壓縮之後，以及新的 session 開始做這一組時。decision 寫從哪個單位或哪一步接著做，evidence 寫 worktree 與現在的 commit，result 寫 `open`
 - **`worktree`**：每開好一個 worktree 寫一列，decision 寫 `git worktree list` 印的完整路徑，evidence 寫 branch，result 寫 `open`。之後收拾時靠它認出哪些是這條流程開的
 - **`step`**：[ticket-layer.md](ticket-layer.md) 的七步與 [spec-layer.md](spec-layer.md)〈收尾〉的五步，加上主 session 做整份 spec 的驗收時的四點，每做完或跳過一步先寫一列，才開始下一步，不把好幾步合成一列，因為單位都 `done` 之後，接手的人只能從這裡知道做到哪一步，漏記的那一步會重做。decision 寫哪一步，例如 `#73 第 5 步做完`、`收尾第 1 步做完`，result 寫接下來是哪一步，例如 `next: 第 6 步`。退回前面的步驟重做時也先記一列，例如 `收尾退回第 2 步：使用者要求修改`，做法見 [acceptance.md](acceptance.md)〈進了收尾又要改時，退回前面的步驟重做碰到的部分〉
-- **`waiting`**：請別的 session 做事、等到結果才能往下時，傳出去的當下就寫一列，等到了再寫一列同樣的 decision。decision 寫哪張 ticket 或〈收尾〉哪一步在等什麼，例如 `#73 等總機決定匯出的日期格式`、`收尾第 3 步等驗收結果`，why 寫傳過去的內容，之後才重傳得出來，result 先寫 `open: 等到之後接 <哪一步>`，等到了寫 `closed: <結果>`，總機要你寫成待決問題也算等到了。還沒 `closed` 的 ticket 跟暫停的一樣不在 frontier 裡。好幾組的 owner 停下來時記的 `<組名> 停著` 也是這一種，管的是整組，見 [owners.md](owners.md)〈剩 1 張 ticket、停下來、要重新動工時，都告訴總機〉
+- **`waiting`**：請別的 session 做事、等到結果才能往下時，傳出去的當下就寫一列，等到了再寫一列同樣的 decision，以最後一列為準。decision 寫哪張 ticket 或〈收尾〉哪一步在等什麼，例如 `#73 等總機決定匯出的日期格式`、`收尾第 3 步等驗收結果`，why 寫傳過去的內容，之後才重傳得出來，result 先寫 `open: 等到之後接 <哪一步>`，等到了寫 `closed: <結果>`，總機要你寫成待決問題也算等到了。還沒 `closed` 的 ticket 跟暫停的一樣不在 frontier 裡。好幾組的 owner 停下來時記的 `<組名> 停著` 也是這一種，管的是整組，見 [owners.md](owners.md)〈剩 1 張 ticket、停下來、要重新動工時，都告訴總機〉
 - **裁決**：不問人、自己做的決定。decision 寫採用的做法，why 寫考慮過的其他做法與不選的理由，result 寫後續要注意的事
 
 ## 壓縮之後或換 session 接手：先讀進度檔，再動手
@@ -95,7 +95,7 @@ phase 寫一個詞，例如 `premise`、`review`，不寫編號，所以這些�
    - 那個 worktree 的 ticket 還有 `todo`：最前面那個 `todo` 的
    - 沒有 `todo`：最後一列 `step` 的下一步留下的，例如第 4 步的註解清理
 4. 壓縮之前派出去的 subagent 與背景的 Codex 可能還在跑。先確認它們結束了沒有，還在跑就等，不要另派一個做同樣的事。Codex 的輸出檔是空的就是沒跑完，已經停掉的重跑一次
-5. 寫一列 `start`，再當這一組的 owner，程式由派出去的實作者寫，只有小變更是自己寫。好幾組的 owner 還有沒 `closed` 的 `<組名> 停著` 時整組都停著，照 [owners.md](owners.md)〈壓縮之後或換 session 接手：owner 從進度檔接著做〉。不是的話先看每一張 ticket 是哪一種：
+5. 寫一列 `start`，再當這一組的 owner，程式由派出去的實作者寫，只有小變更是自己寫。好幾組的 owner 還有沒 `closed` 的 `<組名> 停著` 時整組都停著，照第 1 點的 owners.md 那一節。不是的話先看每一張 ticket 是哪一種：
    - **暫停的** (〈待決問題〉還有沒打勾的)：使用者回答之前不動它，只有停在收尾、最後一列 `step` 還不是 `next: 有回答之後…` 的，照 `problem-router:closing-a-ticket` 先做完等回答時能做、還沒做的，〈待決問題〉裡已經問過的不再問一次
    - **還在等的** (`waiting` 還沒有 `closed`，〈收尾〉的步驟也算)：也先不動它。壓縮過的先看那一列寫的報告在不在，在就請主 session 再傳一次結論，因為結果可能在壓縮前就送到了，不在才繼續等。新的 session 向主 session 重問一次 (不用再寫一列)，因為回覆可能送到已經關掉的 session
    - **其他已經開工的**：從最後一列 `step` 的 `next:` 接著做，一列都沒有就從第 1 步
