@@ -71,6 +71,7 @@
 - `mattpocock-skills:domain-modeling` 的 `ADR-FORMAT.md` 改了決定被取代時怎麼做 (`clarify.md`〈ADR 被取代時，寫新的、刪掉舊的〉)。1.3.1 用 `status` 標記，從 1.3.2 起跟我們一樣刪掉舊的
 - `mattpocock-skills:wayfinder` 改了票的類型，或 prototype 票不再叫 `mattpocock-skills:prototype` (`clarify.md` 的 wayfinder 那一節)
 - `pstack:poteto-mode` 的 `playbooks/prototype.md` 搬走、改名或改了步驟 (`clarify.md` 的 prototype 那一節)。檔案還在不在由 `scripts/check_pstack.py` 檢查，步驟改了要自己看。覆寫的是原文的 control skill、scratch dir，以及做完接 Feature 或 architect
+- `pstack:setup-pstack` 改了寫檔的位置 (`~/.claude/rules/pstack-models.md`)、`feature, refactoring` 與 `bug-fix` 這兩列的名稱，或值的格式 (`opus xhigh` 這種模型加思考程度，以及 `inherit-parent`、`auto`)，或 `docs/harness/claude-code.md` 的〈Models〉不再是把值換成 `model` 與 `effort` 的表 (`ticket-layer.md`〈實作者用哪個模型〉)。檔案在不在由 `scripts/check_pstack.py` 檢查，其他的沒有檢查會變紅，而列名對不上時 agent 會當成沒設定，不出聲地改用 sonnet
 - `pstack:sharpen`、`how`、`why`、`teach`、`reframe` 改了用途 (`clarify.md` 的第 1 到第 4 步)，因為什麼情況用哪一支是照它們現在的用途寫的
 - `zyx:alint` 改了 `--base` 參數或規則從哪裡讀 (`ticket-layer.md` 第 4 步)，或 `zyx:human-voice` 改名 (`acceptance.md`〈文件檢查〉)。`zyx` 不在依賴裡，每週檢查看不到它
 - GitHub、GitLab 的 `Closes` 這類關鍵字不再接受跨 repo 的寫法 (`spec-layer.md`〈引用 issue〉)，依據是 [GitHub](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue) 與 [GitLab](https://docs.gitlab.com/user/project/issues/managing_issues/) 的文件
@@ -94,7 +95,7 @@
 - `SKILL.md` 的分岔、`progress-file.md` 的接手步驟與 `owners.md` 的接手那一節都指到 `main-session.md`〈壓縮之後或換 session：先認出自己是總機還是 owner〉，靠指示檔裡總機的名字與最後一行 owner 的名字分辨角色，所以改範本的那兩處時要一起看
 - `pausing.md` 規定的 `paused` 與 `progress-file.md` 規定的 `waiting` 寫在進度檔，phase 不能是編號的樣子，不然 `progress-file.md` 的指令會把它算成單位
 - `ticket-layer.md` 第 7 步看 `worktree-leftovers.sh` 有沒有輸出決定能不能刪 worktree，也寫了被忽略的檔案標 `!!`
-- 這幾份檔案用小標題互相指：`ticket-layer.md` 指到 `findings.md`〈派 reviewer 時附上的回報欄位〉與〈修了三輪還有要修的，先檢查方向再往下修〉，`findings.md`、`codex-review.md` 與 [`closing-a-ticket`](closing-a-ticket.md#維護注意) 指回 `ticket-layer.md` 的步驟、`acceptance.md`〈審整個 PR：該跑的同時派出去，一次修完〉與 `pausing.md`〈什麼會暫停〉，`spec-layer.md`〈收尾〉的每一步與 `acceptance.md` 的小節互相指，`codex-review.md` 還指到 `progress-file.md`〈壓縮之後或換 session 接手：先讀進度檔，再動手〉的第 4 點。`validate.py` 只檢查檔案在不在，不檢查〈〉裡的小標題，所以改標題時要自己找
+- 這幾份檔案用小標題互相指：`ticket-layer.md` 指到 `findings.md`〈派 reviewer 時附上的回報欄位〉與〈修了三輪還有要修的，先檢查方向再往下修〉，`acceptance.md`〈審整個 PR〉指到 `ticket-layer.md`〈實作者用哪個模型〉，`findings.md`、`codex-review.md` 與 [`closing-a-ticket`](closing-a-ticket.md#維護注意) 指回 `ticket-layer.md` 的步驟、`acceptance.md`〈審整個 PR：該跑的同時派出去，一次修完〉與 `pausing.md`〈什麼會暫停〉，`spec-layer.md`〈收尾〉的每一步與 `acceptance.md` 的小節互相指，`codex-review.md` 還指到 `progress-file.md`〈壓縮之後或換 session 接手：先讀進度檔，再動手〉的第 4 點。`validate.py` 只檢查檔案在不在，不檢查〈〉裡的小標題，所以改標題時要自己找
 - `SKILL.md`〈小變更〉、`spec-layer.md`〈收尾〉、`acceptance.md` 與 `progress-file.md` 用第幾步指到 `ticket-layer.md`，`acceptance.md` 還指到它第 5 步的第幾小步，`progress-file.md` 也寫了〈收尾〉有五步，增減步驟時一起改
 - 後面的組能不能開工，看的是 `acceptance.md` 規定主 session 留在 spec issue 的驗收留言，而 `spec-layer.md`〈用到前面那一組的程式碼時，併它的 branch，不等使用者 merge〉看標題是不是「驗收過」，再照留言裡的 commit 併，所以標題與欄位兩邊一致
 - 主要功能測不了時寫在 spec issue 的待決問題，不擋那一組開 PR，這個例外寫在 `spec-layer.md`〈收尾〉的開頭，因為其他還沒打勾的都會擋

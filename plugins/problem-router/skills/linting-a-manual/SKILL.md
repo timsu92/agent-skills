@@ -60,7 +60,7 @@ manual 的擺放規則、頁型與骨架、frontmatter 欄位定義，住在這�
 
 ```bash
 python3 <skill-dir>/check-links.py <vault 根目錄> \
-  --ignore '<唯讀區>/*' \
+  --ignore '.problem-router/*' --ignore '<唯讀區>/*' \
   --scope <manual 的資料夾> \
   --orphan-exempt '<入口頁>' \
   --no-link-to '<manual 不該指向的目標>'
@@ -68,7 +68,9 @@ python3 <skill-dir>/check-links.py <vault 根目錄> \
 
 `--scope` 沒給時只查斷連結，不查孤兒頁與反向連結——後兩者需要知道「哪些頁算 manual」。`--no-link-to` 收正規表示式，比對連結目標的原文，可重複。
 
-**這四個旗標的值一律來自 repo 自己的規則**（通常在 `docs/agents/manual.md`，舊的 repo 可能在 `docs/README.md`）。值寫成一條產生它的指令時（例如從 `.gitmodules` 取出每個 submodule 的 path），先跑那條指令再把結果當成旗標的值，不要用這裡的示範當預設——哪些區域唯讀、manual 不該指向什麼，每個 repo 不一樣，腳本本身不認得任何 repo。
+`.problem-router/*` 每個 repo 都加，因為主 checkout 的那個資料夾放的是別的 skill 的工作紀錄，沒略過的話會報出裡面的斷連結，裡面指到 manual 的連結也會讓孤兒頁不被報出來。
+
+**其他的值一律來自 repo 自己的規則**（通常在 `docs/agents/manual.md`，舊的 repo 可能在 `docs/README.md`）。值寫成一條產生它的指令時（例如從 `.gitmodules` 取出每個 submodule 的 path），先跑那條指令再把結果當成旗標的值，不要用這裡的示範當預設——哪些區域唯讀、manual 不該指向什麼，每個 repo 不一樣，腳本本身不認得任何 repo。
 
 腳本會跳過 fenced code block 與行內 code，所以示範用的連結、bash 的 `[ -z "$x" ]`、C++ 的 `[[nodiscard]]` 都不會被誤判。
 

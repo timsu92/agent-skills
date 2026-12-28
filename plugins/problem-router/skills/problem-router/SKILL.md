@@ -13,7 +13,7 @@ description: Routes a task into the right skill and carries it from idea to PR, 
 
 一併存在的 stock 組態：`docs/agents/issue-tracker.md`（issue 怎麼開、怎麼關）、`docs/agents/triage-labels.md`、`docs/agents/domain.md`（`GLOSSARY.md` 與 ADR 在哪）、`docs/agents/manual.md`（manual 怎麼寫）。
 
-這幾份缺了任何一份，或 tracker 上還沒有 triage、`wayfinder:*` 與種類標籤時，請使用者跑 `/problem-router:setup-problem-router`，它會盤點缺什麼並補齊。`docs/agents/workflow.md` 的[版本記錄](../upgrade-problem-router/version-record.md)比 plugin 現在的版本舊，或根本沒有版本記錄時，提醒使用者跑 `/problem-router:upgrade-problem-router`，然後照常繼續。
+這幾份缺了任何一份 (沒有 manual 的 repo 不用有 `manual.md`)，或 tracker 上還沒有 triage、`wayfinder:*` 與種類標籤時，請使用者跑 `/problem-router:setup-problem-router`，它會盤點缺什麼並補齊。`docs/agents/workflow.md` 的[版本記錄](../upgrade-problem-router/version-record.md)比 plugin 現在的版本舊，或根本沒有版本記錄時，提醒使用者跑 `/problem-router:upgrade-problem-router`，然後照常繼續，只有接著做 0.5.0 以前開始的工作時要先等他決定，見下面的分岔。
 
 ## 名稱
 
@@ -32,7 +32,8 @@ description: Routes a task into the right skill and carries it from idea to PR, 
 | 這件事的形狀 | 去哪 |
 |---|---|
 | 做到一半的工作，主 checkout 的 `.problem-router/owners/` 有這份 spec 的指示 | [main-session.md](main-session.md)〈壓縮之後或換 session：先認出自己是總機還是 owner〉 |
-| 其他做到一半的工作，`.problem-router/progress/` 有它的進度檔 | [progress-file.md](progress-file.md)〈壓縮之後或換 session 接手：先讀進度檔，再動手〉 |
+| 其他做到一半的工作，`.problem-router/progress/` 有它的進度檔 (`convert` 有 `open` 而沒有 `closed` 的看下一列) | [progress-file.md](progress-file.md)〈壓縮之後或換 session 接手：先讀進度檔，再動手〉 |
+| 0.5.0 以前開始的工作：轉換到一半，或沒有進度檔而本機或遠端 (先 `git fetch`) 已經有它的 ticket branch 或 integration branch，或 spec issue 本文只有摘要、全文在 repo 的檔案裡 (升級過的 `docs/agents/workflow.md` 還規定 spec 存成檔案的不算) | 先照 [resume-old-work.md](../upgrade-problem-router/resume-old-work.md) 轉換，不然 review 只看得到 spec 的摘要，ledger 裡的裁決與暫停也沒有人知道 |
 | tracker 上已經有寫好的 ticket，要把它做完 | 照 [ticket-layer.md](ticket-layer.md) 的七步做，再接 [spec-layer.md](spec-layer.md)〈收尾〉開 PR。底下有好幾張 ticket 的 spec 從 [spec-layer.md](spec-layer.md)〈授權〉開始。底下沒有 ticket、也沒貼 `ticket` 的 spec 還沒走完 spec 層，從它的〈架構〉開始，寫好了就接下一步 |
 | 壞了、報錯、變慢 | [debugging.md](debugging.md) |
 | manual 長大了一截，或某頁看起來過期了 | `problem-router:linting-a-manual` |

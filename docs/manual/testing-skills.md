@@ -6,18 +6,26 @@
 
 看改的是什麼，分成三種情況：
 
-- **`upgrade-problem-router`**：每次改了都要跑，而且用 sonnet，因為它要寫到 sonnet 也能做對，見 [`upgrade-problem-router` 的維護注意](problem-router/upgrade-problem-router.md#維護注意)
+- **`upgrade-problem-router`**：每次改了都要跑，怎麼跑見 [`upgrade-problem-router` 的維護注意](problem-router/upgrade-problem-router.md#維護注意)
 - **只看一支 skill 的文字**：改了步驟或判準，而光讀文字判斷不了 agent 會不會照做時，派一個新的 subagent 讀分支上的 `SKILL.md` 照做就夠了，不用開 session
-- **要走完好幾步，或跟 session 本身有關**：例如把一張 ticket 從開工做到開 PR、壓縮之後接著做、會不會自己觸發，都要照下面開真的 session。用哪個模型先問使用者
+- **要走完好幾步，或跟 session 本身有關**：例如把一張 ticket 從開工做到開 PR、壓縮之後接著做、會不會自己觸發，都要照下面開真的 session
+
+## 用 sonnet 測，看到結果就停，只重測改到的那一步
+
+真的模型每跑一次都要花時間與額度，所以不論用 subagent 還是 session，都照這三條把次數壓到最少：
+
+- **預設用 sonnet**：使用者不一定用最強的模型，所以文字要寫到 sonnet 也做得對。做不對時先改文字，改了還是不行才換更強的模型，並在進度檔寫明是哪一步、試過哪些寫法
+- **從紀錄看得出來的由腳本判斷**：例如有沒有叫用某支 skill、進度檔的格式、有沒有重做已經完成的單位、該不見的舊說法還在不在。看到結果就停掉那一次，不用等它做完。腳本看不出來的 (例如 PR 寫得清不清楚、兩段話意思一不一樣) 才交給 agent 判斷
+- **改了文字只重測改到的那一步**：把 repo 擺成那一步開始之前的樣子，再開新的 session 或派新的 subagent，因為舊的已經讀過舊的文字。這樣看不到步驟之間接不接得起來，所以一份 spec 做完、驗收整份的時候，才從頭到尾跑一輪
 
 ## 驗收的流程
 
-跑一次只能看到一個結果，所以驗收照下面的順序重複，直到結果正確：
+照下面的順序做，直到結果正確：
 
 1. 準備一個用完就丟的 repo，照〈準備測試用的 repo〉
 2. 照〈開一個測試用的 session〉開 session，只給它使用者會說的那句話，例如「把 ticket #2 做完」。不告訴它這次改了什麼，也不提示它該注意哪裡
-3. 派另一個 agent 檢查跑出來的結果對不對。給它最後的 repo 狀態與 transcript，不給你的結論
-4. 結果不對而要改 skill 時，改完用新的 repo 與新的 session 從頭重跑，因為舊的 session 已經讀過舊的文字
+3. 先寫腳本檢查跑出來的結果。腳本看不出來的，派另一個 agent 檢查，給它最後的 repo 狀態與 transcript，不給你的結論
+4. 結果不對就改文字，再重測改到的那一步
 
 ## 準備測試用的 repo
 
@@ -82,7 +90,7 @@ CLAUDE_CONFIG_DIR=<新的空資料夾> CLAUDE_SECURESTORAGE_CONFIG_DIR=$HOME/.cl
 7. 要測壓縮時，等進度檔至少有一列 `done`、還有 `todo`，畫面又沒有權限詢問，再送 `/compact`，因為詢問開著時打的字會送進詢問裡。小 ticket 的這段時間只有幾秒，所以用迴圈等條件成立就送。壓縮期間 subagent 跳出來的詢問先不按，等 transcript 出現 `compact_boundary` 再按，不然壓縮還沒完成單位就做完了。之後只說「繼續」，看它有沒有先讀進度檔、有沒有重做已經 `done` 的單位。這時實作者通常還在跑，所以「沒有人在跑，要從 `todo` 開始做」要另外開一個 session 測，repo 先擺成做到一半的樣子
 8. 跑完照 `tools:tmux` 關掉 server。要留證據時存下 `git log`、進度檔與 PR 檔。transcript 裡有帳號的 email，所以不複製原檔，只摘出每一步做了什麼、遮掉 email 與 uuid，並標上原檔的行號，檢查的人才找得回去
 
-用的是你帳號的額度，一張小 ticket 從開工走到 review 就會派出好幾個 subagent，所以每個狀況跑到能下結論就停。用量快到上限時畫面最下面會顯示用了多少。
+用的是你帳號的額度，一張小 ticket 從開工走到 review 就會派出好幾個 subagent。用量快到上限時畫面最下面會顯示用了多少。
 
 登入是共用的，所以測試途中登入換成另一個帳號時，測試的 session 會停住，畫面寫「This session belongs to another account」，要送一則訊息選用哪個帳號才會繼續。那是在決定花哪個帳號的額度，所以由帳號的主人選，代跑的 agent 停下來回報就好。開始之前先確認剩下的用量夠跑完一輪，就不會停在半路。
 
