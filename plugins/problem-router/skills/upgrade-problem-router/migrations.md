@@ -117,7 +117,7 @@
 ### spec、plan 與 spike 不再寫成檔案
 
 - **偵測**：規定 spec、plan 或 spike 寫到哪裡、檔名怎麼取、spec issue 只放摘要與連結、plan 怎麼對應到 ticket，或 spike 資料夾留著重跑腳本與數據當證據的句子與表格列。最後那一種是舊版 skill 寫的，不算這個 repo 刻意的
-- **改法**：刪掉那些句子與列，因為 spec 的全文在 issue、ticket 不另外寫計畫、實測的紀錄寫在 ticket、spec 或 ADR。repo 裡已經有這些資料夾時，檔案留著，不搬也不刪，在既有文件的政策寫上它們是以前留下的、已經凍結、不再新增。`manual.md` 裡不讓 manual 指向它們的規則也留著。告訴使用者那些資料夾要不要刪由他決定，刪之前先把還有用的結論搬進 manual 或 ADR
+- **改法**：刪掉那些句子與列，因為 spec 的全文在 issue、ticket 不另外寫計畫、實測的紀錄寫在 ticket、spec 或 ADR。repo 裡已經有這些資料夾時，檔案留著，不搬也不刪，在既有文件的政策寫上它們是以前留下的、已經凍結、不再新增。`manual.md` 裡不讓 manual 指向它們的規則也留著。告訴使用者那些資料夾要不要刪由他決定，刪之前先把還有用的結論搬進 manual 或 ADR，而做到一半的工作要先轉換完，因為轉換時要讀裡面的 spec 檔與 plan
 
 ### integration branch 是一組 ticket 一條
 
@@ -160,22 +160,14 @@
 - **偵測**：`issue-tracker.md` 是 problem-router 的本地版 (有 `## 檔案的位置與編號` 一節)，而裡面還有下面任何一種：spec 檔在別處、spec issue 只放摘要與連結、tracker 檔不進「spec 的」branch、開 PR 時用 `finishing-a-development-branch` 的選單、待決問題引用 ledger。同一次升級的 0.4.3 會換上新版時不算
 - **改法**：把那幾句換成 [local-tracker.md](../setup-problem-router/local-tracker.md) 與 [pending-questions.md](../setup-problem-router/pending-questions.md) 的 Local Markdown 版在同一個位置現在的寫法，其他文字不動
 
-### 做到一半的工作
+### 做到一半的工作與舊的 worktree
 
-- **偵測**：tracker 上還開著的 `spec`、`ticket` issue 逐張看，有下面任何一種就算：
-  - spec issue 的本文只有摘要，全文在 repo 的檔案裡
-  - 已經開工，也就是 `git branch -a` 或 `git worktree list` 有它的 branch 而還沒 merge，不論有沒有 plan
-- **改法**：那些 issue、plan、branch 與 worktree 這次都不動，只在 `workflow.md` 的最後加上這一節，因為每個 session 開工前都讀這份檔案，接手的才知道要先轉換。編號換成實際的，一份 spec 連同底下還開著的 ticket 寫一條，沒有 spec 的小變更自己一條，還沒開的 branch 不寫：
-
-  ```markdown
-  ## 照舊流程做到一半的工作，接著做之前先轉換
-
-  下面這些是 problem-router 0.5.0 以前開始的。接著做之前，先照 `problem-router:upgrade-problem-router` 的 `resume-old-work.md` 轉換，轉換好就從這裡拿掉，全部拿掉之後刪掉這一節。
-
-  - spec #<n> (integration branch `<名稱>`)：ticket #<a> (已經開工，branch `<名稱>`)、#<b> (還沒開工)
-  ```
-
-### 舊的 worktree 不會自動收
-
-- **偵測**：`git worktree list` 裡，除了主 checkout 與上一項列出的，還有以前的流程留下的 worktree
-- **改法**：告訴使用者有哪幾個，請他自己刪，因為自動收拾只認進度檔記過的，而舊流程沒有進度檔。刪之前先跑 `bash <problem-router:problem-router 的資料夾>/worktree-leftovers.sh <path>`，它會列出只存在那裡、刪掉就救不回來的東西
+- **偵測**：下面兩種都找，不管 issue 開著還是關著、有沒有貼種類標籤：
+  - 開著的 spec issue，本文只有摘要，全文在 repo 的檔案裡
+  - 還沒 merge 的 branch，以及主 checkout 以外的 worktree (`git branch -a`、`git worktree list`)。PR 用 squash 或 rebase merge 的，git 看不出來，要看 PR 的狀態
+- **改法**：檔案、issue、branch 與 worktree 都不動，只在表上列一列，並在 Step 4 照這五類告訴使用者，寫出編號與 branch，由上往下第一個符合的就是它的類別：
+  - **請那個 session 先把長期主線併進來**：`.problem-router/progress/` 已經有進度檔、還沒做完的，不用轉換，但它的 worktree 裡還是升級前的 `docs/agents/`，等升級的改動進了長期主線再併
+  - **等他按 merge**：PR 已經開著的，照常按就好，本文只有摘要也不用管
+  - **worktree 可以刪**：branch 已經 merge 進長期主線或它的 integration branch 的。請他自己刪，因為自動收拾只認進度檔記過的。刪之前先跑 `bash <problem-router:problem-router 的資料夾>/worktree-leftovers.sh <path>`，它會列出只存在那裡、刪掉就救不回來的東西
+  - **先不要刪，由他決定**：branch 哪裡都還沒 merge，而 issue 已經關了或找不到 issue 的，可能是做完了忘記 merge，也可能是不做了。寫出有幾個 commit 沒有 merge，因為 `worktree-leftovers.sh` 不檢查這件事
+  - **接著做時會先轉換**：做到一半、暫停，或本文只有摘要的。跟 agent 說接著做哪一份就好，它會照 [resume-old-work.md](resume-old-work.md) 做，已經做完的不重做

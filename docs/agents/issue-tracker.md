@@ -109,5 +109,6 @@ gh pr create -R <owner>/<repo> --base <長期主線> --head <branch> --title "<�
 gh pr view <n> -R <owner>/<repo> --json body --jq .body
 gh pr edit <n> -R <owner>/<repo> --body-file $d/pr.md        # 本文整份換掉
 gh pr comment <n> -R <owner>/<repo> --body-file $d/comment.md   # 印出留言的連結
+gh pr view <n> -R <owner>/<repo> --json comments --jq '.comments[] | .url, .body'   # 讀回每一則留言
 gh pr view <n> -R <owner>/<repo> --json state,headRefOid --jq '.state, .headRefOid'   # 狀態與最後的 commit
 ```

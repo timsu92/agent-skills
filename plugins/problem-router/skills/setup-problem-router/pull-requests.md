@@ -14,6 +14,7 @@ gh pr create -R <owner>/<repo> --base <長期主線> --head <branch> --title "<�
 gh pr view <n> -R <owner>/<repo> --json body --jq .body
 gh pr edit <n> -R <owner>/<repo> --body-file $d/pr.md        # 本文整份換掉
 gh pr comment <n> -R <owner>/<repo> --body-file $d/comment.md   # 印出留言的連結
+gh pr view <n> -R <owner>/<repo> --json comments --jq '.comments[] | .url, .body'   # 讀回每一則留言
 gh pr view <n> -R <owner>/<repo> --json state,headRefOid --jq '.state, .headRefOid'   # 狀態與最後的 commit
 ```
 
@@ -29,6 +30,7 @@ glab mr create -R <project 網址> --source-branch <branch> --target-branch <長
 glab mr view <n> -R <project 網址> -F json | jq -r .description
 glab mr update <n> -R <project 網址> --description-file $d/pr.md --yes   # 描述整份換掉
 glab mr note create <n> -R <project 網址> --resolvable=false < $d/comment.md
+glab mr view <n> -R <project 網址> --comments --per-page 100   # 讀回每一則留言
 glab mr view <n> -R <project 網址> -F json | jq -r '.state, .sha'   # 狀態與最後的 commit
 ```
 

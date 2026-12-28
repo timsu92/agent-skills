@@ -53,7 +53,7 @@ grep -rhoE --include='*.md' '(mattpocock-skills|superpowers|pstack|doc-formats|z
 缺的請使用者更新或安裝那個 plugin，把指令換成實際的名稱寫給他，不用等他做完就接著下一步。`doc-formats` 與 `pstack` 在 `timsu92` 這個 marketplace，`superpowers` 與 `mattpocock-skills` 在 `claude-plugins-official`，Codex 上是 `openai-curated-remote`：
 
 - **Claude Code**：先 `claude plugin marketplace update <marketplace>`，不然會說已經是最新版，再 `claude plugin update <plugin>@<marketplace>`，沒裝過的把 `update` 換成 `install`
-- **Codex**：先 `codex plugin marketplace upgrade <marketplace>`，再 `codex plugin add <plugin>@<marketplace>`。它不會自動帶上依賴，所以四個 plugin 都要各自裝
+- **Codex**：`timsu92` 的先 `codex plugin marketplace upgrade timsu92`，`openai-curated-remote` 不用也不能這樣更新，再 `codex plugin add <plugin>@<marketplace>`。它不會自動帶上依賴，所以四個 plugin 都要各自裝
 
 真的裝不到的，走到對應階段時要改用什麼，寫進 `docs/agents/workflow.md`。
 

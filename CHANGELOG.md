@@ -16,7 +16,7 @@
 
    Codex 不會自動帶上依賴，先執行 `codex plugin marketplace upgrade timsu92`，再對 `problem-router`、`pstack`、`doc-formats` 各執行一次 `codex plugin add <名稱>@timsu92`
 2. **確認工具**：`git` 要 2.36 以上，Ubuntu 22.04 內建的 2.34 不夠。想讓好幾組 ticket 平行做，主 session 要跑在 tmux 裡，shell 是 zsh 或 bash，其他情況照樣能用，一組做完再做下一組
-3. **升級每個用到的 repo**：跑一次 `/problem-router:upgrade-problem-router`。`docs/agents/workflow.md` 會覆寫 skill，不升級的 repo 會照舊的流程做
+3. **升級每個用到的 repo**：跑一次 `/problem-router:upgrade-problem-router`。`docs/agents/workflow.md` 會覆寫 skill，不升級的 repo 會照舊的流程做。有做到一半的工作時，也先升級再叫 agent 接著做
 
 ### 新增的
 
@@ -26,7 +26,7 @@
 - **problem-router 0.5.0**：每張 ticket 由一位獨立 reviewer 加 Codex 看一次、一次修完，再只看修正的範圍。修了三輪還有問題時先檢查是不是前提、測試或指示錯了 (#81)
 - **problem-router 0.5.0**：review 找到以前就有的問題，而它會讓你遺失資料或讓專案主打的功能失效時，在當下那張 ticket 修，不再只是另開 issue (#81、#82)
 - **problem-router 0.5.0**：ticket 收尾時檢查同一份 spec 底下每一張還開著的 ticket，前提被改掉的就在那一張留言，不再只看被它擋住的 (#82)
-- **problem-router 0.5.0**：一組做完之後，由沒寫過它的 agent 照使用者的方式實際操作，過了才開 PR 並通知你，說完接著做別的，不停下來等 merge。因為缺帳號或硬體而操作不了時，PR 照樣開並寫明哪裡沒測到。repo 還沒有教 agent 怎麼操作那個介面的 verify skill 時會建一支，跟著 PR 進來。裝了 `zyx` 的機器另外跑它的 `alint` 與 `human-voice` (#83)
+- **problem-router 0.5.0**：一組做完之後，由沒寫過它的 agent 照使用者的方式實際操作，過了才開 PR 並通知你，說完接著做別的，不停下來等 merge。因為缺帳號或硬體而操作不了時，PR 照樣開並寫明哪裡沒測到。一份 spec 有好幾組時，每一組都驗收過之後，再把它們合在一起驗收一次，找到的問題退回那一組修。repo 還沒有教 agent 怎麼操作那個介面的 verify skill 時會建一支，跟著 PR 進來。裝了 `zyx` 的機器另外跑它的 `alint` 與 `human-voice` (#83)
 - **problem-router 0.5.0**：一份 spec 有好幾組 ticket、主 session 又跑在 tmux 裡時，每一組各開一個 window，由獨立的 session 平行做，你看得到也能直接打字進去。它們決定不了的事先問原本的 session，那裡也決定不了才問你 (#80)
 - **problem-router 0.5.0**：第三方的 `pstack` (來自 cursor/plugins，MIT，作者 Lauren Tan) 與 `doc-formats` 成為依賴。`pstack` 釘在測過的 commit，上游更新要等每週檢查開的 PR 合併才會送到機器上 (#76、#83)
 - **problem-router 0.5.0**：`setup-problem-router` 直接設定成新的樣子，多問 worktree 放在哪裡，並替 GitHub 與 GitLab 的 `issue-tracker.md` 補上開 PR 的指令。要檢查的 skill 從 skill 的文字讀出來，不另外抄一份清單。這個 repo 的版本記錄更新到 0.5.0 (#84)
@@ -34,11 +34,11 @@
 
 ### 不再這樣做的
 
-- **problem-router 0.5.0**：不再寫 plan 檔，也不再用 `superpowers:writing-plans` 與 `superpowers:subagent-driven-development`。ticket 直接照驗收條件拆成單位做，進度記在主 checkout 的 `.problem-router/`。做到一半的舊 plan 不會消失，升級時會登記在 `workflow.md`，之後叫 agent 接著做，它會先把 plan 與 ledger 轉成進度檔，做完的 task 不重做 (#77、#84)
+- **problem-router 0.5.0**：不再寫 plan 檔，也不再用 `superpowers:writing-plans` 與 `superpowers:subagent-driven-development`。ticket 直接照驗收條件拆成單位做，進度記在主 checkout 的 `.problem-router/`。做到一半的舊 plan 不會消失，先升級 repo，再叫 agent 接著做，它會先把 spec 的全文搬進 issue、把 plan 與 ledger 轉成進度檔，做完的 task 不重做。還沒升級就叫它接著做的話，它會先請你升級 (#77、#84)
 - **problem-router 0.5.0**：`problem-router:closing-a-plan` 改名成 `problem-router:closing-a-ticket`，舊名稱叫不到了。`docs/agents/` 裡的由升級改掉，你自己寫在別處的 (例如 `~/.claude/CLAUDE.md`) 要自己改 (#82)
 - **problem-router 0.5.0**：spec 不再另外寫成檔案，全文就是 tracker 上那張 issue 的本文，之後改設計也改在那裡，每次留一則留言。以前的 spec 檔留著不動。需要檔案的 repo 把理由寫進 `workflow.md`，agent 就會照做 (#79)
 - **problem-router 0.5.0**：實測不再寫成 `docs/spikes/` 的文件，紀錄寫在受影響的 ticket、spec 或 ADR，以前的檔案留著不動。談需求時也不再借 `superpowers:brainstorming` 的瀏覽器畫面，要挑樣子的題目改成做幾個 demo 給你選 (#78)
-- **problem-router 0.5.0**：ADR 被取代時不再留著舊的標 `superseded`，改成寫新的、刪掉舊的，舊的做法與放棄的理由寫在新的那一則，全文從 git 找。談需求時也不再當場改 `GLOSSARY.md` 與 ADR，由實作的 ticket 在自己的 branch 改，所以在 PR 裡看得到 (#78)
+- **problem-router 0.5.0**：ADR 被取代時不再留著舊的標 `superseded`，改成寫新的、刪掉舊的，舊的做法與放棄的理由寫在新的那一則，全文從 git 找。談需求時也不再當場改 `GLOSSARY.md` 與 ADR，由實作的 ticket 在自己的 branch 改，所以在 PR 裡看得到。`mattpocock-skills:wayfinder` 談定的寫在那張 map 自己的 branch，票都解完之後會多開一個 PR 要你 merge (#78)
 - **problem-router 0.5.0**：一份 spec 不再固定是一條 integration branch、一個 PR，改成一組 ticket 一條、一個，會改到同一批函式的 ticket 分在同一組。branch 的命名要看得出是哪一組，升級時會問 (#77、#79)
 - **problem-router 0.5.0**：PR 本文不再有〈偏離〉與 `## 沒有修的 findings`，改成 40 行以內的四節：行為的前後對照、要決定的事、證據、影響範圍。裁決與完整的 review 報告在 PR 的留言 (#83)
 - **problem-router 0.5.0**：Codex 沒裝、沒登入或用量用完時直接略過，不再停下來問，也不再在 issue 留言記錄。登入過期時沒有人會提醒，想確認就看 `.problem-router/reviews/` 裡檔名有 `codex` 的檔案，第一行是不是 `ok`。原本請 Codex 比較兩種做法的步驟也拿掉，由 agent 對照 spec 自己決定 (#81)
@@ -47,6 +47,8 @@
 ### 修正的
 
 - **problem-router 0.5.0**：開工前一定讀 ticket 本文與每一則留言，並檢查前提還成不成立。以前寫 plan 前不讀，別張 ticket 留下的提醒就漏掉了。只是做法不對就照實際情況做，會改變要解決的問題才停下來問 (#72、#77)
+- **problem-router 0.5.0**：沒有 manual 的 repo 不再每個 session 都被提醒缺 `docs/agents/manual.md` 而要跑 setup (#84)
+- **problem-router 0.5.0**：`linting-a-manual` 檢查連結時略過 `.problem-router/`，工作紀錄裡的斷連結不會混進報告，也不會讓沒有別頁連過去的 manual 頁漏報 (#84)
 - **開發**：`check_third_party.py --track` 也能用在還沒寫 `ref` 或 `sha` 的新項目 (#76)
 
 ## 2026-12-12

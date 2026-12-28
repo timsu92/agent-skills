@@ -83,6 +83,10 @@
 
 目前沒有,所以好幾組 ticket 或好幾份 spec 可以平行進行。`docker_test.sh` 之後如果用了固定的 container 名稱或 port,要回來補在這裡並改成排隊執行
 
+## 每個 owner 最多同時做 3 張 ticket，要確認 agent 行為的一張算兩張
+
+從派實作者算到 merge，暫停的不算。要確認 agent 行為的，包括請 agent 照文字演練，一張算兩張，因為測試的 agent 是在實作者與 reviewer 之外多出來的用量
+
 ## skill 可用性
 
 `problem-router:problem-router` 點名的 skill 在這台機器上都裝得到,所以不需要替代方案
