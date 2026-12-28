@@ -37,6 +37,6 @@ repo 還沒有 `docs/agents/workflow.md` 時，它會請你改跑 `setup-problem
 - 0.4.0 處理 `docs/agents/manual.md` 的那一項逐節讀 [`linting-a-manual`](linting-a-manual.md) 的 `page-rules.md` 與 `readability.md`，刪掉跟它們說得一樣的句子，所以改這兩份規則也改變了升級會刪什麼
 - 0.4.4 改寫本地 tracker 覆寫句的那一項，理由是 `mattpocock-skills:code-review` 會到 `.scratch/` 找 spec。`code-review` 找 spec 的地方改了，要重看覆寫句還需不需要涵蓋那種情況
 - `resume-old-work.md` 認得 superpowers 照計畫派工時寫的 ledger 放在 worktree 的 `.superpowers/sdd/` 底下，並靠其中的 `complete`、`Ruling:`、`paused` 判斷，也寫出 [`problem-router`](problem-router.md) 的進度檔要記哪幾種列、ticket 層是第幾步，那兩邊改了要一起改
-- 哪些工作要轉換，由 `problem-router` 的 `SKILL.md` 分岔表看 issue、branch 與進度檔現在的樣子決定，升級時不留清單，因為清單漏了哪一件，那一件就不會轉換，而轉換完還要另外 commit 才拿得掉。所以轉換的每一步都要能重做一次而不弄壞東西，例如 spec issue 的本文已經是全文就不再搬
+- 哪些工作要轉換，由 `problem-router` 的 `SKILL.md` 分岔表看 issue、branch 與進度檔現在的樣子決定，升級時不留清單，因為清單漏了哪一件，那一件就不會轉換，而轉換完還要另外 commit 才拿得掉。所以轉換的每一步都要能重做一次而不弄壞東西，例如 spec issue 的本文已經是全文就不再搬。轉換到一半的靠進度檔的 `convert` 有沒有 `closed` 認出來。刻意把 spec 存成檔案的 repo 只在升級過之後才算，因為 0.4.7 的 setup 本來就會在 `workflow.md` 寫 spec 存在哪裡，還沒升級的看不出是不是刻意的
 - `migrations.md` 0.5.0 提到不再使用的 superpowers skill 時不寫 `superpowers:` 前綴，因為寫了全名，[依賴對照表](../dependencies.md#升級矩陣)會把它們列成我們用到的 skill
 - Step 2 把要改什麼寫進問題本身，因為 Claude Code 的 AskUserQuestion 對話框會蓋住前面的表，而表不放進問題，因為問題會被截短。這個工具的呈現方式改了，Step 2 的寫法要重看
