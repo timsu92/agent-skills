@@ -42,7 +42,7 @@ claude agents --json | python3 -c 'import json,os,sys; print(next(s["name"] for 
 - **進度檔**：<完整路徑>
 - **使用者已經同意，不用再問**：<照授權那則留言逐項寫，附那則留言的連結，tracker 沒有留言連結時寫檔案與日期>。不包含 merge 進長期主線與發版
 - **總機**：主 session，名字是 `<名字>`。你決定不了的事、spec issue 要改的地方、要讓別組知道的事，都用 SendMessage 傳給它。這一組剩 1 張 ticket 時、停下來時、做完時也告訴它
-- **spec 與 ticket 沒寫，但是你要知道的**：<沒有就刪掉這一行>
+- **spec 與 ticket 沒寫，但是你要知道的**：<例如使用者指定實作者用哪個模型。沒有就刪掉這一行>
 ```
 
 使用者的同意要寫在這裡，因為 owner 之後收到的訊息都來自別的 session，不算使用者同意。

@@ -86,7 +86,7 @@
 - `spec-layer.md`〈開工對帳〉靠進度檔的 `worktree` 列認出哪些 worktree 是這條流程開的，那一列的寫法在 `progress-file.md`
 - `spec-layer.md` 的架構一節與 `acceptance.md` 的過夜一節用檔名指到 `external-models.md`，怎麼叫 Codex 與 Gemini 只寫在那裡。`acceptance.md` 與 `spec-layer.md`〈收尾〉指到 `owners.md`，怎麼傳訊息、怎麼等別的 session 只寫在那裡。什麼時候通知哪一組、開哪一組只寫在 `main-session.md`，而「驗收過」與「還沒驗收過」是什麼意思只寫在 `acceptance.md`
 - `spec-layer.md` 規定的架構一節是 `ticket-layer.md` 第 1 步檢查前提與測試切入點的依據，它也用小標題指到〈只有主 session 改 spec issue，每次修改留一則留言〉、〈分組寫回 spec issue 的架構一節〉與〈開 integration branch〉，節名改了要一起改
-- `main-session.md` 寫出 `open-owner.sh` 的三個參數、它印的 `name:` 與 `has begun`。`spec-layer.md` 的〈授權〉、`SKILL.md` 的分岔表與尺寸表指到 `main-session.md`，`spec-layer.md`〈只有主 session 改 spec issue，每次修改留一則留言〉與 `pausing.md` 指到 `owners.md`
+- `main-session.md` 寫出 `open-owner.sh` 的三個參數、它印的 `name:` 與 `has begun`。`spec-layer.md` 的〈授權〉、`SKILL.md` 的分岔表與尺寸表、`resume-old-work.md` 指到 `main-session.md`，`spec-layer.md`〈只有主 session 改 spec issue，每次修改留一則留言〉與 `pausing.md` 指到 `owners.md`
 - `main-session.md` 的第一則指示點名 `owners.md`、`ticket-layer.md` 的七步與 `spec-layer.md` 的〈收尾〉，並把授權留言的內容抄給 owner，所以〈授權〉的項目增減時，看範本涵蓋得到嗎
 - `acceptance.md` 指到 `main-session.md`〈一組做完之後，由總機告訴使用者，由 owner 收拾〉，什麼時候通知等著的組只寫在那一節
 - owner 停下來時記的 `<組名> 停著` 寫在 `owners.md`，`progress-file.md` 的〈其他的列〉與接手步驟、`pausing.md`〈回答〉靠它分辨能不能直接接著做，改其中一處時其他要一起看

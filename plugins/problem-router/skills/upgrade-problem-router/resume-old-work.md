@@ -20,6 +20,6 @@
    - **`paused`**：暫停的 ticket 各一列，result 跟它的 `step` 寫一樣的
    - **`step`**：每張 ticket 各一列，result 寫 `next: 第 1 步`，因為前提與 review 都還沒照現在的做法做過。走下來時已經有的 worktree 與 `done` 的單位不重做。暫停的寫 `next: 有回答之後先把 <integration branch> 併進來，再從第 1 步接`。每一張都已經 merge 回 integration branch 時只記一列 `next: 收尾第 1 步`，PR 已經開著的之後更新它，不另外開
 
-轉換完回到 [SKILL.md](../problem-router/SKILL.md)〈Step 1：分岔〉接著做。派實作者時給它 plan 的路徑當參考，寫明以 ticket、spec 與〈實作者的規則〉為準，plan 開頭叫它用哪支 skill 的那段不用照做。
+轉換完回到 [SKILL.md](../problem-router/SKILL.md)〈Step 1：分岔〉接著做，分成好幾組的改照 [main-session.md](../problem-router/main-session.md) 當總機，因為從進度檔接的話主 session 會自己一組一組做。派實作者時給它 plan 的路徑當參考，寫明以 ticket、spec 與〈實作者的規則〉為準，plan 開頭叫它用哪支 skill 的那段不用照做。好幾組時，總機把 plan 的路徑與這句話寫進那一組的第一則指示，因為 owner 不讀這份檔案。
 
 **完成判準**：搬了全文的從 tracker 讀回 spec issue，全文都在，本文原有的其他段落也還在。建了進度檔的，`convert` 已經 `closed`，開工了而還沒 merge 的 ticket 都有 `step`，plan 的每個 Task 也都有一列，`done` 的都對得到 commit。
