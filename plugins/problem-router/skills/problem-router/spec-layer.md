@@ -159,7 +159,7 @@ frontier 上有好幾張 ticket，而且它們的測試彼此不搶外部資源�
 
 並行時 owner 同時派好幾個實作者，每張 ticket 各自的 worktree、各自走七步。merge 回 integration branch 仍然一次一張，見 [ticket-layer.md](ticket-layer.md)〈6. 併入 integration branch 最新的內容，測試綠了才 merge 回去〉。
 
-**同時在做的最多 3 張**，從派實作者算到 merge 回 integration branch，暫停的不算，因為同時做的越多，額度用得越快。只有一組、主 session 自己當 owner 時也一樣。
+**同時在做的最多 3 張**，從派實作者算到 merge 回 integration branch，暫停的不算，因為同時做的越多，額度用得越快。暫停的那一張有了回答也要有空位才接著做，有空位時先做它，再派新的。只有一組、主 session 自己當 owner 時也一樣。
 
 **跟別組或別份 spec 同時跑時**，會搶外部資源的那幾組測試要排隊跑。
 

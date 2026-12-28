@@ -72,13 +72,13 @@ spec issue 的本文也有同樣的〈待決問題〉節。那裡有一行沒打
 
 回答不清楚時追問，照錯的意思做下去比多問一句貴。
 
-一張 ticket 的〈待決問題〉全部打勾之後，它回到 frontier，在原本的 worktree 照進度檔的 `paused` 那一列，從暫停的那一步接著做，帶著這個決定。
+一張 ticket 的〈待決問題〉全部打勾之後，它回到 frontier，在原本的 worktree 接著做，帶著這個決定。進度檔的 `paused` 那一列寫哪一步就從哪一步，還沒開工就暫停的從第 1 步。接著做跟派新的 ticket 用同一個名額，見 [spec-layer.md](spec-layer.md)〈一次一張還是並行〉。好幾組而 owner 停著的，先照 [owners.md](owners.md)〈剩 1 張 ticket、停下來、要重新動工時，都告訴總機〉問總機。
 
 ## session 什麼時候停
 
 還有不受暫停影響的工作時，session 繼續做。沒有任何能做的工作時，才停下來，把還沒問過使用者的待決問題一次列給他，問過的只說還在等哪一題。
 
-好幾組時，把連結傳給主 session 就算問過了，因為由它去問。owner 停下來時告訴主 session 自己在等哪一題、沒有別的可做。聯絡不上它時見 [owners.md](owners.md)〈要等主 session 做完才能往下時，不默默停著〉。
+好幾組時，把連結傳給主 session 就算問過了，因為由它去問。owner 停下來時告訴主 session 自己在等哪一題、沒有別的可做。聯絡不上它時見 [owners.md](owners.md)〈用 SendMessage 傳，要對方做事的都要求做完回報〉。
 
 ## tracker 操作
 

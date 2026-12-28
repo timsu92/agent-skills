@@ -53,8 +53,8 @@ _Avoid_: 主 agent、orchestrator
 _Avoid_: dispatcher、主 owner
 
 **在做事**:
-owner 的 window 開著，而且有不用等人就能接著做的工作。總機靠它決定能不能開下一組，因為同時在做事的 owner 有上限。
-_Avoid_: 開著 (window 開著的 owner 可能只是在等)
+owner 佔著名額的狀態。總機靠它決定能不能開下一組，因為同時在做事的 owner 有上限，哪些情況算寫在 `main-session.md`。
+_Avoid_: 開著 (window 開著的 owner 可能停著)
 
 **驗收者**:
 沒寫過也沒審過這份程式的 subagent，由主 session 派出，照使用者的方式操作成品，回報每一項過、沒過還是測不了。
