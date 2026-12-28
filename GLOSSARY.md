@@ -57,7 +57,7 @@ owner 的 window 開著，而且沒有停著。同時在做事的有上限，總
 _Avoid_: 開著 (window 開著的 owner 可能停著)
 
 **停著**:
-owner 和它派出去的都沒有事可做，也不是在等總機。被使用者叫停的也算。之後有了也要等總機或使用者叫。
+owner 和它派出去的都沒有事可做，也不是在等總機。被使用者叫停的也算。之後有了也要等總機或使用者叫。回答總機的問題與評估改法不算做事，停著的照樣停著。
 _Avoid_: 暫停 (那是一張 ticket)
 
 **驗收者**:
@@ -97,12 +97,16 @@ _Avoid_: issue (會和 tracker 上的 issue 混淆)、comment
 ## 等人
 
 **暫停**:
-一張 ticket 因為等人決定而停止推進的狀態。暫停的對象是 ticket，session 照樣做其他工作。
+一張 ticket 因為等人決定而停止推進的狀態。暫停的對象是 ticket，session 照樣做其他工作。使用者要改決定而還沒確認時，會被改到的 ticket 也暫停。
 _Avoid_: 卡住、blocked (那是 ticket 之間的依賴)
 
 **待決問題**:
 讓一張 ticket 暫停、只有人能回答的一個問題，在 tracker 上各自有一則 comment，並列在 ticket 本文的〈待決問題〉節。
 _Avoid_: open question、TODO
+
+**改法**:
+使用者想推翻 spec、ADR 或回答過的決定而提出的新做法，確認之前只評估、不動手。
+_Avoid_: 需求變更、change request
 
 **裁決**:
 owner 不問人、自己做的決定，回報時連同考慮過的其他做法一起呈現。
