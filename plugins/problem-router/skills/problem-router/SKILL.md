@@ -112,6 +112,7 @@ ticket 層 ── owner 帶每一張 ticket 走七步
 - **好幾組 ticket**：主 session 讀 [main-session.md](main-session.md)，它是總機。owner 讀 [owners.md](owners.md)，傳訊息的規則與訊息送不到怎麼辦也在那裡
 - **派 Claude 以外的模型回答問題或改檔案**：`external-models.md`。問題檔怎麼寫、派的時候給哪幾項、回來怎麼看
 - **遇到要人決定的事**：[pausing.md](pausing.md)
+- **使用者做到一半想改已經決定的事**：[changing-decisions.md](changing-decisions.md)
 
 ## 文件之間的連結是單向的
 

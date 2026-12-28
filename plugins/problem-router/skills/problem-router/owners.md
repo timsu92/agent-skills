@@ -25,6 +25,10 @@
 
 使用者直接在 owner 的 window 回答時，owner 照樣寫回 tracker，並且一律告訴總機那一題回答了，總機才不會再問一次。
 
+## 使用者要改決定時，你只做評估與自己那一組的部分
+
+使用者在你的 window 想改掉已經決定的事，或總機請你評估一個改法，都照 [changing-decisions.md](changing-decisions.md)。
+
 ## PR 開好之後，告訴總機，merge 了再收拾
 
 - **PR 開好時**：把 PR 的連結、要使用者決定的事傳給總機，由它告訴使用者。在自己的 window 只說 PR 開好了、在哪裡

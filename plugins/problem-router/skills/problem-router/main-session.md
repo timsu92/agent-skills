@@ -59,7 +59,7 @@ claude agents --json | python3 -c 'import json,os,sys; print(next(s["name"] for 
 1. **數誰在做事**：看 ListAgents 裡的 window，與這個指令印出的列，進度檔不整份讀：
 
    ```bash
-   cd <主 checkout>/.problem-router/progress && awk -F'\t' '$2 ~ /^(step|upstream)$/ || $3 ~ / (停著|等空位)$/ {r[FILENAME " " ($2 == "step" ? $2 : $3)] = $0} END {for (k in r) print k "\t" r[k]}' <每一組與自己已經有的 .tsv> | sort
+   cd <主 checkout>/.problem-router/progress && awk -F'\t' '$2 ~ /^(step|upstream)$/ || $3 ~ / (停著|等空位|等確認)$/ {r[FILENAME " " ($2 == "step" ? $2 : $3)] = $0} END {for (k in r) print k "\t" r[k]}' <每一組與自己已經有的 .tsv> | sort
    ```
 
    已經有 2 個時不做第 3、4 步，第 2 步只在接手與使用者說話時做
@@ -150,7 +150,9 @@ bash <這支 skill 的資料夾>/open-owner.sh <組名> <主 checkout> <主 chec
    - **沒有最後一行**：ListAgents 裡有叫組名的，傳訊息問它是不是這一組的 owner，回答之前當成正在開，是就補上名字。沒有而進度檔有 `start` 列的，問使用者是哪一個 window。其他的還沒開 (轉換來的會有進度檔)，照第 3 節輪到才開
 4. 還沒打勾的待決問題與還沒 merge 的 PR 一次列給使用者，寫明是還在等他的，可能說過了。要他同意才能動手的，只說哪一個 window 在等他
 5. 做輪到總機而還沒做的事：
-   - 自己的進度檔裡的 `停著` 還是 `stopping` 時，照〈使用者叫停〉接著做。還沒 `closed` 的 `waiting`，除了等空位與 `停著` 的，都是做到一半的，照 [owners.md](owners.md)〈要等主 session 做完才能往下時，不默默停著〉主 session 那一項找報告與 subagent，接著做完
+   - 自己的進度檔裡的 `停著` 還是 `stopping` 時，照〈使用者叫停〉接著做
+   - `改法 <k> 等確認` 還沒 `closed` 時，照 [changing-decisions.md](changing-decisions.md)〈壓縮之後，從進度檔的 `改法` 列接〉
+   - 其他還沒 `closed` 的 `waiting`，除了等空位的，都是做到一半的，照 [owners.md](owners.md)〈要等主 session 做完才能往下時，不默默停著〉主 session 那一項找報告與 subagent，接著做完
    - PR 已經 merge 而還沒收拾完的組照〈一組做完之後〉收拾
    - 每一組都「驗收過」了，而整份 spec 的驗收還沒開始 (自己的進度檔沒有 `worktree` 那一列)，就做 [spec-layer.md](spec-layer.md)〈整份 spec 的驗收：每一組都驗收過之後，使用者 merge 之前〉
    - 整份 spec 的驗收，與 merge 之後另開的小變更 (它有自己的一份進度檔)，做到一半的照 [progress-file.md](progress-file.md)〈壓縮之後或換 session 接手：先讀進度檔，再動手〉的第 2 點起接著做，那裡的 owner 就是你

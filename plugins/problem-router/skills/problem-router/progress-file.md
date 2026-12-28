@@ -12,7 +12,7 @@
 <主 checkout>/.problem-router/
 ├── .gitignore               內容只有一行 *，所以不用改 repo 自己的 .gitignore
 ├── progress/<組名>.tsv      進度檔
-├── reviews/<組名>/          存給 Codex 讀的 ticket 與 spec、每一輪 review 與驗收的報告、findings
+├── reviews/<組名>/          存給 Codex 讀的 ticket 與 spec、每一輪 review 與驗收的報告、findings、改決定的評估
 ├── owners/<組名>.md         好幾組時，主 session 給那一組 owner 的第一則指示，最後一行記它現在的名字
 └── prototypes/              實測與 demo 用的 prototype，整份 spec 結束才刪
 ```
@@ -95,7 +95,7 @@ phase 寫一個詞，例如 `premise`、`review`，不寫編號，所以這些�
    - 那個 worktree 的 ticket 還有 `todo`：最前面那個 `todo` 的
    - 沒有 `todo`：最後一列 `step` 的下一步留下的，例如第 4 步的註解清理
 4. 壓縮之前派出去的 subagent 與背景的 Codex 可能還在跑。先確認它們結束了沒有，還在跑就等，不要另派一個做同樣的事。Codex 的輸出檔是空的就是沒跑完，已經停掉的重跑一次
-5. 寫一列 `start`，再當這一組的 owner，程式由派出去的實作者寫，只有小變更是自己寫。還有沒 `closed` 的 `<組名> 停著` 時整組都停著：是 `stopping` 的照 [pausing.md](pausing.md) 停完，好幾組的 owner 照第 1 點的 owners.md 那一節，只有一組或自己帶組時等使用者說繼續。不是的話先看每一張 ticket 是哪一種：
+5. 寫一列 `start`，再當這一組的 owner，程式由派出去的實作者寫，只有小變更是自己寫。還有沒 `closed` 的 `<組名> 停著` 時整組都停著：是 `stopping` 的照 [pausing.md](pausing.md) 停完，好幾組的 owner 照第 1 點的 owners.md 那一節，只有一組或自己帶組時等使用者說繼續。有還沒 `closed` 的 `改法 <k> 等確認` 時，照 [changing-decisions.md](changing-decisions.md)〈壓縮之後，從進度檔的 `改法` 列接〉。整組沒停著時先看每一張 ticket 是哪一種：
    - **暫停的** (〈待決問題〉還有沒打勾的)：使用者回答之前不動它，只有停在收尾、最後一列 `step` 還不是 `next: 有回答之後…` 的，照 `problem-router:closing-a-ticket` 先做完等回答時能做、還沒做的，〈待決問題〉裡已經問過的不再問一次
    - **還在等的** (`waiting` 還沒有 `closed`，〈收尾〉的步驟也算)：也先不動它。壓縮過的先看那一列寫的報告在不在，在就請主 session 再傳一次結論，因為結果可能在壓縮前就送到了，不在才繼續等。新的 session 向主 session 重問一次 (不用再寫一列)，因為回覆可能送到已經關掉的 session
    - **其他已經開工的**：從最後一列 `step` 的 `next:` 接著做，一列都沒有就從第 1 步
