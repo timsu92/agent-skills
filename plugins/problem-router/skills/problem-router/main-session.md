@@ -52,7 +52,7 @@ claude agents --json | python3 -c 'import json,os,sys; print(next(s["name"] for 
 同時做的 ticket 越多，額度用得越快，所以同時**在做事**的 owner 最多 2 個。
 
 - **在做事**：window 開著，而且沒有停著。只在等你的也算 (例如等回答或驗收結果)，因為你一回它就接著做
-- **停著**：它的進度檔最後一列 `<組名> 停著` 是 `open`，它什麼時候記見 [owners.md](owners.md)。window 關掉的也算。自己的進度檔在那之後記了叫過它的不算，因為它讀到訊息才會記 `closed`
+- **停著**：它的進度檔最後一列 `<組名> 停著` 是 `open`，它什麼時候記見 [owners.md](owners.md)。window 關掉的也算。自己的進度檔在那之後記了叫過它的不算，因為它讀到訊息才會記 `closed`。問它事情或請它評估不算叫它，見 [changing-decisions.md](changing-decisions.md)〈要問 owner 的事牽涉好幾組時，每一組都問到才回答〉
 
 **收到 owner 的訊息、使用者跟你說話、接手、自己在 spec issue 留了驗收留言時，都照下面做一次**，不靠記憶或 owner 說的，因為它忘了說時，後面的組會一直不開。有一組正在開時，記下它的名字之前不開也不叫別組，因為從別處還看不出它開了。
 
@@ -152,7 +152,7 @@ bash <這支 skill 的資料夾>/open-owner.sh <組名> <主 checkout> <主 chec
 5. 做輪到總機而還沒做的事：
    - 自己的進度檔裡的 `停著` 還是 `stopping` 時，照〈使用者叫停〉接著做
    - `改法 <k> 等確認` 還沒 `closed` 時，照 [changing-decisions.md](changing-decisions.md)〈壓縮之後，從進度檔的 `改法` 列接〉
-   - 其他還沒 `closed` 的 `waiting`，除了等空位的，都是做到一半的，照 [owners.md](owners.md)〈要等主 session 做完才能往下時，不默默停著〉主 session 那一項找報告與 subagent，接著做完
+   - 其他還沒 `closed` 的 `waiting`，除了等空位與 `停著` 的，都是做到一半的，照 [owners.md](owners.md)〈要等主 session 做完才能往下時，不默默停著〉主 session 那一項找報告與 subagent，接著做完
    - PR 已經 merge 而還沒收拾完的組照〈一組做完之後〉收拾
    - 每一組都「驗收過」了，而整份 spec 的驗收還沒開始 (自己的進度檔沒有 `worktree` 那一列)，就做 [spec-layer.md](spec-layer.md)〈整份 spec 的驗收：每一組都驗收過之後，使用者 merge 之前〉
    - 整份 spec 的驗收，與 merge 之後另開的小變更 (它有自己的一份進度檔)，做到一半的照 [progress-file.md](progress-file.md)〈壓縮之後或換 session 接手：先讀進度檔，再動手〉的第 2 點起接著做，那裡的 owner 就是你

@@ -27,7 +27,7 @@
 
 ## 使用者要改決定時，你只做評估與自己那一組的部分
 
-使用者在你的 window 想改掉已經決定的事，或總機請你評估一個改法，都照 [changing-decisions.md](changing-decisions.md)。
+使用者在你的 window 想改掉已經決定的事，或總機請你評估一個改法，都照 [changing-decisions.md](changing-decisions.md)。總機問你事情或請你評估時回答就好，這不是叫你接著做：停著的不用問能不能接著做，停著那一列不動。
 
 ## PR 開好之後，告訴總機，merge 了再收拾
 
