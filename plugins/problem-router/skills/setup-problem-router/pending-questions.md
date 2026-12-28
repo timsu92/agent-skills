@@ -151,7 +151,7 @@ glab issue update <n> -R <project 網址> --description-file $d/body.new
   <問題內容>
   ```
 
-**開問題 comment 並取得連結**：檔案還沒有 `## Comments` 時，在最後加上這個標題。接著在它底下的最後面，照上面的樣子寫下新的小節。連結是一般 markdown 的 `#q<k>`、Obsidian 的 `#Q<k>`，不需要再取得別的東西。在檔案外 (ledger 的 `paused` 那一行、給使用者的待決問題清單、對話) 引用時加上檔案，一般 markdown 寫成 `docs/issues/<編號>-<標題>.md#q<k>`，Obsidian 寫成 `[[<編號>-<標題>#Q<k>]]`，因為只有錨點分不出是哪一個檔案的。
+**開問題 comment 並取得連結**：檔案還沒有 `## Comments` 時，在最後加上這個標題。接著在它底下的最後面，照上面的樣子寫下新的小節。連結是一般 markdown 的 `#q<k>`、Obsidian 的 `#Q<k>`，不需要再取得別的東西。在檔案外 (進度檔的 `paused` 那一列、給使用者的待決問題清單、對話) 引用時加上檔案，一般 markdown 寫成 `docs/issues/<編號>-<標題>.md#q<k>`，Obsidian 寫成 `[[<編號>-<標題>#Q<k>]]`，因為只有錨點分不出是哪一個檔案的。
 
 **在本文的〈待決問題〉節加一行**：一般 markdown 的這一行是 `- [ ] Q<k> [<問題標題>](#q<k>)`，Obsidian 是 `- [ ] Q<k> [[#Q<k>|<問題標題>]]`。
 

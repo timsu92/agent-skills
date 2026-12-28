@@ -62,8 +62,8 @@
 
 ### 長期主線被叫成整合分支
 
-- **偵測**：`docs/agents/workflow.md` 裡有一節或一條定義把整個 repo 的長期分支 (worktree 從哪裡分出來、做完 merge 回哪裡) 叫做「整合分支」或 integration branch，而檔案裡沒有另外寫長期主線。跟某一份 spec 綁在一起的用法不算，例如「每份 spec 的整合分支」「從長期主線分出來的整合分支」，因為那是 `problem-router:problem-router`〈名稱〉說的 integration branch 本來的意思
-- **改法**：表上列出那一節，由使用者決定要不要改叫長期主線。改名時只換標題與內文裡的稱呼，其餘文字維持原樣。同時照 setup Step 4 的第 2 題問 spec 的 integration branch 與 ticket 分支怎麼命名，檔案裡還沒寫的話另外寫成一條
+- **偵測**：`docs/agents/workflow.md` 裡有一節或一條定義把整個 repo 的長期分支 (worktree 從哪裡分出來、做完 merge 回哪裡) 叫做「整合分支」或 integration branch，而檔案裡沒有另外寫長期主線。跟某一份 spec 或某一組 ticket 綁在一起的用法不算，例如「每份 spec 的整合分支」「從長期主線分出來的整合分支」，因為那說的是真的 integration branch
+- **改法**：表上列出那一節，由使用者決定要不要改叫長期主線。改名時只換標題與內文裡的稱呼，其餘文字維持原樣。同時照 setup Step 4 的第 2 題問 integration branch 與 ticket branch 怎麼命名，檔案裡還沒寫的話另外寫成一條
 
 ### 〈待決問題的操作〉的指令帶上 repo
 
@@ -95,3 +95,79 @@
 
 - **偵測**：`issue-tracker.md` 是 problem-router 的本地版 (有 `## 檔案的位置與編號` 一節)，而它 `# Issue tracker: Local Markdown` 下面第一段的第二句 (一律改照這份的覆寫句) 只說「寫到 `.scratch/`」，沒有涵蓋到 `.scratch/` 找 issue、ticket 或 spec。`mattpocock-skills:code-review` 找 spec 時會到 `.scratch/` 找，舊的那句管不到它
 - **改法**：把那一句換成 [local-tracker.md](../setup-problem-router/local-tracker.md) 同一個位置現在的寫法，這一段的其他文字不動
+
+## 0.5.0：改用 pstack 與 mattpocock-skills 的流程，不再寫 spec 檔與 plan
+
+`workflow.md` 會覆寫 `problem-router:problem-router`，所以舊的句子留著，agent 就照舊的流程做。這一節的偵測看意思，不比對字串：逐句讀 `docs/agents/*.md`、`CLAUDE.md`、`AGENTS.md`，每一句都問「照它做，會不會跟 skill 現在的做法不一樣」。會的再分三種：
+
+- **重述舊流程**：命中
+- **這個 repo 刻意這樣做**，句子裡寫了自己的理由，例如 spec 要交給客戶所以一律存檔：拿不準，由使用者決定
+- **一半是舊流程、一半是 repo 的事實**：只改舊流程那一半，另一半的字一個都不動
+
+### 依賴與工具
+
+- **偵測**：照 setup Step 1 的〈skill〉與〈指令〉檢查這台機器，看有沒有缺的
+- **改法**：由使用者執行，指令照 setup Step 1 寫。會缺是因為只更新 problem-router 時，已經裝好的 `doc-formats` 與 `pstack` 留在舊版，而 Codex 不會自動帶上依賴
+
+### `problem-router:closing-a-plan` 改名成 `problem-router:closing-a-ticket`
+
+- **偵測**：任何提到 `closing-a-plan` 的地方，寫全名、短名或 `/` 開頭都算
+- **改法**：一律改成 `problem-router:closing-a-ticket`。句子指到它的某一項時一起換：〈上游漂移〉是現在的第 1 步，〈ADR 收成〉是第 2 步，〈下游失效〉是第 3 步，〈回寫 tracker〉與 resolution comment 是第 4 步的交接留言
+
+### spec、plan 與 spike 不再寫成檔案
+
+- **偵測**：規定 spec、plan 或 spike 寫到哪裡、檔名怎麼取、spec issue 只放摘要與連結、plan 怎麼對應到 ticket，或 spike 資料夾留著重跑腳本與數據當證據的句子與表格列。最後那一種是舊版 skill 寫的，不算這個 repo 刻意的
+- **改法**：刪掉那些句子與列，因為 spec 的全文在 issue、ticket 不另外寫計畫、實測的紀錄寫在 ticket、spec 或 ADR。repo 裡已經有這些資料夾時，檔案留著，不搬也不刪，在既有文件的政策寫上它們是以前留下的、已經凍結、不再新增。`manual.md` 裡不讓 manual 指向它們的規則也留著。告訴使用者那些資料夾要不要刪由他決定，刪之前先把還有用的結論搬進 manual 或 ADR，而做到一半的工作要先轉換完，因為轉換時要讀裡面的 spec 檔與 plan
+
+### integration branch 是一組 ticket 一條
+
+- **偵測**：把 integration branch 說成一份 spec 一條，或說 ticket 的 branch 從「spec 的」branch 分出來。worktree 放在哪裡沒有寫也算
+- **改法**：照 setup Step 4 的第 2 題改成一組 ticket 一條，沿用這個 repo 原本的命名樣式，只讓名稱看得出是哪一組，新的樣式列在表上。worktree 的位置沒寫的一起問。寫了指令而只開 branch 的 (`git branch`)，改成 `git worktree add`，因為現在是在它自己的 worktree 裡 merge 每張 ticket
+
+### 其他照舊流程寫的句子
+
+- **偵測**：意思是下表左欄的句子，skill 寫全名或短名都算。`domain.md` 範本原文說檔案由 `/domain-modeling` 在談定時才建立，那一句不算
+- **改法**：照右欄改。刪掉之後，句子裡屬於這個 repo 的規則搬到對應的新說法上，例如「每個 task 都要跑 lint」改成「每個單位都要跑 lint」
+
+| 舊的說法 | 改成 |
+| --- | --- |
+| 用 superpowers 的 `writing-plans` 寫計畫，用 `subagent-driven-development` 或 `executing-plans` 照計畫做，或寫這幾支裝不到時改用什麼 | 刪掉，ticket 由 `problem-router:problem-router` 的 `ticket-layer.md` 從開工帶到收尾 |
+| 靠 superpowers 的 `finishing-a-development-branch` 判斷 base、merge 或開 PR | 刪掉，merge 照 `ticket-layer.md`，開 PR 照 `acceptance.md`。判斷 base 的那一種改寫成長期主線的判定方式 |
+| 整份 spec 只跑一次的測試放在 `finishing-a-development-branch` 或 spec 層 | 只標「整份 spec 只跑一次」，照 setup Step 4 的第 8 題。這個 repo 另外要它先跑的情況留著 |
+| 一份 spec 開一個 PR，PR 本文有〈偏離〉、〈沒有修的 findings〉、〈額外的項目〉 | 一組 ticket 一個 PR，本文照 `acceptance.md`。這個 repo 自己對 PR 的規則留著 |
+| 會搶外部資源的測試，只在兩份 spec 同時進行時才排隊 | 兩組 ticket 或兩份 spec 同時進行時都要排隊 |
+| 做到哪裡、裁決記在 ledger 或 `.superpowers/` | 記在 `.problem-router/` 的進度檔 |
+| controller、coordinator | owner、主 session |
+| 停下來問人的時機照 `subagent-driven-development` (SDD) 的四種情況 | `pausing.md`〈什麼會暫停〉 |
+| 測試從哪裡切入要使用者點頭 | 刪掉，由 spec 的架構一節定 |
+| task review、比較做法、Codex 不能用就停下來問，或在 issue 留言「不用 Codex」「Codex 恢復使用」 | 刪掉。這個 repo 本來就不准把程式碼交給 Codex 的規則留著 |
+| spec 發出去就凍結，要改只能另外留言 | 做完之前由主 session 更新 spec issue，每次留一則留言，做完才凍結 |
+| ADR 只增不刪，被取代時標 `superseded` | 被取代時寫新的、刪掉舊的，照 `clarify.md`〈ADR 被取代時，寫新的、刪掉舊的〉。已經標了 `superseded` 的檔案不動 |
+| 談需求時當場改 `GLOSSARY.md` 或 ADR | 先記在 `NOTES.md`，由實作的 ticket 改，照 `clarify.md` |
+
+### `workflow.md` 說明 `.problem-router/`
+
+- **偵測**：`workflow.md` 沒有說明 `.problem-router/` 是什麼
+- **改法**：把 setup Step 4 的那一節原樣加在檔案最後
+
+### `issue-tracker.md` 的〈PR 的操作〉
+
+- **偵測**：`issue-tracker.md` 沒有標題為 `## PR 的操作` 的一節，而第一行不是 `# Issue tracker: Local Markdown`
+- **改法**：照 setup Step 2 從 [pull-requests.md](../setup-problem-router/pull-requests.md) 補上
+
+### 本地 tracker 的舊說法
+
+- **偵測**：`issue-tracker.md` 是 problem-router 的本地版 (有 `## 檔案的位置與編號` 一節)，而裡面還有下面任何一種：spec 檔在別處、spec issue 只放摘要與連結、tracker 檔不進「spec 的」branch、開 PR 時用 `finishing-a-development-branch` 的選單、待決問題引用 ledger。同一次升級的 0.4.3 會換上新版時不算
+- **改法**：把那幾句換成 [local-tracker.md](../setup-problem-router/local-tracker.md) 與 [pending-questions.md](../setup-problem-router/pending-questions.md) 的 Local Markdown 版在同一個位置現在的寫法，其他文字不動
+
+### 做到一半的工作與舊的 worktree
+
+- **偵測**：下面兩種都找，不管 issue 開著還是關著、有沒有貼種類標籤：
+  - 開著的 spec issue，本文只有摘要，全文在 repo 的檔案裡
+  - 還沒 merge 的 branch，以及主 checkout 以外的 worktree (`git branch -a`、`git worktree list`)。PR 用 squash 或 rebase merge 的，git 看不出來，要看 PR 的狀態
+- **改法**：檔案、issue、branch 與 worktree 都不動，只在表上列一列，並在 Step 4 照這五類告訴使用者，寫出編號與 branch，由上往下第一個符合的就是它的類別：
+  - **請那個 session 先把長期主線併進來**：`.problem-router/progress/` 已經有進度檔、還沒做完的，不用轉換，但它的 worktree 裡還是升級前的 `docs/agents/`，等升級的改動進了長期主線再併
+  - **等他按 merge**：PR 已經開著的，照常按就好，本文只有摘要也不用管
+  - **worktree 可以刪**：branch 已經 merge 進長期主線或它的 integration branch 的。請他自己刪，因為自動收拾只認進度檔記過的。刪之前先跑 `bash <problem-router:problem-router 的資料夾>/worktree-leftovers.sh <path>`，它會列出只存在那裡、刪掉就救不回來的東西
+  - **先不要刪，由他決定**：branch 哪裡都還沒 merge，而 issue 已經關了或找不到 issue 的，可能是做完了忘記 merge，也可能是不做了。寫出有幾個 commit 沒有 merge，因為 `worktree-leftovers.sh` 不檢查這件事
+  - **接著做時會先轉換**：做到一半、暫停，或本文只有摘要的。跟 agent 說接著做哪一份就好，它會照 [resume-old-work.md](resume-old-work.md) 做，已經做完的不重做

@@ -61,6 +61,16 @@ git worktree add --no-track <path> -b <ticket branch> <base>   # --no-track：�
 
 它回報需要決定的事時，owner 照 [pausing.md](pausing.md)〈什麼會暫停〉判斷，不用問人的就裁決並記一列，再叫它繼續。
 
+### 實作者用哪個模型
+
+派實作者時照順序找，第一個有寫的就用它。第 1、2 項找到的一直用到這張做完，修 findings 時也不換：
+
+1. **使用者這次指定的** (在進度檔記一列，壓縮之後才查得到)，**或 `docs/agents/workflow.md` 寫的**
+2. **`~/.claude/rules/pstack-models.md`**：使用者跑過 `/pstack:setup-pstack` 才有。新功能與重構看 `feature, refactoring` 那一列，修 bug 看 `bug-fix`，沒有那一列就當成沒寫
+3. **都沒有就用 `sonnet`**，卡住了才換成跟 owner 同一個模型，什麼時候換見第 5 步的第 4 小步
+
+值怎麼換成 `Agent` 工具的 `model` 與 `effort`，照 pstack 的 `docs/harness/claude-code.md`〈Models〉的表，`opus xhigh` 這種與 Cursor 的型號都在裡面。`inherit-parent`、`auto`，以及這個 harness 沒有的模型都不指定 `model`，也就是跟 owner 同一個 (使用者替 subagent 設定過預設模型時是那一個)，之後不用換人。Codex 沒有 Claude 的模型，所以在那裡 `sonnet` 也是這樣。
+
 ### 做到一半要改架構或清單外的檔案
 
 - **架構一節要改**：請主 session 照 [spec-layer.md](spec-layer.md)〈只有主 session 改 spec issue，每次修改留一則留言〉改，你就是主 session 時自己改
@@ -85,7 +95,7 @@ git worktree add --no-track <path> -b <ticket branch> <base>   # --no-track：�
    - **reviewer**：一個沒寫過這份程式的新 subagent，不改程式。給它 worktree、`git diff <base>...HEAD`、上面存好的檔案，要它逐條回答驗收條件做到了沒有並附證據，再找做得不對的地方：會出錯的輸入、沒有測到行為的測試、違反 repo 規則的寫法。prompt 最後貼上 [findings.md](findings.md)〈派 reviewer 時附上的回報欄位〉那一段，報告存成 `<ticket>-reviewer-<k>.md`
    - **Codex**：照 [codex-review.md](codex-review.md) 跑，不能用就略過
 3. **兩邊都回來才分類**：照 [findings.md](findings.md) 逐條確認、分類，寫成這一輪的 findings 檔。「要修」是空的，這一步就做完了
-4. **一次修完**：`<k>` 是 4 以上時，先照 [findings.md](findings.md)〈修了三輪還有要修的，先檢查方向再往下修〉檢查。在進度檔補一列 `todo` 單位「修第 `<k>` 輪 findings」，把 findings 檔交給實作者一次修完，叫不回來時派一個新的
+4. **一次修完**：`<k>` 是 4 以上時，先照 [findings.md](findings.md)〈修了三輪還有要修的，先檢查方向再往下修〉檢查。在進度檔補一列 `todo` 單位「修第 `<k>` 輪 findings」，把 findings 檔交給實作者一次修完，叫不回來時派一個同模型的新實作者。照〈實作者用哪個模型〉第 3 項用 `sonnet` 的，re-review 的 findings 檔「要修」還有 Critical 或 Important 就換人：派一個新的，`model` 明寫 owner 自己的 (例如 `opus`)，因為不寫的話會用到使用者替 subagent 設定的預設模型。給它 ticket、這份 findings 檔與 `git diff <base>...HEAD`，並在進度檔記一列。之後這張都由它修，要再派新的也用同一個模型
 5. **re-review 只看修正的範圍**：`<k>` 加一，重做第 1 到第 3 小步，派出去的兩邊改成：
    - **reviewer**：原本那一個，叫不回來時派一個新的。給它上一輪的 findings 檔與 `git diff <修正前的 commit>..HEAD` (修正前的 commit 是那份 findings 檔寫的 HEAD)，要它逐條回答「要修」的修好了沒有，以及這次修正有沒有弄壞新的東西
    - **Codex**：這一輪要不要叫、參數差在哪裡，見 [codex-review.md](codex-review.md)
