@@ -15,7 +15,7 @@
    ```
 
    Codex 不會自動帶上依賴，先執行 `codex plugin marketplace upgrade timsu92`，再對 `problem-router`、`pstack`、`doc-formats` 各執行一次 `codex plugin add <名稱>@timsu92`
-2. **確認工具**：`git` 要 2.36 以上，Ubuntu 22.04 內建的 2.34 不夠。想讓好幾組 ticket 平行做，主 session 要跑在 tmux 裡，shell 是 zsh 或 bash，其他情況照樣能用，一組做完再做下一組
+2. **確認工具**：`git` 要 2.36 以上，Ubuntu 22.04 內建的 2.34 不夠。想讓好幾組 ticket 各由一個獨立的 session 做，主 session 要跑在 tmux 裡，shell 是 zsh 或 bash，其他情況照樣能用，一組做完再做下一組
 3. **升級每個用到的 repo**：跑一次 `/problem-router:upgrade-problem-router`。`docs/agents/workflow.md` 會覆寫 skill，不升級的 repo 會照舊的流程做。有做到一半的工作時，也先升級再叫 agent 接著做
 
 ### 新增的
@@ -27,13 +27,14 @@
 - **problem-router 0.5.0**：review 找到以前就有的問題，而它會讓你遺失資料或讓專案主打的功能失效時，在當下那張 ticket 修，不再只是另開 issue (#81、#82)
 - **problem-router 0.5.0**：ticket 收尾時檢查同一份 spec 底下每一張還開著的 ticket，前提被改掉的就在那一張留言，不再只看被它擋住的 (#82)
 - **problem-router 0.5.0**：一組做完之後，由沒寫過它的 agent 照使用者的方式實際操作，過了才開 PR 並通知你，說完接著做別的，不停下來等 merge。因為缺帳號或硬體而操作不了時，PR 照樣開並寫明哪裡沒測到。一份 spec 有好幾組時，每一組都驗收過之後，再把它們合在一起驗收一次，找到的問題退回那一組修。repo 還沒有教 agent 怎麼操作那個介面的 verify skill 時會建一支，跟著 PR 進來。裝了 `zyx` 的機器另外跑它的 `alint` 與 `human-voice` (#83)
-- **problem-router 0.5.0**：一份 spec 有好幾組 ticket、主 session 又跑在 tmux 裡時，每一組各開一個 window，由獨立的 session 平行做，你看得到也能直接打字進去。它們決定不了的事先問原本的 session，那裡也決定不了才問你 (#80)
+- **problem-router 0.5.0**：一份 spec 有好幾組 ticket、主 session 又跑在 tmux 裡時，每一組由獨立的 session 在自己的 window 做，你看得到也能直接打字進去。原本的 session 一個接一個開：平常一組在做，它剩 1 張 ticket 才開下一組，同時在做事的最多 2 組。剩下的 ticket 都在等你回答的組不佔名額，空出來的給別組。它們決定不了的事先問原本的 session，那裡也決定不了才問你 (#80、#92)
 - **problem-router 0.5.0**：第三方的 `pstack` (來自 cursor/plugins，MIT，作者 Lauren Tan) 與 `doc-formats` 成為依賴。`pstack` 釘在測過的 commit，上游更新要等每週檢查開的 PR 合併才會送到機器上 (#76、#83)
 - **problem-router 0.5.0**：`setup-problem-router` 直接設定成新的樣子，多問 worktree 放在哪裡，並替 GitHub 與 GitLab 的 `issue-tracker.md` 補上開 PR 的指令。要檢查的 skill 從 skill 的文字讀出來，不另外抄一份清單。這個 repo 的版本記錄更新到 0.5.0 (#84)
 - **開發**：每週檢查與 `validate.py` 認得只裝上游 repo 某個資料夾的第三方項目，只有那個資料夾有變動時才開 PR，並列出我們用到的 skill 哪些改了 (#76)
 
 ### 不再這樣做的
 
+- **problem-router 0.5.0**：可以並行的 ticket 不再全部同時開工，也就是一個 session 最多同時做 3 張，同時在做事的組最多 2 個，因為一次全開時額度用得太快。要別的數字就寫在 repo 的 `docs/agents/workflow.md` (#92)
 - **problem-router 0.5.0**：不再寫 plan 檔，也不再用 `superpowers:writing-plans` 與 `superpowers:subagent-driven-development`。ticket 直接照驗收條件拆成單位做，進度記在主 checkout 的 `.problem-router/`。做到一半的舊 plan 不會消失，先升級 repo，再叫 agent 接著做，它會先把 spec 的全文搬進 issue、把 plan 與 ledger 轉成進度檔，做完的 task 不重做。還沒升級就叫它接著做的話，它會先請你升級 (#77、#84)
 - **problem-router 0.5.0**：`problem-router:closing-a-plan` 改名成 `problem-router:closing-a-ticket`，舊名稱叫不到了。`docs/agents/` 裡的由升級改掉，你自己寫在別處的 (例如 `~/.claude/CLAUDE.md`) 要自己改 (#82)
 - **problem-router 0.5.0**：spec 不再另外寫成檔案，全文就是 tracker 上那張 issue 的本文，之後改設計也改在那裡，每次留一則留言。以前的 spec 檔留著不動。需要檔案的 repo 把理由寫進 `workflow.md`，agent 就會照做 (#79)
