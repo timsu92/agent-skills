@@ -119,7 +119,7 @@ merge 進長期主線與發版不在裡面，那兩件每次都由使用者做�
 
 只有一組、而且 ticket 的 branch 兼當 integration branch 時三項都不用問：merge 由使用者按，ticket 等 PR merge 才關，而 push 這一組的 branch 與開 PR 只是把做完的東西交給他決定要不要 merge。
 
-接下來，只有一組時主 session 自己當 owner，從下一節做起。有好幾組時照 [owners.md](owners.md) 替每一組開一個 owner，從下一節到〈收尾〉由各個 owner 做。
+接下來，只有一組時主 session 自己當 owner，從下一節做起。有好幾組時照 [main-session.md](main-session.md) 替每一組開一個 owner，從下一節到〈收尾〉由各個 owner 做。
 
 ## 開 integration branch
 
