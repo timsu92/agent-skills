@@ -1,4 +1,28 @@
-# owner 與總機怎麼傳訊息
+# owner 要做的，以及 owner 與總機怎麼傳訊息
+
+**owner** 照 [ticket-layer.md](ticket-layer.md) 的七步帶這一組的每一張 ticket，做完接 [spec-layer.md](spec-layer.md)〈收尾〉。好幾組時它是總機照 [main-session.md](main-session.md) 開起來的一個 window，這份檔案只寫它跟總機、跟別組有關的事，以及兩邊共用的傳訊息規則。
+
+## owner 決定不了的事先問總機
+
+先照 [pausing.md](pausing.md)〈什麼會暫停〉判斷，自己能裁決的不問。
+
+1. **把問題傳給總機**，寫明是哪張 ticket，內容跟問題 comment 一樣三件事：遇到什麼、查過試過什麼與結果、剩下的選擇與你的建議。然後照〈要等主 session 做完才能往下時，不默默停著〉等回答
+2. **總機決定得了就直接回**，決定與理由它會留言在那張 ticket，照著做
+3. **總機回「寫成待決問題」**：照 pausing.md 寫好、暫停那張 ticket，把連結傳給總機。在自己的 window 只說暫停了、在等哪一題、總機會問，不列出選項請使用者回答，不然同一題會問兩次
+
+**動手之前一定要有使用者同意的事**跳過第 1、2 步，直接寫成待決問題，因為總機不能替使用者同意。這種由 owner 自己問：在自己的 window 寫出要做什麼、做了會怎樣、不做的話怎麼辦。連結照樣傳給總機。
+
+使用者直接在 owner 的 window 回答時，owner 照樣寫回 tracker，並且一律告訴總機那一題回答了，總機才不會再問一次。
+
+## PR 開好之後，告訴總機，merge 了再收拾
+
+- **PR 開好時**：把 PR 的連結、要使用者決定的事傳給總機，由它告訴使用者。在自己的 window 只說 PR 開好了、在哪裡
+- **使用者在你的 window 說 merge 了**：轉告總機，因為後面從總機開始做
+- **總機轉告 merge 了**：照 [spec-layer.md](spec-layer.md)〈收尾〉第 5 步關這一組的 ticket、刪 worktree
+
+## 壓縮之後或換 session 接手：owner 從進度檔接著做
+
+先照 [main-session.md](main-session.md)〈壓縮之後或換 session：先認出自己是總機還是 owner〉認出角色，是 owner 就照 [progress-file.md](progress-file.md)〈壓縮之後或換 session 接手：先讀進度檔，再動手〉接著做。spec issue 上這一組最新的驗收留言是「驗收過」，而進度檔最後一列 `verify` 不是時，先照留言補一列，因為 owner 不在時總機只留言。使用者指名你接手時，先確認那個 owner 已經不在，再把指示最後一行的名字換成你的並告訴總機。
 
 ## 用 SendMessage 傳，要對方做事的都要求做完回報
 

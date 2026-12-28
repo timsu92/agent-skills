@@ -27,7 +27,7 @@
 - **owner**：照上一節判斷。要使用者決定的，在 ticket 上寫問題 comment、在本文的〈待決問題〉加一行、暫停這張 ticket，並在進度檔記一列：phase 寫 `paused`，decision 寫在等哪一題 (例如 `#73 等 Q1`)，evidence 寫 comment 的連結，result 寫有回答之後從哪裡接 (例如 `next: 有回答之後接第 5 步`)
 - **主 session**：拿 comment 的連結問使用者，harness 有推播工具時也發一次推播。要使用者同意才能動手的，只告訴使用者哪一個 window 在等他同意。它自己遇到的 spec 層問題寫在 spec issue 上，因為那時沒有 ticket 可放
 
-只有一組時 owner 就是主 session，兩邊的事都由它做。有好幾組時，owner 先問主 session，它也決定不了才寫成待決問題。動手之前一定要有使用者同意的不用先問它，直接寫成待決問題，由 owner 在自己的 window 問使用者，推播也由它發。見 [main-session.md](main-session.md)〈owner 決定不了的事先問總機〉。
+只有一組時 owner 就是主 session，兩邊的事都由它做。有好幾組時，owner 先問主 session，它也決定不了才寫成待決問題。動手之前一定要有使用者同意的不用先問它，直接寫成待決問題，由 owner 在自己的 window 問使用者，推播也由它發。見 [owners.md](owners.md)〈owner 決定不了的事先問總機〉。
 
 ## 暫停的 ticket 在 tracker 上
 
