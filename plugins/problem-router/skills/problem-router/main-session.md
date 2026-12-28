@@ -154,6 +154,7 @@ bash <這支 skill 的資料夾>/open-owner.sh <組名> <主 checkout> <主 chec
 4. 還沒打勾的待決問題與還沒 merge 的 PR 一次列給使用者，寫明是還在等他的，可能說過了。要他同意才能動手的，只說哪一個 window 在等他
 5. 做輪到總機而還沒做的事：
    - 自己的進度檔裡的 `停著` 還是 `stopping` 時，照〈使用者叫停〉接著做
+   - `全部 停著` 還沒 `closed` 時，下面會派新工作的 (派驗收者、整份 spec 的驗收、另開的小變更) 都先不做
    - `改法 <k> 等確認` 還沒 `closed` 時，照 [changing-decisions.md](changing-decisions.md)〈壓縮之後，從進度檔的 `改法` 列接〉
    - 其他還沒 `closed` 的 `waiting`，除了等空位與 `停著` 的，都是做到一半的，照 [owners.md](owners.md)〈要等主 session 做完才能往下時，不默默停著〉主 session 那一項找報告與 subagent，接著做完
    - PR 已經 merge 而還沒收拾完的組照〈一組做完之後〉收拾
