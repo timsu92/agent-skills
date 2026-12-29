@@ -425,7 +425,7 @@ def run_writing(run, watch, sandboxed, deadline, *reset_time):
         dangers = watch.compare()
         if dangers:
             return UNSAFE_GIT, b"", joined(said("don't run git yet. It could start a program that the model left in --cd, because of "
-                                                "these:\n" + unsafe_list(dangers)), diagnostic)
+                                                "these:\n" + unsafe_list(dangers, watch.folder)), diagnostic)
         # What running the tests leaves behind, such as __pycache__, is no sign that the model has begun.
         begun, ignored, problem = watch.sort_changes()
         hidden = joined(ignored_list(ignored), said("can't tell all changed files that git ignores: " + problem) if problem else "")
@@ -456,12 +456,13 @@ def cut_list(lines, left_out):
     return "\n".join([*lines, *(["and %d more that are not listed" % left_out] if left_out else [])])
 
 
-def unsafe_list(dangers):
-    """At most LIST_LINES of Watch.compare()'s lines, in their order, with at least one of each kind, which is the text
-    before the first colon, because the caller acts on the kind."""
+def unsafe_list(dangers, folder):
+    """At most LIST_LINES of Watch.compare()'s lines, in their order, with at least one of each kind among the paths in
+    `folder` and one of each among those elsewhere, because what the caller may still do depends on both."""
     first = {}
     for number, line in enumerate(dangers):
-        first.setdefault(line.partition(":")[0], number)
+        kind, _, path = line.partition(": ")
+        first.setdefault((kind, path.startswith(folder + os.sep)), number)
     chosen = dict.fromkeys([*first.values(), *range(len(dangers))])
     lines = [file_line(dangers[number]) for number in sorted(list(chosen)[:LIST_LINES])]
     return cut_list(lines, len(dangers) - len(lines))

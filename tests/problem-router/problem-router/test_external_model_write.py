@@ -496,6 +496,16 @@ class GitDataTests(WriteCase):
         self.assertEqual(lines[:-2], ["new: %s" % (self.work / str(number) / ".git") for number in range(10, 29)])
         self.assertEqual((len(lines), lines[-1]), (21, "and 31 more that are not listed"))
 
+    def test_a_cut_list_of_dangers_still_shows_that_the_main_checkout_was_changed(self):
+        tree = self.main.parent / "main-wt"  # its paths come before those of main/.git
+        self.git("worktree", "add", "-q", str(tree), "-b", "second", cwd=self.main)
+        self.repository(tree / "nested", "x")
+        with IN_CONTAINER:
+            result = self.assertUnsafe("for i in $(seq 30); do echo x > nested/.git/new$i; done; echo >> '%s/.git/config'" % self.main,
+                                       "changed: %s" % (self.main / ".git/config"), argv=self.argv(cd=tree), FAKE_CODEX_SANDBOX_EXIT="1")
+        lines = result.err.partition("because of these:\n")[2].splitlines()
+        self.assertEqual((len(lines), lines[-1]), (21, "and 11 more that are not listed"))
+
     def test_a_path_with_a_line_break_stays_on_one_line(self):
         self.assertUnsafe("mkdir -p \"$(printf 'two\\nlines')/.git\"", json.dumps("new: %s" % (self.work / "two\nlines/.git")))
 
