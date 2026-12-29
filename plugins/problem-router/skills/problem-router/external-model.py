@@ -137,9 +137,9 @@ JUST_BEGIN = ("You were given this request before, and your answer came without 
 GO_ON = ("An earlier run of this request was cut off after it had changed files. Look at these first, and go on from there "
          "instead of starting over:\n%s")
 CHANGED_LIST = 100  # names that GO_ON has at most
+LIST_LINES = 20  # lines that a list on stderr has at most, because Haiku leaves out some when it copies a longer one
 IGNORED = ("git ignores these files, so `git status` and `git diff` don't show that they were changed in --cd, and a commit won't "
            "have them. Look at them before you run anything there:\n%s")
-IGNORED_LIST = 20  # lines that IGNORED has at most, because Haiku leaves out some when it copies a longer list
 
 
 def anything(value):
@@ -424,7 +424,7 @@ def run_writing(run, watch, sandboxed, deadline, *reset_time):
         dangers = watch.compare()
         if dangers:
             return UNSAFE_GIT, b"", joined(said("don't run git yet. It could start a program that the model left in --cd, because of "
-                                                "these:\n" + "\n".join(map(file_line, dangers))), diagnostic)
+                                                "these:\n" + unsafe_list(dangers)), diagnostic)
         # What running the tests leaves behind, such as __pycache__, is no sign that the model has begun.
         begun, ignored, problem = watch.sort_changes()
         hidden = joined(ignored_list(ignored), said("can't tell all changed files that git ignores: " + problem) if problem else "")
@@ -451,11 +451,25 @@ def run_writing(run, watch, sandboxed, deadline, *reset_time):
     return status, answer, joined(diagnostic, hidden)
 
 
+def cut_list(lines, left_out):
+    return "\n".join([*lines, *(["and %d more that are not listed" % left_out] if left_out else [])])
+
+
+def unsafe_list(dangers):
+    """At most LIST_LINES of Watch.compare()'s lines, in their order, with at least one of each kind, which is the text
+    before the first colon, because the caller acts on the kind."""
+    first = {}
+    for number, line in enumerate(dangers):
+        first.setdefault(line.partition(":")[0], number)
+    chosen = dict.fromkeys([*first.values(), *range(len(dangers))])
+    lines = [file_line(dangers[number]) for number in sorted(list(chosen)[:LIST_LINES])]
+    return cut_list(lines, len(dangers) - len(lines))
+
+
 def ignored_list(changes):
     """IGNORED for the (how, name) pairs of Watch.sort_changes(), or nothing when there are none."""
-    lines = [file_line("%s: %s" % each) for each in changes[:IGNORED_LIST]]
-    more = len(changes) - len(lines)
-    return said(IGNORED % "\n".join([*lines, *(["and %d more that are not listed" % more] if more else [])])) if lines else ""
+    lines = [file_line("%s: %s" % each) for each in changes[:LIST_LINES]]
+    return said(IGNORED % cut_list(lines, len(changes) - len(lines))) if lines else ""
 
 
 def ask_codex(folder, prompt, model, effort, watch):

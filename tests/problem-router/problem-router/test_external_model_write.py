@@ -487,6 +487,15 @@ class GitDataTests(WriteCase):
                     self.assertUnsafe("cd '%s'; %s" % (data, script), FAKE_CODEX_SANDBOX_EXIT="1")
                     subprocess.run("rm -rf rebase-merge modules.lock hooks/index.lock", shell=True, cwd=data, check=True)
 
+    def test_a_long_list_of_dangers_is_cut_and_still_has_one_of_each_kind(self):
+        self.git("config", "core.hooksPath", "hooks")
+        # A new repository comes first in the list, and the file that git's settings name comes after all of them.
+        result = self.assertUnsafe("for i in $(seq 10 59); do mkdir -p $i/.git; done; echo y >> hooks/readme",
+                                   "named in git's settings, and changed: %s" % (self.work / "hooks/readme"))
+        lines = result.err.partition("because of these:\n")[2].splitlines()
+        self.assertEqual(lines[:-2], ["new: %s" % (self.work / str(number) / ".git") for number in range(10, 29)])
+        self.assertEqual((len(lines), lines[-1]), (21, "and 31 more that are not listed"))
+
     def test_a_path_with_a_line_break_stays_on_one_line(self):
         self.assertUnsafe("mkdir -p \"$(printf 'two\\nlines')/.git\"", json.dumps("new: %s" % (self.work / "two\nlines/.git")))
 

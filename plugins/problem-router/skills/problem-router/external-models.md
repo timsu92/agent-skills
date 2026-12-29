@@ -76,7 +76,7 @@
 
 ### `unsafe git`：不跑 git、不刪東西，換一個 worktree 繼續
 
-附上的訊息逐行列出路徑，前面的字說明發生了什麼：
+附上的訊息逐行列出路徑，前面的字說明發生了什麼。最多列 20 行，每一種至少列一行，超過時最後一行寫還有幾個沒列：
 
 - `new`：多出一個 `.git`，或一個內容像 git 資料的資料夾
 - `changed`：原本就有的 git 資料 (例如裡面的另一個 repo 或 submodule 的) 被改了
@@ -87,7 +87,7 @@
 
 接下來這樣做：
 
-1. 用 Read 看列出的路徑，不要在那個 worktree 跑 git，也不要刪或搬任何東西，因為裡面可能有使用者自己的檔案。列出的路徑在主 checkout 的 `.git` 裡時 (只有 container 裡會發生)，主 checkout 也先不要跑 git。有 `on the PATH` 時，在任何地方都不要打列出的那幾個名稱，要用就寫系統那一支的完整路徑 (例如 `/usr/bin/git`)，也不要再派這個 agent，因為它用 `PATH` 找到的 `python3` 跑腳本
+1. 用 Read 看列出的路徑，不要在那個 worktree 跑 git，也不要刪或搬任何東西，因為裡面可能有使用者自己的檔案。列出的路徑在主 checkout 的 `.git` 裡時 (只有 container 裡會發生)，主 checkout 也先不要跑 git。有 `on the PATH` 時，在任何地方都不要打列出的那幾個名稱，要用就寫系統那一支的完整路徑 (例如 `/usr/bin/git`)，而清單沒列完時不知道還有哪些名稱，所以所有指令都寫系統那一支的完整路徑。這時也不要再派這個 agent，因為它用 `PATH` 找到的 `python3` 跑腳本
 2. 在回覆裡告訴使用者是哪個 worktree、哪些路徑、裡面寫了什麼，由使用者決定要不要刪。不停下來等
 3. 要繼續這件工作，就從原本的 commit 另建一個 worktree 重派或自己做。有 `named in git's settings` 時自己做，因為 git 設定是所有 worktree 共用的，重派會得到一樣的結果。想沿用它改好的檔案，就用 Read 看過再自己寫進新的 worktree
 
