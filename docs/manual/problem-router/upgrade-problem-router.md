@@ -2,7 +2,7 @@
 
 ## 什麼時候用
 
-一個用 [`setup-problem-router`](setup-problem-router.md) 設定過的 repo，在 problem-router 更新之後要跟上新版時。版本已經是最新、而 `docs/agents/issue-tracker.md` 的〈待決問題的操作〉或〈PR 的操作〉不見了的時候也跑它，例如重跑 `setup-matt-pocock-skills` 蓋掉了那份檔案之後，這時它只補缺的段落 (本地 markdown 的 tracker 整份被蓋掉時，換回 problem-router 的本地版)。它設了 `disable-model-invocation`，Claude Code 的模型不會自己叫它，要由人打 `/problem-router:upgrade-problem-router`。Codex 照樣把它列在給模型看的 skill 清單裡 (Codex CLI 0.180.0)，所以這個設定擋不住 Codex 的模型自己叫它。下面兩種情況 [`problem-router`](problem-router.md) 會提醒你來跑：
+一個用 [`setup-problem-router`](setup-problem-router.md) 設定過的 repo，在 problem-router 更新之後要跟上新版時，以及重跑 `/mattpocock-skills:setup-matt-pocock-skills` 之後。後者會照自己的範本重寫 `docs/agents/issue-tracker.md`、`docs/agents/triage-labels.md` 與 `CLAUDE.md` 或 `AGENTS.md` 的 `## Agent skills` 區塊，設定時補進去的內容可能因此不見。不論 repo 記的版本是舊的還是已經最新，它都會看那些內容還在不在，缺的一次補回來。它設了 `disable-model-invocation`，Claude Code 的模型不會自己叫它，要由人打 `/problem-router:upgrade-problem-router`。Codex 照樣把它列在給模型看的 skill 清單裡 (Codex CLI 0.180.0)，所以這個設定擋不住 Codex 的模型自己叫它。下面兩種情況 [`problem-router`](problem-router.md) 會提醒你來跑：
 
 - `docs/agents/workflow.md` 的版本記錄 (repo 上次設定或升級時的 problem-router 版本) 比 plugin 舊，或根本沒有版本記錄
 - 要暫停一張 ticket，而 `docs/agents/issue-tracker.md` 沒有〈待決問題的操作〉一節
@@ -14,7 +14,7 @@ repo 還沒有 `docs/agents/workflow.md` 時，它會請你改跑 `setup-problem
 - 改動之前先列出一張表請你確認，沒列在表上的不改
 - `docs/agents/` 底下的檔案、`CLAUDE.md`、`AGENTS.md`，spec、plan、spike、ADR 不動
 - tracker 每個 repo 上的標籤，可能新建、改名或補貼到還開著的 issue
-- `docs/agents/workflow.md` 的版本記錄改成現在的版本，只補段落時不變
+- `docs/agents/workflow.md` 的版本記錄改成現在的版本，已經是的就不動
 - 0.5.0 以前開始、還沒做完的 spec 或 ticket 只列給你看，issue、branch 與 worktree 都不動。等你叫 agent 接著做某一份時，[`problem-router`](problem-router.md) 才照 `resume-old-work.md` 轉換，那時會把 spec 全文搬進 issue 的本文、把 plan 與 ledger 的進度抄進進度檔，你說做完了而 branch 還沒 merge 的 ticket 會重新打開
 - 要你自己做的事只會寫給你看，不替你執行，例如更新依賴的指令，以及以前的流程留下的 worktree 與文件資料夾要不要刪
 - 不 commit，留給你照 repo 的慣例處理
@@ -24,13 +24,13 @@ repo 還沒有 `docs/agents/workflow.md` 時，它會請你改跑 `setup-problem
 下面三項在用到時缺不得：
 
 - **`docs/agents/workflow.md`**：沒有它就當成還沒設定過
-- **`mattpocock-skills:setup-matt-pocock-skills`**：遷移項目要改的 `issue-tracker.md` 不存在時，它會請你先跑這支補齊
+- **`mattpocock-skills:setup-matt-pocock-skills`**：`issue-tracker.md` 或 `triage-labels.md` 不存在時，它會請你先跑這支補齊
 - **tracker 的寫入權限**：遷移項目要在 tracker 上建標籤、改名或貼標籤時才需要
 
 ## 維護注意
 
-- 這支要寫到 sonnet 也能做對，不必用到 opus，所以改了 `plugins/problem-router/skills/upgrade-problem-router/` 底下任何檔案之後，照[測試 skill 的行為](../testing-skills.md)用 sonnet 跑一次，結果正確才算完成。材料這樣準備：用 `git archive` 取出舊版的 plugin，照它的 `setup-problem-router` 設定一個用完就丟的 repo，升級之後跟直接用新版設定的比。另外一定要拿一份使用者手改過很多的 `workflow.md` 試，因為照範本寫的句子看不出它會不會改掉使用者自己的規則。版本相同而段落不見是另一條路，改到它時拿一個已經是最新版、`issue-tracker.md` 再被 `setup-matt-pocock-skills` 蓋掉的 repo 試
-- Step 1 在版本相同時還要看兩節在不在，前提是 `mattpocock-skills:setup-matt-pocock-skills` 重跑時會重寫 `issue-tracker.md`，蓋掉 [`setup-problem-router`](setup-problem-router.md) 補的節。它改成保留那些節時，這條路可以重新評估
+- 這支要寫到 sonnet 也能做對，不必用到 opus，所以改了 `plugins/problem-router/skills/upgrade-problem-router/` 底下任何檔案之後，照[測試 skill 的行為](../testing-skills.md)用 sonnet 跑一次，結果正確才算完成。材料這樣準備：用 `git archive` 取出舊版的 plugin，照它的 `setup-problem-router` 設定一個用完就丟的 repo，升級之後跟直接用新版設定的比。另外一定要拿一份使用者手改過很多的 `workflow.md` 試，因為照範本寫的句子看不出它會不會改掉使用者自己的規則。改到 Step 1 找不見的內容那一段時，另外拿兩個被 `setup-matt-pocock-skills` 蓋掉過的 repo 試，一個的版本記錄已經是最新，另一個記著 0.4.7，因為補那些內容的項目多半比 0.4.7 舊，只看版本的話會漏掉
+- Step 1 的表列出重跑 `mattpocock-skills:setup-matt-pocock-skills` 會蓋掉的內容，照的是 [`setup-problem-router`](setup-problem-router.md) 的 Step 2 與 Step 3 完成的判準。setup 往 `issue-tracker.md`、`triage-labels.md` 或 `## Agent skills` 區塊多補一種內容時，表要多一列，指到補它的遷移項目。`setup-matt-pocock-skills` 改成保留別人補的內容時，這張表可以重新評估
 - 遷移項目怎麼加，也就是每次發版一節、改了舊項目的做法時在新版本加一項重查，規則見 [README 的開發](../../../README.md#開發)。`migrations.md` 的節以版本號為準，所以需要 repo 配合的變更，發版時 `plugin.json` 的 `version` 要跟新的那一節對得上
 - 版本記錄那一行的格式寫在 `version-record.md`，[`setup-problem-router`](setup-problem-router.md) 的 Step 4 照它寫，`problem-router` 的 `SKILL.md` 照它比對，改格式時三處一起改，而且舊格式的 repo 要有遷移項目接得上
 - `version-record.md` 用 `<skill-dir>/../../.claude-plugin/plugin.json` 讀現在的版本，依賴 Claude Code 與 Codex 都把整個 plugin 複製進快取。哪一邊改成只複製 skill 目錄，就讀不到版本

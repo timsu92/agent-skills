@@ -23,7 +23,7 @@
 
 ### issue 的種類標籤
 
-- **偵測**：tracker 是哪些 repo 照 setup Step 3 的判定，分在好幾個 repo 時逐一偵測。某個 repo 上連 `triage-labels.md` 列的 triage 標籤都沒有時，代表它沒採用這套流程，跳過它，並在 Step 4 回報時註明。其他 repo 列出所有標籤，看有沒有 `spec`、`ticket`，再看 `triage-labels.md` 有沒有列出它們。缺的時候，從清單裡找出用來標記 spec 或 ticket 的舊標籤，例如用 `plan` 標記 ticket
+- **偵測**：tracker 是哪些 repo 照 setup Step 3 的判定，分在好幾個 repo 時逐一偵測。某個 repo 上連 `triage-labels.md` 列的 triage 標籤都沒有時，代表它沒採用這套流程，跳過它，並在 Step 4 回報時註明。其他 repo 列出所有標籤，看有沒有 `spec`、`ticket`，再看 `triage-labels.md` 有沒有列出它們。缺的時候，從清單裡找出用來標記 spec 或 ticket 的舊標籤，例如用 `plan` 標記 ticket。tracker 是本地 markdown 時沒有標籤清單，只看 `triage-labels.md` 有沒有列出它們，舊標籤從 issue 檔的標籤欄位找
 - **改法**：照 setup Step 3 建標籤 (有意思相同的舊標籤就改名) 並改好 `triage-labels.md`。還開著的 issue 要不要補貼種類標籤，問使用者
 
 ### `issue-tracker.md` 的〈待決問題的操作〉

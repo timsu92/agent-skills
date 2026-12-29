@@ -57,7 +57,7 @@
 
 ### 修正的
 
-- **problem-router 0.5.0**：版本記錄已經是最新的 repo，`upgrade-problem-router` 仍會補回 `issue-tracker.md` 裡不見的〈待決問題的操作〉與〈PR 的操作〉，例如重跑 `setup-matt-pocock-skills` 蓋掉之後。以前直接說不用升級，暫停 ticket 就卡住 (#90)
+- **problem-router 0.5.0**：重跑 `setup-matt-pocock-skills` 蓋掉設定好的內容之後，跑一次 `upgrade-problem-router` 就補得回來，不論 repo 記的版本是舊的還是已經最新。它會看 `issue-tracker.md` 的〈待決問題的操作〉與〈PR 的操作〉、`triage-labels.md` 的 `spec` 與 `ticket`，tracker 是本地 markdown 時再看整份檔案與 `## Agent skills` 區塊是不是還照 problem-router 的寫法。以前只看版本，所以〈待決問題的操作〉不見的 repo 補不回來，暫停 ticket 就卡住 (#90)
 - **problem-router 0.5.0**：Codex 的 sandbox 起不來時，印出的修法寫明 Ubuntu 24.04 以後要裝哪兩個套件、載入哪一份 AppArmor profile (#85)
 - **tools 0.2.0**：`tools:tmux` 送 `-` 開頭的文字不再失敗。工作目錄名稱裡有 `#` 時，照新的寫法程式才會從那個資料夾開始，以前會默默從別的地方開始。等畫面上出現某段字時照字面比對，像 `[y/N]` 這種提示以前永遠等不到 (#94)
 - **problem-router 0.5.0**：開工前一定讀 ticket 本文與每一則留言，並檢查前提還成不成立。以前寫 plan 前不讀，別張 ticket 留下的提醒就漏掉了。只是做法不對就照實際情況做，會改變要解決的問題才停下來問 (#72、#77)
