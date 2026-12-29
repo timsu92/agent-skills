@@ -48,6 +48,23 @@ jobs:
           BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
         run: python3 scripts/validate.py ${BASE:+--base "$BASE"}
 
+  # Installs every plugin into the latest Codex and the latest Claude Code, not
+  # pinned ones, so this fails if a release stops reading the marketplace or a
+  # manifest. Codex reads the Claude Code ones. It goes first, before the runner
+  # has any Claude Code config. No Codex login: the model is never asked.
+  install:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Codex
+        run: |
+          npm install -g @openai/codex
+          codex --version
+
+      - name: Codex install test
+        run: bash scripts/codex_install_test.sh "$GITHUB_WORKSPACE"
+
       - name: Install Claude Code
         run: |
           # The latest release, like the machines that use these plugins.
@@ -62,19 +79,3 @@ jobs:
 
       - name: Install test
         run: bash scripts/install_test.sh "$GITHUB_WORKSPACE"
-
-  # Codex reads the Claude Code marketplace and manifests; this fails if a
-  # Codex release stops doing that, so it installs the latest Codex rather
-  # than a pinned one. No Codex login: the model is never asked.
-  codex:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Install Codex
-        run: |
-          npm install -g @openai/codex
-          codex --version
-
-      - name: Codex install test
-        run: bash scripts/codex_install_test.sh "$GITHUB_WORKSPACE"
