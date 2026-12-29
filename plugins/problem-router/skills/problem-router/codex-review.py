@@ -63,9 +63,9 @@ def fail(message):
 
 
 def reviewer_fields():
-    """The fenced block under FIELDS_HEADING in findings.md, as the controller pastes
+    """The fenced block under FIELDS_HEADING in findings.md, as the owner pastes
     it for the subagent reviewers. Exits non-zero when it can't be found, because a
-    review without it would silently lose the fields the controller classifies by."""
+    review without it would silently lose the fields the owner classifies by."""
     where = "codex-review.py: the fenced block under %s in %s" % (FIELDS_HEADING, FINDINGS)
     try:
         lines = FINDINGS.read_text(encoding="utf-8").splitlines()
@@ -190,7 +190,7 @@ def review(args):
                                                  REVIEW_TIMEOUT, deadline, "codex-review.py")
     diagnostic = joined(note, diagnostic)
     # Flushed first: stdout to a pipe or file is block-buffered, stderr is not, and the
-    # controller reads both as one stream.
+    # caller reads both as one stream.
     print(status, flush=True)
     print_result(text, diagnostic)
 
