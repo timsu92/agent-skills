@@ -4,7 +4,7 @@
 
 讓 agent 操作別的程式的技巧，目前只有一支：
 
-- [`tmux`](tmux.md)：要用的程式只能互動操作時，例如 TUI、REPL、會跳選單問問題的安裝程式，或另一個 Claude Code session
+- [`tmux`](tmux.md)：要用的程式只能互動操作時，例如 TUI、REPL、會跳選單問問題的安裝程式，或另一個 Claude Code session。要讓你看得到或自己打字時，也由它在你的 tmux 裡開 window
 
 ## 維護注意
 

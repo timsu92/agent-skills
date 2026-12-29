@@ -103,6 +103,21 @@ class Startup(TmuxCase):
         self.assertTrue(out.exists(), "the program never wrote its directory")
         self.assertEqual(Path(out.read_text().strip()).resolve(), folder)
 
+    def test_a_hash_in_the_directory_has_to_be_written_twice(self):
+        folder = (self.tmp / "c#D").resolve()
+        folder.mkdir()
+        for written, arrives in ((str(folder).replace("#", "##"), True), (str(folder), False)):
+            with self.subTest(written=written):
+                self.kill(self.socket)
+                out = self.tmp / f"pwd-{arrives}"
+                self.tmux("new-session", "-d", "-s", "s", "-c", written, f"pwd > {out}.part && mv {out}.part {out}; sleep 30")
+                self.sockets[self.socket] = Path(self.tmux("display-message", "-p", "#{socket_path}").stdout.strip())
+                deadline = time.monotonic() + 5
+                while not out.exists() and time.monotonic() < deadline:
+                    time.sleep(0.05)
+                self.assertTrue(out.exists(), "the program never wrote its directory")
+                self.assertEqual(Path(out.read_text().strip()).resolve() == folder, arrives)
+
     def test_a_program_that_exits_at_once_takes_the_session_and_server_with_it(self):
         # the server exits with the session, so the socket file cannot be read from it afterwards
         leftover = Path(os.environ.get("TMUX_TMPDIR", "/tmp")) / f"tmux-{os.getuid()}" / self.socket
@@ -202,6 +217,11 @@ class Keys(TmuxCase):
         self.assertEqual(self.received("keys", 3, timeout=0.2), b"ab")
         self.send("-l", "cd\\;")
         self.assertEqual(self.received("keys", 5), b"abcd;")
+
+    def test_text_that_starts_with_a_dash_needs_a_double_dash(self):
+        self.assertNotEqual(self.tmux("send-keys", "-t", "s:0.0", "-l", "-y", check=False).returncode, 0)
+        self.send("-l", "--", "-y")
+        self.assertEqual(self.received("keys", 2), b"-y")
 
     def test_named_keys_send_their_terminal_bytes(self):
         cases = {"Enter": b"\r", "Escape": b"\x1b", "C-c": b"\x03", "BSpace": b"\x7f",

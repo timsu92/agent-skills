@@ -34,6 +34,7 @@
 - **problem-router 0.5.0**：第三方的 `pstack` (來自 cursor/plugins，MIT，作者 Lauren Tan) 與 `doc-formats` 成為依賴。`pstack` 釘在測過的 commit，上游更新要等每週檢查開的 PR 合併才會送到機器上 (#76、#83)
 - **problem-router 0.5.0**：`setup-problem-router` 直接設定成新的樣子，多問 worktree 放在哪裡，並替 GitHub 與 GitLab 的 `issue-tracker.md` 補上開 PR 的指令。要檢查的 skill 從 skill 的文字讀出來，不另外抄一份清單。這個 repo 的版本記錄更新到 0.5.0 (#84)
 - **開發**：每週檢查與 `validate.py` 認得只裝上游 repo 某個資料夾的第三方項目，只有那個資料夾有變動時才開 PR，並列出我們用到的 skill 哪些改了 (#76)
+- **tools 0.2.0**：要你看得到、要你自己打字的事 (例如登入)，agent 在你現在的 tmux session 開一個新的 window。它不換掉你正在看的畫面，告訴你 window 叫什麼、在哪裡，預設留著，你叫它關時只關它自己開的。agent 不在 tmux 裡時照實說，不會自己開一個你看不到的。`problem-router` 開 owner 失敗而需要你動手時，裝了 `tools` 就替你開好那個 window (#94)
 
 ### 不再這樣做的
 
@@ -51,6 +52,7 @@
 
 ### 修正的
 
+- **tools 0.2.0**：`tools:tmux` 送 `-` 開頭的文字不再失敗。工作目錄名稱裡有 `#` 時，照新的寫法程式才會從那個資料夾開始，以前會默默從別的地方開始。等畫面上出現某段字時照字面比對，像 `[y/N]` 這種提示以前永遠等不到 (#94)
 - **problem-router 0.5.0**：開工前一定讀 ticket 本文與每一則留言，並檢查前提還成不成立。以前寫 plan 前不讀，別張 ticket 留下的提醒就漏掉了。只是做法不對就照實際情況做，會改變要解決的問題才停下來問 (#72、#77)
 - **problem-router 0.5.0**：沒有 manual 的 repo 不再每個 session 都被提醒缺 `docs/agents/manual.md` 而要跑 setup (#84)
 - **problem-router 0.5.0**：`linting-a-manual` 檢查連結時略過 `.problem-router/`，工作紀錄裡的斷連結不會混進報告，也不會讓沒有別頁連過去的 manual 頁漏報 (#84)
