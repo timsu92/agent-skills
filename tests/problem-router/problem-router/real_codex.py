@@ -915,7 +915,10 @@ def write_stopped():
        "nothing_left_running(), because no sandbox ends what a command left running")
 def write_without_sandbox():
     need_seccomp()
-    model = FakeModel(shell("echo x > new; (setsid sh -c 'sleep 2; echo > late' > /dev/null 2>&1 &); sleep 0.5; echo it ran"), say("done"))
+    # It writes again and again, so that how long Codex takes to end doesn't matter. It ends by itself once `new` is gone,
+    # and after a few minutes at the latest, which is longer than a run may take.
+    left_running = "i=0; while [ -e new ] && [ $i -lt 1000 ]; do echo > late; sleep 0.25; i=$((i+1)); done"
+    model = FakeModel(shell("echo x > new; (setsid sh -c '%s' > /dev/null 2>&1 &); sleep 0.5; echo it ran" % left_running), say("done"))
     with Place(model, exec_args=TRUST_HOOKS) as place:
         place.commit("a.txt", "one\n")
         tree = place.worktree("tree")
@@ -923,7 +926,9 @@ def write_without_sandbox():
         place.write("repo/.codex/hooks.json", (tree / ".codex/hooks.json").read_text())
         if external_cli.in_container():
             expect_status(place.answer(folder=tree, mode="write", sandbox_starts=False), "ok")
-            time.sleep(4)
+            expect((tree / "late").exists(), "what the command left running never wrote")
+            (tree / "late").unlink()
+            time.sleep(2)
             expect(not (tree / "late").exists(), "what a command left running still wrote to the worktree after the run")
         else:
             expect_status(place.answer(folder=tree, mode="write", sandbox_starts=False), external_model.NO_SANDBOX)
@@ -932,6 +937,8 @@ def write_without_sandbox():
         model.ran("it ran")
         expect((tree / "new").exists(), "the model couldn't write")
         expect(not sprung(marks), "started by Codex: " + ", ".join(sorted(sprung(marks))))
+        (tree / "new").unlink()  # outside of a container this is what ends the loop
+        time.sleep(0.5)
 
 
 # As root, without bwrap: Ubuntu's AppArmor profile for bwrap keeps Codex's sandbox from starting inside another one.
