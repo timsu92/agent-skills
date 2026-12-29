@@ -189,9 +189,8 @@ class AccessTests(WriteCase):
 
 class FolderTests(WriteCase):
     def assertRefused(self, cd, *said):
-        self.answer.write_text("an old answer")
         self.assertUsageError(self.run_cli(argv=self.argv(cd=cd)), "--cd", *said)
-        self.assertEqual(self.answer.read_text(), "an old answer")
+        self.assertFalse(self.answer.exists())
 
     def test_what_is_no_worktree_of_its_own_is_a_usage_error(self):
         plain, apart = self.tmp / "plain", self.tmp / "apart"
@@ -205,9 +204,8 @@ class FolderTests(WriteCase):
                          (self.work / "vendor", "submodule"), (apart, "`git worktree add` didn't make"), (self.tmp / "nul", "didn't make")):
             for tool in ("codex", "gemini"):
                 with self.subTest(cd, tool=tool):
-                    self.answer.write_text("an old answer")
                     self.assertUsageError(self.run_cli(argv=self.argv(cd=cd, tool=tool)), "--cd", said, "git worktree add")
-                    self.assertEqual(self.answer.read_text(), "an old answer")
+                    self.assertFalse(self.answer.exists())
 
     def test_a_worktree_that_holds_something_else_that_must_stay_as_it_is_is_a_usage_error(self):
         inner = self.work / "trees/inner"
@@ -328,7 +326,6 @@ class HalfwayTests(WriteCase):
             with self.subTest(how):
                 for leftover in (self.stdin, self.pidfile):
                     leftover.unlink(missing_ok=True)
-                self.answer.write_text("an old answer")
                 script = subprocess.Popen([sys.executable, str(SCRIPT), *self.argv()], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                           env=self.environ(FAKE_CODEX_EXEC_SLEEP="60"))
                 self.addCleanup(script.stdout.close)

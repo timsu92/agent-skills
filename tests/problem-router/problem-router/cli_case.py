@@ -38,6 +38,19 @@ def run_main(script, argv, environ):
 class CliCase(unittest.TestCase):
     """A subclass sets `answer`, the --out file, and `pidfile`, where the fakes write their pids."""
 
+    made = None  # the --out that the last run may have made, which the next one must not find
+
+    @contextlib.contextmanager
+    def new_out(self):
+        """Around a run, so that each one gets an `answer` that is not there, unless the test has put something there."""
+        if self.made:
+            self.made.unlink(missing_ok=True)
+        there = os.path.lexists(self.answer)
+        try:
+            yield
+        finally:
+            self.made = None if there else self.answer
+
     def read_lines(self, path):
         return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
 

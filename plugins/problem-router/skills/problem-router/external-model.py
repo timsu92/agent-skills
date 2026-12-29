@@ -38,8 +38,8 @@ and with `--mode write` also:
 What there is to say about the reason goes to stderr. A wrong argument or a broken settings file is no
 status but exit code 2.
 
-An existing --out is removed before anything runs, so after a status the file is there only when that is
-`ok`. A wrong argument leaves an existing --out alone.
+--out is a path where nothing is yet. It is only ever made as a new file, and after a status it is there only when
+that is `ok`, unless somebody else put something there during the run, which stays.
 
 --model and --effort win over the settings file, $XDG_CONFIG_HOME/problem-router/external-models.json (in
 ~/.config when that variable is unset or no absolute path), which wins over DEFAULTS below. Each part may be
@@ -531,6 +531,7 @@ SYSTEM_FOLDERS = ("/usr", "/etc", "/bin", "/sbin", "/lib", "/lib64")
 EMPTY_FOLDER = "/run/empty"
 GIT_PATH = "/usr/local/bin:/usr/bin:/bin"  # where the sandbox has programs, so a git elsewhere on the user's PATH isn't used
 GEMINI_AGENT = "external-model"
+GEMINI_LOGIN = "antigravity-oauth-token-unified"  # how the names of agy's login files begin
 GEMINI_PROMPT_LIMIT = 180_000  # bytes. agy passes on about 191 900, cuts off the rest and says nothing.
 GEMINI_LIMIT_WORDS = ("quota", "resource_exhausted", "usage limit")
 EMPTY_MESSAGES = 5  # in a row. agy never gives up by itself, and each new try sends the whole conversation again.
@@ -545,7 +546,7 @@ def gemini_home():
 def gemini_logins():
     """The files agy keeps the login in. It needs all of them, also the one that is empty."""
     return sorted(filter(os.path.isfile, glob.glob(os.path.join(
-        glob.escape(gemini_home()), "antigravity-cli", "antigravity-oauth-token-unified*"))))
+        glob.escape(gemini_home()), "antigravity-cli", GEMINI_LOGIN + "*"))))
 
 
 # Runs in the sandbox, and fails unless $1 can't be written and, when there are more, $2 can and $3 can't. It tries each
@@ -980,16 +981,18 @@ def existing_folder(value):
     return value
 
 
-def out_problem(out, prompt):
-    """Why `out` can't be where the answer goes, or None. Call it before the old --out is removed, which may
-    be the prompt file, the settings file or a login file."""
+def out_problem(out):
+    """Why `out` can't be where the answer goes, or None."""
+    path = Path(out)  # without a slash at the end, which would hide from lexists that a file is there
     folder = os.path.dirname(os.path.abspath(out))
-    logins = [os.path.join(codex_home(), "auth.json"), *gemini_logins()]
-    if os.path.exists(out) and not os.path.isfile(out):
-        return "--out is not a regular file: %s" % out
-    for name, path in (("prompt", prompt), ("settings", settings_path()), *(("login", login) for login in logins)):
-        if same_file(out, path):
-            return "--out is the %s file itself: %s" % (name, out)
+    if os.path.lexists(path):
+        return "--out is already there, so give a path that is not there yet: %s" % out
+    # These may not be there yet, and an answer must not turn into one of them.
+    if same_file(path, settings_path()):
+        return "--out is where the settings file goes: %s" % out
+    agy_login = (path.name.startswith(GEMINI_LOGIN) and same_file(path.parent, os.path.join(gemini_home(), "antigravity-cli")))
+    if agy_login or same_file(path, os.path.join(codex_home(), "auth.json")):
+        return "--out is where a login file goes: %s" % out
     if not os.access(folder, os.W_OK | os.X_OK):
         return "--out is in a folder that doesn't exist or can't be written: %s" % folder
     return None
@@ -1008,9 +1011,12 @@ def read_prompt(path):
 
 
 def save(answer, out):
-    """Write the answer to `out`, or leave no file there when that fails or a signal ends the script."""
+    """Write the answer to `out`, a new file. What somebody else has put there by now stays as it is. The file that this
+    made is removed when writing it fails or a signal ends the script."""
+    file = open(out, "xb")  # outside of `try`, because what makes this fail is not ours to remove
     try:
-        Path(out).write_bytes(answer)
+        with file:
+            file.write(answer)
     except BaseException:
         Path(out).unlink(missing_ok=True)
         raise
@@ -1023,12 +1029,13 @@ def main(argv=None):
                         help="answer: change no file; write: change files in the --cd folder")
     parser.add_argument("--cd", required=True, type=existing_folder, help="the folder the model works in")
     parser.add_argument("--prompt", required=True, type=existing_file, help="the file with the question")
-    parser.add_argument("--out", required=True, type=non_empty, help="the file for the answer, there only after `ok`")
+    parser.add_argument("--out", required=True, type=non_empty,
+                        help="a new file for the answer, a path where nothing is yet. There only after `ok`")
     parser.add_argument("--model", type=non_empty, help="instead of the settings file's or the default model")
     parser.add_argument("--effort", type=non_empty, help="instead of the settings file's or the default effort")
     args = parser.parse_args(argv)
     write = args.mode == "write"
-    problem = out_problem(args.out, args.prompt)
+    problem = out_problem(args.out)
     if problem:
         parser.error(problem)
     if write:
@@ -1050,10 +1057,6 @@ def main(argv=None):
         if len(prompt) > GEMINI_PROMPT_LIMIT:
             parser.error("--prompt %s: it has %d bytes, and Gemini takes %d. Put part of it in a file in --cd and name "
                          "that file in the question" % (args.prompt, len(prompt), GEMINI_PROMPT_LIMIT))
-    try:
-        Path(args.out).unlink(missing_ok=True)
-    except OSError as error:
-        parser.error("cannot remove the old --out: %s" % error)
     try:
         settings = read_settings(settings_path())
     except ValueError as error:

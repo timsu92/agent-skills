@@ -44,6 +44,7 @@ class InstalledCopyTests(ScriptCase):
                                    ("in safe-path mode", (self.python,), {"PYTHONSAFEPATH": "1"})):
             for script, *args in (["codex-review.py", "check"], ANSWER):
                 with self.subTest(name, script=script):
+                    (self.tmp / "answer.md").unlink(missing_ok=True)
                     done = self.run_script(installed, script, *args, command=command, **env)
                     self.assertEqual((done.returncode, done.stdout, done.stderr), (0, "ok\n", ""))
                     self.assertEqual(sorted(os.listdir(installed)), files)

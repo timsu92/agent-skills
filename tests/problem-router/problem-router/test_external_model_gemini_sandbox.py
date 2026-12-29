@@ -307,10 +307,9 @@ class WriteTests(ListCase):
 
 
 class FolderTests(GeminiCase):
-    def test_a_folder_that_would_show_what_is_hidden_is_a_usage_error_that_leaves_an_old_answer_alone(self):
+    def test_a_folder_that_would_show_what_is_hidden_is_a_usage_error(self):
         link = self.tmp / "link"
         link.symlink_to(self.home)
-        self.answer.write_text("an old answer")
         to_login = self.tmp / "link to the login"
         to_login.symlink_to(self.login.parent)
         for cd in ("/", "/run", "/proc", "/proc/sys", self.home, self.home.parent, link, self.work / "..", self.home / ".gemini",
@@ -325,7 +324,7 @@ class FolderTests(GeminiCase):
         mounted.mkdir()
         with mock.patch.object(os.path, "samefile", lambda one, other: real(one, other) or {str(one), str(other)} == {str(mounted), str(self.home)}):
             self.assertUsageError(self.run_cli(argv=self.argv(cd=mounted)), "--cd", "kept from Gemini")
-        self.assertEqual(self.answer.read_text(), "an old answer")
+        self.assertFalse(self.answer.exists())
 
     def test_a_folder_whose_name_cannot_be_told_to_the_model_is_a_usage_error(self):
         folder = os.path.join(os.fsencode(self.tmp), b"caf\xe9")
@@ -348,7 +347,7 @@ class FolderTests(GeminiCase):
                 with self.subTest(out, tool=tool):
                     argv = self.argv(out=out)
                     argv[1] = tool
-                    self.assertUsageError(self.run_cli(argv=argv), "--out", "login")
+                    self.assertUsageError(self.run_cli(argv=argv), "--out is already there")
         self.assertEqual((self.login.read_text(), codex.read_text()), ("a made-up login", "another made-up login"))
 
 

@@ -98,7 +98,8 @@ class ModelCase(CliCase):
     def run_cli(self, *extra, argv=None, installed=True, **env):
         for leftover in (self.log, self.stdin, self.pidfile):
             leftover.unlink(missing_ok=True)
-        done = run_main(external_model, [*(argv or self.argv()), *extra], self.environ(installed, **env))
+        with self.new_out():
+            done = run_main(external_model, [*(argv or self.argv()), *extra], self.environ(installed, **env))
         return Result(*done, self.read_lines(self.log), self.read_lines(self.stdin))
 
     def run_steps(self, *steps, **env):
@@ -193,13 +194,20 @@ class StatusTests(ModelCase):
         self.assertStatus(self.run_steps({"exit": 1, "stdout": noise}), "skipped error")
 
     def test_an_answer_that_cannot_be_written_is_skipped_error(self):
-        real = Path.write_bytes
+        real = open
 
-        def full_disk(path, data):
-            real(path, data[:3])
-            raise OSError("No space left on device")
+        def full_disk(path, mode, **options):
+            file = real(path, mode, **options)
+            write = file.write
 
-        with mock.patch.object(Path, "write_bytes", full_disk):
+            def half(data):
+                write(data[:3])
+                raise OSError("No space left on device")
+
+            file.write = half
+            return file
+
+        with mock.patch.object(external_model, "open", full_disk, create=True):
             result = self.run_cli()
         self.assertStatus(result, "skipped error")
         self.assertIn("No space left on device", result.err)
@@ -264,7 +272,6 @@ class TimeAndLimitTests(ModelCase):
         self.assertEqual(external_model.TOTAL_LIMIT, 50 * 60)
 
     def test_stopping_the_script_stops_codex_and_leaves_no_answer(self):
-        self.answer.write_text("an old answer")
         script = subprocess.Popen([str(SCRIPT), *self.argv()], env=self.environ(FAKE_CODEX_EXEC_SLEEP="60"),
                                   stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         self.addCleanup(script.stdout.close)
@@ -531,47 +538,78 @@ log_user_prompt = false            # keep prompts redacted
 
 
 class OutFileTests(ModelCase):
-    def test_an_old_answer_is_gone_whenever_the_status_is_not_ok(self):
-        broken = self.home / ".config/problem-router/external-models.json"
-        for name, run in (("skipped", lambda: self.run_cli(installed=False)),
-                          ("blocked", lambda: self.run_cli(FAKE_CODEX_SANDBOX_EXIT="1")),
-                          ("broken settings", lambda: self.run_cli())):
-            with self.subTest(name):
-                if name == "broken settings":
-                    broken.parent.mkdir(parents=True)
-                    broken.write_text("{")
-                self.answer.write_text("an old answer")
-                self.assertNotEqual(run().out, "ok\n")
-                self.assertFalse(self.answer.exists())
+    def test_an_out_that_is_already_there_is_a_usage_error_and_nothing_is_touched(self):
+        file, folder, nowhere = self.tmp / "an old answer", self.tmp / "a folder", self.tmp / "nowhere"
+        file.write_text("old")
+        folder.mkdir()
+        (folder / "kept").write_text("kept")
+        (self.tmp / "link").symlink_to(file)
+        (self.tmp / "dangling").symlink_to(nowhere)
+        os.link(file, self.tmp / "hardlink")
+        os.mkfifo(self.tmp / "pipe")
+        outs = [file, folder, "%s/" % folder, "%s/" % file, self.prompt, self.tmp / "work/../question.md",
+                *(self.tmp / name for name in ("link", "dangling", "hardlink", "pipe"))]
+        for out in outs:
+            for mode in ("answer", "write"):
+                with self.subTest(out, mode=mode):
+                    self.assertUsageError(self.run_cli(argv=self.argv(out=out, mode=mode)), "--out is already there", "not there yet")
+        self.assertEqual((file.read_text(), (folder / "kept").read_text(), self.prompt.read_text()), ("old", "kept", "a question\n"))
+        self.assertEqual((os.readlink(self.tmp / "link"), os.readlink(self.tmp / "dangling")), (str(file), str(nowhere)))
+        self.assertFalse(nowhere.exists())
+        self.assertTrue((self.tmp / "pipe").is_fifo())
 
-    def test_an_out_that_is_the_prompt_file_is_a_usage_error_and_the_question_survives(self):
-        (self.tmp / "link").symlink_to(self.prompt)
-        os.link(self.prompt, self.tmp / "hardlink")
-        for out in (self.prompt, self.tmp / "work/../question.md", self.tmp / "link", self.tmp / "hardlink"):
-            with self.subTest(out):
-                self.assertUsageError(self.run_cli(argv=self.argv(out=out)), "--out")
-                self.assertEqual(self.prompt.read_text(), "a question\n")
-                self.assertTrue(os.path.lexists(out))
-
-    def test_an_out_that_is_the_settings_file_is_a_usage_error_and_the_settings_survive(self):
+    def test_an_answer_does_not_become_the_settings_or_a_login_that_is_not_there_yet(self):
         dotfiles, config = self.tmp / "dotfiles", self.tmp / "config"
         dotfiles.mkdir()
         (config / "problem-router").mkdir(parents=True)
+        (self.home / ".codex").mkdir()
+        (self.home / ".gemini/antigravity-cli").mkdir(parents=True)
         settings = config / "problem-router/external-models.json"
-        real = dotfiles / "models.json"
-        real.write_text("{}")
         (self.tmp / "config-link").symlink_to(config)
-        for kind, prepare in (("a file", lambda: os.link(real, settings)), ("a link", lambda: settings.symlink_to(real)),
-                              ("not there yet", lambda: None)):
-            prepare()
-            outs = [settings, self.tmp / "config-link/problem-router/external-models.json"]
-            for out in outs + ([] if kind == "not there yet" else [real]):
-                with self.subTest(kind, out=out):
-                    result = self.run_cli(argv=self.argv(out=out), XDG_CONFIG_HOME=str(config))
-                    self.assertUsageError(result, "--out", "settings")
-                    self.assertEqual(real.read_text(), "{}")
-                    self.assertEqual(os.path.lexists(settings), kind != "not there yet")
-            settings.unlink(missing_ok=True)
+        cases = [("settings", settings), ("settings", self.tmp / "config-link/problem-router/external-models.json"),
+                 ("login", self.home / ".codex/auth.json"),
+                 *(("login", self.home / ".gemini/antigravity-cli" / name)
+                   for name in ("antigravity-oauth-token-unified", "antigravity-oauth-token-unified-session"))]
+        for name, out in cases:
+            with self.subTest(out=out):
+                self.assertUsageError(self.run_cli(argv=self.argv(out=out), XDG_CONFIG_HOME=str(config)), "--out", name)
+                self.assertFalse(os.path.lexists(out))
+        settings.symlink_to(dotfiles / "models.json")
+        self.assertUsageError(self.run_cli(argv=self.argv(out=dotfiles / "models.json"), XDG_CONFIG_HOME=str(config)), "--out", "settings")
+        self.assertFalse((dotfiles / "models.json").exists())
+
+    def test_what_somebody_puts_at_out_during_the_run_stays_as_it_is(self):
+        victim = self.tmp / "victim"
+        for kind, script, left in (("a file", "echo theirs > '%s'" % self.answer, "theirs\n"),
+                                   ("a link", "ln -s '%s' '%s'" % (victim, self.answer), None)):
+            with self.subTest(kind):
+                result = self.run_steps({"text": "the answer", "sh": script})
+                self.assertEqual((result.code, result.out), (0, "skipped error\n"), result.err)
+                self.assertIn("could not write --out", result.err)
+                self.assertTrue(os.path.lexists(self.answer))
+                if left:
+                    self.assertEqual(self.answer.read_text(), left)
+                self.assertFalse(victim.exists())
+                self.answer.unlink()
+
+    def test_the_half_written_answer_of_a_run_that_is_stopped_while_saving_is_removed(self):
+        real = open
+
+        def stopped(path, mode, **options):
+            file = real(path, mode, **options)
+            write = file.write
+
+            def half(data):
+                write(data[:3])
+                raise SystemExit(143)
+
+            file.write = half
+            return file
+
+        with mock.patch.object(external_model, "open", stopped, create=True):
+            result = self.run_cli()
+        self.assertEqual((result.code, result.out), (143, ""), result.err)
+        self.assertFalse(self.answer.exists())
 
     def test_an_out_that_cannot_be_a_file_is_a_usage_error(self):
         pipe = self.tmp / "pipe"
@@ -590,7 +628,7 @@ class OutFileTests(ModelCase):
 
 
 class ArgumentTests(ModelCase):
-    def test_a_wrong_argument_is_a_usage_error_that_leaves_an_old_answer_alone(self):
+    def test_a_wrong_argument_is_a_usage_error_and_no_answer_is_made(self):
         empty, latin = self.tmp / "empty.md", self.tmp / "latin.md"
         empty.write_text(" \n")
         latin.write_bytes("caf\u00e9".encode("latin-1"))
@@ -601,11 +639,10 @@ class ArgumentTests(ModelCase):
                   ("prompt", self.argv(prompt=self.tmp / "nope")), ("prompt is a folder", self.argv(prompt=self.work)),
                   ("empty prompt", self.argv(prompt=empty)), ("not UTF-8", self.argv(prompt=latin)),
                   ("empty model", [*complete, "--model", " "]), ("empty effort", [*complete, "--effort", ""])]
-        self.answer.write_text("an old answer")
         for name, argv in cases:
             with self.subTest(name):
                 self.assertUsageError(self.run_cli(argv=argv))
-                self.assertEqual(self.answer.read_text(), "an old answer")
+                self.assertFalse(self.answer.exists())
 
 
 class SettingsTests(ModelCase):

@@ -51,11 +51,10 @@ class ContentTests(GeminiCase):
                 self.assertFalse([word for word in call["box"] + call["command"] if text.strip() in word])
                 self.assertIn("--disable-slash-commands", call["command"])
 
-    def test_a_question_that_agy_would_cut_off_is_a_usage_error_that_leaves_an_old_answer_alone(self):
+    def test_a_question_that_agy_would_cut_off_is_a_usage_error(self):
         self.prompt.write_bytes("長".encode() * 60_000 + b"x")
-        self.answer.write_text("an old answer")
         self.assertUsageError(self.run_cli(), "--prompt", "180001 bytes", "180000")
-        self.assertEqual(self.answer.read_text(), "an old answer")
+        self.assertFalse(self.answer.exists())
 
 
 class StatusTests(GeminiCase):
@@ -97,7 +96,6 @@ class StatusTests(GeminiCase):
                                   "incomplete"),
                                  ("prints nothing", {"stdout": ""}, "no answer"), ("prints no event", {"stdout": "Hi!\n[]\n"}, "no answer")):
             with self.subTest(name):
-                self.answer.write_text("an old answer")
                 result = self.run_cli(runs=[step])
                 self.assertStatus(result, "skipped error", "external-model.py: agy gave no answer", said)
                 self.assertNotIn("AGY_ERROR", result.err)
@@ -217,7 +215,7 @@ class TimeAndLimitTests(GeminiCase):
                            ("stopped", {"runs": [{"sleep": 60}]}), ("killed", {"runs": [{"sleep": 60}]})):
             with self.subTest(name):
                 self.set_fakes(**fake)
-                self.answer.write_text("an old answer")
+                self.answer.unlink(missing_ok=True)
                 script = subprocess.Popen([sys.executable, str(SCRIPT), *self.argv()], env=self.environ(TMPDIR=str(temporary)),
                                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
                 self.addCleanup(script.stdout.close)

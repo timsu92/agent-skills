@@ -90,7 +90,8 @@ class GeminiCase(CliCase):
 
     def run_cli(self, *extra, argv=None, env=(), **fake):
         self.set_fakes(**fake)
-        done = run_main(external_model, [*(argv or self.argv()), *extra], self.environ(**dict(env)))
+        with self.new_out():
+            done = run_main(external_model, [*(argv or self.argv()), *extra], self.environ(**dict(env)))
         return Result(*done, self.read_lines(self.log), self.read_lines(self.questions))
 
     def assertOnlyChecked(self, result, written=None):
