@@ -2,7 +2,7 @@
 
 一組 ticket 一份進度檔，一列一件事，只往後加，不改也不刪舊的列。session 被壓縮、或換一個 session 接手時，靠它知道哪些做完了、接著做哪一個，不靠記憶，也不靠摘要。
 
-每一份只由負責的人寫。一組的由它的 owner 與派出去的 subagent 寫同一份，小變更也算一組。總機 (見 [main-session.md](main-session.md)) 寫自己的 `<spec 編號>-acceptance.tsv`，第一次要寫時就建，記它正在替哪一組做什麼、叫了哪一組、哪一組在等空位，以及整份 spec 的驗收。別人當 owner 的組它只讀不寫，owner 不在時也一樣，因為使用者的 hook 可能把一個 session 最後寫的那一份當成它自己的進度，總機就會因為別組的進度被叫停。
+每一份只由負責的人寫。一組的由它的 owner 與派出去的 subagent 寫同一份，小變更也算一組。總機 (見 [main-session.md](main-session.md)) 寫自己的 `<spec 編號>-acceptance.tsv`，第一次要寫時就建，記它正在替哪一組做什麼、叫了哪一組、哪一組在等空位、使用者叫停的組與叫停期間，以及整份 spec 的驗收。別人當 owner 的組它只讀不寫，owner 不在時也一樣，因為使用者的 hook 可能把一個 session 最後寫的那一份當成它自己的進度，總機就會因為別組的進度被叫停。
 
 ## 檔案都在主 checkout 的 `.problem-router/`，不進版控
 
