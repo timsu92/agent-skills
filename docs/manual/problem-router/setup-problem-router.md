@@ -2,7 +2,7 @@
 
 ## 什麼時候用
 
-一個 repo 第一次要用 [`problem-router`](problem-router.md) 之前跑一次。它設了 `disable-model-invocation`，模型不會自己叫它，要由人打 `/problem-router:setup-problem-router`。`problem-router` 發現缺設定檔或標籤時會請你來跑。
+一個 repo 第一次要用 [`problem-router`](problem-router.md) 之前跑一次。它設了 `disable-model-invocation`，Claude Code 的模型不會自己叫它，要由人打 `/problem-router:setup-problem-router`。Codex 照樣把它列在給模型看的 skill 清單裡 (Codex CLI 0.180.0)，所以這個設定擋不住 Codex 的模型自己叫它。`problem-router` 發現缺設定檔或標籤時會請你來跑。
 
 之後只在三種情況重跑，其他設定直接改 `docs/agents/` 底下的檔案：
 

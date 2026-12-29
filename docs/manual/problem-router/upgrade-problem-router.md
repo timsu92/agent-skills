@@ -2,7 +2,7 @@
 
 ## 什麼時候用
 
-一個用 [`setup-problem-router`](setup-problem-router.md) 設定過的 repo，在 problem-router 更新之後要跟上新版時。它設了 `disable-model-invocation`，模型不會自己叫它，要由人打 `/problem-router:upgrade-problem-router`。下面兩種情況 [`problem-router`](problem-router.md) 會提醒你來跑：
+一個用 [`setup-problem-router`](setup-problem-router.md) 設定過的 repo，在 problem-router 更新之後要跟上新版時。它設了 `disable-model-invocation`，Claude Code 的模型不會自己叫它，要由人打 `/problem-router:upgrade-problem-router`。Codex 照樣把它列在給模型看的 skill 清單裡 (Codex CLI 0.180.0)，所以這個設定擋不住 Codex 的模型自己叫它。下面兩種情況 [`problem-router`](problem-router.md) 會提醒你來跑：
 
 - `docs/agents/workflow.md` 的版本記錄 (repo 上次設定或升級時的 problem-router 版本) 比 plugin 舊，或根本沒有版本記錄
 - 要暫停一張 ticket，而 `docs/agents/issue-tracker.md` 沒有〈待決問題的操作〉一節
