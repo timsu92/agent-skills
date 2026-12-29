@@ -320,9 +320,11 @@ class Watch:
         return any(os.path.isfile(other) and os.access(other, os.X_OK) and not self.holds(other) for other in others)
 
     def sort_changes(self):
-        """(the names of the changed files that aren't in one of TEST_CACHES, ignored or not, (how, name) of all that git
-        ignores, what git says when it can't tell). A folder that is new or gone as a whole stands for what is in it, with a
-        slash at its end.
+        """(the names of what the run has done, (how, name) of all that git ignores, what git says when it can't tell). A
+        folder that is new or gone as a whole stands for what is in it, with a slash at its end.
+
+        The first has no change in one of TEST_CACHES. What git doesn't ignore comes first in it, and in both those nearest
+        to the top, so that a cut list keeps what matters.
 
         Runs git, so only when compare() found nothing that it might run."""
         data = tuple(path + os.sep for path in self.data)
@@ -351,9 +353,22 @@ class Watch:
         hidden = tuple(top + os.sep for top in tops if top in ignored)
         ignored = {path for path in files if path in ignored or path.startswith(hidden)}
         cached = {path for path in files if not TEST_CACHES.isdisjoint(os.path.relpath(path, self.folder).split(os.sep))}
-        made = [os.path.relpath(path, self.folder) for path in files if path not in ignored and path not in cached]
-        made += [name for _, name in self.folded(files, ignored - cached)]
-        return made, self.folded(files, ignored), "\n".join(problems)
+        listed = self.folded(files, ignored)
+        # What is ignored is folded as in the list and only then thinned out, or a cache in a new folder would keep each of
+        # its files on a line of its own.
+        worked = set()
+        for path in ignored - cached:
+            name = os.path.relpath(path, self.folder)
+            worked.add(name)
+            while name := os.path.dirname(name):
+                worked.add(name + os.sep)
+
+        def nearness(name):
+            return name.count(os.sep), name
+
+        shown = [os.path.relpath(path, self.folder) for path in files if path not in ignored and path not in cached]
+        done = sorted(shown, key=nearness) + sorted((name for _, name in listed if name in worked), key=nearness)
+        return done, listed, "\n".join(problems)
 
     def folded(self, files, ignored):
         def parents(path):

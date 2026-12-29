@@ -308,6 +308,32 @@ class HalfwayTests(WriteCase):
         self.assertEqual(told.count("deep-"), 100)
         self.assertNotIn("a/b", told)
 
+    def told_after_a_limit(self, script):
+        """The names that the second run is told have been changed, after `script` and a new file deep in the worktree."""
+        script += "; mkdir -p src/a/b; echo > src/a/b/deep.py"
+        result = self.run_limited({"exit": 1, "stdout": failure(LIMIT), "sh": script}, {"text": "done"})
+        return self.instructions(self.execs(result)[1]).partition("instead of starting over:\n")[2].split("\n")
+
+    def test_many_ignored_files_do_not_push_the_others_off_the_list(self):
+        (self.main / ".git/info/exclude").write_text("venv/\ndist/\n__pycache__/\n")
+        many = "for i in $(seq 100 249); do echo > %s/$i; done"
+        cached = "; mkdir -p tools/__pycache__; echo > tools/__pycache__/x"
+        with self.subTest("a new folder that holds a cache too"):
+            script = "mkdir -p venv/__pycache__; echo > venv/__pycache__/x; " + many % "venv" + cached
+            self.assertEqual(self.told_after_a_limit(script), ["src/a/b/deep.py", "venv/"])
+            self.git("clean", "-qfdx")
+        with self.subTest("a folder that was there"):
+            (self.work / "dist").mkdir()
+            (self.work / "dist/old").write_text("x")
+            told = self.told_after_a_limit(many % "dist" + cached)
+            self.assertEqual(told, ["src/a/b/deep.py", *("dist/%d" % i for i in range(100, 199)), "and 51 more that are not listed"])
+
+    def test_the_list_says_how_many_are_left_out_when_git_cannot_tell_what_it_ignores(self):
+        (self.main / ".git/info/exclude").write_text("venv/\n")
+        index = self.main / ".git/worktrees/tree/index"
+        told = self.told_after_a_limit("mkdir venv; for i in $(seq 100 249); do echo > venv/$i; done; echo junk > '%s'" % index)
+        self.assertEqual((len(told), told[-1]), (101, "and 51 more that are not listed"))
+
     def test_a_second_run_that_is_cut_off_too_is_partial(self):
         result = self.run_limited({"exit": 1, "stdout": failure(LIMIT), "sh": "echo > new"}, {"exit": 1})
         self.assertStatus(result, "partial error")

@@ -435,8 +435,9 @@ def run_writing(run, watch, sandboxed, deadline, *reset_time):
         # Any change counts when git can't tell, because sending the model back when it has begun does the work twice.
         begun = bool(names or problem and watch.changed)
         hidden = joined(ignored_list(ignored), said("can't tell all changed files that git ignores: " + problem) if problem else "")
-        near = sorted(names, key=lambda name: (name.count("/"), name))[:CHANGED_LIST]
-        note = GO_ON % "\n".join(map(file_line, near)) if near else note
+        if names:
+            listed = [file_line(name) for name in names[:CHANGED_LIST]]
+            note = GO_ON % cut_list(listed, len(names) - len(listed))
         return status, answer, diagnostic
 
     def run_or_send_back(timeout):
