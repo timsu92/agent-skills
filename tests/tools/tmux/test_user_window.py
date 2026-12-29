@@ -296,13 +296,15 @@ class ShellReady(UserTmux):
 
 
 class RunningInTheShell(UserTmux):
-    def start_line(self, user_shell, command, setting=""):
+    def start_line(self, user_shell, command, setting="", exit_file=None):
         self.use_shell(user_shell)
         self.rc(f"{setting}\nPS1='ready> '")
         mine, pane = self.open_window()
         self.wait("the prompt", lambda: self.is_ready(mine))
-        handle, name = tempfile.mkstemp(dir=self.tmp)  # empty and already there, as mktemp leaves it
-        os.close(handle)
+        name = exit_file
+        if name is None:
+            handle, name = tempfile.mkstemp(dir=self.tmp)  # empty and already there, as mktemp leaves it
+            os.close(handle)
         suffix = prose(r"送出的指令後面接 `([^`]+)`").replace("<檔案>", shlex.quote(name))
         self.assertEqual(self.send(mine, command + suffix).returncode, 0)
         time.sleep(int(prose(r"送出後先 `sleep (\d+)`")))
@@ -331,6 +333,19 @@ class RunningInTheShell(UserTmux):
                 self.tmux("send-keys", "-t", pane, "C-c")
                 self.wait("the end", lambda: self.over(mine, out, agent_shell))
                 self.assertEqual(out.read_text(), "")
+
+    @unittest.skipUnless(os.path.exists("/dev/full"), "needs a file that cannot be written")
+    def test_a_code_that_cannot_be_written_ends_the_wait_and_shows_on_the_screen(self):
+        error = prose(r"前面印了 `([^`]+)`")
+        for user_shell, agent_shell in product(SHELLS, SHELLS):
+            with self.subTest(user=user_shell, agent=agent_shell):
+                mine, pane, out = self.start_line(user_shell, "sh -c 'exit 3'", exit_file="/dev/full")
+                self.wait("the end", lambda: self.over(mine, out, agent_shell))
+                self.assertIn(error, self.screen(pane))
+                mine, pane, out = self.start_line(user_shell, "sleep 30")
+                self.tmux("send-keys", "-t", pane, "C-c")
+                self.wait("the end", lambda: self.over(mine, out, agent_shell))
+                self.assertNotIn(error, self.screen(pane))
 
     def test_a_script_that_puts_the_terminal_in_raw_mode_is_waited_for(self):
         for user_shell, agent_shell in product(SHELLS, SHELLS):
