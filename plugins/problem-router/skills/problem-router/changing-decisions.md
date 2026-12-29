@@ -77,7 +77,7 @@ owner 收到通知 (只有一組或自己帶組時是改完之後)，把 `等改
 已經到收尾的那一組照它 PR 的狀態：
 
 - **還沒開或開著**：owner 收到通知就照 [acceptance.md](acceptance.md)〈進了收尾又要改時〉先記收尾退回那一列，改動做完 merge 回 integration branch 之後從第 2 步重走。要改的已經在 ticket 裡，不用另寫 findings
-- **已經 merge**：不回那一組。小的照 [SKILL.md](SKILL.md)〈小變更〉，其他的寫成新的一組
+- **已經 merge**：不回那一組。小的照 [SKILL.md](SKILL.md)〈小變更〉與 [acceptance.md](acceptance.md)〈進了收尾又要改時，退回前面的步驟重做碰到的部分〉開頭，其他的寫成新的一組
 
 整份 spec 已經驗收過的，新的改動照 [spec-layer.md](spec-layer.md)〈整份 spec 的驗收〉第 3 點併進去重驗。
 

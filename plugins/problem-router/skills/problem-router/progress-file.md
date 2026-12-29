@@ -87,7 +87,10 @@ phase 寫一個詞，例如 `premise`、`review`，不寫編號，所以這些�
    1. 有 `停著` 還沒 `closed` 的那一份，`<spec 編號>-acceptance.tsv` 也算。使用者這次說的就是繼續時，記 `closed` 再從頭挑一次
    2. 有 `改法` 列還沒 `closed` 的那一份
    3. 照分組順序第一組還有事可做的，還沒開工、沒有進度檔的也算。收尾或重做收尾還沒走到第 5 步的 (看最後一列 `step`)，以及 tracker 上 PR 已經 merge 而還沒收拾的都算。只剩等使用者 merge 或回答的不算
-   4. 每一組最新的一則驗收留言都是「驗收過」，而整份 spec 的驗收還沒做完：看 `<spec 編號>-acceptance.tsv`，做到一半就接著做，沒有 `worktree` 那一列就照 [spec-layer.md](spec-layer.md)〈整份 spec 的驗收：每一組都驗收過之後，使用者 merge 之前〉開始
+   4. 整份 spec 的驗收還有事可做的，依下面的順序看 `<spec 編號>-acceptance.tsv`，只剩等使用者 merge 或回答的不算：
+      - `<組名> 另開小變更` (見 [acceptance.md](acceptance.md)〈進了收尾又要改時，退回前面的步驟重做碰到的部分〉) 還沒 `closed` 的，照它寫的進度檔接著做，PR 已經 merge 的收拾
+      - 整份 spec 的驗收做到一半的接著做
+      - 沒有 `worktree` 那一列，而每一組最新的一則驗收留言都是「驗收過」的，照 [spec-layer.md](spec-layer.md)〈整份 spec 的驗收：每一組都驗收過之後，使用者 merge 之前〉開始
    5. 都沒有：沒有能做的，等使用者 merge 或回答
 2. 用下面的指令看每個單位最後的狀態：
 

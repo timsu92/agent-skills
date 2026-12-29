@@ -213,9 +213,9 @@ git merge --no-edit <PR base>
 
 照 [acceptance.md](acceptance.md)〈通知：一組驗收過、PR 開好就說一聲，說完接著做〉。說之前先在進度檔記這一步，result 寫 `next: PR merge 之後收拾`，因為說完可能就沒有下一個回合。
 
-自己一組接一組帶的主 session 在這裡接整份 spec 的驗收：有好幾組，每一組最新的一則驗收留言都是「驗收過」，而整份 spec 的驗收還沒開始 (主 session 自己的 `<spec 編號>-acceptance.tsv` 沒有 `worktree` 那一列)，就做〈整份 spec 的驗收〉。最後一則「驗收過」是之後才補上的也一樣。
+自己一組接一組帶的主 session 在這裡接整份 spec 的驗收：有好幾組，每一組最新的一則驗收留言都是「驗收過」，而整份 spec 的驗收還沒開始 (主 session 自己的 `<spec 編號>-acceptance.tsv` 沒有 `worktree` 那一列)，就做〈整份 spec 的驗收〉。最後一則「驗收過」是之後才補上的也一樣。已經開始而退回這一組修的，回到它的第 3 點接著做。
 
-PR merge 之後，有別組併過這一組的，由主 session 通知它們再併一次。這一組的 owner 照〈關 issue〉關掉這一組還開著的 issue，照 [ticket-layer.md](ticket-layer.md) 第 7 步刪掉這一組留著的 worktree。收拾完不用再記一列，看 tracker 與 `git worktree list` 就知道做完了沒有。spec issue 由主 session 照〈關 issue〉關，等每一組的 PR 都 merge，而且照〈全部 merge 之後，內容跟驗收過的不一樣才再驗一次〉比對過才關。merge 時 agent 不在場的，由下一份 spec 的〈開工對帳〉補。
+PR merge 之後，有別組併過這一組的，由主 session 通知它們再併一次。這一組的 owner 照〈關 issue〉關掉這一組還開著的 issue，照 [ticket-layer.md](ticket-layer.md) 第 7 步刪掉這一組留著的 worktree。收拾完不用再記一列，看 tracker 與 `git worktree list` 就知道做完了沒有。spec issue 由主 session 照〈關 issue〉關，等每一組的 PR 都 merge、`另開小變更` 的列都 `closed`，而且照〈全部 merge 之後，內容跟驗收過的不一樣才再驗一次〉比對過才關。merge 時 agent 不在場的，由下一份 spec 的〈開工對帳〉補。
 
 ## 整份 spec 的驗收：每一組都驗收過之後，使用者 merge 之前
 
@@ -226,9 +226,9 @@ PR merge 之後，有別組併過這一組的，由主 session 通知它們再�
    - **測試**：完整測試，加上 `docs/agents/workflow.md` 標明「整份 spec 只跑一次」的
    - **verify**：照 [acceptance.md](acceptance.md)〈驗收：沒寫過的人照使用者的方式操作一次〉派新的驗收者，項目是〈怎麼證明做完〉的每一列
    - **Spec**：派一個沒寫過的 subagent，用 `mattpocock-skills:code-review` 給 Spec 那個 subagent 的寫法，拿整份 spec 與它的每一則留言，對照合在一起的程式與每一組的 `git diff <它的 PR base>...<驗收過的 commit>`。不跟長期主線比，因為先 merge 的組已經在裡面，會被報成漏做
-3. **有問題退回那一組修**：照 [findings.md](findings.md) 分類，再照 [acceptance.md](acceptance.md)〈進了收尾又要改時，退回前面的步驟重做碰到的部分〉修，由誰修、怎麼併看那一組的 PR merge 了沒有。兩種都是驗收過就併，不等使用者 merge，併完重跑完整測試、沒過的與碰到的：
-   - **還沒 merge**：那一組的 owner 修，把新的 commit 併進來
-   - **已經 merge**：主 session 另開 PR 修，把它當成多出來、排在最後的一組。先用 `git -C <驗收的 worktree> fetch origin && git -C <驗收的 worktree> reset --hard origin/<長期主線>` 清掉那條 branch，再到那個 worktree 照第 1 點重併：原本那個 PR 用 `-s ours` 記下，新的還沒 merge 就併它最後的 commit，已經 merge 就也用 `-s ours`。主線多出來的改動碰到的也重跑
+3. **有問題退回那一組修**：照 [findings.md](findings.md) 分類，整份寫成 `.problem-router/reviews/<spec 編號>-acceptance/final-findings-<k>.md`，`<k>` 從 1 開始，每條寫清楚屬於哪一組。再照 [acceptance.md](acceptance.md)〈進了收尾又要改時，退回前面的步驟重做碰到的部分〉修，由誰修、怎麼併看那一組的 PR merge 了沒有，在 tracker 上查。兩種都是驗收過就併，不等使用者 merge，併完重跑完整測試、沒過的與碰到的：
+   - **還沒 merge**：主 session 先自己留「還沒驗收過」(什麼時候要留、寫什麼見那一節第 1 點)，並請使用者先不要按那個 PR 的 merge。兩件做完才交給那一組的 owner，訊息寫 findings 檔的路徑，以及已經請使用者先不要按。修好把新的 commit 併進來
+   - **已經 merge**：主 session 照那一節開頭另開 PR 修，屬於它的寫進那個小變更的 issue。把它當成多出來、排在最後的一組。先用 `git -C <驗收的 worktree> fetch origin && git -C <驗收的 worktree> reset --hard origin/<長期主線>` 清掉那條 branch，再到那個 worktree 照第 1 點重併：原本那個 PR 用 `-s ours` 記下，新的還沒 merge 就併它最後的 commit，已經 merge 就也用 `-s ours`。主線多出來的改動碰到的也重跑
 4. **都過了**：在 spec issue 留一則留言，寫整份 spec 驗收過的 commit，再照 [acceptance.md](acceptance.md)〈通知：一組驗收過、PR 開好就說一聲，說完接著做〉說一次
 
 ### 全部 merge 之後，內容跟驗收過的不一樣才再驗一次
@@ -239,7 +239,7 @@ PR merge 之後，有別組併過這一組的，由主 session 通知它們再�
 git fetch origin && git diff --stat <驗收過的 commit> origin/<長期主線>
 ```
 
-本地 markdown 的 issue 與 PR 檔不算差別。有差別就在長期主線上重做上面的第 2 點，找到問題另外開一個小變更的 PR。最後刪掉為了整份 spec 驗收開的 worktree 與 branch。
+本地 markdown 的 issue 與 PR 檔不算差別。有差別就在長期主線上重做上面的第 2 點，找到問題照 [acceptance.md](acceptance.md)〈進了收尾又要改時，退回前面的步驟重做碰到的部分〉開頭另開一個小變更的 PR。最後刪掉為了整份 spec 驗收開的 worktree 與 branch。
 
 ## 關 issue
 

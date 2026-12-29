@@ -134,7 +134,7 @@ bash <skill-dir>/open-owner.sh <組名> <主 checkout> <主 checkout>/.problem-r
 ## 一組做完之後，由總機告訴使用者，由 owner 收拾
 
 - **PR 開好時**：owner 把 PR 的連結、要使用者決定的事傳過來。照 [acceptance.md](acceptance.md)〈通知：一組驗收過、PR 開好就說一聲，說完接著做〉告訴使用者，並請他 merge 之後在總機這裡說一聲，因為沒有人看得到他按了
-- **使用者說 merge 了** (在 owner 的 window 說的由 owner 轉告)：那一組還是「還沒驗收過」的，先照 [acceptance.md](acceptance.md)〈主 session 對照原始輸出，逐項判斷過了沒有〉補上「驗收過」的留言。再轉告那個 owner 照 [spec-layer.md](spec-layer.md)〈收尾〉第 5 步收拾，不用等空位，也不算叫它接著做，window 已經關掉時由總機收拾。併過這一組的其他組要再併一次，停著的照第 3 節有空位才叫。spec issue 由總機關，要等每一組都 merge，時機也見第 5 步
+- **使用者說 merge 了** (在 owner 的 window 說的由 owner 轉告)：那一組還是「還沒驗收過」的，先照 [acceptance.md](acceptance.md)〈主 session 對照原始輸出，逐項判斷過了沒有〉決定要不要補「驗收過」的留言。再轉告那個 owner 照 [spec-layer.md](spec-layer.md)〈收尾〉第 5 步收拾，不用等空位，也不算叫它接著做，window 已經關掉時由總機收拾。owner 還在退回重做的，先請它停下並回報做好的 commit，收到才轉告它收拾。為了要它修而記的 `等空位` 記 `closed`。併過這一組的其他組要再併一次，停著的照第 3 節有空位才叫。spec issue 由總機關，要等每一組都 merge，時機也見第 5 步
 - **spec issue 多了「驗收過」的留言**：把連結傳給分組裡在等它、而且正在做事的 owner。停著的與還沒開的照第 3 節，叫它的訊息附上連結。「還沒驗收過」的留言不用通知
 - **整份 spec 的驗收**：有好幾組，每一組最新的一則驗收留言都是「驗收過」，而整份 spec 的驗收還沒開始 (主 session 自己的 `<spec 編號>-acceptance.tsv` 沒有 `worktree` 那一列)，就做 [spec-layer.md](spec-layer.md)〈整份 spec 的驗收：每一組都驗收過之後，使用者 merge 之前〉。`全部 停著` 還沒 `closed` 時先不做
 - **merge 之後又找到要修的**：由總機另開一個 PR，不交給 owner，見 [acceptance.md](acceptance.md)〈進了收尾又要改時，退回前面的步驟重做碰到的部分〉
@@ -159,13 +159,13 @@ bash <skill-dir>/open-owner.sh <組名> <主 checkout> <主 checkout>/.problem-r
    - **還在**：傳訊息告訴它你的名字，並請它把正在等你的事重傳一次，沒有就不用回覆，因為之前問過的可能沒有人記得了。你叫過而它之後沒記 `closed` 的，同一則訊息再叫一次
    - **記了名字但是不在**：照第 3 節有事可做才重開
    - **沒有最後一行**：ListAgents 裡有叫組名的，傳訊息問它是不是這一組的 owner，回答之前當成正在開，是就補上名字。沒有而進度檔有 `start` 列的，問使用者是哪一個 window。其他的還沒開 (轉換來的會有進度檔)，照第 3 節輪到才開
-4. 還沒打勾的待決問題與還沒 merge 的 PR 一次列給使用者，寫明是還在等他的，可能說過了。要他同意才能動手的，只說哪一個 window 在等他
+4. 還沒打勾的待決問題與還沒 merge 的 PR 一次列給使用者，寫明是還在等他的，可能說過了。那一組最新的驗收留言寫著整份 spec 的驗收找到問題的 PR 例外，請他先不要 merge。要他同意才能動手的，只說哪一個 window 在等他
 5. 做輪到總機而還沒做的事：
    - 自己的進度檔裡有還沒 `closed` 的 `停著` 時，照〈使用者叫停〉第 2、3 點再做一次，使用者這次說的就是繼續時改照那一節的「使用者說繼續」
    - `全部 停著` 還沒 `closed` 時，下面會派新工作的 (派驗收者、整份 spec 的驗收、另開的小變更) 都先不做，不在叫停範圍裡的組要的除外
    - `改法 <k> 等確認` 還沒 `closed` 時，照 [changing-decisions.md](changing-decisions.md)〈壓縮之後，從進度檔的 `改法` 列接〉
-   - 其他還沒 `closed` 的 `waiting`，除了等空位與 `停著` 的，都是做到一半的，照 [owners.md](owners.md)〈要等主 session 做完才能往下時，不默默停著〉主 session 那一項找報告與 subagent，接著做完
+   - 其他還沒 `closed` 的 `waiting`，除了等空位、`停著` 與 `另開小變更` 的，都是做到一半的，照 [owners.md](owners.md)〈要等主 session 做完才能往下時，不默默停著〉主 session 那一項找報告與 subagent，接著做完
    - PR 已經 merge 而還沒收拾完的組照〈一組做完之後〉收拾
    - 整份 spec 的驗收輪到了就開始，條件見〈一組做完之後，由總機告訴使用者，由 owner 收拾〉
-   - 整份 spec 的驗收，與 merge 之後另開的小變更 (它有自己的一份進度檔)，做到一半的照 [progress-file.md](progress-file.md)〈壓縮之後或換 session 接手：先讀進度檔，再動手〉的第 2 點起接著做，那裡的 owner 就是你
+   - 整份 spec 的驗收，與 merge 之後另開的小變更 (進度檔寫在 `另開小變更` 那一列)，做到一半的照 [progress-file.md](progress-file.md)〈壓縮之後或換 session 接手：先讀進度檔，再動手〉的第 2 點起接著做，那裡的 owner 就是你
 6. 照第 3 節做一次

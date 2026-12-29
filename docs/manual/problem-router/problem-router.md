@@ -47,7 +47,7 @@ session 關掉之後要接著做，開一個新的，告訴它接著做哪一份
 ### 驗收：實際啟動你的程式操作，再告訴你結果
 
 - 驗收時實際啟動你的程式並操作。這一組改到的操作介面 (例如命令列、網頁) 還沒有 verify skill 時，在 `.claude/skills/verify-<名稱>/` 建一支，跟那一組的 PR 一起進來，之後的驗收都用它，小變更則不建。好幾組都改到同一個介面時只由其中一組建，寫在 spec issue 的分組裡
-- 一份 spec 有好幾組時，每一組驗收完都在 spec issue 留一則留言，標題寫驗收過或還沒驗收過。主要功能沒辦法實際操作時 (例如要真的帳號或硬體) 是後者，PR 照樣開，其他組也照常做，只有要用到它程式碼的組會等你說可以、自己試過，或直接 merge 那個 PR。都驗收過之後另開一條名稱以 `-acceptance` 結尾的 branch 與 worktree，把各組併在一起再驗一次，它不會 push，全部 merge 並比對過之後刪掉。那一組的 PR 已經 merge 才找到要修的，會另開一張小變更的 issue 與 PR 直接修，不等你打指令
+- 一份 spec 有好幾組時，每一組驗收完都在 spec issue 留一則留言，標題寫驗收過或還沒驗收過。主要功能沒辦法實際操作時 (例如要真的帳號或硬體) 是後者，PR 照樣開，其他組也照常做，只有要用到它程式碼的組會等你說可以、自己試過，或直接 merge 那個 PR。都驗收過之後另開一條名稱以 `-acceptance` 結尾的 branch 與 worktree，把各組併在一起再驗一次，它不會 push，全部 merge 並比對過之後刪掉。併起來找到問題時，那一組的 PR 還沒 merge 就退回它修，並馬上請你先不要按 merge。已經 merge 的另開一張小變更的 issue 與 PR 直接修，不等你打指令
 - 一組驗收過、PR 開好時告訴你一次，harness 有推播工具時也發推播，單張 ticket 做完不說。PR 要等別的 PR 先 merge 時，會請你 merge 完說一聲，因為它看不到你在網頁上按了 merge，要你說了才會更新下一個 PR
 
 ### Codex 與 Gemini：花你在那兩家的用量，讀到的檔案會送出去
@@ -138,6 +138,7 @@ Ubuntu 26.04 已經內建這份 profile，只要裝 `bubblewrap`，不用跑後�
 - re-review 要不要叫 Codex、從哪個 commit 看起，都從上一輪的 findings 檔讀出來，所以 `findings.md` 的格式不能少了每一條的來源與看的範圍
 - `codex-review.py` 在 re-review 時給 Codex 的指示點名 findings 檔的〈要修〉那一節，要它只回報那一節的每一條修好了沒有，因為不修的也寫在同一份檔案。`findings.md` 的範本改這個節名時兩邊一起改
 - 整份 spec 的驗收什麼時候開始，寫在 `main-session.md`〈一組做完之後，由總機告訴使用者，由 owner 收拾〉、`spec-layer.md`〈收尾〉第 5 步與〈整份 spec 的驗收〉的開頭、`progress-file.md` 的接手步驟，因為總機、自己帶組的主 session、做驗收的人與接手的人讀的是不同的地方，改條件時四處一起改
+- `<組名> 另開小變更` 那一列的寫法在 `acceptance.md`〈進了收尾又要改時，退回前面的步驟重做碰到的部分〉，`main-session.md` 的接手步驟、`progress-file.md` 的接手清單與 `spec-layer.md` 關 spec issue 的條件靠它認出還在做的小變更，改它的寫法時一起改
 - `spec-layer.md`〈開工對帳〉靠進度檔的 `worktree` 列認出哪些 worktree 是這條流程開的，那一列的寫法在 `progress-file.md`
 - 怎麼叫 Codex 與 Gemini 問問題、改檔案只寫在 `external-models.md`，`SKILL.md`〈三層〉、`spec-layer.md` 的架構一節與 `acceptance.md` 的過夜一節連到它。`acceptance.md` 與 `spec-layer.md`〈收尾〉指到 `owners.md`，怎麼傳訊息、怎麼等別的 session 只寫在那裡。什麼時候通知哪一組、開哪一組只寫在 `main-session.md` (`acceptance.md` 指到它的〈一組做完之後〉)，而「驗收過」與「還沒驗收過」是什麼意思只寫在 `acceptance.md`
 - `spec-layer.md` 規定的架構一節是 `ticket-layer.md` 第 1 步檢查前提與測試切入點的依據，它也用小標題指到〈只有主 session 改 spec issue，每次修改留一則留言〉、〈分組寫回 spec issue 的架構一節〉與〈開 integration branch〉，節名改了要一起改
