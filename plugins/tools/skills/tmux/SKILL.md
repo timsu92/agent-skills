@@ -40,7 +40,7 @@ agent 每次下指令多半是一個新的 shell，所以 `sock`、`sock_path` �
 
 ## 2. 每個指令都指定目標
 
-`send-keys`、`capture-pane` 這類指令都寫 `-t <目標>`。自己的 server 寫 `<session>:<window>.<pane>`，例如 `-t main:0.0`，因為只寫 session 時打到的是當下作用中的 pane，開了第二個 pane 之後就會打錯地方。使用者的 tmux 寫最後一節記下的 pane 編號，例如 `-t %12`。
+`send-keys`、`capture-pane` 這類指令都寫 `-t <目標>`。自己的 server 寫 `<session>:<window>.<pane>`，例如 `-t main:0.0`，因為只寫 session 時打到的是當下作用中的 pane，開了第二個 pane 之後就會打錯地方。使用者的 tmux 寫 `-t "${pane:?}"`，`pane` 是最後一節記下的 pane 編號。
 
 ## 3. 送文字與按鍵
 
@@ -86,12 +86,12 @@ done
 `<條件>` 有兩種寫法，檔案與畫面：
 
 - **檔案**：`[ -s <檔案> ]`，或行數比開始等之前多，例如 `[ "$(wc -l < <檔案>)" -gt <原本的行數> ]`
-- **畫面**：`t capture-pane -p -J -t main:0.0 | grep -q '<出現就代表跑完的字>'`
+- **畫面**：`t capture-pane -p -J -t main:0.0 | grep -qF -- '<出現就代表跑完的字>'`
 
 - **訊號優先用檔案**：程式自己寫的檔案、它的 hook 寫的檔案，比畫面上的字可靠，因為畫面會被重畫
 - **程式自己結束也是一種結束**：用 `t display-message -p -t main:0.0 '#{pane_dead}'` 判斷，是 `1` 就是程式已經結束。結束碼看 `#{pane_dead_status}`，而 tmux 偶爾不回報，這時它會一直是空的，所以空的時候當成不知道，改看程式的輸出或它寫的檔案。結束後 tmux 通常會在畫面最後一行畫出 `Pane is dead`，結束前的輸出因此被推進歷史，要用 `-S -<行數>` 讀 (第 4 步)
 - **停下來等人也是一種結束**：程式顯示選單或問題、在等輸入時不會再有輸出，條件要把這種畫面一起算進去，不然會一直等到上限
-- **交給 harness 等**：harness 有背景等待或監看工具 (例如 Claude Code 的 Monitor) 時，把整個迴圈交給它，條件成立才回來。定時自己去讀一次畫面會晚好幾分鐘才發現程式早就停了。前景指令有時間上限 (例如 Claude Code 的 Bash) 時，比上限長的迴圈會在印出訊息之前就被中斷
+- **交給 harness 等**：harness 有背景等待或監看工具 (例如 Claude Code 的 Monitor) 時，把整個迴圈交給它，條件成立才回來。沒有這種工具時，迴圈的次數設在前景指令的時間上限 (例如 Claude Code 的 Bash) 以內。定時自己去讀一次畫面會晚好幾分鐘才發現程式早就停了
 
 **判準**：迴圈因為條件成立而結束。因為到了上限而結束時，先讀畫面看程式停在哪裡，再決定要等更久還是處理它卡住的地方。
 
@@ -108,7 +108,7 @@ rm -f "${sock_path:?}"
 
 ## 使用者要看或要操作時：在他的 tmux 開新的 window
 
-這裡不用 `t`，指令直接下給 tmux，它連到 `$TMUX` 指的 server，也就是使用者正在用的那一個。第 2 到 5 節照做，`t` 換成 tmux，`main:0.0` 換成下面記下的 pane 編號。第 1 節與第 6 節不做，因為在他的 server 上只開自己的 window、操作它、關掉它，他的選項與其他 pane 都照原樣。
+這裡不用 `t`，指令直接下給 tmux，它連到 `$TMUX` 指的 server，也就是使用者正在用的那一個。第 2 到 5 節照做，`t` 換成 tmux，`main:0.0` 換成 `"${pane:?}"`，也就是下面記下的 pane 編號。`:?` 讓 `pane` 沒設好時指令直接報錯，因為 tmux 把空的目標當成你自己的 pane。第 1 節與第 6 節不做，因為在他的 server 上只開自己的 window、操作它、關掉它，他的選項與其他 pane 都照原樣。
 
 ### 先確認自己在他的 tmux 裡
 
@@ -128,11 +128,11 @@ mine=$(tmux new-window -d -n <名字> -c <工作目錄> -P -F '#{pane_id} #{pane
 pane=${mine% *}
 ```
 
-- **開在哪個 session**：tmux 從 `$TMUX_PANE` 認出 agent 的 pane 現在在哪個 session，開在那裡，也就是他跟你說話的地方。他有好幾個 session 或 client 時也一樣，所以不用另外指定
+- **開在哪個 session**：tmux 從 `$TMUX_PANE` 認出 agent 的 pane 現在在哪個 session，開在那裡，也就是他跟你說話的地方，不用加 `-t`
 - **`-d`**：他正在看的 window 不會換掉
 - **`-n <名字>`**：看得出在做什麼，例如 `gh-login`
 - **名字與工作目錄**：`#` 與結尾的 `;` 照第 1 節 `<工作目錄>` 的寫法
-- **`mine`**：pane 編號加上裡面 shell 的 PID。之後都用 `$pane` 指定，因為他可能改名或搬動 window。把 `mine` 的值記在對話裡，每次指令開頭重新設定 `mine` 與 `pane`
+- **`mine`**：pane 編號加上裡面 shell 的 PID。之後都用 `"${pane:?}"` 指定，因為他可能改名或搬動 window。把 `mine` 的值記在對話裡，每次指令開頭重新設定 `mine` 與 `pane`，用到下面 `ready` 的指令也重新定義它
 
 開好之後隔了一陣子才回頭讀、送、關它時 (例如等完之後、他回話之後)，先確認它還在、還是自己開的那一個：
 
@@ -144,53 +144,70 @@ tmux list-panes -a -F '#{pane_id} #{pane_pid}' | grep -qxF "$mine"
 
 ### shell 就緒才打字
 
-window 剛開時 shell 還在跑啟動檔，這時送的字會掉，或被啟動時問的問題吃掉。照第 5 節的迴圈等 `ready`，上限改成 60 次：
+window 剛開時 shell 還在跑啟動檔，這時送的字會掉，或被啟動時問的問題吃掉。先定義 `ready`：
 
 ```bash
 ready() {
-  case $(tmux display-message -p -t "$pane" '#{pane_current_command}'):$(stty -a <"$(tmux display-message -p -t "$pane" '#{pane_tty}')") in
+  case $(tmux display-message -p -t "${pane:?}" '#{pane_current_command}'):$({ stty -a <"$(tmux display-message -p -t "${pane:?}" '#{pane_tty}')"; } 2>/dev/null) in
     zsh:*[[:space:]]inlcr* | bash:*-icrnl*) ;;
     *) return 1 ;;
   esac
 }
 ```
 
-- **成立**：讀一次畫面，最後一個非空白行是 shell 的提示字元才送指令，停在問題上就照下一點
+照第 5 節的迴圈等下面的條件，也就是 shell 就緒了或 window 不在了，上限改成 60 次：
+
+```bash
+ready || ! tmux list-panes -a -F '#{pane_id} #{pane_pid}' | grep -qxF "$mine"
+```
+
+迴圈結束後先跑一次上面確認它還在的那一行：
+
+- **不成立**：window 在就緒前就被關掉了，照〈開在 agent 所在的 session〉最後那一段告訴他
+- **`ready` 成立**：讀一次畫面，最後一個非空白行是 shell 的提示字元就照下一節確認、送指令，停在問題上就照下一點
 - **到上限還不成立** (啟動很慢、啟動檔在問問題，或 shell 不是 zsh 或 bash)：不送任何按鍵，告訴他 window 在哪裡、畫面停在什麼、要打哪個指令，由他處理
+
+### 每次送東西之前先確認他沒在用，第一次也是
+
+```bash
+tmux list-panes -a -F '#{pane_id} #{pane_pid}' | grep -qxF "$mine" &&
+  tmux display-message -p -t "${pane:?}" '#{window_active_clients} #{window_panes} #{pane_in_mode}'
+```
+
+三個數字是正在看這個 window 的 client 數、window 裡的 pane 數、pane 是否在複製模式。後兩個是 `1 0`、畫面停在你預期的地方、游標那一行沒有別人打的字才送 (沒印出東西代表 window 不在了)。只有一種時候要求第一個數字是 `0`，就是他自己操作的程式 (例如登入) 已經跑起來之後。第一道指令，以及他要看你操作的程式，有人在看也照送。他要看你操作的，告訴他 window 在哪裡時也說你會在裡面打字。不能送就改成告訴他要打什麼。
 
 ### 告訴他 window 在哪裡，切不切過去由他決定
 
 指令一送出就告訴他，之後才開始等，他才來得及切過去看。
 
 ```bash
-tmux display-message -p -t "$pane" 'session #{session_name}，window #{window_index}:#{window_name}，attach 的 client: #{session_attached}'
+tmux display-message -p -t "${pane:?}" 'session #{session_name}，window #{window_index}:#{window_name}，attach 的 client: #{session_attached}，socket: #{socket_path}'
 ```
 
-照它印出的名字與索引告訴他，因為他的設定可能改過名字、索引不一定從 0 開始。切換用他自己的按鍵，所以不寫按鍵組合 (prefix 可能改過)。client 是 `0` 代表現在沒有人在看這個 session，附上 `tmux attach -t <session>`。
+照它印出的名字與索引告訴他，因為他的設定可能改過名字、索引不一定從 0 開始。切換用他自己的按鍵，所以不寫按鍵組合 (prefix 可能改過)。client 是 `0` 代表現在沒有人在看這個 session，附上 `tmux -S <socket 路徑> attach -t <session>`。
 
 ### 程式結束看它寫的檔案，`pane_dead` 看不出來
 
-程式是在 shell 裡跑的，所以它結束時第 5 節的 `pane_dead` 仍是 `0`。要等它結束，先用 `mktemp` 開一個空檔，送出的指令後面接 `; echo $? > <那個檔案>`，讀完結束碼就刪掉它。第 5 節的條件用「那個檔案有內容」，再加上「確認它還在的那一行不成立」，因為他中途關掉 window 的話，檔案永遠不會有內容。
-
-### 告訴他之後，送東西前先確認他沒在用
-
-他這時可能正在那個 window 打字。要再送文字或按鍵之前：
+程式是在 shell 裡跑的，所以它結束時第 5 節的 `pane_dead` 仍是 `0`。要等它結束，先用 `mktemp` 開一個空檔，送出的指令後面接 `; echo $? >| <檔案>`。送出後先 `sleep 1`，因為 shell 還沒開始跑指令時 `ready` 就成立。接著照第 5 節的迴圈等下面的條件，也就是檔案寫好了、window 不在了，或 shell 回到提示字元。程式會停下來問你時，那個畫面也用 `||` 接上：
 
 ```bash
-tmux list-panes -a -F '#{pane_id} #{pane_pid}' | grep -qxF "$mine" &&
-  tmux display-message -p -t "$pane" '#{window_active_clients} #{window_panes} #{pane_in_mode}'
+[ -s <檔案> ] || ! tmux list-panes -a -F '#{pane_id} #{pane_pid}' | grep -qxF "$mine" || ready
 ```
 
-三個數字是正在看這個 window 的 client 數、window 裡的 pane 數、pane 是否在複製模式。印出 `0 1 0` 再讀畫面，停在你預期的地方、游標那一行沒有別人打的字才送。其他情況 (沒印出東西代表 window 不在了) 都不送，改成告訴他要打什麼，因為複製模式裡送的字到不了程式、反而變成捲動他畫面的指令，而分割過的 window 開著 `synchronize-panes` 時字會打進他的 pane。
+迴圈因為這三個條件結束時，看是哪一種：
+
+- **檔案有內容**：裡面是結束碼，讀完就刪掉這個檔案。寫的是 148 (macOS 是 146) 代表他按了 Ctrl+Z，程式只是暫停
+- **確認它還在的那一行不成立**：他關掉了 window，照〈開在 agent 所在的 session〉最後那一段告訴他
+- **檔案是空的而 `ready` 成立**：指令被中斷了 (例如他按了 Ctrl+C)，讀畫面確認
 
 ### 收尾只關自己開的那個 pane
 
 這個 window 是開給他用的，所以預設留著，做完告訴他可以關了。他要你關才關：
 
 ```bash
-tmux list-panes -a -F '#{pane_id} #{pane_pid}' | grep -qxF "$mine" && tmux kill-pane -t "$pane"
+tmux list-panes -a -F '#{pane_id} #{pane_pid}' | grep -qxF "$mine" && tmux kill-pane -t "${pane:?}"
 ```
 
-他當下叫你關就直接關。他先前交代「跑完就關」時，結束時他正在看是預期中的事，看得出他在裡面動手才留著並告訴他：上一節的第二個數字不是 `1` (他分割了 window)、第三個不是 `0` (他在捲畫面)、畫面上有別人打的東西，或 `#{pane_current_command}` 不是 shell (有程式還在跑)。用 `kill-pane` 而不是 `kill-window`，因為他可能把這個 pane 併進自己的 window，或在旁邊分割出他的 pane，`kill-window` 會把那些一起關掉。
+他當下叫你關就直接關。他先前交代「跑完就關」時，結束時他正在看是預期中的事，看得出他在裡面動手才留著並告訴他：送東西前看的那三個數字裡，第二個不是 `1` (他分割了 window)、第三個不是 `0` (他在捲畫面)、畫面上有別人打的東西，或 `#{pane_current_command}` 不是 shell (有程式還在跑)。用 `kill-pane` 而不是 `kill-window`，因為他可能把這個 pane 併進自己的 window，或在旁邊分割出他的 pane，`kill-window` 會把那些一起關掉。
 
 **判準**：`mine` 那一行不在 `list-panes` 裡，或已經告訴他 window 留著。

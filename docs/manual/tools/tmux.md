@@ -27,7 +27,7 @@ agent 自己操作的程式：
 ## 維護注意
 
 - **依賴的 tmux 行為**：skill 叫 agent 用的每一項都由 `tests/tools/tmux/` 用真的 tmux 檢查。`test_tmux.py` 管自己的 server，也就是 `-L` 的 server 互不影響、`kill-server` 之後 socket 檔還在 (由 `display-message -p '#{socket_path}'` 讀出路徑)、`-t <session>:<window>.<pane>` 只打到那個 pane、`send-keys -l` 照字面送出、參數結尾的 `;` 被吃掉而 `\;` 送得出 `;`、`Enter`、`Escape`、`C-c`、`BSpace`、`Tab` 與四個方向鍵送出的位元組，`new-session -c` 讓 pane 從指定的資料夾開始，`remain-on-exit on` 先於 `new-session` 設好時程式一結束 server、畫面與 socket 路徑都還在 (`pane_dead` 是 `1`，結束碼在 `pane_dead_status`，而 tmux 偶爾不回報結束碼)，`capture-pane` 的 `-J` 與 `-S`、`-` 開頭的文字要放在 `--` 後面，以及 `-c` 裡的 `#` 要寫兩次。SKILL.md 多叫 agent 用一個按鍵或參數時，同一個 PR 要在這裡加上對應的檢查
-- **使用者 tmux 那一節的測試直接跑 SKILL.md 的指令**：`test_user_window.py` 從〈使用者要看或要操作時〉取出程式碼區塊，在 bash 與 zsh 裡對一個扮演使用者的 server 執行。它用標題開頭找那一節、用區塊裡的一段字找區塊 (`new-window`、`ready()`、`kill-pane` 等，見檔案裡呼叫 `block()` 的地方)，所以改標題或改到那幾段字時，測試要一起改。`<名字>` 與 `<工作目錄>` 這兩個佔位字也是它代換的
+- **使用者 tmux 那一節的測試直接跑 SKILL.md 的指令**：`test_user_window.py` 從〈使用者要看或要操作時〉取出程式碼區塊，在 bash 與 zsh 裡對一個扮演使用者的 server 執行。它用標題開頭找那一節、用 regex 找區塊 (見檔案裡呼叫 `block()` 的地方)，內文裡的幾個指令與數值也直接從句子裡取出來用 (呼叫 `prose()` 的地方，例如指令後面接的那一段與 attach 指令)，所以改標題、區塊或那幾句時，測試要一起改。`<名字>`、`<檔案>` 這類佔位字也是它代換的。第 3 節的送字區塊由它照那一節寫的代換改寫後執行
 - **跟 `open-owner.sh` 用同一套判斷**：「shell 就緒了沒」看的是指令名稱加上 `stty` 的 `inlcr` (zsh) 或 `icrnl` (bash)，[`problem-router`](../../../plugins/problem-router/skills/problem-router/open-owner.sh) 的 `shell_ready` 也是。兩邊各寫一份，因為 `tools` 與 `problem-router` 可以只裝一個，改一邊時檢查另一邊
 - **誰點名它**：`problem-router` 的 `main-session.md` 第 4 節寫了 `tools:tmux`。`tools` 不是 `problem-router` 的依賴，所以 `validate.py` 與依賴表都不會檢查，改名時自己改
 - **測試的輔助程式**：測試在 pane 裡跑 `tests/tools/tmux/record_keys.py`，它把終端機切成 raw 模式，把收到的每個位元組記下來，所以比對的是程式實際收到什麼，不是畫面上顯示什麼

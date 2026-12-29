@@ -1,14 +1,17 @@
 """The other use of tools:tmux: a window in the user's own tmux. These tests run the shell blocks of that section of
-SKILL.md, as written there, in bash and in zsh, against a `-L` server that plays the user's. TMUX points at that
-server, and TMUX_TMPDIR at a folder of the test's own, so a block that lost its TMUX still cannot reach the
-developer's tmux."""
+SKILL.md, and the commands and numbers its sentences give, as written there, in bash and in zsh, against a `-L`
+server that plays the user's. TMUX points at that server, and TMUX_TMPDIR at a folder of the test's own, so a block
+that lost its TMUX still cannot reach the developer's tmux."""
 import os
 import re
 import shlex
 import shutil
 import subprocess
+import sys
+import tempfile
 import time
 import unittest
+from itertools import product
 from pathlib import Path
 
 from .test_tmux import TmuxCase
@@ -19,12 +22,37 @@ CI = os.environ.get("CI") == "true"
 SHELLS = [shell for shell in ("bash", "zsh") if CI or shutil.which(shell)]
 
 
-def block(marker):
-    section = SKILL.read_text().split(SECTION, 1)[1].split("\n## ", 1)[0]
-    found = [b for b in re.findall(r"^```bash\n(.*?)^```$", section, re.M | re.S) if marker in b]
+def section(heading):
+    return SKILL.read_text().split(heading, 1)[1].split("\n## ", 1)[0]
+
+
+def blocks(text):
+    return re.findall(r"^```bash\n(.*?)^```$", text, re.M | re.S)
+
+
+def only(found, what):
     if len(found) != 1:
-        raise AssertionError(f"{len(found)} blocks contain {marker!r}")
+        raise AssertionError(f"{len(found)} matches for {what!r}")
     return found[0]
+
+
+def block(pattern):
+    return only([b for b in blocks(section(SECTION)) if re.search(pattern, b)], pattern)
+
+
+def prose(pattern):
+    return only(re.findall(pattern, section(SECTION)), pattern)
+
+
+IDENTITY = r'\Atmux list-panes .*"\$mine"\n\Z'
+READY = r"\Aready\(\)"
+REPORT = "attach 的 client"
+
+
+def send_block():
+    target = prose(r"`main:0\.0` 換成 `([^`]+)`")
+    sending = only(blocks(section("\n## 3. ")), "section 3")
+    return sending.replace("t send-keys", "tmux send-keys").replace("main:0.0", target)
 
 
 class UserTmux(TmuxCase):
@@ -75,11 +103,11 @@ class UserTmux(TmuxCase):
             self.assertLess(time.monotonic(), deadline, f"waited for {what}")
             time.sleep(0.05)
 
-    def attach(self, session):
+    def attach(self, session, command=None):
         term = f"{self.socket}-term"
         self.addCleanup(self.kill, term)
-        self.tmux("new-session", "-d", "-x", "120", "-y", "30",
-                  f"env -u TMUX tmux -L {self.socket} attach -t {session}", socket=term)
+        command = command or f"tmux -L {self.socket} attach -t {session}"
+        self.tmux("new-session", "-d", "-x", "120", "-y", "30", f"env -u TMUX {command}", socket=term)
         self.wait("the client", lambda: session in self.tmux("list-clients", "-F", "#{session_name}").stdout.split())
 
     def agent_runs(self, script, shell="bash", env=None):
@@ -101,10 +129,20 @@ class UserTmux(TmuxCase):
         return self.agent_runs(f"mine={shlex.quote(mine)}\npane={shlex.quote(pane)}\n{script}", shell)
 
     def is_mine(self, mine, shell="bash"):
-        return self.with_window(mine, block("grep -qxF \"$mine\"\n"), shell).returncode == 0
+        return self.with_window(mine, block(IDENTITY), shell).returncode == 0
 
     def is_ready(self, mine, shell="bash"):
-        return self.with_window(mine, block("ready()") + "ready", shell).returncode == 0
+        return self.with_window(mine, block(READY) + "ready", shell).returncode == 0
+
+    def ready_or_gone(self, mine, shell="bash"):
+        return self.with_window(mine, block(READY) + block(r"\Aready \|\|"), shell)
+
+    def over(self, mine, exit_file, shell="bash"):
+        condition = block(r"\A\[ -s ").replace("<檔案>", shlex.quote(str(exit_file)))
+        return self.with_window(mine, block(READY) + condition, shell).returncode == 0
+
+    def send(self, mine, text, shell="bash"):
+        return self.with_window(mine, send_block().replace("'要打的字'", shlex.quote(text)), shell)
 
     def state(self, mine, shell="bash"):
         return self.with_window(mine, block("#{window_active_clients}"), shell).stdout.strip()
@@ -119,7 +157,7 @@ class UserTmux(TmuxCase):
 
 class InsideTmux(UserTmux):
     def check(self, env, shell):
-        return self.agent_runs(block("${TMUX:-}"), shell, env).returncode == 0
+        return self.agent_runs(block(r"\$\{TMUX:-\}"), shell, env).returncode == 0
 
     def test_passes_only_from_a_live_pane(self):
         without = {k: v for k, v in self.agent_env.items() if k not in ("TMUX", "TMUX_PANE")}
@@ -213,9 +251,25 @@ class ShellReady(UserTmux):
                 mine, pane = self.open_window()
                 self.wait("the question", lambda: "Update" in self.screen(pane))
                 self.assertFalse(self.is_ready(mine))
+                self.assertNotEqual(self.ready_or_gone(mine).returncode, 0)
                 self.tmux("send-keys", "-t", pane, "-l", "n")
-                self.wait("the prompt", lambda: self.is_ready(mine))
+                self.wait("the prompt", lambda: self.ready_or_gone(mine).returncode == 0)
+                self.assertTrue(self.is_ready(mine))
                 self.assertIn("ready>", self.screen(pane))
+
+    def test_a_window_closed_during_startup_ends_the_wait_quietly(self):
+        for user_shell in SHELLS:
+            for agent_shell in SHELLS:
+                with self.subTest(user=user_shell, agent=agent_shell):
+                    self.use_shell(user_shell)
+                    self.rc(f"{self.ask[user_shell]}; PS1='ready> '")
+                    mine, pane = self.open_window()
+                    self.wait("the question", lambda: "Update" in self.screen(pane))
+                    self.assertNotEqual(self.ready_or_gone(mine, agent_shell).returncode, 0)
+                    self.tmux("kill-pane", "-t", pane)
+                    result = self.ready_or_gone(mine, agent_shell)
+                    self.assertEqual((result.returncode, result.stderr), (0, ""))
+                    self.assertFalse(self.is_mine(mine, agent_shell))
 
     def test_not_while_startup_is_still_running_and_then_the_line_arrives_whole(self):
         for user_shell in SHELLS:
@@ -235,13 +289,116 @@ class ShellReady(UserTmux):
 
 
 class RunningInTheShell(UserTmux):
-    def test_the_end_shows_in_the_file_and_not_in_pane_dead(self):
+    def start_line(self, user_shell, command, setting=""):
+        self.use_shell(user_shell)
+        self.rc(f"{setting}\nPS1='ready> '")
         mine, pane = self.open_window()
         self.wait("the prompt", lambda: self.is_ready(mine))
-        out = self.tmp / "exit-code"
-        self.type_line(pane, f"sh -c 'exit 3'; echo $? > {out}")
-        self.wait("the exit code", lambda: out.exists() and out.read_text() == "3\n")
-        self.assertEqual(self.display(pane, "#{pane_dead}"), "0")
+        handle, name = tempfile.mkstemp(dir=self.tmp)  # empty and already there, as mktemp leaves it
+        os.close(handle)
+        suffix = prose(r"送出的指令後面接 `([^`]+)`").replace("<檔案>", shlex.quote(name))
+        self.assertEqual(self.send(mine, command + suffix).returncode, 0)
+        time.sleep(int(prose(r"送出後先 `sleep (\d+)`")))
+        return mine, pane, Path(name)
+
+    def test_the_end_shows_in_the_file_and_not_in_pane_dead(self):
+        for user_shell, agent_shell in product(SHELLS, SHELLS):
+            with self.subTest(user=user_shell, agent=agent_shell):
+                mine, pane, out = self.start_line(user_shell, "sh -c 'exit 3'")
+                self.wait("the end", lambda: self.over(mine, out, agent_shell))
+                self.assertEqual(out.read_text(), "3\n")
+                self.assertEqual(self.display(pane, "#{pane_dead}"), "0")
+
+    def test_the_code_is_written_although_the_users_shell_has_noclobber(self):
+        for user_shell, agent_shell in product(SHELLS, SHELLS):
+            with self.subTest(user=user_shell, agent=agent_shell):
+                mine, _, out = self.start_line(user_shell, "sh -c 'exit 3'", "set -o noclobber")
+                self.wait("the end", lambda: self.over(mine, out, agent_shell))
+                self.assertEqual(out.read_text(), "3\n")
+
+    def test_ctrl_c_ends_the_wait_with_the_file_still_empty(self):
+        for user_shell, agent_shell in product(SHELLS, SHELLS):
+            with self.subTest(user=user_shell, agent=agent_shell):
+                mine, pane, out = self.start_line(user_shell, "sleep 30")
+                self.assertFalse(self.over(mine, out, agent_shell))
+                self.tmux("send-keys", "-t", pane, "C-c")
+                self.wait("the end", lambda: self.over(mine, out, agent_shell))
+                self.assertEqual(out.read_text(), "")
+
+    def test_ctrl_z_writes_the_code_the_skill_names(self):
+        linux, mac = prose(r"寫的是 (\d+) \(macOS 是 (\d+)\) 代表他按了 Ctrl\+Z")
+        for user_shell, agent_shell in product(SHELLS, SHELLS):
+            with self.subTest(user=user_shell, agent=agent_shell):
+                mine, pane, out = self.start_line(user_shell, "sleep 30")
+                self.tmux("send-keys", "-t", pane, "C-z")
+                self.wait("the code", lambda: out.read_text().endswith("\n"))
+                self.assertEqual(out.read_text(), f"{mac if sys.platform == 'darwin' else linux}\n")
+                self.assertTrue(self.over(mine, out, agent_shell))
+
+    def test_the_wait_ends_when_the_user_closes_the_window(self):
+        for user_shell, agent_shell in product(SHELLS, SHELLS):
+            with self.subTest(user=user_shell, agent=agent_shell):
+                mine, pane, out = self.start_line(user_shell, "sleep 30")
+                self.assertFalse(self.over(mine, out, agent_shell))
+                self.tmux("kill-pane", "-t", pane)
+                self.assertTrue(self.over(mine, out, agent_shell))
+                self.assertEqual(out.read_text(), "")
+
+
+class WaitingForWordsOnTheScreen(UserTmux):
+    def test_a_question_written_as_it_appears_is_found(self):
+        question = "確定建立? [y/N]"
+        ask = self.tmp / "ask.sh"
+        ask.write_text(f"read -r -p '{question} ' answer\n")
+        mine, pane = self.open_window()
+        self.wait("the prompt", lambda: self.is_ready(mine))
+        self.type_line(pane, f"bash {ask}")
+        self.wait("the question", lambda: question in self.screen(pane))
+        written = only(re.findall(r"\*\*畫面\*\*：`([^`]+)`", SKILL.read_text()), "the screen condition")
+        target = prose(r"`main:0\.0` 換成 `([^`]+)`")
+        condition = written.replace("t capture-pane", "tmux capture-pane").replace("main:0.0", target)
+        condition = condition.replace("'<出現就代表跑完的字>'", shlex.quote(question))
+        for shell in SHELLS:
+            with self.subTest(shell=shell):
+                result = self.with_window(mine, condition, shell)
+                self.assertEqual(result.returncode, 0, result.stderr)
+
+
+class WithoutThePaneNumber(UserTmux):
+    def test_a_block_run_with_only_mine_set_reaches_nobody(self):
+        mine, _ = self.open_window()
+        before = self.panes()
+        scripts = {
+            "ready": block(READY) + "ready\n",
+            "before sending": block(r"#\{window_active_clients\}"),
+            "send": send_block().replace("要打的字", "typed-by-mistake"),
+            "report": block(REPORT),
+            "close": block("kill-pane"),
+        }
+        for shell in SHELLS:
+            for name, script in scripts.items():
+                with self.subTest(shell=shell, block=name):
+                    result = self.agent_runs(f"mine={shlex.quote(mine)}\n{script}", shell)
+                    self.assertRegex(result.stderr, r"\bpane: parameter")
+                    self.assertEqual(result.stdout, "")
+                    self.assertEqual(self.panes(), before)
+                    time.sleep(0.2)
+                    self.assertNotIn("typed-by-mistake", self.screen(self.agent))
+
+
+class TellingWhereItIs(UserTmux):
+    def test_the_attach_command_reaches_a_server_that_is_not_the_default(self):
+        mine, _ = self.open_window()
+
+        def told():
+            return self.with_window(mine, block(REPORT)).stdout.strip()
+
+        before = told()
+        self.assertIn("attach 的 client: 0，", before)
+        command = prose(r"附上 `(tmux [^`]*attach[^`]*)`")
+        command = command.replace("<socket 路徑>", shlex.quote(before.rsplit("socket: ", 1)[1]))
+        self.attach("work", command.replace("<session>", "work"))
+        self.assertIn("attach 的 client: 1，", told())
 
 
 class UsingTheWindow(UserTmux):
@@ -296,6 +453,17 @@ class Closing(UserTmux):
                 self.assertEqual(self.close(mine, shell).returncode, 0)
                 self.assertEqual(self.panes(), before - {pane})
 
+    def test_a_running_program_shows_in_what_the_skill_reads_before_closing(self):
+        variable = prose(r"`(#\{\w+\})` 不是 shell")
+        for user_shell in SHELLS:
+            with self.subTest(shell=user_shell):
+                self.use_shell(user_shell)
+                mine, pane = self.open_window()
+                self.wait("the prompt", lambda: self.is_ready(mine))
+                self.assertEqual(self.display(pane, variable), user_shell)
+                self.type_line(pane, "sleep 30")
+                self.wait("the program", lambda: self.display(pane, variable) == "sleep")
+
 
 class CustomisedTmux(UserTmux):
     config = ("set -g base-index 1\nsetw -g pane-base-index 1\nset -g prefix C-a\nunbind C-b\n"
@@ -310,9 +478,10 @@ class CustomisedTmux(UserTmux):
                 self.assertEqual(self.state(mine, shell), "0 1 0")
                 self.type_line(pane, "printf '\\033krenamed\\033\\\\'; exit")
                 self.wait("the shell to end", lambda: self.display(pane, "#{pane_dead}") == "1")
-                told = self.with_window(mine, block("#{session_attached}"), shell).stdout.strip()
+                told = self.with_window(mine, block(REPORT), shell).stdout.strip()
                 index = self.display(pane, "#{window_index}")
-                self.assertEqual(told, f"session work，window {index}:renamed，attach 的 client: 0")
+                self.assertEqual(told, f"session work，window {index}:renamed，attach 的 client: 0，"
+                                       f"socket: {self.sockets[self.socket]}")
                 self.assertTrue(self.is_mine(mine, shell))
                 self.assertEqual(self.close(mine, shell).returncode, 0)
                 self.assertEqual(self.panes(), before)
