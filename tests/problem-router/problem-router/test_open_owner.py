@@ -33,6 +33,8 @@ class OpenOwner:
             "PATH": f"{FAKES}:{os.environ['PATH']}", "HOME": str(self.tmp / "home"), "LANG": "C.UTF-8",
             "TERM": "xterm-256color", "FAKE_CLAUDE_DIR": str(self.tmp / "fake"), "OPEN_OWNER_TIMEOUT": "15",
         }
+        # Ubuntu's global zshrc runs compinit, which can stop the startup with a question of its own
+        (self.tmp / "home" / ".zshenv").write_text("skip_global_compinit=1\n")
         self.write_rc("")
         self.socket = f"open-owner-test-{uuid.uuid4().hex[:8]}"
         self.tmux("start-server", ";", "set-option", "-g", "default-shell", shutil.which(self.shell), ";",
