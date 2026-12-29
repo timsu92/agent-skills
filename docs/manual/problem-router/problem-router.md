@@ -22,6 +22,8 @@
 - harness 有推播工具時，要問你的時候發一次推播通知
 - 一份 spec 分成好幾組、而你在 tmux 裡用 Claude Code 時，在你的 tmux session 裡一組開一個 window，各跑一個獨立的 Claude Code session，用的是你的帳號額度，權限模式跟原本的 session 相同。window 是一個接一個開的，因為同時做的越多，額度用得越快：平時只有一個在做，它剩 1 張 ticket 才開下一個，同時在做的最多 2 個。剩下的 ticket 都在等你回答或等別組的不算在做，所以下一組會先開，而你回答時沒有空位的話，它等到有空位才接著做。你直接在它的 window 叫它現在做時它照做，在做的會暫時超過 2 個。window 在背景開，不會切走你的畫面，開不起來時會自己關掉，做完的則留著由你關。window 裡是 shell 加上它啟動的 `claude`，所以按 Ctrl+Z 回到 shell、`fg` 回去，而停住的期間別的 session 傳來的訊息會排隊
 - 每個 session 最多同時做 3 張 ticket，只有一組時也一樣，暫停的不算
+- spec 發出去之後想推翻它、ADR 或回答過的決定時，相關的組先只評估、只停會被改到的 ticket，你看過影響並確認之前，程式、文件、spec 與 ticket 都維持原樣。評估寫在 `.problem-router/reviews/`，要改的是共用的程式時另外派一個 subagent 查會弄壞什麼。要改的部分屬於已經關掉的 ticket 時開新的
+- 你說「先暫停」時不再派新的工作，在跑的實作者做完手上那一小步並 commit 才停，所以不是立刻停下。沒指定哪一組就全部停，在某一組的 window 說只停那一組，空出來的名額照樣開下一組。停好之後告訴你做到哪裡，你說繼續才接著做
 - 切完 ticket 之後問你一次三項授權 (merge 回 integration branch、關 ticket、開 PR)，記成 spec issue 的留言，之後每一組都不再問
 - 每張做完的 ticket 上多一則交接留言，而同一份 spec 裡前提被它改掉的其他 ticket 上，也各多一則留言。review 找到的問題屬於另一張還開著的 ticket 時，留言在那一張上，這張不修
 - 每一組 ticket 從長期主線開一條 integration branch，每張 ticket 再開自己的分支與 worktree，做完在本機 merge 回 integration branch。一組都做完、審過、由沒寫過它的 agent 實際操作過，才 push 並開一個 PR，裁決與完整的 review 與驗收報告放在 PR 的留言。merge 進長期主線由你按，之後還開著的 issue 與留著的 worktree 由在場的 agent 收拾，沒有 agent 在場時等下一份 spec 開工才收。worktree 裡有只存在那裡的東西 (例如沒 commit 的改動、submodule 裡沒 push 的 commit、`.env`)，或進度檔已經被你刪掉時，它會留著，要自己刪。submodule 是淺層的 (`shallow = true`)，或上游有不在任何 branch 上的 tag 時，也可能每次都留著，因為離線分不出那個 commit 是抓來的還是只有你這裡有
@@ -59,6 +61,7 @@
 - `pstack` 的 `log.sh` 改了位置、參數或欄位 (`progress-file.md`)，要看什麼見 [pstack 的維護注意](../pstack/index.md#維護注意)
 - `mattpocock-skills:code-review` 改了範圍的給法、改了找 spec 的順序，或不再是 Standards 與 Spec 兩個 sub-agent (`acceptance.md`〈審整個 PR〉、`spec-layer.md`〈整份 spec 的驗收〉，以及 `findings.md`〈派 reviewer 時附上的回報欄位〉，因為欄位貼進它們的 prompt)。1.3.2 起它連還沒 commit 與沒加進 git 的檔案也看，所以 `acceptance.md` 要 worktree 先乾淨，reviewer 也不在裡面放檔案
 - `mattpocock-skills:pr` 拿掉 Summary 那一節的圖與 diff 範例 (`acceptance.md`〈PR〉)
+- `pstack:blast-radius` 第一步不再是讀改動，或不再分出已經證明與沒證明的前提 (`changing-decisions.md`〈要改共用的程式時，派 subagent 照 `pstack:blast-radius` 查〉)，因為那裡在沒有 diff 時用一份清單換掉第一步。它問好幾個模型的那一步改名或搬走時也看同一節，那裡寫了不做
 - `pstack:blast-radius` 不再列出 Risks，或 `pstack:interrogate` 改了意圖從哪裡來、不再替每個 subagent 開 worktree (`acceptance.md`〈審整個 PR〉)
 - `pstack:create-verification-skill` 改了 skill 放的位置、`features/` 的寫法或小節編號，或不再只挑一個主要的介面 (`acceptance.md`〈每個操作介面一支 verify skill，審 PR 之前先補好〉)
 - `pstack:show-me-your-work` 改了〈Cross-model review of the trail〉要找的四種問題 (`acceptance.md`〈過夜的工作做到開好 PR 為止〉)，因為那四種是抄過來的
@@ -90,6 +93,9 @@
 - `main-session.md` 的第一則指示點名 `owners.md` 與它的接手那一節、`ticket-layer.md` 的七步，以及 `spec-layer.md` 的〈開 integration branch〉、〈ticket 迴圈〉與〈收尾〉，並把授權留言的內容抄給 owner，所以〈授權〉的項目增減時，看範本涵蓋得到嗎
 - owner 停下來時記的 `<組名> 停著` 寫在 `owners.md`，`progress-file.md` 的〈其他的列〉與接手步驟、`pausing.md`〈回答〉靠它分辨能不能直接接著做，改其中一處時其他要一起看
 - 開下一組的條件在 `main-session.md`〈平時只讓一個 owner 做事，它剩 1 張 ticket 才開下一個〉，它數的東西寫在別的地方：owner 什麼時候通知、怎麼記停著在 `owners.md`，暫停怎麼辨認在 `pausing.md`，驗收留言與收尾退回的 `step` 在 `acceptance.md`，分組在 `spec-layer.md`，指令照 `progress-file.md` 的欄位。改其中一項時，看那一節還數得出來嗎
+- 停下的步驟只寫在 `pausing.md`〈使用者叫停或要改決定時，在乾淨的地方停〉，`main-session.md`、`owners.md` 與 `changing-decisions.md` 指過去
+- 叫停與改決定在進度檔記的列，靠 `main-session.md`〈平時只讓一個 owner 做事，它剩 1 張 ticket 才開下一個〉那行指令撈出來，它認 decision 的結尾 (`停著`、`等空位`、`等確認`)，而 `progress-file.md` 的接手步驟靠同樣的字分辨。改這些字時，寫幾列假的進度檔跑那行指令確認撈得到。`pausing.md` 寫進 why 的叫停地點，`main-session.md` 靠它看出能不能叫它
+- `changing-decisions.md` 傳給 owner 的訊息寫出它自己的〈owner 收到之後〉，`SKILL.md`〈回答使用者：講用起來的差別，直接說同不同意〉被 `pausing.md` 與 `changing-decisions.md` 指到，節名改了要一起改
 - 用量的兩個上限分在兩個檔案：同時在做事的 owner 數在 `main-session.md`，一個 session 同時做的 ticket 數在 `spec-layer.md`〈一次一張還是並行〉，因為只有一組時不讀 `main-session.md`
 - `SKILL.md` 的分岔與 `progress-file.md` 的接手步驟都指到 `main-session.md`〈壓縮之後或換 session：先認出自己是總機還是 owner〉，靠指示檔裡總機的名字與最後一行 owner 的名字分辨角色，所以改範本的那兩處時要一起看。開過沒有則看 `start` 列，所以 `resume-old-work.md` 轉換時不記它
 - `pausing.md` 規定的 `paused` 與 `progress-file.md` 規定的 `waiting` 寫在進度檔，phase 不能是編號的樣子，不然 `progress-file.md` 的指令會把它算成單位
