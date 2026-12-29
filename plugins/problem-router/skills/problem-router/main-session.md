@@ -134,6 +134,7 @@ bash <這支 skill 的資料夾>/open-owner.sh <組名> <主 checkout> <主 chec
 - **PR 開好時**：owner 把 PR 的連結、要使用者決定的事傳過來。照 [acceptance.md](acceptance.md)〈通知：一組驗收過、PR 開好就說一聲，說完接著做〉告訴使用者，並請他 merge 之後在總機這裡說一聲，因為沒有人看得到他按了
 - **使用者說 merge 了** (在 owner 的 window 說的由 owner 轉告)：那一組還是「還沒驗收過」的，先照 [acceptance.md](acceptance.md)〈主 session 對照原始輸出，逐項判斷過了沒有〉補上「驗收過」的留言。再轉告那個 owner 照 [spec-layer.md](spec-layer.md)〈收尾〉第 5 步收拾，不用等空位，也不算叫它接著做，window 已經關掉時由總機收拾。併過這一組的其他組要再併一次，停著的照第 3 節有空位才叫。spec issue 由總機關，要等每一組都 merge，時機也見第 5 步
 - **spec issue 多了「驗收過」的留言**：把連結傳給分組裡在等它、而且正在做事的 owner。停著的與還沒開的照第 3 節，叫它的訊息附上連結。「還沒驗收過」的留言不用通知
+- **整份 spec 的驗收**：有好幾組，每一組最新的一則驗收留言都是「驗收過」，而整份 spec 的驗收還沒開始 (主 session 自己的 `<spec 編號>-acceptance.tsv` 沒有 `worktree` 那一列)，就做 [spec-layer.md](spec-layer.md)〈整份 spec 的驗收：每一組都驗收過之後，使用者 merge 之前〉。`全部 停著` 還沒 `closed` 時先不做
 - **merge 之後又找到要修的**：由總機另開一個 PR，不交給 owner，見 [acceptance.md](acceptance.md)〈進了收尾又要改時，退回前面的步驟重做碰到的部分〉
 - **window 留著**：使用者看 PR 時可能還要它改，要不要關由使用者決定
 
@@ -163,6 +164,6 @@ bash <這支 skill 的資料夾>/open-owner.sh <組名> <主 checkout> <主 chec
    - `改法 <k> 等確認` 還沒 `closed` 時，照 [changing-decisions.md](changing-decisions.md)〈壓縮之後，從進度檔的 `改法` 列接〉
    - 其他還沒 `closed` 的 `waiting`，除了等空位與 `停著` 的，都是做到一半的，照 [owners.md](owners.md)〈要等主 session 做完才能往下時，不默默停著〉主 session 那一項找報告與 subagent，接著做完
    - PR 已經 merge 而還沒收拾完的組照〈一組做完之後〉收拾
-   - 每一組都「驗收過」了，而整份 spec 的驗收還沒開始 (自己的進度檔沒有 `worktree` 那一列)，就做 [spec-layer.md](spec-layer.md)〈整份 spec 的驗收：每一組都驗收過之後，使用者 merge 之前〉
+   - 整份 spec 的驗收輪到了就開始，條件見〈一組做完之後，由總機告訴使用者，由 owner 收拾〉
    - 整份 spec 的驗收，與 merge 之後另開的小變更 (它有自己的一份進度檔)，做到一半的照 [progress-file.md](progress-file.md)〈壓縮之後或換 session 接手：先讀進度檔，再動手〉的第 2 點起接著做，那裡的 owner 就是你
 6. 照第 3 節做一次

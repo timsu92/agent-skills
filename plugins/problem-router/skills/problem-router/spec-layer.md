@@ -212,7 +212,9 @@ git merge --no-edit <PR base>
 
 照 [acceptance.md](acceptance.md)〈通知：一組驗收過、PR 開好就說一聲，說完接著做〉。說之前先在進度檔記這一步，result 寫 `next: PR merge 之後收拾`，因為說完可能就沒有下一個回合。
 
-PR merge 之後，有別組併過這一組的，由主 session 通知它們再併一次。這一組的 owner 照〈關 issue〉關掉這一組還開著的 issue，照 [ticket-layer.md](ticket-layer.md) 第 7 步刪掉這一組留著的 worktree。收拾完不用再記一列，看 tracker 與 `git worktree list` 就知道做完了沒有。spec issue 由主 session 關，等每一組的 PR 都 merge，而且照〈全部 merge 之後，內容跟驗收過的不一樣才再驗一次〉比對過才關。merge 時 agent 不在場的，由下一份 spec 的〈開工對帳〉補。
+自己一組接一組帶的主 session 在這裡接整份 spec 的驗收：有好幾組，每一組最新的一則驗收留言都是「驗收過」，而整份 spec 的驗收還沒開始 (主 session 自己的 `<spec 編號>-acceptance.tsv` 沒有 `worktree` 那一列)，就做〈整份 spec 的驗收〉。最後一則「驗收過」是之後才補上的也一樣。
+
+PR merge 之後，有別組併過這一組的，由主 session 通知它們再併一次。這一組的 owner 照〈關 issue〉關掉這一組還開著的 issue，照 [ticket-layer.md](ticket-layer.md) 第 7 步刪掉這一組留著的 worktree。收拾完不用再記一列，看 tracker 與 `git worktree list` 就知道做完了沒有。spec issue 由主 session 照〈關 issue〉關，等每一組的 PR 都 merge，而且照〈全部 merge 之後，內容跟驗收過的不一樣才再驗一次〉比對過才關。merge 時 agent 不在場的，由下一份 spec 的〈開工對帳〉補。
 
 ## 整份 spec 的驗收：每一組都驗收過之後，使用者 merge 之前
 
@@ -241,6 +243,8 @@ git fetch origin && git diff --stat <驗收過的 commit> origin/<長期主線>
 ## 關 issue
 
 照 `docs/agents/issue-tracker.md` 的方式關，不假設是哪一種 tracker。關完讀回 issue 的狀態，確認真的關了。
+
+**spec issue 關掉之後，主 session 刪掉這個主題的 prototype。** 沒有 spec 的小變更在它的 issue 關掉之後做。先確認 `.problem-router/prototypes/<主題>/` 的 `NOTES.md` 與 prototype 的結論都已經寫進 ticket、spec 或 ADR，沒寫的先補，再刪掉那個資料夾。同一個主題還有別的 spec 或 map 沒結束時先不刪。
 
 **`Closes #N` 只在 PR merge 進 default branch 時自動關 issue。** PR 的 base 是長期主線或 integration branch 時它不會觸發，所以這條 pipeline 上的 issue 一律明確關掉，`Closes #N` 留著讓 `mattpocock-skills:code-review` 的 Spec 軸回溯。
 
