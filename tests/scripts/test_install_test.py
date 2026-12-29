@@ -71,10 +71,20 @@ class InstallTestTests(unittest.TestCase):
         (tmp / "bin").mkdir()
         (tmp / "bin/claude").write_text(FAKE_CLAUDE)
         (tmp / "bin/claude").chmod(0o755)
-        ids = [f"{p['name']}@timsu92" for p in marketplace["plugins"]]
-        ids += ["superpowers@claude-plugins-official", "mattpocock-skills@claude-plugins-official"]
-        (tmp / "list.json").write_text(json.dumps(
-            [{"id": id_, "enabled": True, "installPath": str(self.installed)} for id_ in ids]))
+        plugins = [{"id": f"{p['name']}@timsu92", "enabled": True, "installPath": str(self.installed)}
+                   for p in marketplace["plugins"]]
+        for name, group in ("superpowers", ""), ("mattpocock-skills", "engineering/"):
+            # mattpocock-skills nests its skills, where only its manifest's list finds them.
+            skills = [f"skills/{group}{skill}" for skill in ctp.skill_users(ctp.skill_usage(self.root / "plugins", name))]
+            for skill in skills:
+                (tmp / name / skill).mkdir(parents=True)
+                (tmp / name / skill / "SKILL.md").write_text(skill)
+            if group:
+                (tmp / name / ".claude-plugin").mkdir()
+                (tmp / name / ".claude-plugin/plugin.json").write_text(json.dumps({"skills": [f"./{s}" for s in skills]}))
+            plugins.append({"id": f"{name}@claude-plugins-official", "enabled": True, "installPath": str(tmp / name)})
+        self.superpowers, self.mattpocock = tmp / "superpowers", tmp / "mattpocock-skills"
+        (tmp / "list.json").write_text(json.dumps(plugins))
         env = mock.patch.dict(os.environ, {
             "PATH": f"{tmp / 'bin'}:{os.environ['PATH']}", "CI": "true", "LOG_SH_RAN": str(self.log_sh_ran),
             "FAKE_PLUGIN_LIST": str(tmp / "list.json"), "FAKE_PLUGINS": str(self.root / "plugins"),
@@ -102,6 +112,22 @@ class InstallTestTests(unittest.TestCase):
                                 capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertTrue(self.log_sh_ran.exists())
+
+    def test_a_dependency_without_a_skill_we_name_fails(self):
+        for installed, skill in ((self.superpowers, "skills/systematic-debugging"),
+                                 (self.mattpocock, "skills/engineering/to-spec")):
+            with self.subTest(skill):
+                shutil.move(installed / skill, installed / "gone")
+                if installed == self.mattpocock:
+                    manifest = installed / ".claude-plugin/plugin.json"
+                    skills = json.loads(manifest.read_text())["skills"]
+                    manifest.write_text(json.dumps({"skills": [s for s in skills if s != f"./{skill}"]}))
+                ok, log = ctp.verify(self.root, self.update)
+                self.assertFalse(ok, log)
+                self.assertIn(f"{installed.name}:{Path(skill).name}: not in the installed version", log)
+                shutil.move(installed / "gone", installed / skill)
+                if installed == self.mattpocock:
+                    manifest.write_text(json.dumps({"skills": skills}))
 
 
 if __name__ == "__main__":

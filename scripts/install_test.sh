@@ -65,12 +65,20 @@ expect_skills doc-formats "checking-drawio-diagrams, generating-pdf-documents, r
 expect_skills tools "tmux"
 expect_skills anatomy "anatomy"
 
-# A fixed list of pstack's skills would fail the weekly PR whenever upstream
-# adds one.
-pstack_dir=$(python3 -c '
+install_path() {
+  python3 -c '
 import json, sys
 print(next(p["installPath"] for p in json.load(sys.stdin) if p["id"] == sys.argv[1]))
-' "pstack@$mkt" <<<"$list")
+' "$1" <<<"$list"
+}
+
+# A fixed list of an upstream plugin's skills would fail whenever upstream adds
+# one, so only what our skills name has to be there.
+pstack_dir=$(install_path "pstack@$mkt")
 python3 "$scripts/check_pstack.py" "${pstack_flags[@]}" "$pstack_dir" || fail "the installed pstack is not what marketplace.json and our skills expect"
+for name in superpowers mattpocock-skills; do
+  dir=$(install_path "$name@claude-plugins-official")
+  python3 "$scripts/check_dependency_skills.py" "$name" "$dir" || fail "the installed $name lacks a skill that our skills name"
+done
 
 echo "install_test: OK"
