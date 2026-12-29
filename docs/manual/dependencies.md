@@ -45,7 +45,7 @@
 | `mattpocock-skills:pr` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意) |
 | `mattpocock-skills:prototype` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意) |
 | `mattpocock-skills:research` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意) |
-| `mattpocock-skills:setup-matt-pocock-skills` | [`problem-router:setup-problem-router`](problem-router/setup-problem-router.md#維護注意) |
+| `mattpocock-skills:setup-matt-pocock-skills` | [`problem-router:setup-problem-router`](problem-router/setup-problem-router.md#維護注意)、[`problem-router:upgrade-problem-router`](problem-router/upgrade-problem-router.md#維護注意) |
 | `mattpocock-skills:tdd` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意) |
 | `mattpocock-skills:to-spec` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意)、[`problem-router:setup-problem-router`](problem-router/setup-problem-router.md#維護注意) |
 | `mattpocock-skills:to-tickets` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意)、[`problem-router:setup-problem-router`](problem-router/setup-problem-router.md#維護注意) |
