@@ -277,7 +277,8 @@ def choose_reset_time(result):
     rateLimits.primary and rateLimits.secondary, when present. Those used up (usedPercent 100
     or more) are what blocks Codex, and all of them must reset, so the latest of them is
     chosen, and None when one of them has no readable resetsAt. When none is used up, the
-    earliest resetsAt is."""
+    earliest resetsAt is, rather than nothing: nothing has shown that usedPercent reaches 100 when Codex refuses a run
+    for its limit."""
     limits = result.get("rateLimits") if isinstance(result, dict) else None
     if not isinstance(limits, dict):
         return None
