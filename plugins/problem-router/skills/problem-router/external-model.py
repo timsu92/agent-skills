@@ -64,6 +64,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import uuid
 from pathlib import Path
 
 # Python adds this script's folder to its path by itself only when it runs the script directly and without
@@ -547,6 +548,20 @@ def gemini_logins():
         glob.escape(gemini_home()), "antigravity-cli", "antigravity-oauth-token-unified*"))))
 
 
+# Runs in the sandbox, and fails unless $1 can't be written and, when there are more, $2 can and $3 can't. It tries each
+# instead of asking, because a `test -w` may go by the permission bits alone, as the one of uutils does, and so miss a
+# read-only mount. In a sandbox that holds nothing back it still leaves no file behind and adds nothing to $3.
+SANDBOX_CHECK = ('if true 2>/dev/null >"$1"; then rm -f "$1"; exit 1; fi; [ $# = 1 ] && exit; '
+                 'true 2>/dev/null >>"$3" && exit 1; true >"$2" && rm -f "$2"')
+
+
+def sandbox_check(scratch, folder=None):
+    """The command that checks the sandbox that it runs in: `scratch`, a path for a new file, must be out of reach. Give
+    `folder`, a worktree, when the sandbox is one to write in it."""
+    write_to = [os.path.join(folder, os.path.basename(scratch)), os.path.join(folder, ".git")] if folder else []
+    return ["sh", "-c", SANDBOX_CHECK, "sh", scratch, *write_to]
+
+
 def gemini_folder_problem(folder):
     """Why Gemini can't be asked about `folder`, or None. The sandbox shows all of `folder`, so it can't be one
     around the home folder or around EMPTY_FOLDER."""
@@ -876,18 +891,19 @@ def ask_gemini(folder, prompt, model, effort, watch):
                                **{"stdin": subprocess.DEVNULL, **options}, stdout=subprocess.PIPE,
                                stderr=subprocess.PIPE, env=gemini_environ(), pass_fds=[file.fileno()])
 
+    asked = "the check of the sandbox"
     try:
         # Not `true`, which would also work with a stand-in for bwrap that only runs the command.
-        probe = run(["test", "!", "-w", "/tmp", *(["-a", "-w", real, "-a", "!", "-w", os.path.join(real, ".git")] if write else [])],
+        probe = run(sandbox_check("/tmp/.external-model-check-" + uuid.uuid4().hex, real if write else None),
                     min(SANDBOX_PROBE_TIMEOUT, time_left(deadline)))
         if probe.returncode != 0:
             return NO_SANDBOX, b"", said("the sandbox can't start or doesn't keep files from being changed here, and "
                                          "this mode never runs Gemini without it. %s\n%s"
                                          % (SANDBOX_FIX, probe.stderr.decode(errors="replace").strip()))
+        asked = "`%s login --status`" % agy
         login = run([agy, "login", "--status"], min(LOGIN_TIMEOUT, time_left(deadline)))
     except subprocess.TimeoutExpired as error:
-        command = " ".join(error.cmd[error.cmd.index("--") + 1:])
-        return "skipped timeout", b"", said("`%s` ran over %g s and was stopped" % (command, error.timeout))
+        return "skipped timeout", b"", said("%s ran over %g s and was stopped" % (asked, error.timeout))
     except OSError as error:
         return "skipped error", b"", said("could not run bwrap: %s" % error)
     if login.returncode != 0:

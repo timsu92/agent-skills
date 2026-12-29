@@ -170,7 +170,7 @@ sandbox 的參數在 `sandbox()`，`agy` 與列檔案清單的 `git` 都用它�
 - DNS 設定檔與 CA 憑證在有些機器上只有連結留在 `/etc`，本體在別處，例如用 systemd-resolved 的 Ubuntu 把 DNS 設定放在 `/run`，openSUSE 把憑證放在 `/var/lib/ca-certificates`，所以腳本單獨把本體掛進去。少了憑證，`agy` 就連不上 Google
 - `bwrap` 自己也只拿到乾淨的環境變數，因為 sandbox 裡的 `/proc/1/environ` 就是它的環境變數，只加 `--clearenv` 擋不住
 - `--cap-drop ALL` 是給以 root 執行的情況，因為 root 執行時 `bwrap` 預設保留全部的權限，裡面的程式就能把唯讀的地方重新掛成可寫
-- 開跑前用同一組參數檢查 `/tmp` 是不是寫不進去，而不是只跑 `true`，因為 `PATH` 裡是一個只執行指令、什麼都不擋的替代品時，`true` 也會成功
+- 開跑前在同一組參數的 sandbox 裡真的試著寫一次 (`SANDBOX_CHECK`)：`/tmp` 要寫不進去，改檔案時 worktree 要寫得進去而它的 `.git` 寫不進去。只跑 `true` 不行，因為 `PATH` 裡是一個只執行指令、什麼都不擋的替代品時，`true` 也會成功。問 `test -w` 也不行，因為 uutils (Ubuntu 26.04) 與 busybox 的 `test` 可能只看權限位元，唯讀掛載上自己的資料夾照樣回答可寫
 - 列檔案清單的 `git` 也在 sandbox 裡跑，而且沒有網路與登入檔，因為 repo 自己的 git 設定能指定要執行的程式，會執行到的地方不只一個，逐一關掉就可能漏掉。它只看得到要列的資料夾、repo 放資料的資料夾 (worktree 與 submodule 的在別處)、上層的 `.gitignore`，以及你設定的全域忽略檔 (`core.excludesFile`)。那個忽略檔掛在 git 預設會找的位置，所以 repo 自己設定的 `core.excludesFile` 仍然優先。你其他的 git 設定都不掛進去，所以腳本用 `safe.directory=*` 讓 git 願意讀別的使用者的 repo，它在 sandbox 裡做不了壞事。列檔案清單本來就不該去抓東西或執行程式，所以仍然關掉 `core.fsmonitor` 與自動抓缺少的物件
 - 改檔案時 worktree 掛成可寫，再把它的 `.git` 疊上一層唯讀，順序不能反過來
 - 沒有 git 或 git 自己失敗時才逐一走訪資料夾，那時清單會有被忽略的檔案。列清單的 sandbox 起不來則整次是 `blocked no-sandbox`，兩者靠 stderr 有沒有 `bwrap:` 開頭的行分辨，而 `bwrap: execvp` 開頭的那一行是找不到 git，不算。git 成功而一個檔案都沒有時不走訪，因為那個資料夾可能整個被忽略

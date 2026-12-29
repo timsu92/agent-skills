@@ -16,6 +16,7 @@ import tempfile
 import time
 import types
 import unittest
+import uuid
 from pathlib import Path
 from unittest import mock
 
@@ -30,7 +31,6 @@ external_model = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(external_model)
 external_cli = sys.modules["external_cli"]
 
-PROBE = ["test", "!", "-w", "/tmp"]
 BWRAP = "bwrap: setting up uid map: Permission denied\n"
 LOGIN = ".gemini/antigravity-cli/antigravity-oauth-token-unified"
 SIGNED_OUT = {"exit": 1, "stderr": "Error: not signed in; run 'agy login' to sign in\n"}
@@ -106,6 +106,15 @@ class GeminiCase(CliCase):
         self.set_fakes(**fake)
         done = run_main(external_model, [*(argv or self.argv()), *extra], self.environ(**dict(env)))
         return Result(*done, self.read_lines(self.log), self.read_lines(self.questions))
+
+    def assertOnlyChecked(self, result, written=None):
+        """Nothing ran but the check of the sandbox, and it asked about the worktree `written` to write in it."""
+        self.assertEqual(len(result.calls), 1, result)
+        command = result.calls[0]["command"]
+        scratch = command[4]
+        self.assertTrue(scratch.startswith("/tmp/.external-model-check-"), command)
+        inside = [str(written / os.path.basename(scratch)), str(written / ".git")] if written else []
+        self.assertEqual(command, ["sh", "-c", external_model.SANDBOX_CHECK, "sh", scratch, *inside])
 
     def run_call(self, result):
         self.assertEqual(len(result.runs), 1, result)
@@ -563,7 +572,7 @@ class TimeAndLimitTests(GeminiCase):
                 self.assertEqual(self.answer.read_text(), "the answer")
 
     def test_a_login_check_or_a_sandbox_probe_over_its_time_is_skipped_timeout(self):
-        for name, fake, said in (("SANDBOX_PROBE_TIMEOUT", {"bwrap": [{"sleep": 30}]}, "`test ! -w /tmp` ran over"),
+        for name, fake, said in (("SANDBOX_PROBE_TIMEOUT", {"bwrap": [{"sleep": 30}]}, "the check of the sandbox ran over"),
                                  ("LOGIN_TIMEOUT", {"login": {"sleep": 30}}, "login --status` ran over")):
             with self.subTest(name), mock.patch.object(external_model, name, 0.5):
                 result = self.run_cli(**fake)
@@ -747,7 +756,7 @@ class SandboxTests(GeminiCase):
         result = self.run_cli(runs=[failure(QUOTA)], usage=usage())
         agy = str(self.bin / "agy")
         self.assertEqual([call["command"][:3] for call in result.calls],
-                         [["test", "!", "-w"], [agy, "login", "--status"], [agy, "--no-server", "--agent=external-model"], [agy, "usage", "--json"]])
+                         [["sh", "-c", external_model.SANDBOX_CHECK], [agy, "login", "--status"], [agy, "--no-server", "--agent=external-model"], [agy, "usage", "--json"]])
         boxes = [[word for word in call["box"] if not word.isdigit()] for call in result.calls]
         self.assertEqual(boxes, [boxes[0]] * 4)
 
@@ -758,16 +767,38 @@ class SandboxTests(GeminiCase):
                 with self.subTest(name, markers=markers), mock.patch.object(external_cli, "CONTAINER_MARKERS", markers):
                     result = self.run_cli(bwrap=[step])
                     self.assertStatus(result, "blocked no-sandbox", step.get("stderr", "").strip(), "bwrap-userns-restrict", str(MANUAL))
-                    self.assertEqual([call["command"] for call in result.calls], [PROBE])
+                    self.assertOnlyChecked(result)
         (self.bin / "bwrap").unlink()
         self.assertStatus(self.run_cli(), "blocked no-sandbox", "bubblewrap")
         self.assertFalse(self.questions.exists())
         self.assertIn("sudo apparmor_parser -r /etc/apparmor.d/bwrap-userns-restrict\n", (HERE.parents[2] / MANUAL).read_text())
 
     def test_a_bwrap_that_only_runs_the_command_is_no_sandbox(self):
-        (self.bin / "bwrap").write_text('#!/bin/sh\nwhile [ "$1" != -- ]; do shift; done; shift; exec "$@"\n')
-        self.assertStatus(self.run_cli(), "blocked no-sandbox")
+        # Its `test` says yes to all, so the check must not go by one.
+        (self.bin / "bwrap").write_text('#!/bin/sh\nwhile [ "$1" != -- ]; do shift; done; shift; [ "$1" = test ] && exit 0; exec "$@"\n')
+        scratch = uuid.uuid4()
+        with mock.patch.object(external_model.uuid, "uuid4", return_value=scratch):
+            self.assertStatus(self.run_cli(), "blocked no-sandbox")
         self.assertFalse(self.questions.exists())
+        self.assertFalse(os.path.exists("/tmp/.external-model-check-" + scratch.hex))
+
+    def test_the_check_of_the_sandbox_goes_by_what_it_can_write(self):
+        def passes(scratch, folder=None):
+            return subprocess.run(external_model.sandbox_check(str(scratch), folder and str(folder)), capture_output=True).returncode == 0
+
+        # A path in a folder that isn't there stands for what a sandbox keeps from being written, also for root.
+        nowhere, outside, closed, open_git = self.tmp / "none/new", self.tmp / "new", self.tmp / "tree", self.tmp / "open"
+        (closed / ".git").mkdir(parents=True)  # a folder can't be opened for writing, so this .git is out of reach
+        open_git.mkdir()
+        (open_git / ".git").write_text("gitdir: x\n")
+        for name, expected, arguments in (("answer", True, (nowhere,)), ("/tmp is open", False, (outside,)),
+                                          ("write", True, (nowhere, closed)), ("/tmp is open to write", False, (outside, closed)),
+                                          (".git is open", False, (nowhere, open_git)),
+                                          ("the worktree is closed", False, (nowhere, self.tmp / "none"))):
+            with self.subTest(name):
+                self.assertEqual(passes(*arguments), expected)
+        self.assertEqual((os.listdir(closed), os.listdir(open_git), outside.exists()), ([".git"], [".git"], False))
+        self.assertEqual((open_git / ".git").read_text(), "gitdir: x\n")
 
     def test_a_sandbox_that_stops_starting_later_is_blocked(self):
         def stops_at(call):
@@ -878,8 +909,7 @@ class WriteTests(ListCase):
             with self.subTest(markers), mock.patch.object(external_cli, "CONTAINER_MARKERS", markers):
                 result = self.run_cli(bwrap=[{"exit": 1, "stderr": BWRAP}])
                 self.assertStatus(result, "blocked no-sandbox", BWRAP.strip())
-                self.assertEqual([call["command"] for call in result.calls],
-                                 [[*PROBE, "-a", "-w", str(self.work), "-a", "!", "-w", str(self.work / ".git")]])
+                self.assertOnlyChecked(result, self.work)
                 self.assertFalse(self.questions.exists())
 
     def test_a_second_run_gets_a_new_list_and_is_told_what_was_changed(self):
