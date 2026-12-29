@@ -65,6 +65,8 @@ class Result(cli_case.Result):
 
 
 class GeminiCase(CliCase):
+    python = sys.executable  # what runs the fakes
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -86,7 +88,7 @@ class GeminiCase(CliCase):
     def install(self, name):
         """The fake's first line names this Python, because the environment that the script gives it has a PATH of its own."""
         copy = self.bin / name
-        copy.write_text("#!%s\n%s" % (sys.executable, (FAKES / name).read_text().partition("\n")[2]))
+        copy.write_text("#!%s\n%s" % (self.python, (FAKES / name).read_text().partition("\n")[2]))
         copy.chmod(0o755)
 
     def argv(self, cd=None, prompt=None, out=None, mode="answer"):
@@ -1005,13 +1007,30 @@ class SettingsTests(GeminiCase):
 SANDBOX_TRIAL = ["--ro-bind", "/", "/", "--unshare-pid", "--proc", "/proc", "true"]
 
 
-def sandbox_starts():
+# What runs in the real sandbox names this Python, which the sandbox shows. The tests' own may be where it hides, as in /opt.
+SYSTEM_PYTHON = "/usr/bin/python3"
+
+
+def missing_for_real_sandbox():
+    """Why the tests with the real sandbox can't run here, or None."""
     bwrap = shutil.which("bwrap")
-    return bool(bwrap) and subprocess.run([bwrap, *SANDBOX_TRIAL], capture_output=True).returncode == 0
+    if not bwrap:
+        return "bwrap isn't installed"
+    done = subprocess.run([bwrap, *SANDBOX_TRIAL], capture_output=True, text=True)
+    if done.returncode:
+        return "bwrap can't start: " + done.stderr
+    if not os.access(SYSTEM_PYTHON, os.X_OK):
+        return "there is no %s to run what is in the sandbox" % SYSTEM_PYTHON
+    return None
+
+
+MISSING = missing_for_real_sandbox()
 
 
 class RealSandboxCase(GeminiCase):
     """The fake `agy` tries what the question tells it to, and its answer is what came of that."""
+
+    python = SYSTEM_PYTHON
 
     def setUp(self):
         super().setUp()
@@ -1027,15 +1046,12 @@ class RealSandboxCase(GeminiCase):
 
 
 class RealSandboxIsThereTests(unittest.TestCase):
-    @unittest.skipUnless(os.environ.get("REQUIRE_BWRAP"), "REQUIRE_BWRAP isn't set, so bwrap needn't start")
+    @unittest.skipUnless(os.environ.get("REQUIRE_BWRAP"), "REQUIRE_BWRAP isn't set, so the real sandbox needn't work")
     def test_bwrap_starts_where_its_tests_must_not_be_skipped(self):
-        bwrap = shutil.which("bwrap")
-        self.assertTrue(bwrap, "REQUIRE_BWRAP is set, and bwrap isn't installed")
-        done = subprocess.run([bwrap, *SANDBOX_TRIAL], capture_output=True, text=True)
-        self.assertEqual(done.returncode, 0, "REQUIRE_BWRAP is set, and bwrap can't start: " + done.stderr)
+        self.assertIsNone(MISSING, "REQUIRE_BWRAP is set, so the tests with the real sandbox must run")
 
 
-@unittest.skipUnless(sandbox_starts(), "bwrap can't start here")
+@unittest.skipIf(MISSING, MISSING)
 class RealSandboxListTests(RealSandboxCase, ListTests):
     def agent(self, cd=None, env=()):
         cd = cd or self.work
@@ -1052,7 +1068,7 @@ class RealSandboxListTests(RealSandboxCase, ListTests):
             self.assertEqual(self.files(self.agent()), [".gitignore", "notes.txt"])
 
 
-@unittest.skipUnless(sandbox_starts(), "bwrap can't start here")
+@unittest.skipIf(MISSING, MISSING)
 class RealSandboxTests(RealSandboxCase):
     def folders(self):
         places = [self.work, self.tmp / "elsewhere", self.home / "repo/.worktrees/one"]
@@ -1181,7 +1197,7 @@ for family, address in ((socket.AF_INET, %r), (socket.AF_UNIX, %r)):
     except OSError:
         pass
 print(*done, sep="\\0", end="\\0")
-""" % (sys.executable, [str(path) for path in (self.work / "x", self.work / ".git/config", self.home / "x", "/tmp/x", "/run/x", "/etc/x", "/x")],
+""" % (self.python, [str(path) for path in (self.work / "x", self.work / ".git/config", self.home / "x", "/tmp/x", "/run/x", "/etc/x", "/x")],
             [str(path) for path in (self.login, self.prompt, self.home / ".ssh")], listener.getsockname(), str(self.tmp / "socket")))
         program.chmod(0o755)
         (self.home / ".ssh").mkdir()
@@ -1216,7 +1232,7 @@ print(*done, sep="\\0", end="\\0")
                 self.assertFalse(self.answer.exists())
 
 
-@unittest.skipIf(sandbox_starts() or not shutil.which("bwrap"), "bwrap starts here, or isn't installed")
+@unittest.skipUnless((MISSING or "").startswith("bwrap can't start"), "bwrap starts here, or isn't installed")
 class RealSandboxThatCannotStartTests(RealSandboxCase):
     def test_the_run_is_blocked_with_bwraps_own_words(self):
         self.assertStatus(self.run_cli(), "blocked no-sandbox", "bwrap: ")
