@@ -273,7 +273,7 @@ sandbox 的參數在 `sandbox()`，`agy` 與列檔案清單的 `git` 都用它�
 - 兩個 session 的權限模式一個跳過詢問、另一個沒有時，訊息被扣住，其他組合直接送達，規則見[官方文件](https://code.claude.com/docs/en/cross-session-messaging)。目前的權限模式只有 transcript 裡最後一則 `permissionMode` 看得到，讀不到時腳本會在 stderr 說明，並照你預設的模式開
 - `owners.md` 那張表引用了訊息送不到時看到的三種原文 (`held by the receiving session`、`Failed to send`、`No agent named … is reachable`)，這三句測試不會檢查，改版後要自己看
 
-**shell 的行為**：`open-owner.sh` 要等 shell 讀得到指令才打字，不然打進去的字會被啟動檔裡正在等回答的東西吃掉。它先看終端機的設定，zsh 的行編輯器會打開 `inlcr`，bash 的會關掉 `icrnl`，而啟動檔裡用 `read` 問問題時兩者都不會變。啟動檔跑的程式卻可能把終端機設成一樣的樣子，例如切成 raw 模式或用 `read -e` 的腳本，所以在 Linux 上再從 `/proc` 看拿著終端機的是誰。互動的 shell 忽略 Ctrl+Z 的訊號而腳本不會，但是 bash 跑啟動檔時跟它叫的程式在同一個 process group，所以另外要求它不是停在等子程序或 pipe (kernel 的 `wchan`)。kernel 不說的項目 (macOS 沒有 `/proc`) 當作就緒。分不出來的是 shell 自己在問問題，也就是啟動檔直接用 bash 的 `read -e` 或 zsh 的 `vared`，這時指令打進那個問題裡，owner 不會開始做，腳本回報失敗並印出畫面。要支援別種 shell，就要找出它的行編輯器改了哪一項。
+**shell 的行為**：`open-owner.sh` 要等 shell 讀得到指令才打字，不然打進去的字會被啟動檔裡正在等回答的東西吃掉。它先看終端機的設定，zsh 的行編輯器會打開 `inlcr`，bash 的會關掉 `icrnl`，而啟動檔裡用 `read` 問問題時兩者都不會變。啟動檔跑的程式卻可能把終端機設成一樣的樣子，例如切成 raw 模式或用 `read -e` 的腳本，所以在 Linux 上再從 `/proc` 看拿著終端機的是誰。互動的 shell 忽略 Ctrl+Z 的訊號而腳本不會，但是 bash 跑啟動檔時跟它叫的程式在同一個 process group，所以另外要求它不是停在等子程序或 pipe (kernel 的 `wchan`)。啟動檔用 `trap` 接住 Ctrl+Z 的訊號時，shell 改成接住而不是忽略，所以 pane 自己的 shell 兩種都算，而別的程序只算忽略，因為全螢幕的程式也會接住它。拿著終端機的 process group，第一個程序已經結束時 (例如開了 `set -m` 又用 pipe 執行會問問題的程式)，前面還有別的程序，當作沒就緒。其他 kernel 不說的項目 (macOS 沒有 `/proc`) 當作就緒。分不出來的是 shell 自己在問問題，也就是啟動檔直接用 bash 的 `read -e` 或 zsh 的 `vared`，這時指令打進那個問題裡，owner 不會開始做，腳本回報失敗並印出畫面。要支援別種 shell，就要找出它的行編輯器改了哪一項。
 
 **50 分鐘的總上限**：一次 `review` 或外部模型的呼叫最久 50 分鐘，是為了讓等待不碰到 prompt cache 的一小時並留 10 分鐘的餘裕，session 也不會閒置到 auto compact，所以調整 `external_cli.py` 與兩支腳本的各段上限時，總和不要超過它。`agents/external-model.md` 給 Bash 的 `timeout` 也要比它長。
 

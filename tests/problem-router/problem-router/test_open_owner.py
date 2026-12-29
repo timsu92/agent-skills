@@ -139,8 +139,16 @@ class OpenOwner:
         # Both leave the terminal the way a line editor does.
         raw = "stty raw -echo; printf 'update? ' >&2; key=$(head -c1); stty sane", ["n"]
         readline = "read -e -p 'update? ' key", ["n", "Enter"]
+        # It reads with a builtin, so that only the signal can tell it from a shell that waits for a command.
+        catching = "trap : TSTP; stty raw -echo; printf 'update? ' >&2; read -rn1 key; stty sane", ["n"]
         script, got = self.tmp / "ask.sh", self.tmp / "got"
-        for number, ((ask, keys), call) in enumerate(((raw, '"{}"'), (readline, '"{}"'), (raw, 'x=$("{}" </dev/tty)'))):
+        cases = ((raw, '"{}"'), (readline, '"{}"'), (raw, 'x=$("{}" </dev/tty)'),
+                 # The process whose ID the pipeline's process group has ends first. zsh would feed the pipe to a script
+                 # whose stdin is redirected, so this one redirects its read itself.
+                 ((readline[0] + " </dev/tty", readline[1]), 'set -m; true | "{}"'),
+                 # A program that catches the signal of Ctrl+Z itself, in a process group of its own.
+                 (catching, 'set -m; "{}"'))
+        for number, ((ask, keys), call) in enumerate(cases):
             with self.subTest(ask, call=call):
                 script.write_text(f"#!/usr/bin/env bash\n{ask}\nprintf %s \"$key\" >'{got}'\n")
                 script.chmod(0o755)
@@ -162,6 +170,10 @@ class OpenOwner:
             with self.subTest(line):
                 self.write_rc(line)
                 self.opened(f"owner-{number}")
+
+    def test_a_trap_of_the_startup_files_on_ctrl_z_does_not_hold_it_up(self):
+        self.write_rc("trap 'x=1' TSTP")
+        self.opened()
 
     def test_shows_the_screen_when_the_owner_does_not_start(self):
         self.behave("trust")

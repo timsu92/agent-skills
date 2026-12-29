@@ -50,15 +50,19 @@ wait_until() {
 
 # A program that the startup files run can set the terminal the way a line editor does. Linux tells which process group
 # has the terminal, and where its leader sleeps. An interactive shell ignores SIGTSTP (bit 19 of SigIgn) and a script
-# does not. A bash that runs its startup files is in one group with what it runs, so it must also not be waiting for a
-# child or a pipe. What /proc does not tell counts as ready, also on a system without /proc.
+# does not. A trap of the startup files makes the pane's shell catch it instead (SigCgt). Full-screen programs catch it
+# too, so that counts for the pane's shell only. A bash that runs its startup files is in one group with what it runs, so
+# it must also not be waiting for a child or a pipe. A leader that has ended is not the shell. What else /proc does not
+# tell counts as ready, also on a system without /proc.
 shell_has_the_terminal() {
-  local stat ignored
+  local stat ignored caught=''
   stat=$(cat "/proc/$shell/stat" 2>/dev/null) || return 0
   # The sixth field after the name is the terminal's foreground process group.
   set -- ${stat##*) }
+  [ -e "/proc/$6" ] || return 1
   ignored=$(sed -n 's/^SigIgn:[[:space:]]*//p' "/proc/$6/status" 2>/dev/null)
-  [ -z "$ignored" ] || ((0x$ignored & 1 << 19)) || return 1
+  [ "$6" != "$shell" ] || caught=$(sed -n 's/^SigCgt:[[:space:]]*//p' "/proc/$6/status" 2>/dev/null)
+  [ -z "$ignored" ] || (((0x$ignored | 0x${caught:-0}) & 1 << 19)) || return 1
   case $(cat "/proc/$6/wchan" 2>/dev/null) in *do_wait* | *sigsuspend* | *pipe_*) return 1 ;; esac
 }
 
