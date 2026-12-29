@@ -35,6 +35,10 @@
 - **problem-router 0.5.0**：`setup-problem-router` 直接設定成新的樣子，多問 worktree 放在哪裡，並替 GitHub 與 GitLab 的 `issue-tracker.md` 補上開 PR 的指令。要檢查的 skill 從 skill 的文字讀出來，不另外抄一份清單。這個 repo 的版本記錄更新到 0.5.0 (#84)
 - **開發**：每週檢查與 `validate.py` 認得只裝上游 repo 某個資料夾的第三方項目，只有那個資料夾有變動時才開 PR，並列出我們用到的 skill 哪些改了 (#76)
 - **tools 0.2.0**：要你看得到、要你自己打字的事 (例如登入)，agent 在你現在的 tmux session 開一個新的 window。它不換掉你正在看的畫面，告訴你 window 叫什麼、在哪裡，預設留著，你叫它關時只關它自己開的。agent 不在 tmux 裡時照實說，不會自己開一個你看不到的。`problem-router` 開 owner 失敗而需要你動手時，裝了 `tools` 就替你開好那個 window (#94)
+- **problem-router 0.5.0**：新的 agent `problem-router:external-model`，把一個問題檔原樣交給 Codex 或 Gemini，回答一字不差存成檔案，只回報狀態與路徑。任何 agent 都能派，超過 10 分鐘的問題也等得到。`answer` 模式只回答，改不到任何檔案，`write` 模式改檔案，但只改得到派的人先建好的那個 worktree，由派的人看過 diff 再 commit。沒裝、沒登入、用量用完、逾時或跑失敗都只是略過。問題檔與模型讀過的檔案會送到 OpenAI 或 Google (#85、#86、#87)
+- **problem-router 0.5.0**：外部模型改檔案一定要有 sandbox，起不來就回報 `blocked no-sandbox`，不會改成不用 sandbox 跑。例外是在 container 裡派 Codex 改檔案，這時它改得到 container 裡的任何檔案，也連得到網路，回報裡會寫明 (理由見 [ADR 0005](docs/adr/0005-sandbox-required-to-write.md))。worktree 裡多了或改了 git 會拿來執行程式的東西時回報 `unsafe git`，看過之前不要在那裡跑 git。改到被 git 忽略的檔案 (例如 `node_modules` 裡的套件) 會逐項列出，因為 `git status` 看不到，commit 裡也不會有 (#87)
+- **problem-router 0.5.0**：問 Gemini 需要 `agy` 與 `bwrap`。型號與思考程度預設是 GPT Astra 與 `high`、Gemini Hydrogen 與 `high`，可以在 `~/.config/problem-router/external-models.json` 改。`/etc/codex/` 給整台機器的設定裡有不能確定無害的項目時回報 `blocked machine-settings`。怎麼派、每種狀態的意思見 [external-models.md](plugins/problem-router/skills/problem-router/external-models.md) (#85、#86)
+- **doc-formats 0.2.0**：新增 `reading-obsidian-markdown`，讓 agent 讀 markdown 時先看有哪些章節，再只讀需要的那幾節，以及它們上層各節自己開頭的那幾行。讀、照著做或修改任何 markdown 之前都會自動觸發，不分長短，50 行以內的檔案印完目錄就整份讀，而請求沒有提到檔名時不一定觸發。`writing-obsidian-markdown` 的 description 也改了，寫明只改一個字也要用、以及 `.obsidian/` 用一般的 `ls` 看不到，因為原本在 vault 裡只改一句話時常常沒有觸發。`reading-obsidian-markdown` 附的 `md-outline.py` 每行印一節，格式是「開始-結束: 標題」，結束是下一個同級或更高級標題的前一行，行號跟 Claude Code 的 Read 工具一致，所以可以直接拿去讀那一段。哪些行算標題照真的 Obsidian 1.16.2 量到的結果，程式碼區塊 (包含寫在清單項目與引用裡的)、frontmatter、HTML 區塊、`%%` 註解、`$$` 數學區塊、引用與清單項目裡的 `#` 都不算，底線式標題 (一行文字下面接 `===` 或 `---`) 算。刻意不同的有兩個：清單後面接著 `1.4.0 / 2026-01-31` 這種底線式標題，Obsidian 把它算進清單，腳本仍然列出來，因為很多 CHANGELOG 這樣寫版本標題，而單獨的 `\r` 在 Obsidian 算換行，腳本跟 Read 工具一樣不算。量到的 344 頁存成 `tests/doc-formats/reading-obsidian-markdown/obsidian_headings.json`，重測用同一個資料夾的 `measure_headings.mjs`。同一套標題規則在 `problem-router` 的 `check-links.py` 也有一份，測試用同一批頁面比對兩份。兩個 plugin 的測試共用的 `obsidian_harness.mjs`、`obsidian_anchors.json` 與 `obsidian_inline_code.json` 移到 `tests/`，三支量測腳本也不再清空傳入的資料夾，原本資料夾裡有別的檔案時會被刪掉。已經設定過的 repo 不用改什麼 (#89)
 
 ### 不再這樣做的
 
@@ -52,6 +56,7 @@
 
 ### 修正的
 
+- **problem-router 0.5.0**：Codex 的 sandbox 起不來時，印出的修法寫明 Ubuntu 24.04 以後要裝哪兩個套件、載入哪一份 AppArmor profile (#85)
 - **tools 0.2.0**：`tools:tmux` 送 `-` 開頭的文字不再失敗。工作目錄名稱裡有 `#` 時，照新的寫法程式才會從那個資料夾開始，以前會默默從別的地方開始。等畫面上出現某段字時照字面比對，像 `[y/N]` 這種提示以前永遠等不到 (#94)
 - **problem-router 0.5.0**：開工前一定讀 ticket 本文與每一則留言，並檢查前提還成不成立。以前寫 plan 前不讀，別張 ticket 留下的提醒就漏掉了。只是做法不對就照實際情況做，會改變要解決的問題才停下來問 (#72、#77)
 - **problem-router 0.5.0**：沒有 manual 的 repo 不再每個 session 都被提醒缺 `docs/agents/manual.md` 而要跑 setup (#84)

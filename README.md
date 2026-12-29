@@ -53,8 +53,8 @@ Codex 直接讀這個 repo 給 Claude Code 用的 marketplace 和 plugin manifes
 
 | Plugin | Skill | 依賴 |
 |---|---|---|
-| `problem-router` | `problem-router`、`setup-problem-router`、`upgrade-problem-router`、`closing-a-ticket`、`linting-a-manual` | `doc-formats`、`pstack`、`superpowers`、`mattpocock-skills` |
-| `doc-formats` | `writing-obsidian-markdown`、`checking-drawio-diagrams`、`generating-pdf-documents` | 無 |
+| `problem-router` | `problem-router`、`setup-problem-router`、`upgrade-problem-router`、`closing-a-ticket`、`linting-a-manual`，另有只在 Claude Code 能用的 agent `external-model` | `doc-formats`、`pstack`、`superpowers`、`mattpocock-skills` |
+| `doc-formats` | `writing-obsidian-markdown`、`reading-obsidian-markdown`、`checking-drawio-diagrams`、`generating-pdf-documents` | 無 |
 | `tools` | `tmux` | 無 (需要系統裝有 tmux) |
 | `anatomy` | `anatomy` (第三方，來自 [wheresryan22/anatomy](https://github.com/wheresryan22/anatomy)，MIT，Codex 需要另外建 symlink) | 無 |
 | `pstack` | 見[上游的 README](https://github.com/cursor/plugins/tree/main/pstack) (第三方，來自 cursor/plugins，作者 Lauren Tan，MIT) | 無 |

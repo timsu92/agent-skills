@@ -1,6 +1,6 @@
 ---
 name: writing-obsidian-markdown
-description: Use when creating or editing a markdown file inside an Obsidian vault (any directory that contains a .obsidian/ folder), especially when the edit adds or touches a table, a link, bold text, a math formula, a diagram, a PDF++ highlight citing a source, or YAML frontmatter/properties
+description: Use before creating or editing a markdown file, even to change one word, when it is or may be inside an Obsidian vault (any directory that contains a .obsidian/ folder, which plain ls hides), especially when the edit adds or touches a table, a link, bold text, a math formula, a diagram, a PDF++ highlight citing a source, or YAML frontmatter/properties
 ---
 
 # Writing Obsidian Markdown
