@@ -2,10 +2,8 @@
 asked for. The RealSandbox classes use the real one, and are skipped where it can't start: in a container without
 `--privileged`, and on a host whose AppArmor doesn't let bwrap create a user namespace. With REQUIRE_BWRAP set, as
 in CI, a bwrap that can't start is a failure."""
-import contextlib
 import dataclasses
 import importlib.util
-import io
 import json
 import os
 import select
@@ -21,9 +19,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-HERE = Path(__file__).resolve().parent
-FAKES = HERE / "fakes"
-SCRIPT = HERE.parents[2] / "plugins/problem-router/skills/problem-router/external-model.py"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import cli_case
+from cli_case import AWKWARD, FAKES, HERE, MINUTE, SCRIPT, CliCase, run_main
+
 MANUAL = Path("docs/manual/problem-router/problem-router.md")
 spec = importlib.util.spec_from_file_location("external_model_gemini", SCRIPT)
 assert spec and spec.loader
@@ -31,7 +30,6 @@ external_model = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(external_model)
 external_cli = sys.modules["external_cli"]
 
-AWKWARD = "- 開頭是減號 \"雙引號\" '單引號' `反引號` $HOME $(whoami) \\n %s {x}\n第二行\r\n\n最後一行"
 PROBE = ["test", "!", "-w", "/tmp"]
 BWRAP = "bwrap: setting up uid map: Permission denied\n"
 LOGIN = ".gemini/antigravity-cli/antigravity-oauth-token-unified"
@@ -40,7 +38,6 @@ OFFLINE = {"exit": 1, "stderr": 'Error: could not verify saved credentials: Post
 AGENT = ".gemini/config/agents/external-model.md"
 NOTHING_SAID = [{"step_type": "agent_response"}, {"step_type": "error_message"}]  # as agy 1.6.4 shows an empty message
 QUOTA = "Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 35h30m23s."
-MINUTE = 60
 
 
 def failure(message, exit_code=3, **more):
@@ -59,11 +56,7 @@ def usage(*buckets):
 
 
 @dataclasses.dataclass
-class Result:
-    code: object
-    out: str
-    err: str
-    calls: list
+class Result(cli_case.Result):
     questions: list
 
     @property
@@ -71,7 +64,7 @@ class Result:
         return [call for call in self.calls if "--no-server" in call["command"]]
 
 
-class GeminiCase(unittest.TestCase):
+class GeminiCase(CliCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -88,7 +81,7 @@ class GeminiCase(unittest.TestCase):
         (self.work / "notes.txt").write_text("the notes")
         self.prompt, self.answer = self.tmp / "question.md", self.tmp / "answer.md"
         self.prompt.write_text("a question\n")
-        self.log, self.questions, self.pids = (self.tmp / name for name in ("calls.jsonl", "questions.jsonl", "pids"))
+        self.log, self.questions, self.pidfile = (self.tmp / name for name in ("calls.jsonl", "questions.jsonl", "pids"))
 
     def install(self, name):
         """The fake's first line names this Python, because the environment that the script gives it has a PATH of its own."""
@@ -104,44 +97,19 @@ class GeminiCase(unittest.TestCase):
         return {"PATH": str(self.bin), "HOME": str(self.home), **env}
 
     def set_fakes(self, **fake):
-        for leftover in (self.log, self.questions, self.pids):
+        for leftover in (self.log, self.questions, self.pidfile):
             leftover.unlink(missing_ok=True)
         (self.bin / "fake.json").write_text(json.dumps({"log": str(self.log), "questions": str(self.questions),
-                                                        "pids": str(self.pids), **fake}))
+                                                        "pids": str(self.pidfile), **fake}))
 
     def run_cli(self, *extra, argv=None, env=(), **fake):
         self.set_fakes(**fake)
-        out, err = io.StringIO(), io.StringIO()
-        with mock.patch.dict(os.environ, self.environ(**dict(env)), clear=True), \
-                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            try:
-                code = external_model.main([*(argv or self.argv()), *extra])
-            except SystemExit as exit_:
-                code = exit_.code
-        return Result(code, out.getvalue(), err.getvalue(), self.read_lines(self.log), self.read_lines(self.questions))
-
-    def read_lines(self, path):
-        return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+        done = run_main(external_model, [*(argv or self.argv()), *extra], self.environ(**dict(env)))
+        return Result(*done, self.read_lines(self.log), self.read_lines(self.questions))
 
     def run_call(self, result):
         self.assertEqual(len(result.runs), 1, result)
         return result.runs[0]
-
-    def assertStatus(self, result, status, *said):
-        self.assertEqual((result.code, result.out), (0, status + "\n"), result.err)
-        self.assertEqual(self.answer.exists(), status == "ok")
-        for words in said:
-            self.assertIn(words, result.err)
-
-    def assertUsageError(self, result, *said):
-        self.assertEqual((result.code, result.out, result.calls), (2, "", []), result.err)
-        for words in said:
-            self.assertIn(words, result.err)
-
-    def assertGone(self):
-        for pid in map(int, self.pids.read_text().split()):
-            with self.assertRaises(ProcessLookupError, msg="pid %d is still alive" % pid):
-                os.kill(pid, 0)
 
     def snapshot(self, *folders):
         found = {}
@@ -629,7 +597,7 @@ class TimeAndLimitTests(GeminiCase):
                 if name == "stopped":
                     self.assertEqual((script.returncode, output), (128 + signal.SIGTERM, b""))
                 if name == "killed":  # the real bwrap ends itself then, see RealSandboxTests
-                    os.kill(int(self.pids.read_text().split()[-1]), signal.SIGKILL)
+                    os.kill(int(self.pidfile.read_text().split()[-1]), signal.SIGKILL)
                 else:
                     self.assertGone()
 

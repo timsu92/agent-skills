@@ -1,7 +1,5 @@
-import contextlib
 import dataclasses
 import importlib.util
-import io
 import json
 import os
 import shutil
@@ -16,9 +14,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-HERE = Path(__file__).resolve().parent
-FAKES = HERE / "fakes"
-SCRIPT = HERE.parents[2] / "plugins/problem-router/skills/problem-router/external-model.py"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import cli_case
+from cli_case import AWKWARD, FAKES, MINUTE, SCRIPT, CliCase, run_main
+
 spec = importlib.util.spec_from_file_location("external_model", SCRIPT)
 assert spec and spec.loader
 external_model = importlib.util.module_from_spec(spec)
@@ -26,11 +25,8 @@ spec.loader.exec_module(external_model)
 external_cli = sys.modules["external_cli"]
 MACHINE_FOLDER = external_model.MACHINE_FOLDER  # ModelCase puts a folder of its own there
 
-# What a shell, an argument list or a text-mode file would change.
-AWKWARD = "- 開頭是減號 \"雙引號\" '單引號' `反引號` $HOME $(whoami) \\n %s {x}\n第二行\r\n\n最後一行"
 LIMIT = "You\u2019ve hit your usage limit. Upgrade to Pro, or try again at 3:14 PM."
 BWRAP = "bwrap: No permissions to create a new namespace, likely because the kernel does not allow it.\n"
-MINUTE = 60
 
 
 def events(*lines):
@@ -58,15 +54,11 @@ def command(output, exit_code, ran="cat notes.txt"):
 
 
 @dataclasses.dataclass
-class Result:
-    code: object
-    out: str
-    err: str
-    calls: list
+class Result(cli_case.Result):
     prompts: list
 
 
-class ModelCase(unittest.TestCase):
+class ModelCase(CliCase):
     """Run the script only with environ(), which hides the user's own codex, login and settings. run_cli
     also has self.machine stand in for /etc/codex."""
 
@@ -106,20 +98,11 @@ class ModelCase(unittest.TestCase):
     def run_cli(self, *extra, argv=None, installed=True, **env):
         for leftover in (self.log, self.stdin, self.pidfile):
             leftover.unlink(missing_ok=True)
-        out, err = io.StringIO(), io.StringIO()
-        with mock.patch.dict(os.environ, self.environ(installed, **env), clear=True), \
-                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            try:
-                code = external_model.main([*(argv or self.argv()), *extra])
-            except SystemExit as exit_:
-                code = exit_.code
-        return Result(code, out.getvalue(), err.getvalue(), self.read_lines(self.log), self.read_lines(self.stdin))
+        done = run_main(external_model, [*(argv or self.argv()), *extra], self.environ(installed, **env))
+        return Result(*done, self.read_lines(self.log), self.read_lines(self.stdin))
 
     def run_steps(self, *steps, **env):
         return self.run_cli(FAKE_CODEX_EXEC_SEQUENCE=json.dumps(steps), **env)
-
-    def read_lines(self, path):
-        return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
 
     def execs(self, result):
         return [call for call in result.calls if call[:1] == ["exec"]]
@@ -128,22 +111,6 @@ class ModelCase(unittest.TestCase):
         calls = self.execs(result)
         self.assertEqual(len(calls), 1, result.calls)
         return calls[0]
-
-    def assertStatus(self, result, status):
-        self.assertEqual((result.code, result.out), (0, status + "\n"), result.err)
-        self.assertEqual(self.answer.exists(), status == "ok")
-
-    def assertUsageError(self, result, *named):
-        self.assertEqual((result.code, result.out), (2, ""))
-        self.assertEqual(result.calls, [])
-        for word in named:
-            self.assertIn(word, result.err)
-
-    def assertGone(self):
-        for pid in map(int, self.pidfile.read_text().split()):
-            with self.assertRaises(ProcessLookupError, msg="pid %d is still alive" % pid):
-                os.kill(pid, 0)
-
 
 class ContentTests(ModelCase):
     def test_the_answer_lands_in_the_out_file_byte_for_byte_and_nowhere_else(self):

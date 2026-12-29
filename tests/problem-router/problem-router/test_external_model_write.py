@@ -17,10 +17,10 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_external_model import BWRAP, LIMIT, SCRIPT, ModelCase, command, external_cli, external_model, failure, still_runs
+from cli_case import MINUTE
 
 IN_CONTAINER = mock.patch.object(external_cli, "CONTAINER_MARKERS", ("/",))
 ON_HOST = mock.patch.multiple(external_cli, CONTAINER_MARKERS=(), SYSTEMD_CONTAINER="/nonexistent")
-MINUTE = 60
 
 
 class WriteCase(ModelCase):
