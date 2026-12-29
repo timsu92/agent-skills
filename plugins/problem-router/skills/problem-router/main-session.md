@@ -82,8 +82,10 @@ owner 問能不能接著做時，一定回「接著做」或「等空位，有�
 
 指示是先前寫的，開之前把過期的地方改好，例如 branch 已經開在哪個 worktree、使用者叫停之後說繼續了。
 
+`<skill-dir>` 是 `problem-router:problem-router` 的 `SKILL.md` 所在的目錄：
+
 ```bash
-bash <這支 skill 的資料夾>/open-owner.sh <組名> <主 checkout> <主 checkout>/.problem-router/owners/<組名>.md
+bash <skill-dir>/open-owner.sh <組名> <主 checkout> <主 checkout>/.problem-router/owners/<組名>.md
 ```
 
 成功時印出 `name:`，傳訊息用這個名字。同名的 session 已經存在時，它跟組名不一樣。馬上把它加成那份指示的最後一行，壓縮之後或換人接手時才找得到這個 owner：
@@ -94,7 +96,7 @@ bash <這支 skill 的資料夾>/open-owner.sh <組名> <主 checkout> <主 chec
 
 重開同一組時，在同一個指令裡先刪掉這一行，開好再寫新的。owner 還沒開始做就傳過去的訊息，會排到第一則指示前面，所以等腳本印出名字才傳。
 
-失敗時 stderr 寫了原因與當時的畫面，視窗已經關掉，所以處理好原因就能重跑。只有寫著 `has begun` 時不重跑，因為那個 owner 已經在做事，window 還開著，照它寫的名字記下來就好。要使用者動手的 (例如信任資料夾、登入、shell 啟動時在問問題)，讓他在那個資料夾的一個新的 window 處理，再重跑。這個 window 在裝了 `tools` 時照 `tools:tmux` 替他開好，沒裝就告訴他在哪個資料夾自己開一個。
+失敗時 stderr 寫了原因與當時的畫面，window 已經關掉，所以處理好原因就能重跑。只有寫著 `has begun` 時不重跑，因為那個 owner 已經在做事，window 還開著，照它寫的名字記下來就好。要使用者動手的 (例如信任資料夾、登入、shell 啟動時在問問題)，讓他在那個資料夾的一個新的 window 處理，再重跑。這個 window 在裝了 `tools` 時照 `tools:tmux` 替他開好，沒裝就告訴他在哪個資料夾自己開一個。
 
 **完成判準**：名字記在指示的最後一行，也告訴使用者這個 window 做哪一組、可以直接在裡面打字。
 

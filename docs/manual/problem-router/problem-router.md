@@ -2,7 +2,9 @@
 
 ## 什麼時候用
 
-開始一個功能、一次調查或修一個 bug 時，模型會自己叫它，你也可以直接叫。它是這個 plugin 的入口，其他四支 skill 多半由它指過去，見 [plugin 頁的用途](index.md#用途)。
+開始一個功能、一次調查或修一個 bug、接手或做完一張 ticket、想推翻已經決定的事、要它先暫停時，模型會自己叫它，你也可以直接叫。它是這個 plugin 的入口，其他四支 skill 多半由它指過去，見 [plugin 頁的用途](index.md#用途)。
+
+session 關掉之後要接著做，開一個新的，告訴它接著做哪一份 spec 就好 (小變更就說哪一張 issue)。它看[進度檔](../../../GLOSSARY.md#進度) (記著做到哪裡的檔案) 接著做，做完的不重做。
 
 它的觸發條件跟下面四種 skill 重疊，重疊時各自的分工是：
 
@@ -15,30 +17,44 @@
 
 ## 會動到什麼
 
+### tracker：開 issue 與留言，要你決定的事寫在那裡
+
 - tracker 上開 issue 並貼種類標籤 `spec`、`ticket`，小變更的 issue 由它自己開，spec 與 ticket 由 `mattpocock-skills:to-spec`、`mattpocock-skills:to-tickets` 開。你打這兩支時貼它給的那一行，因為那一行同時交代了哪些事不用再問你
 - spec 的全文就是 spec issue 的本文，repo 裡不會多一份檔案，理由見 [ADR 0004](../../adr/0004-spec-lives-only-on-the-tracker.md)。定完架構、切完 ticket 與實作中改到設計時，它會更新本文，每次都留一則留言寫改了什麼。改到的是介面時，每一張還開著的 ticket 上也各多一則留言
-- 架構有爭議時，把同一個設計問題交給 Codex 與 Gemini 各做一版，花的是你在那兩家的用量
 - 做到一半要改清單外的檔案時，更新 ticket 本文的〈會改的檔案〉
 - review 找到這次改動以前就有的問題時，另開一張 issue，貼 `needs-triage` 角色的標籤。會讓你遺失資料、或讓專案主打的功能失效 (包括算出錯的結果卻不報錯) 的例外，在當下那張 ticket 修，程式裡沒有類似的做法可照時先問你
-- 要人決定的事寫成 tracker 上的一則 comment，並在 ticket 或 spec issue 本文的〈待決問題〉節加一行 checklist，session 照樣做別的 ticket。好幾組時 owner 先問總機，總機也決定不了的才會問到你，理由見 [ADR 0003](../../adr/0003-pause-the-ticket-and-ask-the-main-session-first.md)
+- 要人決定的事寫成 tracker 上的一則 comment，並在 ticket 或 spec issue 本文的〈待決問題〉節加一行 checklist，session 照樣做別的 ticket。好幾組時，負責一組的 session ([owner](../../../GLOSSARY.md#角色)) 先問帶全局的那一個 ([總機](../../../GLOSSARY.md#角色))，總機也決定不了的才會問到你，理由見 [ADR 0003](../../adr/0003-pause-the-ticket-and-ask-the-main-session-first.md)
 - harness 有推播工具時，要問你的時候發一次推播通知
+- 切完 ticket 之後問你一次三項授權 (merge 回 integration branch、關 ticket、開 PR)，記成 spec issue 的留言，之後每一組都不再問
+- 每張做完的 ticket 上多一則交接留言，而同一份 spec 裡前提被它改掉的其他 ticket 上，也各多一則留言。review 找到的問題屬於另一張還開著的 ticket 時，留言在那一張上，這張不修
+
+### window 與用量：同時做的有上限，你可以叫停或改決定
+
 - 一份 spec 分成好幾組、而你在 tmux 裡用 Claude Code 時，在你的 tmux session 裡一組開一個 window，各跑一個獨立的 Claude Code session，用的是你的帳號額度，權限模式跟原本的 session 相同。window 是一個接一個開的，因為同時做的越多，額度用得越快：平時只有一個在做，它剩 1 張 ticket 才開下一個，同時在做的最多 2 個。剩下的 ticket 都在等你回答或等別組的不算在做，所以下一組會先開，而你回答時沒有空位的話，它等到有空位才接著做。你直接在它的 window 叫它現在做時它照做，在做的會暫時超過 2 個。window 在背景開，不會切走你的畫面，開不起來時會自己關掉，做完的則留著由你關。window 裡是 shell 加上它啟動的 `claude`，所以按 Ctrl+Z 回到 shell、`fg` 回去，而停住的期間別的 session 傳來的訊息會排隊
 - 每個 session 最多同時做 3 張 ticket，只有一組時也一樣，暫停的不算
 - spec 發出去之後想推翻它、ADR 或回答過的決定時，相關的組先只評估、只停會被改到的 ticket，你看過影響並確認之前，程式、文件、spec 與 ticket 都維持原樣。評估寫在 `.problem-router/reviews/`，要改的是共用的程式時另外派一個 subagent 查會弄壞什麼。要改的部分屬於已經關掉的 ticket 時開新的
 - 你說「先暫停」時不再派新的工作，在跑的實作者做完手上那一小步並 commit 才停，所以不是立刻停下。沒指定哪一組就全部停，在某一組的 window 說只停那一組，空出來的名額照樣開下一組。停好之後告訴你做到哪裡，你說繼續才接著做
-- 切完 ticket 之後問你一次三項授權 (merge 回 integration branch、關 ticket、開 PR)，記成 spec issue 的留言，之後每一組都不再問
-- 每張做完的 ticket 上多一則交接留言，而同一份 spec 裡前提被它改掉的其他 ticket 上，也各多一則留言。review 找到的問題屬於另一張還開著的 ticket 時，留言在那一張上，這張不修
+
+### repo：改動走分支與 PR，merge 進長期主線由你按
+
 - 每一組 ticket 從長期主線開一條 integration branch，每張 ticket 再開自己的分支與 worktree，做完在本機 merge 回 integration branch。一組都做完、審過、由沒寫過它的 agent 實際操作過，才 push 並開一個 PR，裁決與完整的 review 與驗收報告放在 PR 的留言。merge 進長期主線由你按，之後還開著的 issue 與留著的 worktree 由在場的 agent 收拾，沒有 agent 在場時等下一份 spec 開工才收。worktree 裡有只存在那裡的東西 (例如沒 commit 的改動、submodule 裡沒 push 的 commit、`.env`)，或進度檔已經被你刪掉時，它會留著，要自己刪。submodule 是淺層的 (`shallow = true`)，或上游有不在任何 branch 上的 tag 時，也可能每次都留著，因為離線分不出那個 commit 是抓來的還是只有你這裡有
-- 驗收時實際啟動你的程式並操作。這一組改到的操作介面 (例如命令列、網頁) 還沒有 verify skill 時，在 `.claude/skills/verify-<名稱>/` 建一支，跟那一組的 PR 一起進來，之後的驗收都用它，小變更則不建。好幾組都改到同一個介面時只由其中一組建，寫在 spec issue 的分組裡
-- 一份 spec 有好幾組時，每一組驗收完都在 spec issue 留一則留言，標題寫驗收過或還沒驗收過。主要功能沒辦法實際操作時 (例如要真的帳號或硬體) 是後者，PR 照樣開，其他組也照常做，只有要用到它程式碼的組會等你說可以、自己試過，或直接 merge 那個 PR。都驗收過之後另開一條名稱以 `-acceptance` 結尾的 branch 與 worktree，把各組併在一起再驗一次，它不會 push，全部 merge 並比對過之後刪掉。那一組的 PR 已經 merge 才找到要修的，會另開一張小變更的 issue 與 PR 直接修，不等你打指令
-- 一組驗收過、PR 開好時告訴你一次，harness 有推播工具時也發推播，單張 ticket 做完不說。PR 要等別的 PR 先 merge 時，會請你 merge 完說一聲，因為它看不到你在網頁上按了 merge，要你說了才會更新下一個 PR
-- 過夜的工作結束時，把進度檔、`git log`、交接留言與 findings 給 Codex 或 Gemini 檢查一次，花的是你在那兩家的用量。找到而且查證成立的寫進那一組的 PR，對話紀錄不會給它們
 - 在主 checkout 的根目錄建 `.problem-router/`，放進度檔、review 與驗收的報告、每個 owner 的第一則指示，以及實測與 demo 用的 prototype，裡面有一個內容是 `*` 的 `.gitignore`，所以不會出現在 `git status`。prototype 的資料夾在 spec issue (沒有 spec 的小變更是它自己的 issue) 關掉之後刪掉，刪之前先把結論寫進 ticket、spec 或 ADR。其他檔案不會自動刪，PR 都 merge 之後可以整個資料夾刪掉，還沒 merge 時刪掉的話，中斷的工作就接不回來
 - 改到 manual 描述的行為時，在同一條分支改 manual
 - 談需求時不改 repo 裡的檔案，談定的事先記在 `.problem-router/prototypes/<主題>/NOTES.md`，`GLOSSARY.md` 與 ADR 由實作的 ticket 在自己的分支改，所以你在 PR 裡看得到。某則 ADR 的決定被取代時，舊的檔案會刪掉，舊的做法與放棄的理由寫在新的那則，全文從 git 找
 - 用 `mattpocock-skills:wayfinder` 時，每張 map 從長期主線開一條 `map/<編號>-<slug>` 分支與 worktree，manual、ADR 與 `GLOSSARY.md` 都 commit 在那裡，所有的票都解完就替它開一個 PR，由你 merge，之後的 spec 不會停下來等
 - 談需求時會自己寫小腳本實測，不先問你。要花錢、會動到別人的系統或收不回來的實驗才會先問
-- 每個 review 點在背景跑一次 Codex，修了它提的問題，或你在 PR 上要求的修改做完之後再跑一次，一次最久 50 分鐘，花的是你的 Codex 用量
+
+### 驗收：實際啟動你的程式操作，再告訴你結果
+
+- 驗收時實際啟動你的程式並操作。這一組改到的操作介面 (例如命令列、網頁) 還沒有 verify skill 時，在 `.claude/skills/verify-<名稱>/` 建一支，跟那一組的 PR 一起進來，之後的驗收都用它，小變更則不建。好幾組都改到同一個介面時只由其中一組建，寫在 spec issue 的分組裡
+- 一份 spec 有好幾組時，每一組驗收完都在 spec issue 留一則留言，標題寫驗收過或還沒驗收過。主要功能沒辦法實際操作時 (例如要真的帳號或硬體) 是後者，PR 照樣開，其他組也照常做，只有要用到它程式碼的組會等你說可以、自己試過，或直接 merge 那個 PR。都驗收過之後另開一條名稱以 `-acceptance` 結尾的 branch 與 worktree，把各組併在一起再驗一次，它不會 push，全部 merge 並比對過之後刪掉。那一組的 PR 已經 merge 才找到要修的，會另開一張小變更的 issue 與 PR 直接修，不等你打指令
+- 一組驗收過、PR 開好時告訴你一次，harness 有推播工具時也發推播，單張 ticket 做完不說。PR 要等別的 PR 先 merge 時，會請你 merge 完說一聲，因為它看不到你在網頁上按了 merge，要你說了才會更新下一個 PR
+
+### Codex 與 Gemini：花你在那兩家的用量，讀到的檔案會送出去
+
+- 架構有爭議時，把同一個設計問題交給 Codex 與 Gemini 各做一版，花的是你在那兩家的用量
+- 過夜的工作結束時，把進度檔、`git log`、交接留言與 findings 給 Codex 或 Gemini 檢查一次，花的是你在那兩家的用量。找到而且查證成立的寫進那一組的 PR，對話紀錄不會給它們
+- 每個 review 點在背景跑一次 Codex，但是一組只有一張 ticket 時 (小變更也是) 的 final review 不跑它。修了它提的問題，或你在 PR 上要求的修改做完之後再跑一次，一次最久 50 分鐘，花的是你的 Codex 用量
 - review 時，Codex 在 container 裡與 sandbox 起不來的 host 上不用 sandbox (Codex 限制自己能讀寫什麼的隔離機制)，以你的身分跑，沒有寫入限制，也不要求核准，理由見 [ADR 0002](../../adr/0002-bypass-codex-sandbox-that-cannot-start.md)
 - 派 `problem-router:external-model` 時，外部模型的回答寫進派的人指定的路徑，那裡已經有檔案、資料夾或 symlink 時不會跑，什麼都不蓋掉也不刪掉。路徑是型號設定檔或登入檔的位置時，即使那個檔案還不存在也不會跑。一次最久 50 分鐘，花的是你的 Codex 或 Gemini 用量，加上一個 Haiku subagent 的少量 Claude 用量
 - 問題檔的內容與模型讀過的檔案會送到 OpenAI 或 Google。問 Gemini 時還會送出那個資料夾的檔案清單，也就是檔案的名稱，不含 git 忽略的檔案
@@ -55,13 +71,13 @@
 缺了前四項流程就走不下去，tmux 只有好幾組各開一個 window 時才需要，最後三項是選用的：
 
 - **`pstack`、`doc-formats`、`superpowers` 與 `mattpocock-skills`**：plugin 的依賴。談需求時讀程式、翻歷史與做 prototype，以及驗收整個 PR 時，照的是 [`pstack`](../pstack/index.md) 的 skill，進度檔也用它的 `log.sh` 寫。看長文件時靠 [`doc-formats`](../doc-formats/index.md) 列出目錄。在 Codex 上要自己裝，見 [README 的安裝](../../../README.md#安裝)。點名了哪幾支 skill，見[依賴圖與升級矩陣](../dependencies.md)
-- **repo 的設定**：`docs/agents/` 的 `workflow.md`、`issue-tracker.md` (含〈待決問題的操作〉一節)、`triage-labels.md`、`domain.md`，有 manual 的 repo 再加 `manual.md`，以及 tracker 上的 triage、`wayfinder:*` 與種類標籤。缺了它會請你跑 [`setup-problem-router`](setup-problem-router.md)，而 `issue-tracker.md` 只少了〈待決問題的操作〉，或 `workflow.md` 記的版本比 plugin 舊時，請你跑的是 [`upgrade-problem-router`](upgrade-problem-router.md)
+- **repo 的設定**：`docs/agents/` 的 `workflow.md`、`issue-tracker.md` (含〈待決問題的操作〉一節，GitHub 與 GitLab 再加〈PR 的操作〉)、`triage-labels.md`、`domain.md`，有 manual 的 repo 再加 `manual.md`，以及 tracker 上的 triage、`wayfinder:*` 與種類標籤。缺了它會請你跑 [`setup-problem-router`](setup-problem-router.md)，而 `issue-tracker.md` 只少了〈待決問題的操作〉，或 `workflow.md` 記的版本比 plugin 舊時，請你跑的是 [`upgrade-problem-router`](upgrade-problem-router.md)，〈PR 的操作〉不見時也是跑它補回來
 - **Python 3**：跑 `codex-review.py`、`external-model.py` 與 `open-owner.sh`，只用標準函式庫，在 Claude Code 上也用它讀出 `pstack` 的安裝路徑
 - **git 2.36 以上**：審整個 PR 之前，用 `git log --remerge-diff` 列出解過的衝突，[2.36 才有這個參數](https://github.com/git/git/blob/master/Documentation/RelNotes/2.36.0.adoc)。Ubuntu 22.04 內建的是 2.34，跑到那一步會失敗
 - **tmux，加上 zsh 或 bash**：好幾組各開一個 window 時才需要。tmux 的預設 shell 是別種、或你不在 tmux 裡時，改成一組做完再做下一組
 - **`tools`**：選用，不在依賴裡。開 owner 失敗而需要你動手時 (例如信任資料夾、登入)，裝了就由 [`tools:tmux`](../tools/tmux.md) 在你的 tmux 裡替你開好那個 window，沒裝就告訴你在哪個資料夾自己開。開 owner 本身不需要它
 - **`zyx`**：選用，不在依賴裡。裝了就在 review 之前跑 `zyx:alint`，檢查文件時跑 `zyx:human-voice`，沒裝就略過，也不通知你
-- **Codex CLI (`codex`)**：每個 review 點的第二個 reviewer，`problem-router:external-model` 問 Codex 與讓 Codex 改檔案時也用它。沒裝、沒登入、撞到用量上限、逾時或跑失敗時都略過那一次，只剩 subagent reviewer，流程不停，也不通知你。所以登入過期時沒有人會提醒，想確認它有沒有在用，就看 `.problem-router/reviews/` 底下每一組的資料夾裡，檔名有 `codex` 的那幾份，第一行是不是 `ok`。斷網時 Codex 不會自己結束，那一次要等滿 30 分鐘才略過，所以 review 那一步會特別久
+- **Codex CLI (`codex`)**：每個 review 點的第二個 reviewer (一組只有一張 ticket 時的 final review 除外)，`problem-router:external-model` 問 Codex 與讓 Codex 改檔案時也用它。沒裝、沒登入、撞到用量上限、逾時或跑失敗時都略過那一次，只剩 subagent reviewer，流程不停，也不通知你。所以登入過期時沒有人會提醒，想確認它有沒有在用，就看 `.problem-router/reviews/` 底下每一組的資料夾裡，檔名有 `codex` 的那幾份，第一行是不是 `ok`。斷網時 Codex 不會自己結束，那一次要等滿 30 分鐘才略過，所以 review 那一步會特別久
 
 只有派 `problem-router:external-model` 時才需要下面這幾項，缺了它只是略過或回報原因，流程照做：
 
@@ -132,7 +148,7 @@ Ubuntu 26.04 已經內建這份 profile，只要裝 `bubblewrap`，不用跑後�
 - 停下的步驟只寫在 `pausing.md`〈使用者叫停或要改決定時，在乾淨的地方停〉，`main-session.md`、`owners.md` 與 `changing-decisions.md` 指過去
 - 叫停與改決定在進度檔記的列，靠 `main-session.md`〈平時只讓一個 owner 做事，它剩 1 張 ticket 才開下一個〉那行指令撈出來，它認 decision 的結尾 (`停著`、`等空位`、`等確認`)，而 `progress-file.md` 的接手步驟靠同樣的字分辨。改這些字時，寫幾列假的進度檔跑那行指令確認撈得到。`pausing.md` 寫進 why 的叫停地點，`main-session.md` 靠它看出能不能叫它
 - `changing-decisions.md` 傳給 owner 的訊息寫出它自己的〈owner 收到之後〉，`SKILL.md`〈回答使用者：講用起來的差別，直接說同不同意〉被 `pausing.md` 與 `changing-decisions.md` 指到，節名改了要一起改
-- 用量的兩個上限分在兩個檔案：同時在做事的 owner 數在 `main-session.md`，一個 session 同時做的 ticket 數在 `spec-layer.md`〈一次一張還是並行〉，因為只有一組時不讀 `main-session.md`
+- 用量的兩個上限分在兩個檔案：同時在做事的 owner 數在 `main-session.md`，一個 session 同時做的 ticket 數在 `spec-layer.md`〈一次一張還是並行〉，因為只有一組時不讀 `main-session.md`。這一頁的〈會動到什麼〉也寫了這兩個數字，改上限時一起改
 - `SKILL.md` 的分岔與 `progress-file.md` 的接手步驟都指到 `main-session.md`〈壓縮之後或換 session：先認出自己是總機還是 owner〉，靠指示檔裡總機的名字與最後一行 owner 的名字分辨角色，所以改範本的那兩處時要一起看。開過沒有則看 `start` 列，所以 `resume-old-work.md` 轉換時不記它
 - `pausing.md` 規定的 `paused` 與 `progress-file.md` 規定的 `waiting` 寫在進度檔，phase 不能是編號的樣子，不然 `progress-file.md` 的指令會把它算成單位
 - `ticket-layer.md` 第 7 步看 `worktree-leftovers.sh` 有沒有輸出決定能不能刪 worktree，也寫了被忽略的檔案標 `!!`
@@ -278,4 +294,4 @@ sandbox 的參數在 `sandbox()`，`agy` 與列檔案清單的 `git` 都用它�
 
 **50 分鐘的總上限**：一次 `review` 或外部模型的呼叫最久 50 分鐘，是為了讓等待不碰到 prompt cache 的一小時並留 10 分鐘的餘裕，session 也不會閒置到 auto compact，所以調整 `external_cli.py` 與兩支腳本的各段上限時，總和不要超過它。`agents/external-model.md` 給 Bash 的 `timeout` 也要比它長。
 
-**驗證**：改了 `codex-review.py`、`external-model.py`、`external_cli.py`、`worktree.py`、`worktree-leftovers.sh` 或 `open-owner.sh` 之後跑 `python3 -m unittest discover -s tests`。`test_open_owner.py` 用假的 `claude` 配上真的 tmux，bash 與 zsh 各跑一次 (zsh 那一半在 `test_open_owner_zsh.py`，因為 CI 讓測試檔平行跑，兩個 shell 放同一個檔案就超過兩分鐘)，本機沒有 zsh 時只跑 bash 那一半，CI 兩種都有。改了 `open-owner.sh` 另外跑上面那支 `run.sh`。其他檔案是給 agent 讀的 markdown，沒有單元測試，改了步驟就照[測試 skill 的行為](../testing-skills.md)開真的 session，把一張小 ticket 從開工跑到開 PR。
+**驗證**：改了 `codex-review.py`、`external-model.py`、`external_cli.py`、`worktree.py`、`worktree-leftovers.sh` 或 `open-owner.sh` 之後跑 `python3 -m unittest discover -s tests`。`test_open_owner.py` 用假的 `claude` 配上真的 tmux，bash 與 zsh 各跑一次 (zsh 那一半在 `test_open_owner_zsh.py`，因為 CI 讓測試檔平行跑，兩個 shell 放同一個檔案就超過兩分鐘)，本機沒有 zsh 時只跑 bash 那一半，CI 兩種都有。改了 `open-owner.sh` 另外跑上面那支 `run.sh`。其他檔案是給 agent 讀的 markdown，沒有單元測試，改了之後怎麼驗證、跑到哪裡看[測試 skill 的行為](../testing-skills.md)。

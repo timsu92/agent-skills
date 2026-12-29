@@ -22,12 +22,12 @@
 ### 新增的
 
 - **problem-router 0.5.0**：能查到或跑得出答案的事由 agent 自己找，只有決策問你。談定的做法依賴別人的工具或平台怎麼反應時，在寫程式之前就先實測，結果寫進 spec。你一直在問名詞或前後矛盾時，它會停下來建議先把概念弄懂 (#78)
-- **problem-router 0.5.0**：spec 多三節，依賴的外部行為與實測結果、怎麼證明做完、架構。切 ticket 前先定好模組、介面與每個狀態由誰負責，每一組的第一張先做出接上真的呼叫者的骨架，每張 ticket 列出會改的檔案，兩組會不會撞在一起開工前就看得出來 (#79)
+- **problem-router 0.5.0**：spec 多三節，依賴的外部行為與實測結果、怎麼證明做完、架構。切 ticket 前先定好模組、介面與每個狀態由誰負責，每一組的第一張先做出接上真的呼叫者的骨架，每張 ticket 列出會改的檔案，兩組會不會撞在一起開工前就看得出來。架構比完還有爭議、而且選錯要重做好幾張 ticket 時，agent 會自己把設計問題交給 Codex 與 Gemini 各做一版，花的是你在那兩家的用量，問題檔與模型讀過的檔案會送到 OpenAI 與 Google (#79)
 - **problem-router 0.5.0**：session 被壓縮或換一個接手時，從進度檔接著做，不重做做完的部分。刪 worktree 之前先檢查有沒有只存在那裡的東西 (沒 commit 的改動、submodule 裡沒 push 的 commit、`.env`)，有就留著並告訴你 (#77)
 - **problem-router 0.5.0**：每張 ticket 由一位獨立 reviewer 加 Codex 看一次、一次修完，再只看修正的範圍。修了三輪還有問題時先檢查是不是前提、測試或指示錯了 (#81)
 - **problem-router 0.5.0**：review 找到以前就有的問題，而它會讓你遺失資料或讓專案主打的功能失效時，在當下那張 ticket 修，不再只是另開 issue (#81、#82)
 - **problem-router 0.5.0**：ticket 收尾時檢查同一份 spec 底下每一張還開著的 ticket，前提被改掉的就在那一張留言，不再只看被它擋住的 (#82)
-- **problem-router 0.5.0**：一組做完之後，由沒寫過它的 agent 照使用者的方式實際操作，過了才開 PR 並通知你，說完接著做別的，不停下來等 merge。因為缺帳號或硬體而操作不了時，PR 照樣開並寫明哪裡沒測到。一份 spec 有好幾組時，每一組都驗收過之後，再把它們合在一起驗收一次，找到的問題退回那一組修。repo 還沒有教 agent 怎麼操作那個介面的 verify skill 時會建一支，跟著 PR 進來。裝了 `zyx` 的機器另外跑它的 `alint` 與 `human-voice` (#83)
+- **problem-router 0.5.0**：一組做完之後，由沒寫過它的 agent 照使用者的方式實際操作，過了才開 PR 並通知你，說完接著做別的，不停下來等 merge。因為缺帳號或硬體而操作不了時，PR 照樣開並寫明哪裡沒測到。一份 spec 有好幾組時，每一組都驗收過之後，再把它們合在一起驗收一次，找到的問題退回那一組修。repo 還沒有教 agent 怎麼操作那個介面的 verify skill 時會建一支，跟著 PR 進來。裝了 `zyx` 的機器另外跑它的 `alint` 與 `human-voice`。過夜的工作結束時，agent 會自己把進度檔、`git log`、交接留言與 findings 交給 Codex 或 Gemini 檢查一次，花的是你在那一家的用量，這些內容會送到 OpenAI 或 Google (#83)
 - **problem-router 0.5.0**：一份 spec 有好幾組 ticket、主 session 又跑在 tmux 裡時，每一組由獨立的 session 在自己的 window 做，你看得到也能直接打字進去。原本的 session 一個接一個開：平常一組在做，它剩 1 張 ticket 才開下一組，同時在做事的最多 2 組。剩下的 ticket 都在等你回答的組不佔名額，空出來的給別組。它們決定不了的事先問原本的 session，那裡也決定不了才問你 (#80、#92)
 - **problem-router 0.5.0**：做到一半想推翻已經決定的事時，先告訴你影響、風險與要重做什麼，你確認了才改 spec、ticket 與程式。只有會被改到的 ticket 停下，其他照做。沒有 spec 的小變更說完影響就改 (#93)
 - **problem-router 0.5.0**：說「先暫停」時不再派新的工作，在跑的做完手上那一小步就停，停好告訴你每一組做到哪裡，你說繼續才接著做，也可以只讓某幾組繼續。在某一組的 window 說只停那一組 (#93)
@@ -53,7 +53,7 @@
 - **problem-router 0.5.0**：PR 本文不再有〈偏離〉與 `## 沒有修的 findings`，改成 40 行以內的四節：行為的前後對照、要決定的事、證據、影響範圍。裁決與完整的 review 報告在 PR 的留言 (#83)
 - **problem-router 0.5.0**：Codex 沒裝、沒登入或用量用完時直接略過，不再停下來問，也不再在 issue 留言記錄。登入過期時沒有人會提醒，想確認就看 `.problem-router/reviews/` 裡檔名有 `codex` 的檔案，第一行是不是 `ok`。原本請 Codex 比較兩種做法的步驟也拿掉，由 agent 對照 spec 自己決定 (#81)
 - **problem-router 0.5.0**：自己直接呼叫 `codex-review.py` 的地方要跟著改，因為 `compare` 指令與 `--plan`、`--brief` 兩個參數拿掉了，沒裝與沒登入的狀態從 `unavailable <原因>` 改成 `skipped <原因>`，而 `--spec` 指的檔案不存在時改成呼叫錯誤 (#90)
-- **problem-router 0.5.0**：實作者不再一律用 sonnet、修到第 4 輪才換更強的模型。現在先看你指定的，再看 `/pstack:setup-pstack` 寫的 `~/.claude/rules/pstack-models.md`，都沒有才先用 sonnet，而第一次修完還有大問題時就換成跟主 session 同一個模型。跑過 `setup-pstack` 的人會照那份設定，它的預設是 opus，用量會比 sonnet 多。想固定用某個模型時，在 repo 的 `docs/agents/workflow.md` 寫一句，例如「實作者用 sonnet」，它比那份設定優先 (#84)
+- **problem-router 0.5.0**：實作者不再一律用 sonnet、修到第 4 輪才換更強的模型。現在先看你指定的，再看 `/pstack:setup-pstack` 寫的 `~/.claude/rules/pstack-models.md`，都沒有才先用 sonnet，而第一次修完還有大問題時就換成跟 owner (帶那一組的 session) 同一個模型。跑過 `setup-pstack` 的人會照那份設定，它的預設是 opus，用量會比 sonnet 多。想固定用某個模型時，在 repo 的 `docs/agents/workflow.md` 寫一句，例如「實作者用 sonnet」，它比那份設定優先 (#84)
 - **problem-router 0.5.0**：不再請你確認測試要從哪裡切入，也不再問 ticket 怎麼切，兩件都照 spec 的架構一節。不同意時改 spec issue 的那一節，或直接告訴 agent (#79)
 
 ### 修正的
@@ -63,7 +63,6 @@
 - **tools 0.2.0**：`tools:tmux` 送 `-` 開頭的文字不再失敗。工作目錄名稱裡有 `#` 時，照新的寫法程式才會從那個資料夾開始，以前會默默從別的地方開始。等畫面上出現某段字時照字面比對，像 `[y/N]` 這種提示以前永遠等不到 (#94)
 - **problem-router 0.5.0**：開工前一定讀 ticket 本文與每一則留言，並檢查前提還成不成立。以前寫 plan 前不讀，別張 ticket 留下的提醒就漏掉了。只是做法不對就照實際情況做，會改變要解決的問題才停下來問 (#72、#77)
 - **problem-router 0.5.0**：沒有 manual 的 repo 不再每個 session 都被提醒缺 `docs/agents/manual.md` 而要跑 setup (#84)
-- **problem-router 0.5.0**：`linting-a-manual` 檢查連結時略過 `.problem-router/`，工作紀錄裡的斷連結不會混進報告，也不會讓沒有別頁連過去的 manual 頁漏報 (#84)
 - **開發**：`check_third_party.py --track` 也能用在還沒寫 `ref` 或 `sha` 的新項目 (#76)
 
 ## 2026-12-12

@@ -168,6 +168,6 @@
 - **改法**：檔案、issue、branch 與 worktree 都不動，只在表上列一列，並在 Step 4 照這五類告訴使用者，寫出編號與 branch，由上往下第一個符合的就是它的類別：
   - **請那個 session 先把長期主線併進來**：`.problem-router/progress/` 已經有進度檔、還沒做完的，不用轉換，但它的 worktree 裡還是升級前的 `docs/agents/`，等升級的改動進了長期主線再併
   - **等他按 merge**：PR 已經開著的，照常按就好，本文只有摘要也不用管
-  - **worktree 可以刪**：branch 已經 merge 進長期主線或它的 integration branch 的。請他自己刪，因為自動收拾只認進度檔記過的。刪之前先跑 `bash <problem-router:problem-router 的資料夾>/worktree-leftovers.sh <path>`，它會列出只存在那裡、刪掉就救不回來的東西
+  - **worktree 可以刪**：branch 已經 merge 進長期主線或它的 integration branch 的。請他自己刪，因為自動收拾只認進度檔記過的。刪之前先跑 `bash <skill-dir>/../problem-router/worktree-leftovers.sh <path>` (`<skill-dir>` 是 `problem-router:upgrade-problem-router` 的 `SKILL.md` 所在的目錄)，它會列出只存在那裡、刪掉就救不回來的東西
   - **先不要刪，由他決定**：branch 哪裡都還沒 merge，而 issue 已經關了或找不到 issue 的，可能是做完了忘記 merge，也可能是不做了。寫出有幾個 commit 沒有 merge，因為 `worktree-leftovers.sh` 不檢查這件事
   - **接著做時會先轉換**：做到一半、暫停，或本文只有摘要的。跟 agent 說接著做哪一份就好，它會照 [resume-old-work.md](resume-old-work.md) 做，已經做完的不重做

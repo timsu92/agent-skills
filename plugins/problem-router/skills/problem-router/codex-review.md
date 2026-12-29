@@ -12,8 +12,10 @@ Codex (OpenAI 的 CLI) 跟 subagent reviewer 同時看同一份改動，因為�
 
 ## 在要 review 的 worktree 裡背景執行，沒結束就繼續等
 
+`<skill-dir>` 是 `problem-router:problem-router` 的 `SKILL.md` 所在的目錄：
+
 ```bash
-cd <這次 review 看的 worktree> && python3 <這支 skill 的資料夾>/codex-review.py review --base <base> --spec <ticket 檔> [--spec <spec 檔>] > <reviews 資料夾>/<ticket>-codex-<k>.txt 2>&1
+cd <這次 review 看的 worktree> && python3 <skill-dir>/codex-review.py review --base <base> --spec <ticket 檔> [--spec <spec 檔>] > <reviews 資料夾>/<ticket>-codex-<k>.txt 2>&1
 ```
 
 - **`--base`**：第 1 輪跟給 reviewer 的 `<base>` 一樣。re-review 換成修正前的 commit，也就是上一輪 findings 檔寫的 HEAD

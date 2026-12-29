@@ -116,7 +116,7 @@ git -C <integration branch 的 worktree> merge --no-ff <ticket branch>
 
 1. **檢查與留言**：照 `problem-router:closing-a-ticket` 做完它的四步
 2. **關 ticket**：照 [spec-layer.md](spec-layer.md)〈關 issue〉。ticket 的 branch 兼當 integration branch 時，這一項與下一項都等 PR merge 才做
-3. **刪 worktree**：先跑 `bash <這支 skill 的資料夾>/worktree-leftovers.sh <path>`，它列出只存在那裡、刪掉就救不回來的東西。有輸出就留著，告訴使用者列出了什麼，只剩標 `!!` 而且都能重新產生的 (例如 `__pycache__/`) 不算。可以刪才 `git worktree remove <path>`，git 因為有 submodule 而拒絕時加 `--force`
+3. **刪 worktree**：先跑 `bash <skill-dir>/worktree-leftovers.sh <path>` (`<skill-dir>` 是 `problem-router:problem-router` 的 `SKILL.md` 所在的目錄)，它列出只存在那裡、刪掉就救不回來的東西。有輸出就留著，告訴使用者列出了什麼，只剩標 `!!` 而且都能重新產生的 (例如 `__pycache__/`) 不算。可以刪才 `git worktree remove <path>`，git 因為有 submodule 而拒絕時加 `--force`
 
 做完回到 [spec-layer.md](spec-layer.md)〈ticket 迴圈〉取下一張，這一組都做完了就進〈收尾〉。
 

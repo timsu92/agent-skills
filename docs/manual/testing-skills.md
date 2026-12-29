@@ -82,7 +82,7 @@ CLAUDE_CONFIG_DIR=<新的空資料夾> CLAUDE_SECURESTORAGE_CONFIG_DIR=$HOME/.cl
 操作 tmux 的做法 (自己的 server、指定目標、送文字與按鍵、等訊號、收尾) 照 `tools:tmux` 這支 skill，也就是 `plugins/tools/skills/tmux/SKILL.md` ([manual 頁](tools/tmux.md))，下面只寫 Claude Code 特有的地方：
 
 1. 在測試 repo 裡啟動 `claude --model <模型> --permission-mode default --settings <設定檔>`，前面一樣寫上那兩個變數。新的設定目錄預設是 auto 模式，所以要明寫 `default`。從 Claude Code 裡面開時，tmux 用 `env -i` 只帶 `HOME`、`USER`、`PATH`、`SHELL`、`LANG`、`TERM`，兩個變數改用 `new-session -e` 給，因為外層 session 的 `CLAUDE_CODE_*` 變數 (含它的訊息通道) 會一起繼承下去
-2. 視窗開高一點，例如 `-x 220 -y 160`，不然長的指令在權限詢問裡會被截掉，看不到全部就不該按
+2. window 開高一點，例如 `-x 220 -y 160`，不然長的指令在權限詢問裡會被截掉，看不到全部就不該按
 3. 第一次用新的設定目錄會先問配色與安全說明，都按 `Enter`。接著問信不信任這個資料夾，只有測試 repo 是你自己建的才送 `Down` 移到「Yes, I trust this folder」，讀畫面確認之後再送 `Enter`
 4. 送出那句話，文字與 `Enter` 分兩次送
 5. 等 `events.jsonl` 多一行 `Stop`，或畫面出現 `Do you want to`、`Enter to select`。前者是回合結束，後兩者是在等你回答。主 session 派出 subagent 之後回合也會結束，所以看到 `Stop` 時先看畫面最下面還有沒有 subagent 在跑
