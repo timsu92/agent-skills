@@ -407,7 +407,8 @@ def check_dependency_page(root: Path) -> list[str]:
 
 
 def check_named_skills(root: Path) -> list[str]:
-    """Every `<plugin>:<name>` that our markdown names, for a plugin of this repo, is a skill or agent of that plugin.
+    """Every `<plugin>:<name>` that the markdown under plugins/ names, for a plugin of this repo, is a skill or agent
+    of that plugin.
 
     install_test.sh checks the names of third-party plugins, which need an installed copy.
     """

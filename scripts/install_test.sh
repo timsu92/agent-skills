@@ -72,8 +72,8 @@ print(next(p["installPath"] for p in json.load(sys.stdin) if p["id"] == sys.argv
 ' "$1" <<<"$list"
 }
 
-# A fixed list of an upstream plugin's skills would fail whenever upstream adds
-# one, so only what our skills name has to be there.
+# Upstream may add skills at any time, so only what our skills name has to be
+# there.
 pstack_dir=$(install_path "pstack@$mkt")
 python3 "$scripts/check_pstack.py" "${pstack_flags[@]}" "$pstack_dir" || fail "the installed pstack is not what marketplace.json and our skills expect"
 for name in superpowers mattpocock-skills; do

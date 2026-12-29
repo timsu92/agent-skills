@@ -1,4 +1,3 @@
-"""The tests of test_open_owner.py, from zsh."""
 import shutil
 import unittest
 

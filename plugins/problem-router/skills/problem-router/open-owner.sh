@@ -62,8 +62,8 @@ shell_has_the_terminal() {
   case $(cat "/proc/$6/wchan" 2>/dev/null) in *do_wait* | *sigsuspend* | *pipe_*) return 1 ;; esac
 }
 
-# Keys typed before the shell reads a command line go to whatever its startup files run, such as a question. Only the
-# line editor of zsh turns inlcr on, and that of bash turns icrnl off. A question by `read` does neither.
+# Keys typed before the shell reads a command line go to whatever its startup files run, such as a question. The line
+# editor of zsh turns inlcr on, and that of bash turns icrnl off. A question by `read` does neither.
 shell_ready() {
   case $(tmux display-message -p -t "$pane" '#{pane_current_command}'):$({ stty -a <"$tty"; } 2>/dev/null) in
     zsh:*[[:space:]]inlcr* | bash:*-icrnl*) shell_has_the_terminal ;;

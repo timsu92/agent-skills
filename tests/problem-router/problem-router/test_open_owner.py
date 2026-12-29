@@ -1,7 +1,8 @@
 """Every test runs its own tmux server with `-L` and `-f /dev/null`, so it never touches the developer's tmux. In CI
 (CI=true) a missing tmux or zsh fails instead of being left out, so the checks cannot silently stop. What the real
 Claude Code does with the command is checked by open-owner-real/run.sh. The tests run from bash here and from zsh in
-test_open_owner_zsh.py, because CI runs test files side by side and one file for both takes over two minutes."""
+test_open_owner_zsh.py. Keep each shell in a file of its own: CI runs test files side by side and is meant to take
+under two minutes."""
 import json
 import os
 import pathlib
