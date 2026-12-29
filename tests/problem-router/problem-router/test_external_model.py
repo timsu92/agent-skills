@@ -77,7 +77,9 @@ class ModelCase(CliCase):
         self.log = self.tmp / "calls.jsonl"
         self.stdin = self.tmp / "stdin.jsonl"
         self.pidfile = self.tmp / "pids"
-        self.path_with_fake = os.pathsep.join([str(FAKES), os.path.dirname(shutil.which("python3") or sys.executable)])
+        # `sh` is what the fake runs a step's "sh" with, and python3 may be in a folder that has none.
+        self.path_with_fake = os.pathsep.join([str(FAKES), os.path.dirname(shutil.which("python3") or sys.executable),
+                                               os.path.dirname(shutil.which("sh"))])
         self.machine = self.tmp / "etc-codex"
         machine = mock.patch.object(external_model, "MACHINE_FOLDER", str(self.machine))
         machine.start()
