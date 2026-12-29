@@ -7,7 +7,7 @@
 ## 測試指令
 
 - **完整測試套件**：`python3 -m unittest discover -s tests && python3 scripts/validate.py --base origin/HEAD`。少了 `--base` 就不會檢查改了 plugin 有沒有調版本，CI 會擋下來
-- **條件式**：要真的 `bwrap` 的測試 (`test_external_model_gemini.py` 裡名稱是 `RealSandbox` 開頭的) 在 `bwrap` 起不來的機器上會略過，設了 `REQUIRE_BWRAP=1` 時改成失敗，在哪裡跑見 manual 的 `docs/manual/problem-router/problem-router.md`〈維護注意〉。`tests/tools/tmux/` 在沒有 `tmux` 的機器上整個略過。`tests/problem-router/problem-router/real_codex.py` 對真的 Codex 檢查，不在 `unittest discover` 裡，要手動跑
+- **條件式**：要真的 `bwrap` 的測試 (`test_external_model_gemini.py` 裡名稱是 `RealSandbox` 開頭的) 在 `bwrap` 起不來的機器上會略過，設了 `REQUIRE_BWRAP=1` 時改成失敗，在哪裡跑見 manual 的 `docs/manual/problem-router/problem-router.md`〈維護注意〉。以 root 跑時另有幾條靠檔案權限擋讀寫的測試會略過，所以也要用一般使用者跑一次。`tests/tools/tmux/` 在沒有 `tmux` 的機器上整個略過。`tests/problem-router/problem-router/real_codex.py` 對真的 Codex 檢查，不在 `unittest discover` 裡，要手動跑
 - **不算數的子專案**：無
 
 ## 測試檔的位置
