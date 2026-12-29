@@ -20,7 +20,6 @@ SHELLS = [shell for shell in ("bash", "zsh") if CI or shutil.which(shell)]
 
 
 def block(marker):
-    """The one shell block of that section which contains `marker`."""
     section = SKILL.read_text().split(SECTION, 1)[1].split("\n## ", 1)[0]
     found = [b for b in re.findall(r"^```bash\n(.*?)^```$", section, re.M | re.S) if marker in b]
     if len(found) != 1:
@@ -29,7 +28,6 @@ def block(marker):
 
 
 class UserTmux(TmuxCase):
-    """The user's server: session `work` holds the agent's pane, session `other` is a second one."""
     config = ""
 
     def setUp(self):
@@ -46,7 +44,6 @@ class UserTmux(TmuxCase):
         self.use_shell("bash")
 
     def rc(self, text):
-        """What the user's shell runs while it starts."""
         for name in (".zshrc", ".bash_profile"):
             (self.home / name).write_text(text + "\n")
 
@@ -79,7 +76,6 @@ class UserTmux(TmuxCase):
             time.sleep(0.05)
 
     def attach(self, session):
-        """A client of the user's, looking at `session`."""
         term = f"{self.socket}-term"
         self.addCleanup(self.kill, term)
         self.tmux("new-session", "-d", "-x", "120", "-y", "30",
@@ -87,7 +83,6 @@ class UserTmux(TmuxCase):
         self.wait("the client", lambda: session in self.tmux("list-clients", "-F", "#{session_name}").stdout.split())
 
     def agent_runs(self, script, shell="bash", env=None):
-        """One command of the agent's: a fresh shell, so it carries nothing over."""
         return subprocess.run([shell, "-c", script], env=env or self.agent_env, capture_output=True, text=True,
                               timeout=30)
 
@@ -303,7 +298,6 @@ class Closing(UserTmux):
 
 
 class CustomisedTmux(UserTmux):
-    """Settings a user may have that change what names, numbers and finished shells look like."""
     config = ("set -g base-index 1\nsetw -g pane-base-index 1\nset -g prefix C-a\nunbind C-b\n"
               "set -g remain-on-exit on\nset -g allow-rename on\nset -g renumber-windows on\nset -g mouse on\n")
 
