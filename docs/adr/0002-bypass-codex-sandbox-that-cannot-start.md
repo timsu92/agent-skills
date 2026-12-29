@@ -9,7 +9,7 @@
 - **當成 `unavailable`，停下整個 session 問使用者**：使用者一定知道，但這種機器上每個 session 都會被打斷，而且使用者能做的只有去設定 sandbox 或放棄 Codex
 - **不用 sandbox 跑**：選這個。使用者的理由是這種情況會出現在沒有給 bwrap 設定 AppArmor profile 的機器上，而公開發行的 skill 一定會遇到這些機器，他寧可 Codex 在沒有 sandbox 的情況下跑，也不要整份 spec 安靜地少了第二意見
 
-判斷 sandbox 起不來的時機，選的是開跑前先試，而不是跑失敗再重試。失敗的 review 要花一次完整的模型執行，而 `codex sandbox ... -- true` 約 18 到 35 毫秒，不跑模型也不需要登入 (見 `docs/spikes/2026-11-19-codex-sandbox-probe.md`)。
+判斷 sandbox 起不來的時機，選的是開跑前先試，而不是跑失敗再重試。失敗的 review 要花一次完整的模型執行，而 `codex sandbox ... -- true` 約 18 到 35 毫秒，不跑模型也不需要登入 (這是 2026-11-19 在 Docker 裡做 spike 量到的，`codex sandbox` 的行為現在由 [`real_codex.py`](../../tests/problem-router/problem-router/real_codex.py) 重測，見 manual 的[〈維護注意〉](../manual/problem-router/problem-router.md#維護注意))。
 
 ## Consequences
 
