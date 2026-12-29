@@ -40,6 +40,8 @@ class UserTmux(TmuxCase):
         self.home.mkdir()
         self.env["HOME"] = str(self.home)
         self.env.pop("ZDOTDIR", None)
+        # Ubuntu's global zshrc runs compinit, which can stop the startup with a question of its own
+        (self.home / ".zshenv").write_text("skip_global_compinit=1\n")
         self.rc("PS1='ready> '")
         self.use_shell("bash")
 
