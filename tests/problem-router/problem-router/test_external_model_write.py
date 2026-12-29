@@ -17,7 +17,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_external_model import BWRAP, LIMIT, SCRIPT, ModelCase, command, external_cli, external_model, failure, still_runs
-from cli_case import MINUTE
+from cli_case import FAKES, MINUTE
 
 IN_CONTAINER = mock.patch.object(external_cli, "CONTAINER_MARKERS", ("/",))
 ON_HOST = mock.patch.multiple(external_cli, CONTAINER_MARKERS=(), SYSTEMD_CONTAINER="/nonexistent")
@@ -256,8 +256,13 @@ class FolderTests(WriteCase):
         self.assertEqual(os.listdir(victim), [])
 
     def test_a_folder_where_git_does_not_work_is_skipped_error(self):
-        result = self.run_cli(PATH=self.path_with_fake if not shutil.which("git", path=self.path_with_fake) else str(self.empty))
-        self.assertIn(result.out, ("skipped error\n", "skipped not-installed\n"))
+        no_git = self.tmp / "no git"  # the fake codex and the Python that runs it, and nothing else
+        no_git.mkdir()
+        (no_git / "codex").symlink_to(FAKES / "codex")
+        (no_git / "python3").symlink_to(sys.executable)
+        result = self.run_cli(installed=False, PATH=str(no_git))
+        self.assertStatus(result, "skipped error", "No such file or directory: 'git'")
+        self.assertEqual(self.execs(result), [])
         (self.main / ".git/config").write_text("[broken")
         result = self.run_cli()
         self.assertStatus(result, "skipped error")
