@@ -1,6 +1,6 @@
 # 外部模型
 
-需要 Claude 以外的模型回答一個問題，或在一個 worktree 裡改檔案時，派 `problem-router:external-model` 這個 agent。它把問題檔原樣交給外部模型、等到結束、把回答一字不差存成檔案，再回報狀態與路徑。同一時間可以派好幾個。
+需要 Claude 以外的模型回答一個問題，或在一個 worktree 裡改檔案時，派 `problem-router:external-model` 這個 agent。它把問題檔原樣交給外部模型、等到結束、把回答一字不差存成檔案，再回報狀態與路徑。同一時間可以派好幾個。這個 agent 只有 Claude Code 有，所以你自己跑在 Codex 裡時，當作沒有外部意見，略過。
 
 ## 派工
 
@@ -60,7 +60,7 @@
 | `partial rate-limited`、`partial timeout`、`partial error`、`partial no-sandbox` | 只有 `write` 會有。它沒做完就停了，或做完了而回答檔存不下來，而 worktree 裡已經有它改的檔案。停下的原因跟下面同名的 `skipped`、`blocked` 一樣 | 先照上面的第 6 步看它改了什麼，再選一種：自己接著改完、留著改動再派一次 (模型會先看已經有的改動再接著做)，或還原它改的檔案。之後還能不能派這個工具，照下面同名的那一列 |
 | `unsafe git` | 只有 `write` 會有。worktree 裡多了或改了 git 會拿來執行程式的東西，例如子資料夾裡多出一個 `.git`，或 `PATH` 找得到的一支 `git`。在那裡跑任何 git 指令，都可能在沙箱外面執行外部模型寫的程式，`git status` 與 `git diff` 也算 | 照下面的〈`unsafe git`〉做 |
 | `skipped not-installed`、`skipped not-logged-in` | 這台機器沒有裝這個工具，或沒有登入 | 略過，這個 session 不再派這個工具 |
-| `skipped inside-codex` | 你自己就跑在 Codex 裡，而指定的工具也是 `codex` | 略過，這個 session 不再派這個工具 |
+| `skipped inside-codex` | 你用的 Claude Code 是從 Codex 裡開的，而指定的工具是 `codex` | 略過，這個 session 不再派這個工具 |
 | `blocked no-sandbox` | 這個工具的沙箱在這台機器起不來，而沒有沙箱就擋不住它改到不該改的檔案，所以沒有跑。例外是 `codex` 在 container 裡派 `write` 時不用沙箱照樣跑，因為 container 本身就是隔離 | 略過，這個 session 不再用同一種模式派這個工具，因為兩種模式要的沙箱不一樣，一種起不來不代表另一種起不來 |
 | `blocked machine-settings` | 這台機器給所有使用者的 Codex 設定 (`/etc/codex/`) 裡有不能確定無害的項目，可能讓它改到不該改的檔案或讀不到檔案，或那裡的設定檔讀不懂，所以沒有跑。附上的訊息指出是哪個檔案的哪一項 | 略過，這個 session 不再用同一種模式派 `codex`，因為 `write` 能接受的設定比 `answer` 少 |
 | `skipped rate-limited` | 額度用完，而且重置的時間不明或太晚。Gemini 的額度常以週計，一等就是好幾天 | 略過，附上的訊息寫的重置時間到之前不再派這個工具，沒寫就下次需要時照常派 |
