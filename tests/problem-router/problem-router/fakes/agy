@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S python3 -S
 """A stand-in for `agy`, the Gemini CLI.
 
 external-model.py gives it a clean environment, so what it does comes from `fake.json` beside it. The tests copy
@@ -18,11 +18,10 @@ In the real bwrap `fake.json` can't be seen. Then the question is a JSON object 
 answer is a JSON object with what came of it, see attempt(). With "child" in it, a FIFO as above, the answer comes
 30 seconds late.
 """
+# What only some calls need is imported there, because the tests start this many times.
 import itertools
 import json
 import os
-import socket
-import subprocess
 import sys
 import time
 
@@ -50,9 +49,11 @@ def attempt(what):
             return file.read()
 
     def connect(path):
+        import socket
         with socket.socket(socket.AF_UNIX) as client:
             client.connect(path)
 
+    import subprocess
     ways = {"overwrite": overwrite, "create": create, "remove": os.remove, "chmod": lambda path: os.chmod(path, 0o777),
             "rename": lambda path: os.rename(path, path + ".moved"), "link": lambda path: os.symlink("x", path + ".link"),
             "remount": lambda path: subprocess.run(["mount", "-o", "remount,rw,bind", path], capture_output=True).returncode
@@ -94,6 +95,7 @@ def events(messages, result):
 
 
 def start_child(fifo):
+    import subprocess
     subprocess.Popen([sys.executable, "-c", "import sys, time; fifo = open(sys.argv[1], 'w'); "
                       "print('started', file=fifo, flush=True); time.sleep(30)", fifo], start_new_session=True)
 
@@ -130,6 +132,7 @@ if "--no-server" in argv:
     if "child" in step:
         start_child(step["child"])
     if "sh" in step:
+        import subprocess
         subprocess.run(["sh", "-ec", step["sh"]], check=True, stdout=subprocess.DEVNULL)
     messages = step.get("messages", ["the answer"])
     if "--output-format=stream-json" not in argv:

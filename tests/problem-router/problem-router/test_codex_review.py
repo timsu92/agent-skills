@@ -1,3 +1,4 @@
+import ast
 import contextlib
 import dataclasses
 import importlib.util
@@ -45,7 +46,7 @@ class CliCase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.log = Path(self.tmp.name) / "calls.jsonl"
+        self.log = Path(self.tmp.name) / "calls.log"
         self.empty_dir = Path(self.tmp.name) / "empty"
         self.empty_dir.mkdir()
         python_dir = os.path.dirname(shutil.which("python3") or sys.executable)
@@ -82,7 +83,7 @@ class CliCase(unittest.TestCase):
                 code = exit_.code
         calls = []
         if self.log.exists():
-            calls = [json.loads(line) for line in self.log.read_text().splitlines()]
+            calls = [ast.literal_eval(line) for line in self.log.read_text().splitlines()]
         return Result(code, out.getvalue(), err.getvalue(), calls, order)
 
     def assertStatus(self, result, status):

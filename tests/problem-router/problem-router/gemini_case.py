@@ -72,7 +72,7 @@ class GeminiCase(CliCase):
     def install(self, name):
         """The fake's first line names this Python, because the environment that the script gives it has a PATH of its own."""
         copy = self.bin / name
-        copy.write_text("#!%s\n%s" % (self.python, (FAKES / name).read_text().partition("\n")[2]))
+        copy.write_text("#!%s -S\n%s" % (self.python, (FAKES / name).read_text().partition("\n")[2]))
         copy.chmod(0o755)
 
     def argv(self, cd=None, prompt=None, out=None, mode="answer"):

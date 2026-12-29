@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S python3 -S
 """A stand-in for `bwrap` that keeps nothing in or out: it writes down how it was called and runs the command,
 except for `test` and `sh -c`, which ask whether there is a sandbox and are answered with yes.
 

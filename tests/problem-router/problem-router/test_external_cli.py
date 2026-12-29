@@ -26,7 +26,7 @@ class ScriptCase(unittest.TestCase):
         (self.tmp / "question.md").write_text("a question\n")
         self.python = shutil.which("python3") or sys.executable
         self.env = {"PATH": os.pathsep.join([str(HERE / "fakes"), os.path.dirname(self.python)]),
-                    "FAKE_CODEX_LOG": str(self.tmp / "calls.jsonl"), "FAKE_CODEX_STDIN": str(self.tmp / "stdin.jsonl"),
+                    "FAKE_CODEX_LOG": str(self.tmp / "calls.log"), "FAKE_CODEX_STDIN": str(self.tmp / "stdin.log"),
                     "FAKE_CODEX_EXEC_TEXT": "the answer", "HOME": str(self.tmp),
                     "FAKE_CODEX_APP_SERVER_LOG": str(self.server_log)}
 

@@ -1,4 +1,5 @@
 """What the tests of external-model.py share, whichever tool they ask it for."""
+import ast
 import contextlib
 import dataclasses
 import io
@@ -52,7 +53,12 @@ class CliCase(unittest.TestCase):
             self.made = None if there else self.answer
 
     def read_lines(self, path):
+        """The JSON lines that fakes/bwrap and fakes/agy write."""
         return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+
+    def read_records(self, path):
+        """The lines that fakes/codex writes."""
+        return [ast.literal_eval(line) for line in path.read_text().splitlines()] if path.exists() else []
 
     def assertStatus(self, result, status, *said):
         self.assertEqual((result.code, result.out), (0, status + "\n"), result.err)

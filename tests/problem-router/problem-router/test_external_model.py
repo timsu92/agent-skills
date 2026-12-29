@@ -74,8 +74,8 @@ class ModelCase(CliCase):
         self.prompt = self.tmp / "question.md"
         self.prompt.write_text("a question\n")
         self.answer = self.tmp / "answer.md"
-        self.log = self.tmp / "calls.jsonl"
-        self.stdin = self.tmp / "stdin.jsonl"
+        self.log = self.tmp / "calls.log"
+        self.stdin = self.tmp / "stdin.log"
         self.pidfile = self.tmp / "pids"
         # `sh` is what the fake runs a step's "sh" with, and python3 may be in a folder that has none.
         self.path_with_fake = os.pathsep.join([str(FAKES), os.path.dirname(shutil.which("python3") or sys.executable),
@@ -102,7 +102,7 @@ class ModelCase(CliCase):
             leftover.unlink(missing_ok=True)
         with self.new_out():
             done = run_main(external_model, [*(argv or self.argv()), *extra], self.environ(installed, **env))
-        return Result(*done, self.read_lines(self.log), self.read_lines(self.stdin))
+        return Result(*done, self.read_records(self.log), self.read_records(self.stdin))
 
     def run_steps(self, *steps, **env):
         return self.run_cli(FAKE_CODEX_EXEC_SEQUENCE=json.dumps(steps), **env)
