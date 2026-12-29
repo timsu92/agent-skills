@@ -1,7 +1,7 @@
 {
   "name": "tools",
   "version": "0.2.0",
-  "description": "Techniques for driving other programs: operating an interactive terminal program through a private tmux server.",
+  "description": "Techniques for driving other programs: operating an interactive terminal program through tmux, on a private server or in a window the user can see and type in.",
   "author": {
     "name": "timsu92"
   },

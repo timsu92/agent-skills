@@ -23,7 +23,7 @@
     {
       "name": "tools",
       "source": "./plugins/tools",
-      "description": "Techniques for driving other programs: operating an interactive terminal program through a private tmux server."
+      "description": "Techniques for driving other programs: operating an interactive terminal program through tmux, on a private server or in a window the user can see and type in."
     },
     {
       "name": "anatomy",
