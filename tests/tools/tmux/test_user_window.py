@@ -47,6 +47,8 @@ def prose(pattern):
 IDENTITY = r'\Atmux list-panes .*"\$mine"\n\Z'
 READY = r"\Aready\(\)"
 REPORT = "attach 的 client"
+SOMEBODY_LOOKS = r"\A\[ .*window_active_clients"
+SCROLLED_BACK = r"\A! tmux .*pane_in_mode"
 
 
 def send_block():
@@ -137,15 +139,15 @@ class UserTmux(TmuxCase):
     def ready_or_gone(self, mine, shell="bash"):
         return self.with_window(mine, block(READY) + block(r"\Aready \|\|"), shell)
 
-    def over(self, mine, exit_file, shell="bash"):
-        condition = block(r"\A\[ -s ").replace("<檔案>", shlex.quote(str(exit_file)))
+    def over(self, mine, exit_file, shell="bash", without=""):
+        condition = block(r"\A\[ -s ").replace(without, "").replace("<檔案>", shlex.quote(str(exit_file)))
         return self.with_window(mine, block(READY) + condition, shell).returncode == 0
 
     def send(self, mine, text, shell="bash"):
         return self.with_window(mine, send_block().replace("'要打的字'", shlex.quote(text)), shell)
 
     def state(self, mine, shell="bash"):
-        return self.with_window(mine, block("#{window_active_clients}"), shell).stdout.strip()
+        return self.with_window(mine, block("#{window_active_clients} #{window_panes}"), shell).stdout.strip()
 
     def close(self, mine, shell="bash"):
         return self.with_window(mine, block("kill-pane"), shell)
@@ -244,10 +246,15 @@ class ShellReady(UserTmux):
     ask = {"bash": "read -n 1 -p 'Update [y/n]? ' answer", "zsh": "read -q 'answer?Update [y/n]? '"}
 
     def test_not_while_a_startup_question_waits(self):
-        for user_shell in SHELLS:
-            with self.subTest(shell=user_shell):
+        script = self.tmp / "ask.sh"
+        script.write_text("read -e -n 1 -p 'Update [y/n]? ' answer\n")
+        asks = [(shell, self.ask[shell]) for shell in SHELLS]
+        if "zsh" in SHELLS:  # bash starts such a script in its own process group, so there only the screen shows it
+            asks.append(("zsh", f"bash {script}"))
+        for user_shell, ask in asks:
+            with self.subTest(shell=user_shell, ask=ask):
                 self.use_shell(user_shell)
-                self.rc(f"{self.ask[user_shell]}; PS1='ready> '")
+                self.rc(f"{ask}; PS1='ready> '")
                 mine, pane = self.open_window()
                 self.wait("the question", lambda: "Update" in self.screen(pane))
                 self.assertFalse(self.is_ready(mine))
@@ -325,15 +332,61 @@ class RunningInTheShell(UserTmux):
                 self.wait("the end", lambda: self.over(mine, out, agent_shell))
                 self.assertEqual(out.read_text(), "")
 
-    def test_ctrl_z_writes_the_code_the_skill_names(self):
-        linux, mac = prose(r"寫的是 (\d+) \(macOS 是 (\d+)\) 代表他按了 Ctrl\+Z")
+    def test_a_script_that_puts_the_terminal_in_raw_mode_is_waited_for(self):
+        for user_shell, agent_shell in product(SHELLS, SHELLS):
+            with self.subTest(user=user_shell, agent=agent_shell):
+                raw, done = (self.tmp / f"{name}-{user_shell}-{agent_shell}" for name in ("raw", "done"))
+                script = self.tmp / "build.sh"
+                script.write_text(f"stty -icrnl -icanon\ntouch {raw}\nuntil [ -e {done} ]; do sleep 0.1; done\n"
+                                  "stty icrnl icanon\nexit 3\n")
+                mine, _, out = self.start_line(user_shell, f"bash {script}")
+                self.wait("raw mode", raw.exists)
+                self.assertFalse(self.over(mine, out, agent_shell))
+                done.touch()
+                self.wait("the end", lambda: self.over(mine, out, agent_shell))
+                self.assertEqual(out.read_text(), "3\n")
+
+    def test_a_shell_the_command_opened_is_waited_for(self):
+        inner = {"bash": "PS1='inner> ' bash --norc -i", "zsh": "PS1='inner> ' zsh -f -i"}
+        for user_shell, inner_shell, agent_shell in product(SHELLS, SHELLS, SHELLS):
+            with self.subTest(user=user_shell, inner=inner_shell, agent=agent_shell):
+                mine, pane, out = self.start_line(user_shell, inner[inner_shell])
+                self.wait("its prompt", lambda: re.search("^inner> ", self.screen(pane), re.M))
+                time.sleep(0.2)
+                self.assertFalse(self.over(mine, out, agent_shell))
+                self.type_line(pane, "exit 3")
+                self.wait("the end", lambda: self.over(mine, out, agent_shell))
+                self.assertEqual(out.read_text(), "3\n")
+
+    def test_a_question_the_shell_itself_asks_needs_the_shorter_condition(self):
+        ask = {"bash": "read -e -p 'Name? ' name", "zsh": "vared -p 'Name? ' -c name"}
+        without = prose(r"把條件裡的 `([^`]+)` 拿掉")
+        for user_shell, agent_shell in product(SHELLS, SHELLS):
+            with self.subTest(user=user_shell, agent=agent_shell):
+                mine, pane, out = self.start_line(user_shell, ask[user_shell])
+                self.wait("the question", lambda: re.search(r"^Name\?", self.screen(pane), re.M))
+                self.wait("the line editor", lambda: self.over(mine, out, agent_shell))
+                self.assertEqual(out.read_text(), "")
+                self.assertFalse(self.over(mine, out, agent_shell, without))
+                self.type_line(pane, "x")
+                self.wait("the end", lambda: self.over(mine, out, agent_shell, without))
+                self.assertEqual(out.read_text(), "0\n")
+
+    def test_ctrl_z_and_a_program_ending_with_that_code_differ_on_the_screen(self):
+        linux, mac = prose(r"寫的是 (\d+) \(macOS 是 (\d+)\)")
+        code = mac if sys.platform == "darwin" else linux
+        paused = dict(zip(("bash", "zsh"), prose(r"bash 的 `(\w+)`、zsh 的 `(\w+)`")))
         for user_shell, agent_shell in product(SHELLS, SHELLS):
             with self.subTest(user=user_shell, agent=agent_shell):
                 mine, pane, out = self.start_line(user_shell, "sleep 30")
                 self.tmux("send-keys", "-t", pane, "C-z")
-                self.wait("the code", lambda: out.read_text().endswith("\n"))
-                self.assertEqual(out.read_text(), f"{mac if sys.platform == 'darwin' else linux}\n")
-                self.assertTrue(self.over(mine, out, agent_shell))
+                self.wait("the end", lambda: self.over(mine, out, agent_shell))
+                self.assertEqual(out.read_text(), f"{code}\n")
+                self.wait("the shell's message", lambda: paused[user_shell] in self.screen(pane))
+                mine, pane, out = self.start_line(user_shell, f"sh -c 'exit {code}'")
+                self.wait("the end", lambda: self.over(mine, out, agent_shell))
+                self.assertEqual(out.read_text(), f"{code}\n")
+                self.assertNotIn(paused[user_shell], self.screen(pane))
 
     def test_the_wait_ends_when_the_user_closes_the_window(self):
         for user_shell, agent_shell in product(SHELLS, SHELLS):
@@ -370,7 +423,9 @@ class WithoutThePaneNumber(UserTmux):
         before = self.panes()
         scripts = {
             "ready": block(READY) + "ready\n",
-            "before sending": block(r"#\{window_active_clients\}"),
+            "before sending": block("#{window_active_clients} #{window_panes}"),
+            "somebody looks": block(SOMEBODY_LOOKS),
+            "scrolled back": block(SCROLLED_BACK),
             "send": send_block().replace("要打的字", "typed-by-mistake"),
             "report": block(REPORT),
             "close": block("kill-pane"),
@@ -432,6 +487,40 @@ class UsingTheWindow(UserTmux):
         time.sleep(0.5)
         self.assertFalse(out.exists())
 
+    def test_the_wait_for_the_user_to_scroll_back(self):
+        for shell in SHELLS:
+            with self.subTest(shell=shell):
+                mine, pane = self.open_window()
+
+                def back():
+                    return self.with_window(mine, block(SCROLLED_BACK), shell).returncode == 0
+
+                self.assertTrue(back())
+                self.tmux("copy-mode", "-t", pane)
+                self.assertFalse(back())
+                self.tmux("send-keys", "-t", pane, "-X", "cancel")
+                self.assertTrue(back())
+                self.tmux("copy-mode", "-t", pane)
+                self.tmux("kill-pane", "-t", pane)
+                self.assertTrue(back())
+
+    def test_the_wait_for_somebody_to_look(self):
+        self.attach("work")
+        for shell in SHELLS:
+            with self.subTest(shell=shell):
+                self.tmux("select-window", "-t", self.agent)
+                mine, pane = self.open_window()
+
+                def looked_at():
+                    return self.with_window(mine, block(SOMEBODY_LOOKS), shell).returncode == 0
+
+                self.assertFalse(looked_at())
+                self.tmux("select-window", "-t", pane)
+                self.assertTrue(looked_at())
+                self.tmux("select-window", "-t", self.agent)
+                self.assertFalse(looked_at())
+                self.tmux("kill-pane", "-t", pane)
+                self.assertTrue(looked_at())
 
     def test_with_synchronized_panes_what_is_sent_reaches_the_users_pane_too(self):
         mine, pane = self.open_window()
@@ -453,16 +542,26 @@ class Closing(UserTmux):
                 self.assertEqual(self.close(mine, shell).returncode, 0)
                 self.assertEqual(self.panes(), before - {pane})
 
-    def test_a_running_program_shows_in_what_the_skill_reads_before_closing(self):
-        variable = prose(r"`(#\{\w+\})` 不是 shell")
-        for user_shell in SHELLS:
-            with self.subTest(shell=user_shell):
+    def test_a_script_the_user_runs_shows_in_what_the_skill_reads_before_closing(self):
+        check = prose(r"`(\w+)` 不成立 \(有程式還在跑\)")
+        for user_shell, agent_shell in product(SHELLS, SHELLS):
+            with self.subTest(user=user_shell, agent=agent_shell):
                 self.use_shell(user_shell)
                 mine, pane = self.open_window()
-                self.wait("the prompt", lambda: self.is_ready(mine))
-                self.assertEqual(self.display(pane, variable), user_shell)
-                self.type_line(pane, "sleep 30")
-                self.wait("the program", lambda: self.display(pane, variable) == "sleep")
+
+                def idle():
+                    return self.with_window(mine, block(READY) + check, agent_shell).returncode == 0
+
+                self.wait("the prompt", idle)
+                started, done = (self.tmp / f"{name}-{user_shell}-{agent_shell}" for name in ("started", "done"))
+                script = self.tmp / "theirs.sh"
+                script.write_text(f"touch {started}\nuntil [ -e {done} ]; do sleep 0.1; done\n")
+                self.type_line(pane, f"bash {script}")
+                self.wait("the script", started.exists)
+                self.assertEqual(self.display(pane, "#{pane_current_command}"), "bash")
+                self.assertFalse(idle())
+                done.touch()
+                self.wait("the prompt", idle)
 
 
 class CustomisedTmux(UserTmux):

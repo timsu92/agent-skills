@@ -144,12 +144,12 @@ tmux list-panes -a -F '#{pane_id} #{pane_pid}' | grep -qxF "$mine"
 
 ### shell 就緒才打字
 
-window 剛開時 shell 還在跑啟動檔，這時送的字會掉，或被啟動時問的問題吃掉。先定義 `ready`：
+window 剛開時 shell 還在跑啟動檔，這時送的字會掉，或被啟動時問的問題吃掉。先定義 `ready`，它成立代表這個 window 的 shell 自己在前景等人打字，它正在跑的腳本、在裡面又開的一層 shell 都不算：
 
 ```bash
 ready() {
-  case $(tmux display-message -p -t "${pane:?}" '#{pane_current_command}'):$({ stty -a <"$(tmux display-message -p -t "${pane:?}" '#{pane_tty}')"; } 2>/dev/null) in
-    zsh:*[[:space:]]inlcr* | bash:*-icrnl*) ;;
+  case $(ps -o stat= -p "${mine#* }"):$(tmux display-message -p -t "${pane:?}" '#{pane_current_command}'):$({ stty -a <"$(tmux display-message -p -t "${pane:?}" '#{pane_tty}')"; } 2>/dev/null) in
+    *+*:zsh:*[[:space:]]inlcr* | *+*:bash:*-icrnl*) ;;
     *) return 1 ;;
   esac
 }
@@ -164,7 +164,7 @@ ready || ! tmux list-panes -a -F '#{pane_id} #{pane_pid}' | grep -qxF "$mine"
 迴圈結束後先跑一次上面確認它還在的那一行：
 
 - **不成立**：window 在就緒前就被關掉了，照〈開在 agent 所在的 session〉最後那一段告訴他
-- **`ready` 成立**：讀一次畫面，最後一個非空白行是 shell 的提示字元就照下一節確認、送指令，停在問題上就照下一點
+- **`ready` 成立**：讀一次畫面，最後一個非空白行是 shell 的提示字元就照下一節確認、送指令，不是的話 (例如停在啟動檔問的問題上) 照下一點。要等它結束的指令，先照〈程式結束看它寫的檔案〉接上寫結束碼的那一段再送
 - **到上限還不成立** (啟動很慢、啟動檔在問問題，或 shell 不是 zsh 或 bash)：不送任何按鍵，告訴他 window 在哪裡、畫面停在什麼、要打哪個指令，由他處理
 
 ### 每次送東西之前先確認他沒在用，第一次也是
@@ -174,7 +174,17 @@ tmux list-panes -a -F '#{pane_id} #{pane_pid}' | grep -qxF "$mine" &&
   tmux display-message -p -t "${pane:?}" '#{window_active_clients} #{window_panes} #{pane_in_mode}'
 ```
 
-三個數字是正在看這個 window 的 client 數、window 裡的 pane 數、pane 是否在複製模式。後兩個是 `1 0`、畫面停在你預期的地方、游標那一行沒有別人打的字才送 (沒印出東西代表 window 不在了)。只有一種時候要求第一個數字是 `0`，就是他自己操作的程式 (例如登入) 已經跑起來之後。第一道指令，以及他要看你操作的程式，有人在看也照送。他要看你操作的，告訴他 window 在哪裡時也說你會在裡面打字。不能送就改成告訴他要打什麼。
+三個數字是正在看這個 window 的 client 數、window 裡的 pane 數、pane 是否在複製模式。沒印出東西代表 window 不在了。下面都成立才送：
+
+- 後兩個數字是 `1 0`
+- 畫面停在你預期的地方，游標那一行沒有別人打的字
+- 他自己操作的程式 (例如登入) 已經跑起來之後，第一個數字要是 `0`。其他時候，也就是第一道指令，以及他要看你操作的程式，有人在看也照送
+
+不能送就改成告訴他要打什麼。只有他要看你操作而第三個數字不是 `0` 時先等，因為他只是在捲畫面。照第 5 節的迴圈等下面的條件，上限 60 次，成立就從這一節開頭重新確認，到上限才告訴他要打什麼：
+
+```bash
+! tmux display-message -p -t "${pane:?}" '#{pane_in_mode}' | grep -q '[1-9]'
+```
 
 ### 告訴他 window 在哪裡，切不切過去由他決定
 
@@ -186,6 +196,12 @@ tmux display-message -p -t "${pane:?}" 'session #{session_name}，window #{windo
 
 照它印出的名字與索引告訴他，因為他的設定可能改過名字、索引不一定從 0 開始。切換用他自己的按鍵，所以不寫按鍵組合 (prefix 可能改過)。client 是 `0` 代表現在沒有人在看這個 session，附上 `tmux -S <socket 路徑> attach -t <session>`。
 
+他要看你操作的，同時說你會在裡面打字，接著等到有人在看這個 window 才送下一步。只等這一次，照第 5 節的迴圈等下面的條件，上限 60 次，到上限就照樣送：
+
+```bash
+[ "$(tmux display-message -p -t "${pane:?}" '#{window_active_clients}')" != 0 ]
+```
+
 ### 程式結束看它寫的檔案，`pane_dead` 看不出來
 
 程式是在 shell 裡跑的，所以它結束時第 5 節的 `pane_dead` 仍是 `0`。要等它結束，先用 `mktemp` 開一個空檔，送出的指令後面接 `; echo $? >| <檔案>`。送出後先 `sleep 1`，因為 shell 還沒開始跑指令時 `ready` 就成立。接著照第 5 節的迴圈等下面的條件，也就是檔案寫好了、window 不在了，或 shell 回到提示字元。程式會停下來問你時，那個畫面也用 `||` 接上：
@@ -196,9 +212,9 @@ tmux display-message -p -t "${pane:?}" 'session #{session_name}，window #{windo
 
 迴圈因為這三個條件結束時，看是哪一種：
 
-- **檔案有內容**：裡面是結束碼，讀完就刪掉這個檔案。寫的是 148 (macOS 是 146) 代表他按了 Ctrl+Z，程式只是暫停
+- **檔案有內容**：裡面是結束碼，讀完就刪掉這個檔案。寫的是 148 (macOS 是 146) 時讀畫面，看得到 shell 印的暫停訊息 (例如 bash 的 `Stopped`、zsh 的 `suspended`) 就是他按了 Ctrl+Z，程式只是暫停，看不到就是一般的結束碼
 - **確認它還在的那一行不成立**：他關掉了 window，照〈開在 agent 所在的 session〉最後那一段告訴他
-- **檔案是空的而 `ready` 成立**：指令被中斷了 (例如他按了 Ctrl+C)，讀畫面確認
+- **檔案是空的而 `ready` 成立**：讀畫面。停在 shell 的提示字元就是指令被中斷了 (例如他按了 Ctrl+C)。不是的話就還沒跑完，例如 shell 的函式自己在問問題，把條件裡的 `|| ready` 拿掉再等
 
 ### 收尾只關自己開的那個 pane
 
@@ -208,6 +224,6 @@ tmux display-message -p -t "${pane:?}" 'session #{session_name}，window #{windo
 tmux list-panes -a -F '#{pane_id} #{pane_pid}' | grep -qxF "$mine" && tmux kill-pane -t "${pane:?}"
 ```
 
-他當下叫你關就直接關。他先前交代「跑完就關」時，結束時他正在看是預期中的事，看得出他在裡面動手才留著並告訴他：送東西前看的那三個數字裡，第二個不是 `1` (他分割了 window)、第三個不是 `0` (他在捲畫面)、畫面上有別人打的東西，或 `#{pane_current_command}` 不是 shell (有程式還在跑)。用 `kill-pane` 而不是 `kill-window`，因為他可能把這個 pane 併進自己的 window，或在旁邊分割出他的 pane，`kill-window` 會把那些一起關掉。
+他當下叫你關就直接關。他先前交代「跑完就關」時，結束時他正在看是預期中的事，看得出他在裡面動手才留著並告訴他：送東西前看的那三個數字裡，第二個不是 `1` (他分割了 window)、第三個不是 `0` (他在捲畫面)、畫面上有別人打的東西，或 `ready` 不成立 (有程式還在跑)。用 `kill-pane` 而不是 `kill-window`，因為他可能把這個 pane 併進自己的 window，或在旁邊分割出他的 pane，`kill-window` 會把那些一起關掉。
 
 **判準**：`mine` 那一行不在 `list-panes` 裡，或已經告訴他 window 留著。
