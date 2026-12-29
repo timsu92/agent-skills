@@ -83,7 +83,7 @@ phase 寫一個詞，例如 `premise`、`review`，不寫編號，所以這些�
 
 ## 壓縮之後或換 session 接手：先讀進度檔，再動手
 
-1. 照上面找到主 checkout。`owners/` 裡有這份 spec 的指示時，先照 [main-session.md](main-session.md)〈壓縮之後或換 session：先認出自己是總機還是 owner〉認出角色，是總機就改照那一節做。是 owner 就照 [owners.md](owners.md)〈壓縮之後或換 session 接手：owner 從進度檔接著做〉，讀那一組的指示，裡面有使用者同意過的事與總機的名字。再列出 `progress/`，挑出這一組的那一份，整份讀過。一個 session 依序帶好幾組時，是有 `改法` 列還沒 `closed` 的那一份，沒有才是照分組順序第一份還有事可做的。自己帶好幾組而每一組都收尾完了的，看 `<spec 編號>-acceptance.tsv`：整份 spec 的驗收做到一半就接著做，還沒開始 (沒有 `worktree` 那一列) 而每一組最新的一則驗收留言都是「驗收過」就照 [spec-layer.md](spec-layer.md)〈整份 spec 的驗收：每一組都驗收過之後，使用者 merge 之前〉開始
+1. 照上面找到主 checkout。`owners/` 裡有這份 spec 的指示時，先照 [main-session.md](main-session.md)〈壓縮之後或換 session：先認出自己是總機還是 owner〉認出角色，是總機就改照那一節做。是 owner 就照 [owners.md](owners.md)〈壓縮之後或換 session 接手：owner 從進度檔接著做〉，讀那一組的指示，裡面有使用者同意過的事與總機的名字。再列出 `progress/`，挑出這一組的那一份，整份讀過。一個 session 依序帶好幾組時，是有 `改法` 列還沒 `closed` 的那一份。沒有的話，每一組最新的一則驗收留言都是「驗收過」就先看 `<spec 編號>-acceptance.tsv`：整份 spec 的驗收做到一半就接著做，沒有 `worktree` 那一列就照 [spec-layer.md](spec-layer.md)〈整份 spec 的驗收：每一組都驗收過之後，使用者 merge 之前〉開始。其他情況是照分組順序第一份還有事可做的
 2. 用下面的指令看每個單位最後的狀態：
 
    ```bash

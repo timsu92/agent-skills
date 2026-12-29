@@ -8,8 +8,9 @@
 
 - **issue**：查 tracker 上還開著、貼 `spec` 或 `ticket` 的
 - **worktree**：查 `git worktree list`，不從 issue 找，因為 PR merge 時 issue 可能已經自動關了。只收路徑與 branch 都記在 `.problem-router/progress/` 某一份進度檔的 `worktree` 列的，那份進度檔所屬的組 PR 已經 merge 才刪
+- **prototype**：查 `.problem-router/prototypes/`，對得出是哪一張 spec 或小變更 issue、而那張已經關掉的資料夾，照〈關 issue〉刪
 
-**完成判準**：PR 全部 merge 了的每一張 issue 都讀回來確認是關閉的，留下的 worktree 刪了，或告訴使用者為什麼沒刪。
+**完成判準**：PR 全部 merge 了的每一張 issue 都讀回來確認是關閉的，留下的 worktree 與該刪的 prototype 刪了，或告訴使用者為什麼沒刪。
 
 ## `/mattpocock-skills:to-spec`：spec 全文寫在 tracker 的 issue 上
 
@@ -244,7 +245,7 @@ git fetch origin && git diff --stat <驗收過的 commit> origin/<長期主線>
 
 照 `docs/agents/issue-tracker.md` 的方式關，不假設是哪一種 tracker。關完讀回 issue 的狀態，確認真的關了。
 
-**spec issue 關掉之後，主 session 刪掉這個主題的 prototype。** 沒有 spec 的小變更在它的 issue 關掉之後做。先確認 `.problem-router/prototypes/<主題>/` 的 `NOTES.md` 與 prototype 的結論都已經寫進 ticket、spec 或 ADR，沒寫的先補，再刪掉那個資料夾。同一個主題還有別的 spec 或 map 沒結束時先不刪。
+**spec issue 關掉之後，主 session 刪掉這個主題的 prototype。** 沒有 spec 的小變更在它的 issue 關掉之後做。先確認 `.problem-router/prototypes/<主題>/` 的 `NOTES.md` 與 prototype 的結論都已經寫進 ticket、spec 或 ADR，沒寫的先補，再刪掉那個資料夾。它是這條流程自己建的工作檔，所以不用問使用者。同一個主題還有 spec 沒發出去，或別的 spec 或 map 沒結束時先不刪。裡面有看不出是這條流程放的檔案時，整個資料夾留著並告訴使用者，因為刪了救不回來。
 
 **`Closes #N` 只在 PR merge 進 default branch 時自動關 issue。** PR 的 base 是長期主線或 integration branch 時它不會觸發，所以這條 pipeline 上的 issue 一律明確關掉，`Closes #N` 留著讓 `mattpocock-skills:code-review` 的 Spec 軸回溯。
 
