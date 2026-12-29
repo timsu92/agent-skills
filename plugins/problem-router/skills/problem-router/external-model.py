@@ -71,9 +71,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.dont_write_bytecode = True
 from external_cli import (FALLBACK_FILENAMES, LOGIN_TIMEOUT, MIN_RETRY_TIME, RATE_LIMITED, SANDBOX_FIX,
-                          SANDBOX_PROBE_TIMEOUT, SHELL_CANNOT_RUN, TOTAL_LIMIT, detect, end_with_parent, existing_file,
-                          hit_usage_limit, in_container, joined, non_empty, nothing_left_running, probe_sandbox,
-                          run_bounded, run_within_limits, sandbox_failed, stopping_codex_on_termination, time_left)
+                          SANDBOX_PROBE_TIMEOUT, SHELL_CANNOT_RUN, TOTAL_LIMIT, codex_unavailable_reason,
+                          end_with_parent, existing_file, hit_usage_limit, in_container, joined, non_empty,
+                          nothing_left_running, probe_sandbox, run_bounded, run_within_limits, sandbox_failed,
+                          cleaning_up_on_termination, time_left)
 from worktree import Watch, data_folders, named_folder, same_file, unshare_files, within, worktree_problem
 
 PROGRAM = "external-model.py"
@@ -479,7 +480,7 @@ def ask_codex(folder, prompt, model, effort, watch):
     there the sandbox is what keeps every file as it is."""
     write = watch is not None
     deadline = time.monotonic() + TOTAL_LIMIT
-    reason = detect(os.environ, min(LOGIN_TIMEOUT, time_left(deadline)))
+    reason = codex_unavailable_reason(os.environ, min(LOGIN_TIMEOUT, time_left(deadline)))
     if reason:
         return "skipped " + reason, b"", ""
     try:
@@ -1041,7 +1042,7 @@ def main(argv=None):
     except ValueError as error:
         parser.error(str(error))
 
-    with stopping_codex_on_termination():
+    with cleaning_up_on_termination():
         folder, watch = args.cd, None
         if write:
             folder = os.path.realpath(args.cd)

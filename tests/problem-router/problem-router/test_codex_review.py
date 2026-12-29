@@ -955,7 +955,7 @@ class TerminationTests(LimitCase):
         env = {"PATH": self.path_with_fake, "FAKE_CODEX_LOG": str(self.log), "FAKE_CODEX_EXEC_SLEEP": "10"}
         with mock.patch.dict(os.environ, env, clear=True), \
                 mock.patch.object(external_cli, "kill_group", kill_group), \
-                codex_review.stopping_codex_on_termination():
+                codex_review.cleaning_up_on_termination():
             with self.assertRaises(SystemExit) as stopped:
                 codex_review.run_bounded([str(FAKES / "codex"), "exec", "review"], 0.5,
                                          stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -1370,7 +1370,7 @@ class SandboxProbeTests(CompareCase):
 
     def test_a_probe_that_cannot_be_run_keeps_read_only(self):
         # run_bounded is patched because a `codex` that can't be executed at all would already
-        # fail the login check (`detect`), so a real one can't reach the probe in this state.
+        # fail the login check (`codex_unavailable_reason`), so a real one can't reach the probe in this state.
         real = codex_review.run_bounded
 
         def refuse_the_probe(argv, *args, **kwargs):

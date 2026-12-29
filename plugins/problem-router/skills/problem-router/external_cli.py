@@ -46,7 +46,7 @@ held_signals = None
 
 def exit_on_signal(signum, frame):
     """Turn a SIGTERM or SIGHUP into SystemExit, so the cleanup in run_bounded, read_reset_time
-    and the scripts runs. Codex has a session of its own and would otherwise outlive the wrapper.
+    and the scripts runs. What they start has a session of its own and would otherwise outlive the wrapper.
     While a child starts or is being stopped, the signal is only recorded (see held_signals)."""
     if held_signals is not None:
         held_signals.append(signum)
@@ -78,7 +78,7 @@ def release_held_signal():
 
 
 @contextlib.contextmanager
-def stopping_codex_on_termination():
+def cleaning_up_on_termination():
     """While active, SIGTERM and SIGHUP end the wrapper through its cleanup (see exit_on_signal),
     and the previous handlers are put back after."""
     previous = {signum: signal.signal(signum, exit_on_signal) for signum in (signal.SIGTERM, signal.SIGHUP)}
@@ -196,7 +196,7 @@ def time_left(deadline):
     return max(0.0, deadline - time.monotonic())
 
 
-def detect(env, timeout):
+def codex_unavailable_reason(env, timeout):
     """Why Codex can't be used, or None when it can. Both scripts print the reason as it is in their
     status line, after `skipped` or `unavailable`."""
     if any(env.get(name) for name in INSIDE_CODEX_VARIABLES):

@@ -436,14 +436,14 @@ USED_UP = "the usage of this login is used up. Run this again after it resets."
 # --- the login and the sandbox ---
 
 @check("login-status", "`codex login status` exits 0 with a login, and with something else without one",
-       "external_cli.py detect(), which is how both scripts know `not-logged-in`", INSIDE)
+       "external_cli.py codex_unavailable_reason(), which is how both scripts know `not-logged-in`", INSIDE)
 def login_status():
     with Place() as place:
-        with_login = external_cli.detect(place.env, FREE_TIMEOUT)
+        with_login = external_cli.codex_unavailable_reason(place.env, FREE_TIMEOUT)
         (place.home / ".codex/auth.json").unlink()
-        without = external_cli.detect(place.env, FREE_TIMEOUT)
-    expect(with_login is None, "with a login, detect() says " + str(with_login))
-    expect(without == "not-logged-in", "without a login, detect() says %s" % (without or "that there is one"))
+        without = external_cli.codex_unavailable_reason(place.env, FREE_TIMEOUT)
+    expect(with_login is None, "with a login, codex_unavailable_reason() says " + str(with_login))
+    expect(without == "not-logged-in", "without a login, codex_unavailable_reason() says %s" % (without or "that there is one"))
 
 
 @check("login-store", "`-c cli_auth_credentials_store=...` decides where `codex login status` and `codex exec` look "
@@ -497,7 +497,7 @@ def sandbox_cannot_start():
 
 
 @check("inside-codex", "A command that Codex runs has CODEX_THREAD_ID or CODEX_SESSION_ID in its environment",
-       "external_cli.py detect(), which keeps both scripts from starting Codex inside Codex", INSIDE)
+       "external_cli.py codex_unavailable_reason(), which keeps both scripts from starting Codex inside Codex", INSIDE)
 def inside_codex():
     model = FakeModel(shell("%s %s check" % (sys.executable, CODEX_REVIEW)), say("done"))
     with Place(model) as place:
@@ -1321,7 +1321,7 @@ def main():
     paid = [entry["name"] for entry in chosen if entry["paid"]]
     print("These use up some of your Codex usage, each with one question to a real model at low effort: %s. Use --free "
           "to leave them out." % ", ".join(paid) if paid else "None of this uses up Codex usage.", flush=True)
-    with external_cli.stopping_codex_on_termination(), work_folder():
+    with external_cli.cleaning_up_on_termination(), work_folder():
         results = [run_check(entry) for entry in chosen]
     print("\n%d ok, %d failed, %d skipped" % tuple(results.count(kind) for kind in ("ok", "FAIL", "skip")))
     return 1 if "FAIL" in results else 0

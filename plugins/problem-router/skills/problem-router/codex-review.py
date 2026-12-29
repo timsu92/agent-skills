@@ -52,9 +52,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.dont_write_bytecode = True
 from external_cli import (FALLBACK_FILENAMES, LOGIN_TIMEOUT, RATE_LIMITED, READ_ONLY, SANDBOX_FIX,
-                          SANDBOX_PROBE_TIMEOUT, TOTAL_LIMIT, detect, existing_file, hit_usage_limit, in_container, joined, non_empty,
-                          run_bounded, run_within_limits, sandbox_cannot_start, sandbox_failed,
-                          stopping_codex_on_termination, time_left)
+                          SANDBOX_PROBE_TIMEOUT, TOTAL_LIMIT, codex_unavailable_reason, existing_file,
+                          hit_usage_limit, in_container, joined, non_empty, run_bounded, run_within_limits,
+                          sandbox_cannot_start, sandbox_failed, cleaning_up_on_termination, time_left)
 
 UNAVAILABLE = ("not-installed", "not-logged-in")
 # The fields every reviewer reports are written once, in findings.md beside this script.
@@ -193,7 +193,7 @@ def run_review(argv, timeout):
 
 
 def codex_status(timeout):
-    reason = detect(os.environ, timeout)
+    reason = codex_unavailable_reason(os.environ, timeout)
     return reason and ("unavailable " if reason in UNAVAILABLE else "skipped ") + reason
 
 
@@ -331,7 +331,7 @@ def main(argv=None):
     if args.command == "review" and args.brief is not None and args.findings is None:
         parser.error("--brief is only valid together with --findings")
 
-    with stopping_codex_on_termination():
+    with cleaning_up_on_termination():
         if args.command == "check":
             print(codex_status(LOGIN_TIMEOUT) or "ok")
         elif args.command == "compare":
