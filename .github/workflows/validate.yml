@@ -33,11 +33,12 @@ jobs:
           bwrap --version
 
       - name: Unit tests
-        # The test files run side by side to keep this job under two minutes
+        # The test files run side by side to keep this job under two minutes, more of them than there are cores
+        # because many tests spend their time waiting
         env:
           REQUIRE_BWRAP: 1 # without it the RealSandbox tests are skipped where bwrap can't start
         run: |
-          find tests -name 'test_*.py' | sort | xargs -P "$(nproc)" -I{} bash -c '
+          find tests -name 'test_*.py' | sort | xargs -P 16 -I{} bash -c '
             log=$(python3 -m unittest discover -s "$(dirname "$1")" -t . -p "$(basename "$1")" 2>&1) &&
               printf "ok      %s: %s\n" "$1" "$(grep "^Ran " <<<"$log")" ||
               { printf "FAILED  %s\n%s\n" "$1" "$log"; exit 1; }' _ {}
