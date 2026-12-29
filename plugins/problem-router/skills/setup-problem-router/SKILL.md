@@ -44,10 +44,10 @@ tracker 是本地 markdown 時，同一個檔案裡 `## Agent skills` 區塊對 
 `problem-router:problem-router` 與它接著叫的 skill 點名了哪些別人的 skill，用這個指令列出來，不靠記憶：
 
 ```bash
-grep -rhoE --include='*.md' '(mattpocock-skills|superpowers|pstack|doc-formats|zyx):[a-z-]+' <skill-dir>/../problem-router <skill-dir>/../closing-a-ticket <skill-dir>/../linting-a-manual | sort -u
+grep -rhoE --include='*.md' '(mattpocock-skills|superpowers|pstack|doc-formats|zyx|tools):[a-z-]+' <skill-dir>/../problem-router <skill-dir>/../closing-a-ticket <skill-dir>/../linting-a-manual | sort -u
 ```
 
-- **`zyx:` 開頭的**：有裝才跑，沒裝標「不適用」
+- **`zyx:` 與 `tools:` 開頭的**：有裝才跑，沒裝標「不適用」
 - **其他的**：缺了流程會斷。在那個 plugin 的安裝路徑裡找得到 `<名稱>/SKILL.md` 才算有，路徑的查法照 `problem-router:problem-router` 的 [progress-file.md](../problem-router/progress-file.md)〈用 pstack 的 `log.sh` 寫，先找出它裝在哪裡〉，把 `pstack` 換成那個 plugin 的名稱。Skill 工具的清單裡看不到不算缺，因為有些 skill 只有人能叫用
 
 缺的請使用者更新或安裝那個 plugin，把指令換成實際的名稱寫給他，不用等他做完就接著下一步。`doc-formats` 與 `pstack` 在 `timsu92` 這個 marketplace，`superpowers` 與 `mattpocock-skills` 在 `claude-plugins-official`，Codex 上是 `openai-curated-remote`：

@@ -30,7 +30,7 @@ repo 還沒有 `docs/agents/workflow.md` 時，它會請你改跑 `setup-problem
 ## 維護注意
 
 - 這支要寫到 sonnet 也能做對，不必用到 opus，所以改了 `plugins/problem-router/skills/upgrade-problem-router/` 底下任何檔案之後，照[測試 skill 的行為](../testing-skills.md)用 sonnet 跑一次，結果正確才算完成。材料這樣準備：用 `git archive` 取出舊版的 plugin，照它的 `setup-problem-router` 設定一個用完就丟的 repo，升級之後跟直接用新版設定的比。另外一定要拿一份使用者手改過很多的 `workflow.md` 試，因為照範本寫的句子看不出它會不會改掉使用者自己的規則。改到 Step 1 找不見的內容那一段時，另外拿兩個被 `setup-matt-pocock-skills` 蓋掉過的 repo 試，一個的版本記錄已經是最新，另一個記著 0.4.7，因為補那些內容的項目多半比 0.4.7 舊，只看版本的話會漏掉
-- Step 1 的表列出重跑 `mattpocock-skills:setup-matt-pocock-skills` 會蓋掉的內容，照的是 [`setup-problem-router`](setup-problem-router.md) 的 Step 2 與 Step 3 完成的判準。setup 往 `issue-tracker.md`、`triage-labels.md` 或 `## Agent skills` 區塊多補一種內容時，表要多一列，指到補它的遷移項目。`setup-matt-pocock-skills` 改成保留別人補的內容時，這張表可以重新評估
+- Step 1 的表列出重跑 `mattpocock-skills:setup-matt-pocock-skills` 會蓋掉的內容，照的是 [`setup-problem-router`](setup-problem-router.md) 的 Step 2、Step 3 完成的判準與 Step 6。setup 往 `issue-tracker.md`、`triage-labels.md`、`CLAUDE.md` 或 `AGENTS.md` 多補一種內容時，表要多一列，指到補它的遷移項目。`setup-matt-pocock-skills` 改成保留別人補的內容時，這張表可以重新評估
 - 遷移項目怎麼加，也就是每次發版一節、改了舊項目的做法時在新版本加一項重查，規則見 [README 的開發](../../../README.md#開發)。`migrations.md` 的節以版本號為準，所以需要 repo 配合的變更，發版時 `plugin.json` 的 `version` 要跟新的那一節對得上
 - 版本記錄那一行的格式寫在 `version-record.md`，[`setup-problem-router`](setup-problem-router.md) 的 Step 4 照它寫，`problem-router` 的 `SKILL.md` 照它比對，改格式時三處一起改，而且舊格式的 repo 要有遷移項目接得上
 - `version-record.md` 用 `<skill-dir>/../../.claude-plugin/plugin.json` 讀現在的版本，依賴 Claude Code 與 Codex 都把整個 plugin 複製進快取。哪一邊改成只複製 skill 目錄，就讀不到版本

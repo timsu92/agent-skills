@@ -31,7 +31,7 @@
 
 ## 維護注意
 
-- Step 1 用 `grep` 從 [`problem-router`](problem-router.md)、`closing-a-ticket` 與 `linting-a-manual` 的文字找出點名的 skill，指令寫死了這三個資料夾與五個 plugin 的名稱，所以多依賴一個 plugin，或多一支會點名別人的 skill 時，指令要跟著改
+- Step 1 用 `grep` 從 [`problem-router`](problem-router.md)、`closing-a-ticket` 與 `linting-a-manual` 的文字找出點名的 skill，指令寫死了這三個資料夾與六個 plugin 的名稱，所以多點名一個 plugin，或多一支會點名別人的 skill 時，指令要跟著改
 - Step 1 寫死了 `git` 要 2.36 以上，以及哪個 plugin 在哪個 marketplace。`problem-router` 用到更新的 git 功能，或某個依賴搬家時要一起改
 - Step 4 的題目對應到 `problem-router` 去 `workflow.md` 找的東西：第 2 題的 branch 名稱由 `progress-file.md` 拿來當進度檔的檔名，所以題目要求最後一段不重複。第 8 題要寫出「整份 spec 只跑一次」這幾個字，因為 `spec-layer.md` 與 `ticket-layer.md` 用它認出那些測試
 - Step 4 不問 spec、plan、spike 的路徑，因為 `workflow.md` 會覆寫 skill，寫了路徑 agent 就會多寫一份檔案

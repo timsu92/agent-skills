@@ -6,15 +6,16 @@
 
 **problem-router 0.5.0** 把流程換成以 [pstack](https://github.com/cursor/plugins/tree/main/pstack) 與 mattpocock-skills 為主，不再寫 superpowers 的 plan。這一版改動很大，有不少以前的行為消失，見〈不再這樣做的〉。大多數人要做的是這三步：
 
-1. **更新 plugin**：沒開自動更新的機器依序執行下面三行。第二行會補裝新的依賴 `pstack`，而已經裝過的 `doc-formats` 不會跟著更新，所以第三行要自己跑
+1. **更新 plugin**：沒開自動更新的機器依序執行下面幾行。第二行會補裝新的依賴 `pstack`，而已經裝過的 `doc-formats` 不會跟著更新，所以第三行要自己跑。`tools` 不是依賴，也不會跟著更新，裝過它的才要跑第四行
 
    ```bash
    claude plugin marketplace update timsu92
    claude plugin update problem-router@timsu92
    claude plugin update doc-formats@timsu92
+   claude plugin update tools@timsu92
    ```
 
-   Codex 不會自動帶上依賴，先執行 `codex plugin marketplace upgrade timsu92`，再對 `problem-router`、`pstack`、`doc-formats` 各執行一次 `codex plugin add <名稱>@timsu92`
+   Codex 不會自動帶上依賴，先執行 `codex plugin marketplace upgrade timsu92`，再對 `problem-router`、`pstack`、`doc-formats` 各執行一次 `codex plugin add <名稱>@timsu92`，裝過 `tools` 的也對它執行一次
 2. **確認工具**：`git` 要 2.36 以上，Ubuntu 22.04 內建的 2.34 不夠。想讓好幾組 ticket 各由一個獨立的 session 做，主 session 要跑在 tmux 裡，shell 是 zsh 或 bash，其他情況照樣能用，一組做完再做下一組
 3. **升級每個用到的 repo**：跑一次 `/problem-router:upgrade-problem-router`。`docs/agents/workflow.md` 會覆寫 skill，不升級的 repo 會照舊的流程做。有做到一半的工作時，也先升級再叫 agent 接著做
 
@@ -57,7 +58,7 @@
 
 ### 修正的
 
-- **problem-router 0.5.0**：重跑 `setup-matt-pocock-skills` 蓋掉設定好的內容之後，跑一次 `upgrade-problem-router` 就補得回來，不論 repo 記的版本是舊的還是已經最新。它會看 `issue-tracker.md` 的〈待決問題的操作〉與〈PR 的操作〉、`triage-labels.md` 的 `spec` 與 `ticket`，tracker 是本地 markdown 時再看整份檔案與 `## Agent skills` 區塊是不是還照 problem-router 的寫法。以前只看版本，所以〈待決問題的操作〉不見的 repo 補不回來，暫停 ticket 就卡住 (#90)
+- **problem-router 0.5.0**：重跑 `setup-matt-pocock-skills` 蓋掉設定好的內容之後，跑一次 `upgrade-problem-router` 就補得回來，不論 repo 記的版本是舊的還是已經最新。它會看 `issue-tracker.md` 的〈待決問題的操作〉與〈PR 的操作〉、`triage-labels.md` 的 `spec` 與 `ticket`、`CLAUDE.md` 或 `AGENTS.md` 的 `### Workflow` 一節，tracker 是本地 markdown 時再看整份檔案與 `## Agent skills` 區塊是不是還照 problem-router 的寫法。以前只看版本，所以〈待決問題的操作〉不見的 repo 補不回來，暫停 ticket 就卡住 (#90)
 - **problem-router 0.5.0**：Codex 的 sandbox 起不來時，印出的修法寫明 Ubuntu 24.04 以後要裝哪兩個套件、載入哪一份 AppArmor profile (#85)
 - **tools 0.2.0**：`tools:tmux` 送 `-` 開頭的文字不再失敗。工作目錄名稱裡有 `#` 時，照新的寫法程式才會從那個資料夾開始，以前會默默從別的地方開始。等畫面上出現某段字時照字面比對，像 `[y/N]` 這種提示以前永遠等不到 (#94)
 - **problem-router 0.5.0**：開工前一定讀 ticket 本文與每一則留言，並檢查前提還成不成立。以前寫 plan 前不讀，別張 ticket 留下的提醒就漏掉了。只是做法不對就照實際情況做，會改變要解決的問題才停下來問 (#72、#77)

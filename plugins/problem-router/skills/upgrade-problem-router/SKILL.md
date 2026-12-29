@@ -28,6 +28,7 @@ description: problem-router 更新之後，或重跑 setup-matt-pocock-skills �
 | --- | --- | --- |
 | 全部 | `issue-tracker.md` 有 `## 待決問題的操作` 一節 | 0.4.0〈`issue-tracker.md` 的〈待決問題的操作〉〉 |
 | 全部 | `triage-labels.md` 列出 `spec` 與 `ticket` 兩個標籤 | 0.4.0〈issue 的種類標籤〉 |
+| 全部 | `CLAUDE.md` 或 `AGENTS.md` 有 `### Workflow` 一節 | 0.4.1〈〈Workflow〉那一節〉 |
 | 不是本地 markdown 的 | `issue-tracker.md` 有 `## PR 的操作` 一節 | 0.5.0〈`issue-tracker.md` 的〈PR 的操作〉〉 |
 | 本地 markdown | `issue-tracker.md` 有 `## 檔案的位置與編號` 一節 | 0.4.3〈本地 tracker 換成 problem-router 的本地版〉 |
 | 本地 markdown | `CLAUDE.md` 或 `AGENTS.md` 的 `## Agent skills` 區塊，以及 `docs/agents/` 的其他檔案，都沒有說 issue 放在 `.scratch/`、一個 feature 一個資料夾，或狀態寫在 `Status:` 行 | 0.4.4〈`## Agent skills` 區塊與 `docs/agents/` 照 problem-router 的本地版描述 tracker〉 |
