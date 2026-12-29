@@ -40,7 +40,7 @@
 7. **測試由你跑**。`gemini` 沒有跑過任何測試。`codex` 說測試過了也要自己跑一次，因為它是在沒有網路的沙箱裡跑的。它直接改了 `node_modules` 或 `.venv` 裡的套件來修 bug 時，那個修正不會進 commit，所以先重裝套件再跑測試
 8. **沒過就再派一次**，資料夾用同一個 worktree，把失敗的輸出寫進新的問題檔，回答檔也換新的路徑。過了就由你 commit，外部模型不 commit
 
-回報裡寫著 `codex ran without its sandbox` 時，不論狀態是什麼，Codex 都改得到 container 裡的任何檔案，也連得到網路，而腳本只檢查了「資料夾」與 repo 的 git 資料。這時除了上面那個 worktree，主 checkout (一樣看 `git status -u` 與 `git diff`) 與從外面掛進 container 的資料夾也要看有沒有被改。狀態是 `unsafe git` 時照它原本的規則，先不跑任何 git 指令。
+回報裡寫著 `codex ran without its sandbox` 時，不論狀態是什麼，Codex 都改得到 container 裡的任何檔案，也連得到網路，而腳本只檢查了「資料夾」與 repo 的 git 資料。這時除了上面那個 worktree，主 checkout (一樣看 `git status -u` 與 `git diff`) 與從外面掛進 container 的資料夾也要看有沒有被改。家目錄的 git 設定與主 checkout 裡 git 會執行的檔案，Codex 也改得到而腳本沒有比對，所以在主 checkout 跑那兩個指令以前，先用 `git config --list` 看有沒有指到程式的設定 (例如 `core.fsmonitor`、`core.hooksPath`、`filter`)，跑它不會執行那些程式，有的話用 Read 看過那些檔案。狀態是 `unsafe git` 時照它原本的規則，先不跑任何 git 指令。
 
 狀態是 `ok` 而 `git status` 沒有改動的時候讀回答檔，裡面是它認為不用改的理由，或它想先問的事。這時腳本已經自己叫它直接開始過一次，除非它說了不用改，所以它想問的事要由你寫進問題檔再派。那一次失敗時，回答檔裡是它第一次的回答，失敗的原因附在回報裡。
 
