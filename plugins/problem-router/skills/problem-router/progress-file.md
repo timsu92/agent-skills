@@ -83,6 +83,8 @@ phase 寫一個詞，例如 `premise`、`review`，不寫編號，所以這些�
 
 ## 壓縮之後或換 session 接手：先讀進度檔，再動手
 
+下面的「使用者這次說的就是繼續」不包括哪些話，見 [main-session.md](main-session.md)〈使用者叫停：都停好了才回報，他說繼續之前不派新的工作〉。
+
 1. 照上面找到主 checkout。`owners/` 裡有這份 spec 的指示時，先照 [main-session.md](main-session.md)〈壓縮之後或換 session：先認出自己是總機還是 owner〉認出角色，是總機就改照那一節做。是 owner 就照 [owners.md](owners.md)〈壓縮之後或換 session 接手：owner 從進度檔接著做〉，讀那一組的指示，裡面有使用者同意過的事與總機的名字。再列出 `progress/`，挑出這一組的那一份，整份讀過。一個 session 依序帶好幾組時，在這份 spec 的進度檔裡挑，由上往下，第一個符合的就用：
    1. 有 `停著` 還沒 `closed` 的那一份，`<spec 編號>-acceptance.tsv` 也算。使用者這次說的就是繼續時，記 `closed` 再從頭挑一次
    2. 有 `改法` 列還沒 `closed` 的那一份
