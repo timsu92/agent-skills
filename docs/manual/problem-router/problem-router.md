@@ -155,7 +155,7 @@ Ubuntu 26.04 已經內建這份 profile，只要裝 `bubblewrap`，不用跑後�
 **Codex CLI 的行為**：Codex CLI 不在每週檢查裡，要自己留意它改版，而單元測試用假的 `codex` 跑，真的 CLI 變了也不會紅。所以另外有一支指令對真的 Codex 逐項檢查下面這些行為，它要手動執行，CI 不會跑到它：
 
 ```bash
-python3 tests/problem-router/problem-router/real_codex.py --free   # 不花用量的項目，約 1 分鐘
+python3 tests/problem-router/problem-router/real_codex.py --free   # 不花用量的項目，約 10 分鐘
 python3 tests/problem-router/problem-router/real_codex.py          # 全部，最後兩項各問真的模型一次，會花 Codex 用量
 ```
 
