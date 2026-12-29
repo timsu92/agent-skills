@@ -6,7 +6,7 @@ external-model agent.
                       [--model NAME] [--effort LEVEL]
 
 The model works in DIR. It gets the prompt file's content as it is, and its last message goes to --out as it came,
-with nothing added or cut.
+with nothing added or cut. Only when it is asked twice (see below) does --out hold two messages.
 
 With `--mode answer` the model can read files and can't change any. With `--mode write` it changes files in DIR,
 which has to be the top folder of a worktree made with `git worktree add`, and nothing else, git's own data for it
@@ -49,8 +49,10 @@ left out:
 
 A call takes up to 50 minutes in all, of which the first run gets up to 30. After a usage limit it waits for the
 reset and runs once more, but only when at least 10 minutes would be left for that. With `--mode write` it also runs once
-more when the model changed nothing and didn't say that nothing needs to change, because it may only have asked whether to
-begin. When that run changes nothing either and fails, the first answer is the answer.
+more when the model changed no file and didn't say that nothing needs to change, because it may only have asked whether to
+begin. Files that git ignores count as changed, and what running tests leaves behind, such as __pycache__, doesn't. When
+that second run answers, --out has both answers, with a line between them that says so. When it changes nothing and fails,
+the first answer alone is the answer.
 """
 import argparse
 import datetime
@@ -133,9 +135,11 @@ RAN_WITHOUT_SANDBOX = ("codex ran without its sandbox, because that can't start 
 RUN_TESTS = "Run the tests that belong to what you changed, and say in your last message which ones and how they went."
 LEFT_OUT_OF_PATH = ("The user's PATH has these folders, and yours doesn't. Add them in each command that needs a program from "
                     "them: %s")
-JUST_BEGIN = ("You were given this request before, and your answer came without a change that a commit could hold. Files that git "
-              "ignores, such as installed packages, don't count. If you were waiting for a go-ahead, this is it: do what you "
-              "think is best now. If nothing needs to change, say so as told above.")
+JUST_BEGIN = ("You were given this request before, and your answer came without a changed file, apart from the caches that "
+              "running tests leaves. If you were waiting for a go-ahead, this is it: do what you think is best now. If nothing "
+              "needs to change, say so as told above.")
+SECOND_ANSWER = (b"\n\n===== external-model.py: no file was changed with the answer above, so the model was told to begin. Its "
+                 b"second answer follows. =====\n\n")
 GO_ON = ("An earlier run of this request was cut off after it had changed files. Look at these first, and go on from there "
          "instead of starting over:\n%s")
 CHANGED_LIST = 100  # names that GO_ON has at most
@@ -417,7 +421,7 @@ def run_writing(run, watch, sandboxed, deadline, *reset_time):
         watch.begin(git_data_too=not sandboxed)
     except (OSError, ValueError) as error:
         return "skipped error", b"", said("can't get --cd ready for a model to change files there: %s" % error)
-    note, begun, hidden, first = "", [], "", None
+    note, begun, hidden, first = "", False, "", None
 
     def run_once(timeout):
         nonlocal note, begun, hidden
@@ -427,10 +431,11 @@ def run_writing(run, watch, sandboxed, deadline, *reset_time):
         if dangers:
             return UNSAFE_GIT, b"", joined(said("don't run git yet. It could start a program that the model left in --cd, because of "
                                                 "these:\n" + unsafe_list(dangers, watch.folder)), diagnostic)
-        # What running the tests leaves behind, such as __pycache__, is no sign that the model has begun.
-        begun, ignored, problem = watch.sort_changes()
+        names, ignored, problem = watch.sort_changes()
+        # Any change counts when git can't tell, because sending the model back when it has begun does the work twice.
+        begun = bool(names or problem and watch.changed)
         hidden = joined(ignored_list(ignored), said("can't tell all changed files that git ignores: " + problem) if problem else "")
-        near = sorted(begun, key=lambda name: (name.count("/"), name))[:CHANGED_LIST]
+        near = sorted(names, key=lambda name: (name.count("/"), name))[:CHANGED_LIST]
         note = GO_ON % "\n".join(map(file_line, near)) if near else note
         return status, answer, diagnostic
 
@@ -448,6 +453,8 @@ def run_writing(run, watch, sandboxed, deadline, *reset_time):
         diagnostic = joined(first[2], said("this is the model's first answer, without a change. It was then told to begin, and that "
                                            "run ended as `%s`:" % status), diagnostic)
         status, answer = first[:2]
+    elif first and status == "ok":
+        answer = first[1] + SECOND_ANSWER + answer  # the first one may have findings that the second doesn't repeat
     if watch.changed and status.startswith(("skipped ", "blocked ")):
         status = "partial " + status.partition(" ")[2]
     return status, answer, joined(diagnostic, hidden)

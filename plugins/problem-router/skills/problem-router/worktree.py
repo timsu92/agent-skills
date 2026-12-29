@@ -29,6 +29,8 @@ NO_PROGRAM = re.compile(r"(alias|branch|user|safe|url|gitflow)\..*|(remote|submo
 # A value that is no command in any setting. Each repository has a core.repositoryformatversion of 0.
 NO_COMMAND = re.compile(r"-?[0-9]+[kmg]?|true|false|yes|no|on|off", re.IGNORECASE)
 EDITORS = ("EDITOR", "VISUAL", "PAGER")  # what git runs besides, when no setting and no GIT_ variable has another
+# What running tests leaves behind. A change in one of these folders alone says nothing about what a model has done.
+TEST_CACHES = frozenset(("__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache"))
 CREATE_ONE = "Give the top folder of a worktree made with `git worktree add`, so that the checkout you work in stays as it is"
 
 
@@ -318,8 +320,9 @@ class Watch:
         return any(os.path.isfile(other) and os.access(other, os.X_OK) and not self.holds(other) for other in others)
 
     def sort_changes(self):
-        """(the names of the changed files that git doesn't ignore, (how, name) of those that it ignores, what git says when it
-        can't tell). A folder that is new or gone as a whole stands for what is in it, with a slash at its end.
+        """(the names of the changed files that aren't in one of TEST_CACHES, ignored or not, (how, name) of all that git
+        ignores, what git says when it can't tell). A folder that is new or gone as a whole stands for what is in it, with a
+        slash at its end.
 
         Runs git, so only when compare() found nothing that it might run."""
         data = tuple(path + os.sep for path in self.data)
@@ -347,8 +350,10 @@ class Watch:
                     problems.append(str(error))
         hidden = tuple(top + os.sep for top in tops if top in ignored)
         ignored = {path for path in files if path in ignored or path.startswith(hidden)}
-        shown = [os.path.relpath(path, self.folder) for path in files if path not in ignored]
-        return shown, self.folded(files, ignored), "\n".join(problems)
+        cached = {path for path in files if not TEST_CACHES.isdisjoint(os.path.relpath(path, self.folder).split(os.sep))}
+        made = [os.path.relpath(path, self.folder) for path in files if path not in ignored and path not in cached]
+        made += [name for _, name in self.folded(files, ignored - cached)]
+        return made, self.folded(files, ignored), "\n".join(problems)
 
     def folded(self, files, ignored):
         def parents(path):

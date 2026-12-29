@@ -346,35 +346,99 @@ class HalfwayTests(WriteCase):
 class BeginTests(WriteCase):
     ASKS = {"text": "I would change code.py. Shall I begin?"}
 
+    def both(self, first, second):
+        """What --out holds after the model was told to begin."""
+        return b"%s\n\n===== external-model.py: no file was changed with the answer above, so the model was told to begin. " \
+               b"Its second answer follows. =====\n\n%s" % (first.encode(), second.encode())
+
+    def ignore(self, *patterns):
+        (self.main / ".git/info/exclude").write_text("".join(pattern + "\n" for pattern in patterns))
+
+    def test_both_answers_are_kept_byte_for_byte_when_the_model_is_told_to_begin(self):
+        first = "- I found X in code.py.\r\nShall I fix it?\n\n"
+        for second, script in (("NO CHANGES NEEDED", "true"), ("fixed it\n", "echo y >> code.py")):
+            with self.subTest(second):
+                self.assertStatus(self.run_steps({"text": first}, {"text": second, "sh": script}), "ok")
+                self.assertEqual(self.answer.read_bytes(), self.both(first, second))
+                self.git("checkout", "-q", ".")
+
+    def test_a_change_to_a_file_that_git_ignores_is_a_beginning(self):
+        self.ignore("installed/")
+        package = self.work / "installed/package.js"
+        package.parent.mkdir()
+        for script, left in (("echo y >> installed/package.js", "x\ny\n"), ("echo y > installed/package.js", "y\n"),
+                             ("echo y > installed/new", "x\n"), ("rm installed/package.js", None)):
+            with self.subTest(script):
+                package.parent.mkdir(exist_ok=True)
+                package.write_text("x\n")
+                result = self.run_steps({"text": "done", "sh": script})
+                self.assertStatus(result, "ok")
+                self.assertEqual(len(self.execs(result)), 1)
+                self.assertEqual(self.answer.read_text(), "done")
+                self.assertEqual(package.read_text() if package.exists() else None, left)
+                self.assertIn("installed/", result.err)
+                self.git("clean", "-qfdx")
+
+    def test_what_running_the_tests_leaves_behind_is_no_beginning(self):
+        caches = ("__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache")
+        for ignored in (True, False):
+            for cache in caches:
+                for folder in (cache, "tools/%s/deep" % cache, "made/anew/%s" % cache):
+                    with self.subTest(folder, ignored=ignored):
+                        self.ignore(*(caches if ignored else ()))
+                        script = "mkdir -p %s; echo > %s/x" % (folder, folder)
+                        result = self.run_steps({**self.ASKS, "sh": script}, {"text": "done", "sh": "echo > new"})
+                        self.assertStatus(result, "ok")
+                        self.assertEqual(len(self.execs(result)), 2)
+                        if ignored:  # but the caller still hears of it
+                            self.assertIn("made/" if folder.startswith("made/") else cache, result.err)
+                        self.git("clean", "-qfdx")
+
+    def test_when_git_cannot_tell_what_it_ignores_any_change_is_a_beginning(self):
+        index = self.main / ".git/worktrees/tree/index"
+        kept = index.read_bytes()
+        for script, runs in (("mkdir -p __pycache__; echo > __pycache__/x", 1), ("true", 2)):
+            with self.subTest(script):
+                index.write_bytes(kept)
+                result = self.run_steps({"text": "done", "sh": "%s; echo junk > '%s'" % (script, index)}, {"text": "again"})
+                self.assertStatus(result, "ok", *(["can't tell all changed files"] if runs == 1 else []))
+                self.assertEqual(len(self.execs(result)), runs)
+                index.write_bytes(kept)
+                self.git("clean", "-qfdx")
+
+    def test_after_a_usage_limit_the_model_is_told_of_the_ignored_files_it_changed(self):
+        self.ignore("installed/", "__pycache__/")
+        (self.work / "installed").mkdir()
+        (self.work / "installed/package.js").write_text("x\n")
+        script = "echo y >> installed/package.js; mkdir __pycache__; echo > __pycache__/x"
+        past = {"FAKE_CODEX_RATE_LIMITS": json.dumps({"rateLimits": {"primary": {"usedPercent": 100, "resetsAt": 1}}})}
+        result = self.run_steps({"exit": 1, "stdout": failure(LIMIT), "sh": script}, {"text": "done"}, **past)
+        self.assertStatus(result, "ok")
+        self.assertTrue(self.instructions(self.execs(result)[1]).endswith("instead of starting over:\ninstalled/package.js"))
+
     def test_a_model_that_only_asks_whether_to_begin_is_told_to_begin(self):
         result = self.run_steps(self.ASKS, {"text": "changed it", "sh": "echo y >> code.py"})
         self.assertStatus(result, "ok")
-        self.assertEqual(self.answer.read_text(), "changed it")
+        self.assertEqual(self.answer.read_bytes(), self.both(self.ASKS["text"], "changed it"))
         first, second = map(self.instructions, self.execs(result))
         self.assertIn("don't ask whether to begin", first)
         self.assertNotIn("this is it", first)
-        self.assertIn("without a change that a commit could hold", second)
+        self.assertIn("without a changed file, apart from the caches that running tests leaves", second)
         self.assertIn("If you were waiting for a go-ahead, this is it", second)
         self.assertEqual(result.prompts, ["a question\n"] * 2)
         self.assertEqual([call[call.index("--sandbox") + 1] for call in self.execs(result)], ["workspace-write"] * 2)
 
-    def test_what_reading_and_testing_leaves_behind_is_no_beginning(self):
-        (self.main / ".git/info/exclude").write_text("__pycache__/\n")
-        left = "mkdir -p tools/__pycache__; echo > tools/__pycache__/x.pyc"
-        result = self.run_steps({**self.ASKS, "sh": left}, {"text": "done", "sh": "echo > new"})
-        self.assertStatus(result, "ok")
-        self.assertEqual(self.answer.read_text(), "done")
-        self.git("clean", "-qfd")
+    def test_what_changes_only_gits_own_data_is_no_beginning_and_a_cache_is_still_a_change(self):
         self.repository(self.work / "nested", "x")
         self.assertEqual(len(self.execs(self.run_steps({**self.ASKS, "sh": "echo x > nested/.git/COMMIT_EDITMSG"}))), 2)
-        # But it is a change, so a run that failed says so.
-        self.assertStatus(self.run_steps({"exit": 1, "sh": "echo x > tools/__pycache__/y.pyc"}), "partial error")
+        # A run that failed says so.
+        self.assertStatus(self.run_steps({"exit": 1, "sh": "mkdir __pycache__; echo x > __pycache__/y.pyc"}), "partial error")
 
     def test_it_is_told_so_only_once(self):
         result = self.run_steps(self.ASKS, {"text": "Shall I really?"})
         self.assertStatus(result, "ok")
         self.assertEqual(len(self.execs(result)), 2)
-        self.assertEqual(self.answer.read_text(), "Shall I really?")
+        self.assertEqual(self.answer.read_bytes(), self.both(self.ASKS["text"], "Shall I really?"))
 
     def test_a_model_that_changed_something_or_says_that_nothing_needs_to_change_is_not_sent_back(self):
         for step in ({**self.ASKS, "sh": "echo y >> code.py"}, {"text": "It is right already.\n\nNO CHANGES NEEDED"},
@@ -392,7 +456,7 @@ class BeginTests(WriteCase):
         self.assertEqual(len(self.execs(self.run_steps({"exit": 1}))), 1)
 
     def test_the_first_answer_stays_when_the_model_changes_nothing_and_fails_after_that(self):
-        left = {"sh": "mkdir -p .cache; echo '*' > .cache/.gitignore"}
+        left = {"sh": "mkdir -p .pytest_cache; echo '*' > .pytest_cache/.gitignore"}
         for step, reason in (({"exit": 1}, "skipped error"), ({"stdout": command(BWRAP, 1), "text": "x"}, "blocked no-sandbox"),
                              ({"exit": 1, **left}, "skipped error")):
             with self.subTest(step):
@@ -401,7 +465,10 @@ class BeginTests(WriteCase):
                 self.assertEqual(len(self.execs(result)), 2)
                 self.assertEqual(self.answer.read_text(), self.ASKS["text"])
                 self.assertIn("that run ended as `%s`" % reason, result.err)
-        self.assertStatus(self.run_steps(self.ASKS, {"exit": 1, "sh": "echo > new"}), "partial error")
+        for script in ("echo > new", "echo x > .gitignore; echo > installed", "mkdir .cache; echo '*' > .cache/.gitignore"):
+            with self.subTest(script):
+                self.assertStatus(self.run_steps(self.ASKS, {"exit": 1, "sh": script}), "partial error")
+                self.git("clean", "-qfdx")
         self.git("clean", "-qfdx")
         self.assertStatus(self.run_steps(self.ASKS, {"exit": 1, "sh": "mkdir -p a/.git"}), "unsafe git")
 
@@ -409,7 +476,7 @@ class BeginTests(WriteCase):
         past = {"FAKE_CODEX_RATE_LIMITS": json.dumps({"rateLimits": {"primary": {"usedPercent": 100, "resetsAt": 1}}})}
         result = self.run_steps(self.ASKS, {"exit": 1, "stdout": failure(LIMIT)}, {"text": "changed it", "sh": "echo > new"}, **past)
         self.assertStatus(result, "ok")
-        self.assertEqual(self.answer.read_text(), "changed it")
+        self.assertEqual(self.answer.read_bytes(), self.both(self.ASKS["text"], "changed it"))
         self.assertIn("this is it", self.instructions(self.execs(result)[2]))
 
     def test_an_answer_that_changes_nothing_is_what_answer_mode_asks_for(self):
@@ -861,13 +928,12 @@ class IgnoredTests(WriteCase):
         self.assertIn("new: a.log\n", result.err)
         self.assertIn("can't tell all changed files that git ignores: `git ls-files` fails in %s" % (self.work / "broken"), result.err)
 
-    def test_a_model_that_changed_only_ignored_files_is_not_told_that_it_changed_none(self):
+    def test_a_model_that_changed_only_ignored_files_is_not_sent_back(self):
         self.write("node_modules/x")
-        result = self.run_steps({"text": "I fixed it", "sh": "echo y >> node_modules/x"}, {"text": "now for real", "sh": "echo > new"})
+        result = self.run_steps({"text": "I fixed it", "sh": "echo y >> node_modules/x"}, {"text": "again", "sh": "echo > new"})
         self.assertStatus(result, "ok")
-        told = self.instructions(self.execs(result)[1])
-        self.assertIn("without a change that a commit could hold. Files that git ignores, such as installed packages, don't count.", told)
-        self.assertNotIn("without a change to any file", told)
+        self.assertEqual(len(self.execs(result)), 1)
+        self.assertFalse((self.work / "new").exists())
 
 
 class OutsideTests(WriteCase):
