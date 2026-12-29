@@ -12,7 +12,7 @@ With `--mode answer` the model can read files and can't change any. With `--mode
 which has to be the top folder of a worktree made with `git worktree add`, and nothing else, git's own data for it
 included. The caller reads the diff and commits. Codex can run commands there, without network. Gemini can't run any, so
 the caller runs the tests. In a container where Codex's sandbox can't start, `--mode write` runs Codex without it, and
-then Codex can change every file there and has network.
+then Codex can change every file there and has network. stderr then says so, whatever the status is.
 
 Codex reads any file the user can. Gemini sees only DIR and the system's files in /usr and /etc, and it can't search or
 list folders, so it gets a list of the files in DIR.
@@ -126,6 +126,8 @@ IN_SANDBOX = ("Change files only in the folder that you start in. The others are
               "have no network. $TMPDIR is for temporary files and is empty again for each command.")
 WITHOUT_SANDBOX = ("Change files only in the folder that you start in, and not git's own data. Nothing keeps you from changing "
                    "others, so take care which ones a command changes. Temporary files may go to $TMPDIR or /tmp.")
+RAN_WITHOUT_SANDBOX = ("codex ran without its sandbox, because that can't start in this container. So it could also change "
+                       "files outside --cd and reach the network, and apart from git's data for --cd this script didn't check those")
 RUN_TESTS = "Run the tests that belong to what you changed, and say in your last message which ones and how they went."
 LEFT_OUT_OF_PATH = ("The user's PATH has these folders, and yours doesn't. Add them in each command that needs a program from "
                     "them: %s")
@@ -493,12 +495,17 @@ def ask_codex(folder, prompt, model, effort, watch):
     left_out = [place for place in watch.left_out if place and os.path.isdir(os.path.join(folder, place))]
     own_rules = [IN_SANDBOX if sandboxed else WITHOUT_SANDBOX, RUN_TESTS, *([LEFT_OUT_OF_PATH % ", ".join(left_out)] if left_out else [])]
 
+    ran_without_sandbox = False
+
     def run(note, timeout):
+        nonlocal ran_without_sandbox
+        ran_without_sandbox = not sandboxed
         rules = json.dumps("\n\n".join([*WRITE_RULES, *own_rules, note]), ensure_ascii=False)
         argv = build_codex_args(folder, model, effort, WRITE if sandboxed else WRITE_WITHOUT_SANDBOX)
         return run_codex([*argv, "-c", "developer_instructions=" + rules, *closing], prompt, timeout, sandboxed)
 
-    return run_writing(run, watch, sandboxed, deadline)
+    status, answer, diagnostic = run_writing(run, watch, sandboxed, deadline)
+    return status, answer, joined(said(RAN_WITHOUT_SANDBOX) if ran_without_sandbox else "", diagnostic)
 
 
 # All that a sandbox shows of the file system by itself. A folder that is left out, such as /var or /mnt, may hold

@@ -148,6 +148,25 @@ class AccessTests(WriteCase):
                 self.assertStatus(result, "blocked no-sandbox")
                 self.assertEqual(self.execs(result), [])
 
+    def test_a_run_without_the_sandbox_says_so_once_whatever_the_status(self):
+        no_sandbox = {"FAKE_CODEX_SANDBOX_EXIT": "1", "FAKE_CODEX_SANDBOX_STDERR": BWRAP}
+        said = "external-model.py: codex ran without its sandbox"
+        with IN_CONTAINER:
+            for status, steps in (("ok", ({"text": "Shall I begin?"}, {"text": "done"})),
+                                  ("skipped error", ({"exit": 1},)),
+                                  ("partial error", ({"exit": 1, "sh": "echo > new"},)),
+                                  ("unsafe git", ({"sh": "mkdir -p a/.git"},))):
+                with self.subTest(status):
+                    result = self.run_steps(*steps, **no_sandbox)
+                    self.assertStatus(result, status)
+                    self.assertEqual(len(self.execs(result)), 2 if status == "ok" else 1)
+                    self.assertTrue(result.err.startswith(said), result.err)
+                    self.assertEqual(result.err.count(said), 1)
+                    subprocess.run("rm -rf new a", shell=True, cwd=self.work, check=True)
+        result = self.run_cli()
+        self.assertStatus(result, "ok")
+        self.assertNotIn("without its sandbox", result.err)
+
     def test_a_machine_that_widens_or_narrows_the_sandbox_blocks_the_run(self):
         table = "sandbox_workspace_write."
         for text, ok in (('sandbox_mode = "workspace-write"', True), ('sandbox_mode = "read-only"', False), (table + 'writable_roots = ["/srv"]', False),
