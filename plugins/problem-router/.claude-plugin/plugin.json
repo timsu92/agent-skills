@@ -1,7 +1,7 @@
 {
   "name": "problem-router",
   "version": "0.5.0",
-  "description": "Routes a task from idea to PR on top of pstack, superpowers and mattpocock-skills, with skills to set a repo up for it, bring that setup up to date after the plugin is updated, close a ticket and lint the manual.",
+  "description": "Routes a task from idea to PR on top of pstack, superpowers and mattpocock-skills, with skills to set a repo up for it, bring that setup up to date after the plugin is updated, close a ticket and lint the manual, and an agent that hands a question or a file change to Codex or Gemini.",
   "author": {
     "name": "timsu92"
   },

@@ -119,7 +119,7 @@ ticket 層 ── owner 帶每一張 ticket 走七步
 - **驗收與 PR**：[acceptance.md](acceptance.md)。整個 PR 怎麼審、誰驗收、PR 怎麼寫、什麼時候通知使用者、他問起時怎麼介紹、過夜的工作做到哪裡
 - **做到哪裡**：[progress-file.md](progress-file.md)。每一步都記在進度檔，壓縮或換 session 之後從它接著做
 - **好幾組 ticket**：主 session 讀 [main-session.md](main-session.md)，它是總機。owner 讀 [owners.md](owners.md)，傳訊息的規則與訊息送不到怎麼辦也在那裡
-- **派 Claude 以外的模型回答問題或改檔案**：`external-models.md`。問題檔怎麼寫、派的時候給哪幾項、回來怎麼看
+- **派 Claude 以外的模型回答問題或改檔案**：[external-models.md](external-models.md)。問題檔怎麼寫、派的時候給哪幾項、回來怎麼看
 - **遇到要人決定的事**：[pausing.md](pausing.md)
 
 ## 文件之間的連結是單向的

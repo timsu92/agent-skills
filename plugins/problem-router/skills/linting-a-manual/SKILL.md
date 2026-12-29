@@ -1,11 +1,11 @@
 ---
 name: linting-a-manual
-description: Health-checks a manual - placement, frontmatter, unsupported claims, drift against ADRs, spikes and the code, and readability for a first-time reader. Use when asked to lint, audit or health-check the manual or docs, when the manual has grown a lot since the last pass, and when a page looks stale or contradicts another.
+description: Health-checks a manual - placement, frontmatter, unsupported claims, drift against ADRs, measured results and the code, and readability for a first-time reader. Use when asked to lint, audit or health-check the manual or docs, when the manual has grown a lot since the last pass, and when a page looks stale or contradicts another.
 ---
 
 # Linting a Manual
 
-manual 會腐爛，不是因為有人寫錯，是因為它周圍的東西一直在變：規範改版、spike 推翻結論、程式碼改名、ADR 被 superseded。每一次都只讓一兩頁失真，累積起來就沒人敢信。
+manual 會腐爛，不是因為有人寫錯，是因為它周圍的東西一直在變：規範改版、實測推翻結論、程式碼改名、ADR 被 superseded。每一次都只讓一兩頁失真，累積起來就沒人敢信。
 
 這支是**定期健檢**，掃整份 manual。`problem-router:closing-a-ticket` 只看一張 ticket 動到的範圍，兩支不重疊。
 

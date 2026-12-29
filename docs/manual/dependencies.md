@@ -18,7 +18,7 @@
 
 一個依賴出新版時，它的哪支 skill 改了，就要回頭看我們用到那支 skill 的 skill。下面每個依賴一張表，左欄是依賴的 skill，右欄是用到它的我們的 skill，連到那支 skill 頁的維護注意，那裡寫著上游改了什麼時要跟著改。
 
-這裡的「用到」指點名，也就是我們某支 skill 的任何一個 `.md` 檔寫出了 `<依賴>:<skill>` 這種全名。依賴提供的 agent 也是這樣點名，所以會列在同一張表。`setup-problem-router` 檢查 skill 都裝好時，也是從那些 `.md` 檔裡找這種全名，自己不另列一份。
+這裡的「用到」指點名，也就是我們某支 skill 的任何一個 `.md` 檔寫出了 `<依賴>:<skill>` 這種全名。依賴提供的 agent 也是這樣點名，所以會列在同一張表。`setup-problem-router` 檢查 skill 都裝好時，也是從那些 `.md` 檔裡找這種全名，自己不另列一份。點名的 skill 還在不在也有檢查：這個 repo 自己的 plugin 由 `scripts/validate.py` 看，`pstack`、`superpowers` 與 `mattpocock-skills` 要裝起來才看得到，由 CI 的安裝測試看。
 
 表格由 `scripts/validate.py` 檢查，它用[每週檢查](index.md#發佈與驗證) (`scripts/check_third_party.py`) 開 PR 時同一個判斷方式重新算一次，跟下面兩個標記之間的內容不完全相同就報錯，並印出正確的整段。所以改了 skill 點名的依賴之後，照錯誤訊息把整段貼回兩個標記之間即可。還沒有 manual 頁的 skill 不加連結。
 
@@ -45,7 +45,7 @@
 | `mattpocock-skills:pr` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意) |
 | `mattpocock-skills:prototype` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意) |
 | `mattpocock-skills:research` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意) |
-| `mattpocock-skills:setup-matt-pocock-skills` | [`problem-router:setup-problem-router`](problem-router/setup-problem-router.md#維護注意) |
+| `mattpocock-skills:setup-matt-pocock-skills` | [`problem-router:setup-problem-router`](problem-router/setup-problem-router.md#維護注意)、[`problem-router:upgrade-problem-router`](problem-router/upgrade-problem-router.md#維護注意) |
 | `mattpocock-skills:tdd` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意) |
 | `mattpocock-skills:to-spec` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意)、[`problem-router:setup-problem-router`](problem-router/setup-problem-router.md#維護注意) |
 | `mattpocock-skills:to-tickets` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意)、[`problem-router:setup-problem-router`](problem-router/setup-problem-router.md#維護注意) |
@@ -83,7 +83,8 @@
 
 | 工具 | 我們用到它的 skill | 沒有它時 | 升級時看哪裡 |
 |---|---|---|---|
-| Codex CLI (`codex`) | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意) | 每個 review 點只剩 subagent reviewer，細節見 [`problem-router` 的需要什麼](problem-router/problem-router.md#需要什麼) | [`problem-router` 的維護注意](problem-router/problem-router.md#維護注意) |
+| Codex CLI (`codex`) | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意) 與 `problem-router:external-model` 這個 agent | 每個 review 點只剩 subagent reviewer，`external-model` 問不了 Codex，細節見 [`problem-router` 的需要什麼](problem-router/problem-router.md#需要什麼) | [`problem-router` 的維護注意](problem-router/problem-router.md#維護注意) |
+| Gemini 的命令列工具 (`agy`) 與 `bwrap` | `problem-router:external-model` 這個 agent | 問不了 Gemini，其他都照常 | [`problem-router` 的維護注意](problem-router/problem-router.md#維護注意) |
 
 ## 依賴出新版時
 

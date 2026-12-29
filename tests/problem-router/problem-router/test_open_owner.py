@@ -1,6 +1,8 @@
 """Every test runs its own tmux server with `-L` and `-f /dev/null`, so it never touches the developer's tmux. In CI
 (CI=true) a missing tmux or zsh fails instead of being left out, so the checks cannot silently stop. What the real
-Claude Code does with the command is checked by open-owner-real/run.sh."""
+Claude Code does with the command is checked by open-owner-real/run.sh. The tests run from bash here and from zsh in
+test_open_owner_zsh.py. Keep each shell in a file of its own: CI runs test files side by side and is meant to take
+under two minutes."""
 import json
 import os
 import pathlib
@@ -22,7 +24,7 @@ if shutil.which("tmux") is None and not CI:
 
 
 class OpenOwner:
-    shell = rc = ask = None
+    shell = rc = ask = plain = None
 
     def setUp(self):
         self.tmp = pathlib.Path(tempfile.mkdtemp()).resolve()
@@ -132,6 +134,44 @@ class OpenOwner:
     def test_says_so_when_nobody_answers_the_question(self):
         self.write_rc(self.ask)
         self.assertIn("update?", self.refused("not ready for a command", OPEN_OWNER_TIMEOUT="2"))
+
+    def test_waits_for_a_program_of_the_startup_files_that_reads_keys(self):
+        # Both leave the terminal the way a line editor does.
+        raw = "stty raw -echo; printf 'update? ' >&2; key=$(head -c1); stty sane", ["n"]
+        readline = "read -e -p 'update? ' key", ["n", "Enter"]
+        script, got = self.tmp / "ask.sh", self.tmp / "got"
+        cases = ((raw, '"{}"'), (readline, '"{}"'), (raw, 'x=$("{}" </dev/tty)'),
+                 # The process whose ID the pipeline's process group has ends first. zsh would feed the pipe to a script
+                 # whose stdin is redirected, so this one redirects its read itself.
+                 ((readline[0] + " </dev/tty", readline[1]), 'set -m; true | "{}"'),
+                 # In a process group of its own. `read -e` catches the signal of Ctrl+Z, as full-screen programs do.
+                 (readline, 'set -m; "{}"'))
+        for number, ((ask, keys), call) in enumerate(cases):
+            with self.subTest(ask, call=call):
+                script.write_text(f"#!/usr/bin/env bash\n{ask}\nprintf %s \"$key\" >'{got}'\n")
+                script.chmod(0o755)
+                got.unlink(missing_ok=True)
+                self.write_rc(call.format(script))
+                process = self.popen(f"owner-{number}")
+                self.wait(lambda: f"user:owner-{number}" in self.windows()
+                          and "update?" in self.tmux("capture-pane", "-p", "-t", f"user:owner-{number}"))
+                time.sleep(1)
+                self.tmux("send-keys", "-t", f"user:owner-{number}", *keys)
+                out, err = process.communicate(timeout=40)
+                self.assertEqual(process.returncode, 0, err)
+                self.assertEqual(got.read_text(), "n")
+
+    def test_what_the_startup_files_leave_running_does_not_hold_it_up(self):
+        # The last one starts another shell without exec, so the owner is opened in that one.
+        for number, line in enumerate(("sleep 300 &", 'exec > >(tee -a "$HOME/log")',
+                                       f"PATH='{self.env['PATH']}' {self.shell} {self.plain}")):
+            with self.subTest(line):
+                self.write_rc(line)
+                self.opened(f"owner-{number}")
+
+    def test_a_trap_of_the_startup_files_on_ctrl_z_does_not_hold_it_up(self):
+        self.write_rc("trap 'x=1' TSTP")
+        self.opened()
 
     def test_shows_the_screen_when_the_owner_does_not_start(self):
         self.behave("trust")
@@ -292,14 +332,8 @@ class OpenOwner:
 
 if CI or shutil.which("bash"):
     class OpenOwnerFromBash(OpenOwner, unittest.TestCase):
-        shell, rc = "bash", ".bash_profile"
+        shell, rc, plain = "bash", ".bash_profile", "--norc"
         ask = "read -rsn1 -p 'update? [y/n] '"
-
-if CI or shutil.which("zsh"):
-    class OpenOwnerFromZsh(OpenOwner, unittest.TestCase):
-        shell, rc = "zsh", ".zshrc"
-        ask = "read -q '?update? [y/n] '"
-
 
 if __name__ == "__main__":
     unittest.main()

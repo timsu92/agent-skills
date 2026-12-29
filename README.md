@@ -47,14 +47,14 @@ Codex 直接讀這個 repo 給 Claude Code 用的 marketplace 和 plugin manifes
 
 `anatomy` 的 symlink 指向 Codex 的 plugin 快取。這個路徑不含版本號，marketplace 換了釘選的版本之後重新執行 `codex plugin add anatomy@timsu92`，內容會換新，symlink 不用重建。
 
-這些行為的實測紀錄在 [docs/spikes/2026-11-16-codex-plugin-format.md](docs/spikes/2026-11-16-codex-plugin-format.md)、[docs/spikes/2026-11-17-codex-anatomy-symlink.md](docs/spikes/2026-11-17-codex-anatomy-symlink.md) 和 [docs/spikes/2026-11-17-single-source-manifests.md](docs/spikes/2026-11-17-single-source-manifests.md)。
+忽略依賴、不載入根目錄的 `SKILL.md`，以及 symlink 撐得過更新，是在 Codex CLI 0.165.0 上實測的。讀得到 Claude Code 格式的 marketplace 和 manifest，則由 CI 跑的 `scripts/codex_install_test.sh` 每次檢查。
 
 ## Plugin
 
 | Plugin | Skill | 依賴 |
 |---|---|---|
-| `problem-router` | `problem-router`、`setup-problem-router`、`upgrade-problem-router`、`closing-a-ticket`、`linting-a-manual` | `doc-formats`、`pstack`、`superpowers`、`mattpocock-skills` |
-| `doc-formats` | `writing-obsidian-markdown`、`checking-drawio-diagrams`、`generating-pdf-documents` | 無 |
+| `problem-router` | `problem-router`、`setup-problem-router`、`upgrade-problem-router`、`closing-a-ticket`、`linting-a-manual`，另有只在 Claude Code 能用的 agent `external-model` | `doc-formats`、`pstack`、`superpowers`、`mattpocock-skills` |
+| `doc-formats` | `writing-obsidian-markdown`、`reading-obsidian-markdown`、`checking-drawio-diagrams`、`generating-pdf-documents` | 無 |
 | `tools` | `tmux` | 無 (需要系統裝有 tmux) |
 | `anatomy` | `anatomy` (第三方，來自 [wheresryan22/anatomy](https://github.com/wheresryan22/anatomy)，MIT，Codex 需要另外建 symlink) | 無 |
 | `pstack` | 見[上游的 README](https://github.com/cursor/plugins/tree/main/pstack) (第三方，來自 cursor/plugins，作者 Lauren Tan，MIT) | 無 |

@@ -1,6 +1,6 @@
 {
  "obsidian": "1.15.1",
- "how": "Each case is a page a.md. 'live' links reach their target in a real Obsidian, 'dead' ones do not. Measured by opening each link with workspace.openLinkText in an isolated Obsidian profile and reading the editor cursor (a link that resolves moves it to the target, one that does not leaves it where it was), and by reading metadataCache blocks and headings. A '^id' link also counts as live when the id is in metadataCache blocks. Re-measure with measure_anchors.mjs, which sits next to this file. See issues 56 to 63 and 67 on timsu92/agent-skills.",
+ "how": "Each case is a page a.md. 'live' links reach their target in a real Obsidian, 'dead' ones do not. Measured by opening each link with workspace.openLinkText in an isolated Obsidian profile and reading the editor cursor (a link that resolves moves it to the target, one that does not leaves it where it was), and by reading metadataCache blocks and headings. A '^id' link also counts as live when the id is in metadataCache blocks. Re-measure with problem-router/linting-a-manual/measure_anchors.mjs. See issues 56 to 63 and 67 on timsu92/agent-skills.",
  "cases": [
   {
    "name": "c01-para-blank-a-blank-b",

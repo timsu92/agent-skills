@@ -27,18 +27,49 @@ jobs:
           tmux -V
 
       - name: Install zsh
-        # test_open_owner.py opens windows with both bash and zsh
+        # the open-owner tests open windows with both bash and zsh
         run: |
           command -v zsh >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq zsh; }
           zsh --version
 
+      - name: Install bubblewrap
+        # The RealSandbox tests of external-model.py check that a real sandbox keeps files from being changed
+        run: |
+          command -v bwrap >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq bubblewrap; }
+          bwrap --version
+
       - name: Unit tests
-        run: python3 -m unittest discover -s tests
+        # The test files run side by side to keep this job under two minutes, more of them than there are cores
+        # because many tests spend their time waiting
+        env:
+          REQUIRE_BWRAP: 1 # without it the RealSandbox tests are skipped where bwrap can't start
+        run: |
+          find tests -name 'test_*.py' | sort | xargs -P 16 -I{} bash -c '
+            log=$(python3 -m unittest discover -s "$(dirname "$1")" -t . -p "$(basename "$1")" 2>&1) &&
+              printf "ok      %s: %s\n" "$1" "$(grep "^Ran " <<<"$log")" ||
+              { printf "FAILED  %s\n%s\n" "$1" "$log"; exit 1; }' _ {}
 
       - name: Structure
         env:
           BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
         run: python3 scripts/validate.py ${BASE:+--base "$BASE"}
+
+  # Installs every plugin into the latest Codex and the latest Claude Code, not
+  # pinned ones, so this fails if a release stops reading the marketplace or a
+  # manifest. Codex reads the Claude Code ones. It goes first, before the runner
+  # has any Claude Code config. No Codex login: the model is never asked.
+  install:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Codex
+        run: |
+          npm install -g @openai/codex
+          codex --version
+
+      - name: Codex install test
+        run: bash scripts/codex_install_test.sh "$GITHUB_WORKSPACE"
 
       - name: Install Claude Code
         run: |
@@ -54,19 +85,3 @@ jobs:
 
       - name: Install test
         run: bash scripts/install_test.sh "$GITHUB_WORKSPACE"
-
-  # Codex reads the Claude Code marketplace and manifests; this fails if a
-  # Codex release stops doing that, so it installs the latest Codex rather
-  # than a pinned one. No Codex login: the model is never asked.
-  codex:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Install Codex
-        run: |
-          npm install -g @openai/codex
-          codex --version
-
-      - name: Codex install test
-        run: bash scripts/codex_install_test.sh "$GITHUB_WORKSPACE"

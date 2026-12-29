@@ -8,7 +8,7 @@ description: 在一個新 repo 上把 problem-router 需要的檔案、標籤與
 
 `problem-router:problem-router` 假設 repo 裡已經有一批檔案，並假設 tracker 上已經有一批標籤。缺了哪一項，pipeline 就會在對應的階段卡住或走錯。這支把它們一次補齊。
 
-跑一次就好。之後要換 issue tracker、換測試指令、換 manual 結構，直接編輯對應的檔案。repo 已經設定過、只是要跟上新版的 problem-router 時，改跑 `/problem-router:upgrade-problem-router`。
+跑一次就好。之後要換 issue tracker、換測試指令、換 manual 結構，直接編輯對應的檔案。repo 已經設定過，而 problem-router 更新了，或重跑過 `/mattpocock-skills:setup-matt-pocock-skills` 而 tracker 沒有換時，改跑 `/problem-router:upgrade-problem-router`。
 
 ## Step 1：盤點
 

@@ -71,5 +71,5 @@ docs/manual/
 
 ## 連結限制
 
-- **manual 不該指向**：`docs/specs/`、`docs/superpowers/plans/`、`docs/spikes/`,因為它們是凍結的文件
+- **manual 不該指向**：`docs/specs/`,因為它是凍結的文件
 - **允許沒有 inbound link 的頁面**：`docs/manual/index.md`、`docs/manual/dependencies.md`

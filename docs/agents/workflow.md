@@ -7,7 +7,7 @@
 ## 測試指令
 
 - **完整測試套件**：`python3 -m unittest discover -s tests && python3 scripts/validate.py --base origin/HEAD`。少了 `--base` 就不會檢查改了 plugin 有沒有調版本，CI 會擋下來
-- **條件式**：無
+- **條件式**：要真的 `bwrap` 的測試 (`test_external_model_gemini_real_sandbox.py`) 在 `bwrap` 起不來或沒有 `/usr/bin/python3` 的機器上會略過，設了 `REQUIRE_BWRAP=1` 時改成失敗，在哪裡跑見 manual 的 `docs/manual/problem-router/problem-router.md`〈維護注意〉。以 root 跑時另有幾條靠檔案權限擋讀寫的測試會略過，所以也要用一般使用者跑一次。`tests/tools/tmux/` 在沒有 `tmux` 的機器上整個略過。`tests/problem-router/problem-router/real_codex.py` 對真的 Codex 檢查，不在 `unittest discover` 裡，要手動跑
 - **不算數的子專案**：無
 
 ## 測試檔的位置
@@ -45,7 +45,7 @@
 
 ## 既有文件政策
 
-- **凍結、不再新增**：`docs/specs/`、`docs/superpowers/plans/`、`docs/spikes/`，是 problem-router 0.5.0 以前留下的
+- **凍結、不再新增**：`docs/specs/`，是 problem-router 0.5.0 以前留下的
 - **ADR**：內文凍結，被取代時寫新的、刪掉舊的
 - **不凍結**：manual、README 隨現況更新
 
@@ -67,17 +67,12 @@
 ## 整份 spec 只跑一次的測試
 
 - **指令**：`bash scripts/docker_test.sh`
-- **內容**：在乾淨環境裡從 apt 裝套件開始,到安裝 Claude Code、加入 marketplace、安裝 plugins,把整條路徑完整跑過一次。加上 `--codex` 則改成裝進 Codex，確認 Codex 讀得到 Claude Code 格式的 marketplace 和 manifest (CI 也會跑)。這兩者都不問模型，所以確認 skill 真的被載入、行為正確時，還是要在 Docker 裡掛上 Codex 憑證、問它的 skill 清單，做法見 `docs/spikes/`
+- **內容**：在乾淨環境裡從 apt 裝套件開始,到安裝 Claude Code、加入 marketplace、安裝 plugins,把整條路徑完整跑過一次。加上 `--codex` 則改成裝進 Codex，確認 Codex 讀得到 Claude Code 格式的 marketplace 和 manifest (CI 也會跑)。這兩者都不問模型，所以確認 skill 真的被載入、行為正確時，還是要在 Docker 裡問真的 Codex：只唯讀掛載 `~/.codex/auth.json`，裝好 plugin 後問它的 skill 清單，指令是 `codex exec --skip-git-repo-check --dangerously-bypass-approvals-and-sandbox "不要讀任何檔案或執行指令。照你 session 的 Available skills 清單原樣，列出名稱含 <plugin 名稱> 的 skill 完整名稱"`。判斷依據是它列出的清單，不是它答不答得出某支 skill 的內容，因為它可能是自己搜檔案讀到的
 - **ticket 也要先跑的情況**：新增、刪除或改名 skill 時，因為 `scripts/install_test.sh` 寫死了每個 plugin 應該裝出哪些 skill，要一起改那份清單。改動 marketplace manifest 這類重要檔案時也建議跑一次
 
 ## Codex CLI 改版時的重測
 
-`problem-router:problem-router` 的 `codex-review.py` 的測試用假的 `codex` 跑，所以 Codex CLI 改了參數或行為時測試不會紅，要照下面四份 spike 的做法在 Docker 裡重測。腳本靠的是哪幾項行為，見 manual 的 `docs/manual/problem-router/problem-router.md`〈維護注意〉。
-
-- **`docs/spikes/2026-11-18-codex-review-cli.md`**：`codex exec review` 的 `--base`、`--commit`，用 `-c developer_instructions=...` 傳指示，`project_doc_fallback_filenames` 讓 Codex 讀 `CLAUDE.md`，以及撞到用量上限時的訊息與 `codex app-server` 的 `account/rateLimits/read`
-- **`docs/spikes/2026-11-18-inside-codex-env.md`**：判斷跑在 Codex 裡的環境變數 (`CODEX_THREAD_ID`、`CODEX_SESSION_ID`)，以及 `codex login status` 的結束碼
-- **`docs/spikes/2026-11-18-codex-compare-cli.md`**：`compare` 用的 `codex exec` 帶位置參數、`--output-schema` 與 `-o`，以及 container 裡要關掉 sandbox 才讀得到說明檔
-- **`docs/spikes/2026-11-19-codex-sandbox-probe.md`**：開跑前用 `codex sandbox -c 'sandbox_mode="read-only"' -- true` 試 sandbox 起不起得來，以及 `codex exec` 的 stdout、stderr 與 `-o` 各寫什麼。只在 Docker 裡測過
+`problem-router` 的 `codex-review.py` 與 `external-model.py` 的測試用假的 `codex` 跑，所以 Codex CLI 改了參數或行為時測試不會紅，要另外跑 `python3 tests/problem-router/problem-router/real_codex.py`，它對真的 Codex 逐項檢查。什麼時候跑、怎麼看結果，以及腳本靠的是哪幾項行為，見 manual 的 `docs/manual/problem-router/problem-router.md`〈維護注意〉。
 
 ## 會搶固定名稱外部資源的測試
 

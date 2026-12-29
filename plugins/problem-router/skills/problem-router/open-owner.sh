@@ -13,7 +13,7 @@
 # $OPEN_OWNER_TIMEOUT is how many seconds the shell, and then the owner, may take to get ready (default 50 each).
 set -uo pipefail
 
-pane='' tty='' actual='' trouble=''
+pane='' shell='' tty='' actual='' trouble=''
 id=$(python3 -c 'import uuid; print(uuid.uuid4())')
 
 fail() {
@@ -48,11 +48,29 @@ wait_until() {
   done
 }
 
-# Keys typed before the shell reads a command line go to whatever its startup files run, such as a question. Only the
-# line editor of zsh turns inlcr on, and that of bash turns icrnl off. A question by `read` does neither.
+# A program that the startup files run can set the terminal the way a line editor does. Linux tells which process group
+# has the terminal, and where its leader sleeps. An interactive shell ignores SIGTSTP (bit 19 of SigIgn) and a script
+# does not. A trap of the startup files makes the pane's shell catch it instead (SigCgt). Full-screen programs catch it
+# too, so that counts for the pane's shell only. A bash that runs its startup files is in one group with what it runs, so
+# it must also not be waiting for a child or a pipe. A leader that has ended is not the shell. What else /proc does not
+# tell counts as ready, also on a system without /proc.
+shell_has_the_terminal() {
+  local stat ignored caught=''
+  stat=$(cat "/proc/$shell/stat" 2>/dev/null) || return 0
+  # The sixth field after the name is the terminal's foreground process group.
+  set -- ${stat##*) }
+  [ -e "/proc/$6" ] || return 1
+  ignored=$(sed -n 's/^SigIgn:[[:space:]]*//p' "/proc/$6/status" 2>/dev/null)
+  [ "$6" != "$shell" ] || caught=$(sed -n 's/^SigCgt:[[:space:]]*//p' "/proc/$6/status" 2>/dev/null)
+  [ -z "$ignored" ] || (((0x$ignored | 0x${caught:-0}) & 1 << 19)) || return 1
+  case $(cat "/proc/$6/wchan" 2>/dev/null) in *do_wait* | *sigsuspend* | *pipe_*) return 1 ;; esac
+}
+
+# Keys typed before the shell reads a command line go to whatever its startup files run, such as a question. The line
+# editor of zsh turns inlcr on, and that of bash turns icrnl off. A question by `read` does neither.
 shell_ready() {
   case $(tmux display-message -p -t "$pane" '#{pane_current_command}'):$({ stty -a <"$tty"; } 2>/dev/null) in
-    zsh:*[[:space:]]inlcr* | bash:*-icrnl*) ;;
+    zsh:*[[:space:]]inlcr* | bash:*-icrnl*) shell_has_the_terminal ;;
     *) return 1 ;;
   esac
 }
@@ -134,7 +152,7 @@ mode=$(permission_mode)
 [ -n "$mode" ] || echo "open-owner.sh: this session's permission mode is unknown, so the owner starts in your default mode" >&2
 
 pane=$(tmux new-window -d -P -F '#{pane_id}' -n "$(literal "$name")" -c "$(literal "$folder")") || fail "tmux did not open a window"
-tty=$(tmux display-message -p -t "$pane" '#{pane_tty}')
+read -r shell tty <<<"$(tmux display-message -p -t "$pane" '#{pane_pid} #{pane_tty}')"
 
 wait_until shell_ready || fail "the shell is not ready for a command. It has to be zsh or bash"
 # Under the shell, so that Ctrl+Z goes back to it. `env` gets past the user's aliases and functions, and past a config
