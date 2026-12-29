@@ -123,8 +123,29 @@ class PstackTests(unittest.TestCase):
                          ("2026-01-02T03:04:05Z", "yesterday"), ('"$@"', '"$2" "$1" "$3" "$4" "$5"')):
             with self.subTest(new=new):
                 self.assertIn(old, LOG_SH)
-                (self.installed / LOG).write_text(LOG_SH.replace(old, new))
+                for folder in (self.upstream / FOLDER, self.installed):
+                    (folder / LOG).write_text(LOG_SH.replace(old, new))
+                self.git("commit", "-q", "-a", "-m", "change the columns")
                 self.assertError(f"{LOG}: expected")
+
+    def test_log_sh_is_not_run_when_the_folder_differs_from_the_pinned_commit(self):
+        ran = self.installed.parent / "ran"
+        (self.installed / LOG).write_text(f"{LOG_SH}touch '{ran}'\n")
+        errors = self.errors()
+        self.assertFalse(ran.exists())
+        self.assertEqual(errors[-1], f"{LOG}: not run, because the folder differs from the pinned commit")
+
+    def test_log_sh_is_run_when_only_a_name_or_a_path_is_wrong(self):
+        ran = self.installed.parent / "ran"
+        for folder in (self.upstream / FOLDER, self.installed):
+            (folder / LOG).write_text(f"{LOG_SH}touch '{ran}'\n")
+            (folder / PROTOTYPE).rename(folder / "skills/poteto-mode/prototype.md")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "leave a mark and move a playbook")
+        self.name_in_our_skill("Follow `pstack:gone`.")
+        self.assertEqual(self.errors(), ["pstack:gone: not in this version, but local:s names it",
+                                         f"{PROTOTYPE}: missing"])
+        self.assertTrue(ran.exists())
 
     def test_the_command_line_needs_a_folder(self):
         with contextlib.redirect_stderr(io.StringIO()):

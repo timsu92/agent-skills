@@ -9,6 +9,7 @@ LOG_HEADER, so when a new pstack changes one of them, changing it here alone is
 not enough.
 
 --no-upstream-code skips the one check that runs a file of pstack, log.sh.
+That check is also skipped when DIR differs from the pinned commit.
 """
 from __future__ import annotations
 
@@ -71,8 +72,13 @@ def run_log_sh(installed: Path) -> list[str]:
 
 
 def check(tp: ThirdParty, ours: Path, installed: Path, upstream_code: bool = True) -> list[str]:
-    errors = check_content(tp, installed) + check_names(ours, installed) + check_paths(installed)
-    return errors + run_log_sh(installed) if upstream_code else errors
+    differences = check_content(tp, installed)
+    errors = differences + check_names(ours, installed) + check_paths(installed)
+    if not upstream_code:
+        return errors
+    if differences:
+        return errors + [f"{LOG_SH}: not run, because the folder differs from the pinned commit"]
+    return errors + run_log_sh(installed)
 
 
 def main(argv: list[str]) -> int:
