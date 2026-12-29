@@ -120,7 +120,7 @@ Ubuntu 26.04 已經內建這份 profile，只要裝 `bubblewrap`，不用跑後�
 - `codex-review.md` 寫出 `codex-review.py review` 的 `--base`、`--spec`、`--findings` 三個參數，也靠它的介面判斷結果：結束碼不是 0 就是呼叫錯了，是 0 而第一行不是 `ok` 就是這一次不能用。等級對應 (P0、P1 是 Critical，P2 是 Important，P3 是 Minor) 要跟腳本寫給 Codex 的那一句相同
 - 每一輪 review 留下的檔名寫在 `ticket-layer.md` 第 5 步，`codex-review.md` 的指令、`findings.md` 的格式與 `progress-file.md` 的接手步驟都照它找檔案
 - re-review 要不要叫 Codex、從哪個 commit 看起，都從上一輪的 findings 檔讀出來，所以 `findings.md` 的格式不能少了每一條的來源與看的範圍
-- `codex-review.py` 在 re-review 時要 Codex 對 findings 檔的每一條回報修好了沒有，而不修的也寫在同一份檔案，所以靠那一節標題的「re-review 不用回報」讓 Codex 跳過
+- `codex-review.py` 在 re-review 時給 Codex 的指示點名 findings 檔的〈要修〉那一節，要它只回報那一節的每一條修好了沒有，因為不修的也寫在同一份檔案。`findings.md` 的範本改這個節名時兩邊一起改
 - `spec-layer.md`〈開工對帳〉靠進度檔的 `worktree` 列認出哪些 worktree 是這條流程開的，那一列的寫法在 `progress-file.md`
 - 怎麼叫 Codex 與 Gemini 問問題、改檔案只寫在 `external-models.md`，`SKILL.md`〈三層〉、`spec-layer.md` 的架構一節與 `acceptance.md` 的過夜一節連到它。`acceptance.md` 與 `spec-layer.md`〈收尾〉指到 `owners.md`，怎麼傳訊息、怎麼等別的 session 只寫在那裡。什麼時候通知哪一組、開哪一組只寫在 `main-session.md` (`acceptance.md` 指到它的〈一組做完之後〉)，而「驗收過」與「還沒驗收過」是什麼意思只寫在 `acceptance.md`
 - `spec-layer.md` 規定的架構一節是 `ticket-layer.md` 第 1 步檢查前提與測試切入點的依據，它也用小標題指到〈只有主 session 改 spec issue，每次修改留一則留言〉、〈分組寫回 spec issue 的架構一節〉與〈開 integration branch〉，節名改了要一起改
@@ -150,7 +150,6 @@ Ubuntu 26.04 已經內建這份 profile，只要裝 `bubblewrap`，不用跑後�
 - `codex-review.py review` 讀 `findings.md` 的 `## 派 reviewer 時附上的回報欄位` 底下的 fenced block，標題改了或沒有 fenced block 時，Codex 能用的情況下以結束碼 1 停下，刻意不當成 `skipped error`，因為少了回報欄位的 review 不能默默照跑。兩個檔案也要留在同一個資料夾
 - `codex-review.py` 與 `external-model.py` 都從同一個資料夾的 `external_cli.py` 拿共用的部分 (啟動與停掉外部程式、登入檢查、判斷 container 與 sandbox、時間上限、等用量重置)，所以三個檔案要留在一起，改 `external_cli.py` 就是同時改兩支。`external-model.py` 另外從 `worktree.py` 拿改檔案前後的檢查，它也要留在同一個資料夾。兩支腳本會自己把那個資料夾加進 Python 的搜尋路徑並關掉 bytecode，少了前者，Python 的 safe-path 模式下會找不到模組，少了後者，安裝好的 plugin 資料夾會多出 `__pycache__`
 - `agents/external-model.md` 寫了 `external-model.py` 在 plugin 裡的路徑與它的參數，並靠輸出的第一行是不是 `ok`、`skipped`、`blocked`、`partial`、`unsafe` 開頭分類，第一行以下的內容一律照抄，被 git 忽略的改動就是這樣送到派的人手上。`external-models.md` 的表列出每一種狀態，範例裡的型號抄自 `external-model.py` 的 `DEFAULTS`，問題檔的長度上限抄自 `GEMINI_PROMPT_LIMIT`。改狀態、參數或預設的型號時三個檔案一起改。「回答檔在就是 `ok`」靠腳本只收還不存在的路徑、只用建立新檔的方式寫入，前提是那個路徑只給過一次派工，因為兩次同時在跑時路徑都還不存在，檔案分不出是哪一次寫的
-- `compare-schema.json` 不允許多餘的欄位，`implementer`、`reviewer`、`recommendation`、`reason` 都必填，`recommendation` 只能是三個值之一，而腳本只檢查答案是 JSON 物件而且有這四個欄位，不檢查型別與值
 - `closing-a-ticket` 與 `acceptance.md` 找的 `codex-review.py: codex ran without its sandbox` 那一行，是 `codex-review.py` 的 `SANDBOX_NOTE` 開頭
 
 **Codex CLI 的行為**：Codex CLI 不在每週檢查裡，要自己留意它改版，而單元測試用假的 `codex` 跑，真的 CLI 變了也不會紅。所以另外有一支指令對真的 Codex 逐項檢查下面這些行為，它要手動執行，CI 不會跑到它：
@@ -167,14 +166,12 @@ python3 tests/problem-router/problem-router/real_codex.py          # 全部，�
 
 `codex-review.py` 依賴的是下面這幾項，其中登入檢查、`project_doc_fallback_filenames`、`codex sandbox`、用量上限、`codex app-server` 與兩個環境變數 `external-model.py` 也靠它們：
 
-- `codex exec review` 用 `--base`、`--commit` 選範圍。`--base` 不能同時帶 prompt，所以 spec 與 plan 的路徑、回報欄位，以及 re-review 的 findings 與 brief 路徑都走 `-c developer_instructions=...`
+- `codex exec review` 用 `--base`、`--commit` 選範圍。`--base` 不能同時帶 prompt，所以 spec 的路徑、re-review 的 findings 路徑與回報欄位都走 `-c developer_instructions=...`
 - `-c project_doc_fallback_filenames=["CLAUDE.md"]` 讓 Codex 讀 `CLAUDE.md`
-- 預設帶 `-c sandbox_mode="read-only"`，在 container 與 sandbox 起不來的 host 改帶 `--dangerously-bypass-approvals-and-sandbox`。sandbox 在跑的時候才起不來時，`codex exec` 仍以結束碼 0 結束，只在 stderr 留一行 `bwrap:` 開頭的訊息，所以腳本靠這一行判成 `skipped error`，`compare` 也一樣
-- `review` 與 `compare` 在 container 外開跑前用 `codex sandbox -c 'sandbox_mode="read-only"' -- true` 試 sandbox，它不跑模型也不需要登入。腳本只在它以非 0 結束、而且 stderr 有 `bwrap:` 開頭的行時才不用 sandbox，所以這個子指令、它的結束碼或那一行一變，腳本就判不出 sandbox 起不來，退回開跑之後的 `skipped error`。這一項只在 Docker 裡測過，Proxmox LXC 與沒有 bwrap AppArmor profile 的 Ubuntu 24.04 host 印的是不是同一行還沒驗證
+- 預設帶 `-c sandbox_mode="read-only"`，在 container 與 sandbox 起不來的 host 改帶 `--dangerously-bypass-approvals-and-sandbox`。sandbox 在跑的時候才起不來時，`codex exec` 仍以結束碼 0 結束，只在 stderr 留一行 `bwrap:` 開頭的訊息，所以腳本靠這一行判成 `skipped error`
+- `review` 在 container 外開跑前用 `codex sandbox -c 'sandbox_mode="read-only"' -- true` 試 sandbox，它不跑模型也不需要登入。腳本只在它以非 0 結束、而且 stderr 有 `bwrap:` 開頭的行時才不用 sandbox，所以這個子指令、它的結束碼或那一行一變，腳本就判不出 sandbox 起不來，退回開跑之後的 `skipped error`。這一項只在 Docker 裡測過，Proxmox LXC 與沒有 bwrap AppArmor profile 的 Ubuntu 24.04 host 印的是不是同一行還沒驗證
 - 判斷在不在 container 時，除了 `/.dockerenv` 與 `/run/.containerenv`，也讀 `/run/systemd/container`，因為 LXC 沒有前兩個檔案，依據是 systemd 的 Container Interface 文件寫到 systemd 會把 container manager 的名字複製進這個檔案。WSL 2 上它的內容是 `wsl` (在 WSL 2 的 Ubuntu 實際看過，WSL 1 沒驗證)，而 WSL 2 是一整台 VM，所以腳本把 `wsl` 當成 host。文件沒說其他 host 上沒有這個檔案，那是腳本的假設，某個 host 上有而且內容不是 `wsl` 時，腳本會把它當成 container，那一次 Codex 不用 sandbox 跑，stderr 也沒有說明
 - `-o` (`--output-last-message`) 把最後一則訊息寫進檔案，腳本把這個檔案當原文。stdout 也是同一則訊息，腳本不讀它而接到 DEVNULL，背景執行才不會因為 pipe 塞滿而卡住。進度與錯誤都在 stderr，所以用量上限的比對讀的是 stderr
-- `compare` 用 `codex exec` (不是 `codex exec review`)，比較請求以位置參數給，只放說明檔的路徑不放內容，`--output-schema` 指向 `compare-schema.json` 限定答案的形狀，`-o` 同上。CLI 對 schema 的限制或 `-o` 的內容形狀一變，腳本不一定看得出來，因為它只檢查四個欄位在不在
-- 在 Docker 裡重測 `compare` 時，要像腳本一樣關掉 sandbox 才測得出有內容的答案，因為 container 裡 read-only 的 sandbox 起不來時，Codex 讀不到說明檔，會以結束碼 0 回一份空的 `undecided`
 - `codex login status` 的結束碼，0 是已登入，非 0 是沒登入
 - `codex exec review` 或 `codex exec` 非 0 結束，而且 stderr 或 `-o` 的文字含 `usage limit`，就當撞到用量上限。用假的 API 回 HTTP 429 `usage_limit_reached` 時，Codex 0.179.0 以結束碼 1 結束，stderr 有一行 `ERROR: You’ve hit your usage limit` 開頭的訊息。真的帳號撞到上限還沒看過，而且 Codex 有好幾種措辭，所以比對放得很寬，措辭變了就比對不到，會回 `skipped error` 而不等重置
 - `codex app-server` 以標準輸入輸出講 JSON-RPC，腳本依序送 `initialize`、`initialized` 通知與 `account/rateLimits/read`，從回應 `rateLimits` 的 `primary` 與 `secondary` 取 `resetsAt` (epoch 秒) 與 `usedPercent`。參數或回應的形狀變了，腳本讀不到 `resetsAt`，就不等重置而回 `skipped rate-limited`。回應裡有帳號 ID，腳本不印它
@@ -278,6 +275,6 @@ sandbox 的參數在 `sandbox()`，`agy` 與列檔案清單的 `git` 都用它�
 
 **shell 的行為**：`open-owner.sh` 從終端機的設定判斷 shell 可以輸入了沒有，zsh 的行編輯器會打開 `inlcr`，bash 的會關掉 `icrnl`，而啟動檔裡用 `read` 問問題時兩者都不會變。要支援別種 shell，就要找出它的行編輯器改了哪一項。
 
-**50 分鐘的總上限**：一次 `review`、`compare` 或外部模型的呼叫最久 50 分鐘，是為了讓等待不碰到 prompt cache 的一小時並留 10 分鐘的餘裕，session 也不會閒置到 auto compact，所以調整 `external_cli.py` 與兩支腳本的各段上限時，總和不要超過它。`agents/external-model.md` 給 Bash 的 `timeout` 也要比它長。
+**50 分鐘的總上限**：一次 `review` 或外部模型的呼叫最久 50 分鐘，是為了讓等待不碰到 prompt cache 的一小時並留 10 分鐘的餘裕，session 也不會閒置到 auto compact，所以調整 `external_cli.py` 與兩支腳本的各段上限時，總和不要超過它。`agents/external-model.md` 給 Bash 的 `timeout` 也要比它長。
 
 **驗證**：改了 `codex-review.py`、`external-model.py`、`external_cli.py`、`worktree.py`、`worktree-leftovers.sh` 或 `open-owner.sh` 之後跑 `python3 -m unittest discover -s tests`。`test_open_owner.py` 用假的 `claude` 配上真的 tmux，bash 與 zsh 各跑一次，本機沒有 zsh 時只跑 bash 那一半，CI 兩種都有。改了 `open-owner.sh` 另外跑上面那支 `run.sh`。其他檔案是給 agent 讀的 markdown，沒有單元測試，改了步驟就照[測試 skill 的行為](../testing-skills.md)開真的 session，把一張小 ticket 從開工跑到開 PR。

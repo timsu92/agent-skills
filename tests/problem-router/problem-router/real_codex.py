@@ -80,8 +80,6 @@ NOT_CHECKED = [
     (INSIDE, "`codex exec` gives up with exit code 1 when it can't reach the service",
      "it no longer does: 0.179.0 waits for the network, for 15 minutes at least. Either way both scripts end with a "
      "`skipped` status, now with `skipped timeout` from their own time limit"),
-    (COMPARE, "`--output-schema`, the prompt as an argument, and the shape of a comparison",
-     "only `codex-review.py compare` uses them, and that command is about to be removed"),
     (PROBE, "stdout of `codex exec` without --json is the last message, and how long the probe takes",
      "the scripts read the -o file and never that stdout"),
     (None, "Codex refuses a prompt that is empty or not UTF-8", "external-model.py refuses it before Codex runs"),
@@ -321,6 +319,9 @@ class Place:
     def review(self, *scope, **options):
         if not scope:
             scope = "--commit", self.commit("a.txt", "one\n")
+        # codex-review.py refuses a `--spec` that is not there. Written after the commits, it is part of none.
+        if not (self.repo / "docs/spec.md").exists():
+            self.write("repo/docs/spec.md", "## part\n")
         return self.run(sys.executable, CODEX_REVIEW, "review", *scope, "--spec", SPEC, **options)
 
     def answer_command(self, *arguments, prompt=b"hi", folder=None, mode="answer"):

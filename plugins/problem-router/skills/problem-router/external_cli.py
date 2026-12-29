@@ -198,7 +198,7 @@ def time_left(deadline):
 
 def codex_unavailable_reason(env, timeout):
     """Why Codex can't be used, or None when it can. Both scripts print the reason as it is in their
-    status line, after `skipped` or `unavailable`."""
+    status line, after `skipped`."""
     if any(env.get(name) for name in INSIDE_CODEX_VARIABLES):
         return "inside-codex"
     codex = shutil.which("codex", path=env.get("PATH", ""))
