@@ -33,7 +33,8 @@ session 關掉之後要接著做，開一個新的，告訴它接著做哪一份
 - 一份 spec 分成好幾組、而你在 tmux 裡用 Claude Code 時，在你的 tmux session 裡一組開一個 window，各跑一個獨立的 Claude Code session，用的是你的帳號額度，權限模式跟原本的 session 相同。window 是一個接一個開的，因為同時做的越多，額度用得越快：平時只有一個在做，它剩 1 張 ticket 才開下一個，同時在做的最多 2 個。剩下的 ticket 都在等你回答或等別組的不算在做，所以下一組會先開，而你回答時沒有空位的話，它等到有空位才接著做。你直接在它的 window 叫它現在做時它照做，在做的會暫時超過 2 個。window 在背景開，不會切走你的畫面，開不起來時會自己關掉，做完的則留著由你關。window 裡是 shell 加上它啟動的 `claude`，所以按 Ctrl+Z 回到 shell、`fg` 回去，而停住的期間別的 session 傳來的訊息會排隊
 - 每個 session 最多同時做 3 張 ticket，只有一組時也一樣，暫停的不算
 - spec 發出去之後想推翻它、ADR 或回答過的決定時，相關的組先只評估、只停會被改到的 ticket，你看過影響並確認之前，程式、文件、spec 與 ticket 都維持原樣。評估寫在 `.problem-router/reviews/`，要改的是共用的程式時另外派一個 subagent 查會弄壞什麼。要改的部分屬於已經關掉的 ticket 時開新的
-- 你說「先暫停」時不再派新的工作，在跑的實作者做完手上那一小步並 commit 才停，所以不是立刻停下。沒指定哪一組就全部停，在某一組的 window 說只停那一組，空出來的名額照樣開下一組。停好之後告訴你做到哪裡，你說繼續才接著做
+- 你說「先暫停」時不再派新的工作，在跑的實作者做完手上那一小步並 commit 才停，所以不是立刻停下。沒指定哪一組就全部停，在某一組的 window 說只停那一組。停好之後告訴你做到哪裡，你說繼續才接著做
+- 好幾組時，只停一組也會讓主 session 從這時起不開新的組、也不叫醒停著的組，直到你說恢復，因為你叫停通常是有事要處理，而沒被叫停、正在做的組照做。這段期間它每次回覆你時最後問要不要恢復，沒有人在做事時主動問一次。「恢復」「繼續」沒指定組就是全部，「恢復，但是 A 先不要」也算恢復。只說某一組繼續而還有別組被你叫停時，只讓那一組繼續，其他照舊等恢復
 
 ### repo：改動走分支與 PR，merge 進長期主線由你按
 
@@ -145,9 +146,9 @@ Ubuntu 26.04 已經內建這份 profile，只要裝 `bubblewrap`，不用跑後�
 - `main-session.md` 寫出 `open-owner.sh` 的三個參數、它印的 `name:` 與 `has begun`。`spec-layer.md` 的〈授權〉、`SKILL.md` 的分岔表與尺寸表、`resume-old-work.md` 指到 `main-session.md`，`spec-layer.md`〈只有主 session 改 spec issue，每次修改留一則留言〉與 `pausing.md` 指到 `owners.md`
 - `main-session.md` 的第一則指示點名 `owners.md` 與它的接手那一節、`ticket-layer.md` 的七步，以及 `spec-layer.md` 的〈開 integration branch〉、〈ticket 迴圈〉與〈收尾〉，並把授權留言的內容抄給 owner，所以〈授權〉的項目增減時，看範本涵蓋得到嗎
 - owner 停下來時記的 `<組名> 停著` 寫在 `owners.md`，`progress-file.md` 的〈其他的列〉與接手步驟、`pausing.md`〈回答〉靠它分辨能不能直接接著做，改其中一處時其他要一起看。主 session 依序帶好幾組時，接手步驟挑進度檔的清單把 `停著` 排在最前面，因為挑中之後只讀那一份，排在後面就看不到別組的叫停
-- 開下一組的條件在 `main-session.md`〈平時只讓一個 owner 做事，它剩 1 張 ticket 才開下一個〉，它數的東西寫在別的地方：owner 什麼時候通知、怎麼記停著在 `owners.md`，暫停怎麼辨認在 `pausing.md`，驗收留言與收尾退回的 `step` 在 `acceptance.md`，分組在 `spec-layer.md`，指令照 `progress-file.md` 的欄位。改其中一項時，看那一節還數得出來嗎
+- 開下一組的條件在 `main-session.md`〈平時只讓一個 owner 做事，它剩 1 張 ticket 才開下一個〉，它數的東西寫在別的地方：owner 什麼時候通知、怎麼記停著在 `owners.md`，暫停怎麼辨認在 `pausing.md`，驗收留言與收尾退回的 `step` 在 `acceptance.md`，分組在 `spec-layer.md`，叫停期間從哪一刻到哪一刻在 `main-session.md`〈使用者叫停：都停好了才回報，他說繼續之前不派新的工作〉，指令照 `progress-file.md` 的欄位。改其中一項時，看那一節還數得出來嗎
 - 停下的步驟只寫在 `pausing.md`〈使用者叫停或要改決定時，在乾淨的地方停〉，`main-session.md`、`owners.md` 與 `changing-decisions.md` 指過去
-- 叫停與改決定在進度檔記的列，靠 `main-session.md`〈平時只讓一個 owner 做事，它剩 1 張 ticket 才開下一個〉那行指令撈出來，它認 decision 的結尾 (`停著`、`等空位`、`等確認`)，而 `progress-file.md` 的接手步驟靠同樣的字分辨。改這些字時，寫幾列假的進度檔跑那行指令確認撈得到。`pausing.md` 寫進 why 的叫停地點，`main-session.md` 靠它看出能不能叫它
+- 叫停與改決定在進度檔記的列，靠 `main-session.md`〈平時只讓一個 owner 做事，它剩 1 張 ticket 才開下一個〉那行指令撈出來，它認 decision 的結尾 (`停著`、`等空位`、`等確認`) 與開頭 (`叫停期間`)，而 `progress-file.md` 的接手步驟與 `main-session.md`〈壓縮之後或換 session：先認出自己是總機還是 owner〉靠同樣的字分辨。改這些字時，寫幾列假的進度檔跑那行指令確認撈得到。`叫停期間` 那一列的時間被拿來跟 `<組名> 停著` `closed` 比，所以期間裡的別件事用另一個 decision 記，不再寫一列 `叫停期間`。`pausing.md` 寫進 why 的叫停地點，`main-session.md` 靠它看出能不能叫它，也靠它補記 owner 沒傳到的叫停
 - `changing-decisions.md` 傳給 owner 的訊息寫出它自己的〈owner 收到之後〉，`SKILL.md`〈回答使用者：講用起來的差別，直接說同不同意〉被 `pausing.md` 與 `changing-decisions.md` 指到，節名改了要一起改
 - 用量的兩個上限分在兩個檔案：同時在做事的 owner 數在 `main-session.md`，一個 session 同時做的 ticket 數在 `spec-layer.md`〈一次一張還是並行〉，因為只有一組時不讀 `main-session.md`。這一頁的〈會動到什麼〉也寫了這兩個數字，改上限時一起改
 - `SKILL.md` 的分岔與 `progress-file.md` 的接手步驟都指到 `main-session.md`〈壓縮之後或換 session：先認出自己是總機還是 owner〉，靠指示檔裡總機的名字與最後一行 owner 的名字分辨角色，所以改範本的那兩處時要一起看。開過沒有則看 `start` 列，所以 `resume-old-work.md` 轉換時不記它

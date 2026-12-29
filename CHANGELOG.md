@@ -30,7 +30,7 @@
 - **problem-router 0.5.0**：一組做完之後，由沒寫過它的 agent 照使用者的方式實際操作，過了才開 PR 並通知你，說完接著做別的，不停下來等 merge。因為缺帳號或硬體而操作不了時，PR 照樣開並寫明哪裡沒測到。一份 spec 有好幾組時，每一組都驗收過之後，再把它們合在一起驗收一次，找到的問題退回那一組修。repo 還沒有教 agent 怎麼操作那個介面的 verify skill 時會建一支，跟著 PR 進來。裝了 `zyx` 的機器另外跑它的 `alint` 與 `human-voice`。過夜的工作結束時，agent 會自己把進度檔、`git log`、交接留言與 findings 交給 Codex 或 Gemini 檢查一次，花的是你在那一家的用量，這些內容會送到 OpenAI 或 Google (#83)
 - **problem-router 0.5.0**：一份 spec 有好幾組 ticket、主 session 又跑在 tmux 裡時，每一組由獨立的 session 在自己的 window 做，你看得到也能直接打字進去。原本的 session 一個接一個開：平常一組在做，它剩 1 張 ticket 才開下一組，同時在做事的最多 2 組。剩下的 ticket 都在等你回答的組不佔名額，空出來的給別組。它們決定不了的事先問原本的 session，那裡也決定不了才問你 (#80、#92)
 - **problem-router 0.5.0**：做到一半想推翻已經決定的事時，先告訴你影響、風險與要重做什麼，你確認了才改 spec、ticket 與程式。只有會被改到的 ticket 停下，其他照做。沒有 spec 的小變更說完影響就改 (#93)
-- **problem-router 0.5.0**：說「先暫停」時不再派新的工作，在跑的做完手上那一小步就停，停好告訴你每一組做到哪裡，你說繼續才接著做，也可以只讓某幾組繼續。在某一組的 window 說只停那一組 (#93)
+- **problem-router 0.5.0**：說「先暫停」時不再派新的工作，在跑的做完手上那一小步就停，停好告訴你每一組做到哪裡，你說繼續才接著做，也可以只讓某幾組繼續。在某一組的 window 說只停那一組。好幾組時，只停一組之後到你說恢復之前也不開新的組、不叫醒停著的組，主 session 回覆你時會問要不要恢復 (#93)
 - **problem-router 0.5.0**：回答、影響說明與待決問題從你用起來有什麼不同講起，你提看法時直接說同不同意 (#93)
 - **problem-router 0.5.0**：第三方的 `pstack` (來自 cursor/plugins，MIT，作者 Lauren Tan) 與 `doc-formats` 成為依賴。`pstack` 釘在測過的 commit，上游更新要等每週檢查開的 PR 合併才會送到機器上 (#76、#83)
 - **problem-router 0.5.0**：`setup-problem-router` 直接設定成新的樣子，多問 worktree 放在哪裡，並替 GitHub 與 GitLab 的 `issue-tracker.md` 補上開 PR 的指令。要檢查的 skill 從 skill 的文字讀出來，不另外抄一份清單。這個 repo 的版本記錄更新到 0.5.0 (#84)
