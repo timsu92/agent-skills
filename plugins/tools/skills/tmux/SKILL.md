@@ -212,14 +212,17 @@ tmux display-message -p -t "${pane:?}" 'session #{session_name}，window #{windo
 [ -s <檔案> ] || ! tmux list-panes -a -F '#{pane_id} #{pane_pid}' | grep -qxF "$mine" || ready
 ```
 
-迴圈因為這三個條件結束時，看是哪一種：
+迴圈因為這三個條件結束時，先看檔案與 window 還在不在，再讀畫面。畫面只看這次送出的指令之後印的，因為先前的訊息可能還留在上面。
 
-- **檔案有內容**：裡面是結束碼，讀完就刪掉這個檔案。寫的是 148 (macOS 是 146) 時讀畫面，看得到 shell 印的暫停訊息 (例如 bash 的 `Stopped`、zsh 的 `suspended`) 就是他按了 Ctrl+Z，程式只是暫停，看不到就是一般的結束碼
-- **確認它還在的那一行不成立**：他關掉了 window，照〈開在 agent 所在的 session〉最後那一段告訴他
-- **檔案是空的而 `ready` 成立**：讀畫面，看停在哪裡
-  - 不是停在 shell 的提示字元：還沒跑完，例如 shell 的函式自己在問問題，把條件裡的 `|| ready` 拿掉再等
-  - 停在提示字元，前面印了 `write error`：指令跑完了，是結束碼寫不進檔案 (例如磁碟滿了)。照畫面上的輸出回報，說明結束碼沒有記到，不為了拿它重跑
-  - 停在提示字元，沒有那個錯誤：指令被中斷了，例如他按了 Ctrl+C
+- **檔案有內容**：裡面是結束碼，讀完就刪掉這個檔案。寫的是 148 (macOS 是 146)，而且 shell 印了暫停訊息 (bash 的 `Stopped`、zsh 的 `suspended`) 時，是他按了 Ctrl+Z，程式只是暫停
+- **window 不在了**：他關掉了，照〈開在 agent 所在的 session〉最後那一段告訴他
+- **檔案是空的，停在 shell 的提示字元**：指令被中斷了，例如他按了 Ctrl+C。但是 shell 印了寫不進那個檔案的錯誤 (例如 `write error`、`no such file or directory`) 時，指令其實跑完了，只是結束碼沒有記到。照畫面上的輸出回報並說明這一點，不為了拿結束碼重跑
+- **檔案是空的，停在 `>` 或 `quote>`**：引號沒收好，指令還沒開始跑。送 `C-c` 取消，再送對的
+- **檔案是空的，停在別的問題上**：shell 自己在問 (例如函式裡的 `read -e`)，還沒跑完。把條件最後的 `ready` 換成下面這一段再等，它在畫面最後一行不再是那個問題時成立，所以有人回答或按 Ctrl+C 取消都等得到：
+
+```bash
+{ ready && ! tmux capture-pane -p -J -t "${pane:?}" | grep -v '^ *$' | tail -n 1 | grep -qF -- '<問題的字>'; }
+```
 
 ### 收尾只關自己開的那個 pane
 
