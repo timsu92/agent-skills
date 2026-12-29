@@ -578,6 +578,20 @@ class OutFileTests(ModelCase):
         self.assertUsageError(self.run_cli(argv=self.argv(out=dotfiles / "models.json"), XDG_CONFIG_HOME=str(config)), "--out", "settings")
         self.assertFalse((dotfiles / "models.json").exists())
 
+    def test_an_out_with_a_slash_at_its_end_is_the_file_without_it(self):
+        self.assertStatus(self.run_cli(argv=self.argv(out="%s/" % self.answer)), "ok")
+        self.assertEqual(self.answer.read_text(), "the answer")
+
+    def test_an_out_that_could_not_be_made_after_the_run_is_a_usage_error_before_it(self):
+        self.prompt.chmod(0o755)  # access() would take it for a folder that can be written
+        (self.tmp / "elsewhere/inner").mkdir(parents=True)
+        (self.tmp / "link").symlink_to(self.tmp / "elsewhere/inner")
+        (self.tmp / "only here").mkdir()
+        for name, out in (("a name that is too long", self.tmp / ("a" * 300)), ("in a file", self.prompt / "answer.md"),
+                          ("`..` after a link", "%s/link/../only here/answer.md" % self.tmp)):
+            with self.subTest(name):
+                self.assertUsageError(self.run_cli(argv=self.argv(out=out)), "--out")
+
     def test_what_somebody_puts_at_out_during_the_run_stays_as_it_is(self):
         victim = self.tmp / "victim"
         for kind, script, left in (("a file", "echo theirs > '%s'" % self.answer, "theirs\n"),

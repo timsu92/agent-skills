@@ -990,10 +990,16 @@ def existing_folder(value):
 
 
 def out_problem(out):
-    """Why `out` can't be where the answer goes, or None."""
-    path = Path(out)  # without a slash at the end, which would hide from lexists that a file is there
-    folder = os.path.dirname(os.path.abspath(out))
-    if os.path.lexists(path):
+    """Why `out`, the very path that save() gets, can't be where the answer goes, or None."""
+    path = Path(out)
+    folder = os.path.dirname(out) or "."  # not through abspath, which reads `link/..` differently from open()
+    try:
+        os.lstat(out)
+    except FileNotFoundError:
+        pass
+    except OSError as error:  # such as a name that is too long, or a file where a folder should be
+        return "--out can't be made: %s" % error
+    else:
         return "--out is already there, so give a path that is not there yet: %s" % out
     # These may not be there yet, and an answer must not turn into one of them.
     if same_file(path, settings_path()):
@@ -1042,6 +1048,7 @@ def main(argv=None):
     parser.add_argument("--model", type=non_empty, help="instead of the settings file's or the default model")
     parser.add_argument("--effort", type=non_empty, help="instead of the settings file's or the default effort")
     args = parser.parse_args(argv)
+    args.out = str(Path(args.out))  # so that a slash at the end means the same file, to the checks and to save()
     write = args.mode == "write"
     problem = out_problem(args.out)
     if problem:

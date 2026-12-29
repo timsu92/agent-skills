@@ -241,6 +241,9 @@ class FolderTests(WriteCase):
             with self.subTest(out):
                 self.assertUsageError(self.run_cli(argv=self.argv(out=out)), "--out", "in --cd")
 
+    def test_a_slash_at_the_end_of_out_is_dropped_here_too(self):
+        self.assertStatus(self.run_cli(argv=self.argv(out="%s/" % self.answer)), "ok")
+
     def test_the_answer_goes_where_out_led_to_before_the_run(self):
         """The model can change where a link in the worktree leads."""
         outside, victim = self.tmp / "outside", self.tmp / "victim"
