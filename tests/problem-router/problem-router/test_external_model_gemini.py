@@ -560,6 +560,17 @@ class TimeAndLimitTests(GeminiCase):
                 self.assertStatus(self.run_cli(runs=[{"sleep": 30}]), "skipped timeout", "agy ran over")
                 self.assertGone()
 
+    def test_the_time_to_list_the_files_counts_against_the_run(self):
+        subprocess.run(["git", "init", "-q"], cwd=self.work, check=True)
+        with mock.patch.object(external_model, "ANSWER_TIMEOUT", 6):
+            started = time.monotonic()
+            # The third call of the fake bwrap, after the probe and the login check, is the first that lists files.
+            result = self.run_cli(bwrap=[None, None, {"sleep": 4}], runs=[{"sleep": 30}])
+        self.assertStatus(result, "skipped timeout", "agy ran over")
+        self.assertIn("ls-files", result.calls[2]["command"])
+        self.assertLess(time.monotonic() - started, 8.5)
+        self.assertGone()
+
     def test_a_model_that_only_sends_empty_messages_is_stopped_soon(self):
         for name, messages in (("from the start", NOTHING_SAID * 5), ("after a file", ["I'll look.", *NOTHING_SAID * 5]),
                                ("many", NOTHING_SAID * 40), ("the last one later", [*NOTHING_SAID * 4, 1, *NOTHING_SAID])):

@@ -889,11 +889,12 @@ def ask_gemini(folder, prompt, model, effort, watch):
 
     def ask(note, timeout):
         nonlocal agent
+        deadline_of_run = time.monotonic() + timeout  # the list of files is a part of the run
         try:
             agent = gemini_agent(bwrap, folder, write, note)
         except SandboxStopped as error:
             return NO_SANDBOX, b"", said("the sandbox stopped starting. %s\n%s" % (SANDBOX_FIX, error))
-        return run_gemini(run, argv, prompt, timeout)
+        return run_gemini(run, argv, prompt, time_left(deadline_of_run))
 
     def reset_time(env, timeout, client):
         return gemini_reset_time(run, agy, timeout)
