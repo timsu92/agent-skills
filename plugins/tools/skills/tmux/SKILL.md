@@ -134,7 +134,7 @@ pane=${mine% *}
 - **名字與工作目錄**：`#` 與結尾的 `;` 照第 1 節 `<工作目錄>` 的寫法
 - **`mine`**：pane 編號加上裡面 shell 的 PID。之後都用 `$pane` 指定，因為他可能改名或搬動 window。把 `mine` 的值記在對話裡，每次指令開頭重新設定 `mine` 與 `pane`
 
-之後每次要讀、要送、要關之前，先確認它還在、還是自己開的那一個：
+開好之後隔了一陣子才回頭讀、送、關它時 (例如等完之後、他回話之後)，先確認它還在、還是自己開的那一個：
 
 ```bash
 tmux list-panes -a -F '#{pane_id} #{pane_pid}' | grep -qxF "$mine"
@@ -158,11 +158,9 @@ ready() {
 - **成立**：讀一次畫面，最後一行是 shell 的提示字元才送指令，停在問題上就照下一點
 - **到上限還不成立** (啟動很慢、啟動檔在問問題，或 shell 不是 zsh 或 bash)：不送任何按鍵，告訴他 window 在哪裡、畫面停在什麼、要打哪個指令，由他處理
 
-### 程式結束看它寫的檔案，`pane_dead` 看不出來
-
-程式是在 shell 裡跑的，所以它結束時第 5 節的 `pane_dead` 仍是 `0`。要等它結束，就在指令後面接 `; echo $? > <檔案>`，等那個檔案有內容。
-
 ### 告訴他 window 在哪裡，切不切過去由他決定
+
+指令一送出就告訴他，之後才開始等，他才來得及切過去看。
 
 ```bash
 tmux display-message -p -t "$pane" 'session #{session_name}，window #{window_index}:#{window_name}，attach 的 client: #{session_attached}'
@@ -170,15 +168,20 @@ tmux display-message -p -t "$pane" 'session #{session_name}，window #{window_in
 
 照它印出的名字與索引告訴他，因為他的設定可能改過名字、索引不一定從 0 開始。切換用他自己的按鍵，所以不寫按鍵組合 (prefix 可能改過)。client 是 `0` 代表現在沒有人在看這個 session，附上 `tmux attach -t <session>`。
 
+### 程式結束看它寫的檔案，`pane_dead` 看不出來
+
+程式是在 shell 裡跑的，所以它結束時第 5 節的 `pane_dead` 仍是 `0`。要等它結束，先用 `mktemp` 開一個空檔，送出的指令後面接 `; echo $? > <那個檔案>`。第 5 節的條件寫成「那個檔案有內容，或確認它還在的那一行不成立」，因為他中途關掉 window 的話，檔案永遠不會有內容。
+
 ### 告訴他之後，送東西前先確認他沒在用
 
 他這時可能正在那個 window 打字。要再送文字或按鍵之前：
 
 ```bash
-tmux display-message -p -t "$pane" '#{window_active_clients} #{window_panes} #{pane_in_mode}'
+tmux list-panes -a -F '#{pane_id} #{pane_pid}' | grep -qxF "$mine" &&
+  tmux display-message -p -t "$pane" '#{window_active_clients} #{window_panes} #{pane_in_mode}'
 ```
 
-三個數字是正在看這個 window 的 client 數、window 裡的 pane 數、pane 是否在複製模式。印出 `0 1 0` 再讀畫面，停在你預期的地方、游標那一行沒有別人打的字才送。其他情況都不送，改成告訴他要打什麼，因為複製模式裡送的字到不了程式、反而變成捲動他畫面的指令，而分割過的 window 開著 `synchronize-panes` 時字會打進他的 pane。
+三個數字是正在看這個 window 的 client 數、window 裡的 pane 數、pane 是否在複製模式。印出 `0 1 0` 再讀畫面，停在你預期的地方、游標那一行沒有別人打的字才送。其他情況 (沒印出東西代表 window 不在了) 都不送，改成告訴他要打什麼，因為複製模式裡送的字到不了程式、反而變成捲動他畫面的指令，而分割過的 window 開著 `synchronize-panes` 時字會打進他的 pane。
 
 ### 收尾只關自己開的那個 pane
 
@@ -188,6 +191,6 @@ tmux display-message -p -t "$pane" '#{window_active_clients} #{window_panes} #{p
 tmux list-panes -a -F '#{pane_id} #{pane_pid}' | grep -qxF "$mine" && tmux kill-pane -t "$pane"
 ```
 
-他當下叫你關就直接關。他先前交代「跑完就關」時，到時候先確認上一節印出 `0 1 0`、畫面上沒有別人打的東西、裡面沒有程式還在跑，有一項不成立代表他可能正在用，留著並告訴他。用 `kill-pane` 而不是 `kill-window`，因為他可能把這個 pane 併進自己的 window，或在旁邊分割出他的 pane，`kill-window` 會把那些一起關掉。
+他當下叫你關就直接關。他先前交代「跑完就關」時，結束時他正在看是預期中的事，看得出他在裡面動手才留著並告訴他：上一節的第二個數字不是 `1` (他分割了 window)、第三個不是 `0` (他在捲畫面)、畫面上有別人打的東西，或 `#{pane_current_command}` 不是 shell (有程式還在跑)。用 `kill-pane` 而不是 `kill-window`，因為他可能把這個 pane 併進自己的 window，或在旁邊分割出他的 pane，`kill-window` 會把那些一起關掉。
 
 **判準**：`mine` 那一行不在 `list-panes` 裡，或已經告訴他 window 留著。

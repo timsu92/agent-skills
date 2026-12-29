@@ -187,6 +187,7 @@ class WhichPane(UserTmux):
         for shell in SHELLS:
             with self.subTest(shell=shell):
                 self.assertFalse(self.is_mine(mine, shell))
+                self.assertEqual(self.state(mine, shell), "")
         gone = self.tmux("display-message", "-p", "-t", pane, "[#{pane_id}]", check=False)
         self.assertEqual((gone.returncode, gone.stdout.strip()), (0, "[]"))
 
@@ -199,6 +200,7 @@ class WhichPane(UserTmux):
             self.tmux("new-window", "-d", "-t", "work:", "sleep 120")
         before = self.panes()
         self.assertFalse(self.is_mine(mine))
+        self.assertEqual(self.state(mine), "")
         self.assertNotEqual(self.close(mine).returncode, 0)
         self.assertEqual(self.panes(), before)
 
