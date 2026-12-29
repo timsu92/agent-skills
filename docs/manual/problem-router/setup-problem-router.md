@@ -4,13 +4,12 @@
 
 一個 repo 第一次要用 [`problem-router`](problem-router.md) 之前跑一次。它設了 `disable-model-invocation`，Claude Code 的模型不會自己叫它，要由人打 `/problem-router:setup-problem-router`。Codex 照樣把它列在給模型看的 skill 清單裡 (Codex CLI 0.180.0)，所以這個設定擋不住 Codex 的模型自己叫它。`problem-router` 發現缺設定檔或標籤時會請你來跑。
 
-之後只在三種情況重跑，其他設定直接改 `docs/agents/` 底下的檔案：
+之後只在兩種情況重跑，其他設定直接改 `docs/agents/` 底下的檔案：
 
 - 換 issue tracker
 - 想從頭來過
-- tracker 是本地 markdown，而你重跑了 `/mattpocock-skills:setup-matt-pocock-skills`，因為那支會把 `CLAUDE.md` 或 `AGENTS.md` 的 `## Agent skills` 區塊改回指向 `.scratch/`
 
-已經設定過、只是 plugin 更新了的 repo 改跑 [`upgrade-problem-router`](upgrade-problem-router.md)。
+已經設定過的 repo，在 plugin 更新之後，或重跑 `/mattpocock-skills:setup-matt-pocock-skills` 之後 (tracker 沒有換)，改跑 [`upgrade-problem-router`](upgrade-problem-router.md)。
 
 ## 會動到什麼
 
