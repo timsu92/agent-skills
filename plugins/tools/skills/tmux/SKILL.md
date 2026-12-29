@@ -24,6 +24,7 @@ sock_path=$(t display-message -p '#{socket_path}')
 - **`env -u TMUX`**：在使用者的 tmux 裡下指令時 `$TMUX` 有值，拿掉它，讓這些指令跟在 tmux 外面下的一樣
 - **`remain-on-exit on`**：程式結束後 pane 與畫面留著。不設的話，程式一啟動就結束時 session 馬上消失，最後一個 session 沒了 server 也跟著結束，畫面與 `sock_path` 都拿不到。這個選項要在 `new-session` 之前設好，所以用 `\;` 把 `start-server`、`set-option` 與 `new-session` 串在同一次 tmux 呼叫裡
 - **`-x`、`-y`**：畫面夠寬，程式的輸出比較少被折行，讀起來比較準
+- **`<工作目錄>`**：裡面的 `#` 寫成 `##`，結尾的 `;` 寫成 `\;`，因為 tmux 會展開 `#` 開頭的代號、吃掉結尾的 `;`。代號展開後找不到那個資料夾時不會報錯，程式改從別的地方開始
 - **`sock_path`**：`kill-server` 之後 socket 檔還會留著，第 6 步要靠這個路徑刪掉
 
 agent 每次下指令多半是一個新的 shell，所以 `sock`、`sock_path` 與 `t` 不會留到下一次。把 `sock` 與 `sock_path` 的值寫進檔案或記在對話裡，每次指令開頭重新定義 `t`。
@@ -39,11 +40,12 @@ agent 每次下指令多半是一個新的 shell，所以 `sock`、`sock_path` �
 文字與按鍵分開送，文字一次、按鍵一次：
 
 ```bash
-t send-keys -t main:0.0 -l '要打的字'
+t send-keys -t main:0.0 -l -- '要打的字'
 t send-keys -t main:0.0 Enter
 ```
 
 - **文字加 `-l`**：照字面送出，裡面的 `C-c`、`Enter`、`$HOME`、中文都原樣到達，不會被當成按鍵名稱
+- **文字前面加 `--`**：`-` 開頭的文字 (例如 `-y`) 才不會被當成參數
 - **按鍵不加 `-l`**：`Enter`、`Escape`、`C-c`、`BSpace`、`Tab`，以及方向鍵 `Up`、`Down`、`Left`、`Right`
 - **結尾是 `;` 的文字寫成 `\;`**：tmux 把參數結尾的 `;` 當成自己的指令分隔符號吃掉，加了 `-l` 也一樣，所以 `'ab;'` 只會送出 `ab`，`'ab\;'` 才送出 `ab;`
 
