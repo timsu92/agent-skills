@@ -22,7 +22,7 @@ if shutil.which("tmux") is None and not CI:
 
 
 class OpenOwner:
-    shell = rc = ask = None
+    shell = rc = ask = plain = None
 
     def setUp(self):
         self.tmp = pathlib.Path(tempfile.mkdtemp()).resolve()
@@ -132,6 +132,34 @@ class OpenOwner:
     def test_says_so_when_nobody_answers_the_question(self):
         self.write_rc(self.ask)
         self.assertIn("update?", self.refused("not ready for a command", OPEN_OWNER_TIMEOUT="2"))
+
+    def test_waits_for_a_program_of_the_startup_files_that_reads_keys(self):
+        # Both leave the terminal the way a line editor does.
+        raw = "stty raw -echo; printf 'update? ' >&2; key=$(head -c1); stty sane", ["n"]
+        readline = "read -e -p 'update? ' key", ["n", "Enter"]
+        script, got = self.tmp / "ask.sh", self.tmp / "got"
+        for number, ((ask, keys), call) in enumerate(((raw, '"{}"'), (readline, '"{}"'), (raw, 'x=$("{}" </dev/tty)'))):
+            with self.subTest(ask, call=call):
+                script.write_text(f"#!/usr/bin/env bash\n{ask}\nprintf %s \"$key\" >'{got}'\n")
+                script.chmod(0o755)
+                got.unlink(missing_ok=True)
+                self.write_rc(call.format(script))
+                process = self.popen(f"owner-{number}")
+                self.wait(lambda: f"user:owner-{number}" in self.windows()
+                          and "update?" in self.tmux("capture-pane", "-p", "-t", f"user:owner-{number}"))
+                time.sleep(1)
+                self.tmux("send-keys", "-t", f"user:owner-{number}", *keys)
+                out, err = process.communicate(timeout=40)
+                self.assertEqual(process.returncode, 0, err)
+                self.assertEqual(got.read_text(), "n")
+
+    def test_what_the_startup_files_leave_running_does_not_hold_it_up(self):
+        # The last one starts another shell without exec, so the owner is opened in that one.
+        for number, line in enumerate(("sleep 300 &", 'exec > >(tee -a "$HOME/log")',
+                                       f"PATH='{self.env['PATH']}' {self.shell} {self.plain}")):
+            with self.subTest(line):
+                self.write_rc(line)
+                self.opened(f"owner-{number}")
 
     def test_shows_the_screen_when_the_owner_does_not_start(self):
         self.behave("trust")
@@ -292,12 +320,12 @@ class OpenOwner:
 
 if CI or shutil.which("bash"):
     class OpenOwnerFromBash(OpenOwner, unittest.TestCase):
-        shell, rc = "bash", ".bash_profile"
+        shell, rc, plain = "bash", ".bash_profile", "--norc"
         ask = "read -rsn1 -p 'update? [y/n] '"
 
 if CI or shutil.which("zsh"):
     class OpenOwnerFromZsh(OpenOwner, unittest.TestCase):
-        shell, rc = "zsh", ".zshrc"
+        shell, rc, plain = "zsh", ".zshrc", "-f"
         ask = "read -q '?update? [y/n] '"
 
 
