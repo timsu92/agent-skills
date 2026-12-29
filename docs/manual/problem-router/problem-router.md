@@ -277,4 +277,4 @@ sandbox 的參數在 `sandbox()`，`agy` 與列檔案清單的 `git` 都用它�
 
 **50 分鐘的總上限**：一次 `review` 或外部模型的呼叫最久 50 分鐘，是為了讓等待不碰到 prompt cache 的一小時並留 10 分鐘的餘裕，session 也不會閒置到 auto compact，所以調整 `external_cli.py` 與兩支腳本的各段上限時，總和不要超過它。`agents/external-model.md` 給 Bash 的 `timeout` 也要比它長。
 
-**驗證**：改了 `codex-review.py`、`external-model.py`、`external_cli.py`、`worktree.py`、`worktree-leftovers.sh` 或 `open-owner.sh` 之後跑 `python3 -m unittest discover -s tests`。`test_open_owner.py` 用假的 `claude` 配上真的 tmux，bash 與 zsh 各跑一次，本機沒有 zsh 時只跑 bash 那一半，CI 兩種都有。改了 `open-owner.sh` 另外跑上面那支 `run.sh`。其他檔案是給 agent 讀的 markdown，沒有單元測試，改了步驟就照[測試 skill 的行為](../testing-skills.md)開真的 session，把一張小 ticket 從開工跑到開 PR。
+**驗證**：改了 `codex-review.py`、`external-model.py`、`external_cli.py`、`worktree.py`、`worktree-leftovers.sh` 或 `open-owner.sh` 之後跑 `python3 -m unittest discover -s tests`。`test_open_owner.py` 用假的 `claude` 配上真的 tmux，bash 與 zsh 各跑一次 (zsh 那一半在 `test_open_owner_zsh.py`，因為 CI 讓測試檔平行跑，兩個 shell 放同一個檔案就超過兩分鐘)，本機沒有 zsh 時只跑 bash 那一半，CI 兩種都有。改了 `open-owner.sh` 另外跑上面那支 `run.sh`。其他檔案是給 agent 讀的 markdown，沒有單元測試，改了步驟就照[測試 skill 的行為](../testing-skills.md)開真的 session，把一張小 ticket 從開工跑到開 PR。
