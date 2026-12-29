@@ -83,7 +83,12 @@ phase 寫一個詞，例如 `premise`、`review`，不寫編號，所以這些�
 
 ## 壓縮之後或換 session 接手：先讀進度檔，再動手
 
-1. 照上面找到主 checkout。`owners/` 裡有這份 spec 的指示時，先照 [main-session.md](main-session.md)〈壓縮之後或換 session：先認出自己是總機還是 owner〉認出角色，是總機就改照那一節做。是 owner 就照 [owners.md](owners.md)〈壓縮之後或換 session 接手：owner 從進度檔接著做〉，讀那一組的指示，裡面有使用者同意過的事與總機的名字。再列出 `progress/`，挑出這一組的那一份，整份讀過。一個 session 依序帶好幾組時，是有 `改法` 列還沒 `closed` 的那一份。沒有的話，每一組最新的一則驗收留言都是「驗收過」就先看 `<spec 編號>-acceptance.tsv`：整份 spec 的驗收做到一半就接著做，沒有 `worktree` 那一列就照 [spec-layer.md](spec-layer.md)〈整份 spec 的驗收：每一組都驗收過之後，使用者 merge 之前〉開始。其他情況是照分組順序第一份還有事可做的
+1. 照上面找到主 checkout。`owners/` 裡有這份 spec 的指示時，先照 [main-session.md](main-session.md)〈壓縮之後或換 session：先認出自己是總機還是 owner〉認出角色，是總機就改照那一節做。是 owner 就照 [owners.md](owners.md)〈壓縮之後或換 session 接手：owner 從進度檔接著做〉，讀那一組的指示，裡面有使用者同意過的事與總機的名字。再列出 `progress/`，挑出這一組的那一份，整份讀過。一個 session 依序帶好幾組時，在這份 spec 的進度檔裡挑，由上往下，第一個符合的就用：
+   1. 有 `停著` 還沒 `closed` 的那一份，`<spec 編號>-acceptance.tsv` 也算。使用者這次說的就是繼續時，記 `closed` 再從頭挑一次
+   2. 有 `改法` 列還沒 `closed` 的那一份
+   3. 照分組順序第一組還有事可做的，還沒開工、沒有進度檔的也算。收尾或重做收尾還沒走到第 5 步的 (看最後一列 `step`)，以及 tracker 上 PR 已經 merge 而還沒收拾的都算。只剩等使用者 merge 或回答的不算
+   4. 每一組最新的一則驗收留言都是「驗收過」，而整份 spec 的驗收還沒做完：看 `<spec 編號>-acceptance.tsv`，做到一半就接著做，沒有 `worktree` 那一列就照 [spec-layer.md](spec-layer.md)〈整份 spec 的驗收：每一組都驗收過之後，使用者 merge 之前〉開始
+   5. 都沒有：沒有能做的，等使用者 merge 或回答
 2. 用下面的指令看每個單位最後的狀態：
 
    ```bash
@@ -95,7 +100,7 @@ phase 寫一個詞，例如 `premise`、`review`，不寫編號，所以這些�
    - 那個 worktree 的 ticket 還有 `todo`：最前面那個 `todo` 的
    - 沒有 `todo`：最後一列 `step` 的下一步留下的，例如第 4 步的註解清理
 4. 壓縮之前派出去的 subagent 與背景的 Codex 可能還在跑。先確認它們結束了沒有，還在跑就等，不要另派一個做同樣的事。Codex 的輸出檔是空的就是沒跑完，已經停掉的重跑一次
-5. 寫一列 `start`，再當這一組的 owner，程式由派出去的實作者寫，只有小變更是自己寫。還有沒 `closed` 的 `<組名> 停著` 時，使用者這次說的就是繼續就先記 `closed`，不然整組都停著：是 `stopping` 的照 [pausing.md](pausing.md) 停完再回報，好幾組的 owner 照第 1 點的 owners.md 那一節，只有一組或自己帶組時等使用者說繼續。有還沒 `closed` 的 `改法` 列 (`等改法 <k>` 也算) 時，照 [changing-decisions.md](changing-decisions.md)〈壓縮之後，從進度檔的 `改法` 列接〉。整組沒停著時先看每一張 ticket 是哪一種：
+5. 寫一列 `start`，再當這一組的 owner，程式由派出去的實作者寫，只有小變更是自己寫。還有沒 `closed` 的 `<組名> 停著` 時，使用者這次說的就是繼續就先記 `closed` (依序帶好幾組的在第 1 點已經記了)，不然整組都停著：是 `stopping` 的照 [pausing.md](pausing.md) 停完再回報，好幾組的 owner 照第 1 點的 owners.md 那一節，只有一組或自己帶組時等使用者說繼續。有還沒 `closed` 的 `改法` 列 (`等改法 <k>` 也算) 時，照 [changing-decisions.md](changing-decisions.md)〈壓縮之後，從進度檔的 `改法` 列接〉。整組沒停著時先看每一張 ticket 是哪一種：
    - **暫停的** (〈待決問題〉還有沒打勾的)：使用者回答之前不動它，只有停在收尾、最後一列 `step` 還不是 `next: 有回答之後…` 的，照 `problem-router:closing-a-ticket` 先做完等回答時能做、還沒做的，〈待決問題〉裡已經問過的不再問一次
    - **還在等的** (`waiting` 還沒有 `closed`，〈收尾〉的步驟也算)：也先不動它。壓縮過的先看那一列寫的報告在不在，在就請主 session 再傳一次結論，因為結果可能在壓縮前就送到了，不在才繼續等。新的 session 向主 session 重問一次 (不用再寫一列)，因為回覆可能送到已經關掉的 session
    - **其他已經開工的**：從最後一列 `step` 的 `next:` 接著做，一列都沒有就從第 1 步
