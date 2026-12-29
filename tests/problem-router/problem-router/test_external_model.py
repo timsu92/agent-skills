@@ -592,6 +592,38 @@ class OutFileTests(ModelCase):
             with self.subTest(name):
                 self.assertUsageError(self.run_cli(argv=self.argv(out=out)), "--out")
 
+    def open_to_save(self, then):
+        """A stand-in for `open` that calls `then(path, file)` when the script has made its --out."""
+        real = open
+
+        def opened(path, mode="r", **options):
+            file = real(path, mode, **options)
+            if mode == "xb":
+                then(path, file)
+            return file
+
+        return mock.patch.object(external_model, "open", opened, create=True)
+
+    def test_a_file_that_took_the_place_of_the_half_written_answer_is_not_removed(self):
+        def replaced(path, file):
+            def fail(data):
+                os.unlink(path)
+                Path(path).write_text("theirs")
+                raise OSError("No space left on device")
+
+            file.write = fail
+
+        with self.open_to_save(replaced):
+            result = self.run_cli()
+        self.assertEqual((result.code, result.out), (0, "skipped error\n"), result.err)
+        self.assertEqual(self.answer.read_text(), "theirs")
+
+    def test_a_signal_right_after_the_answer_file_is_made_leaves_none(self):
+        with self.open_to_save(lambda path, file: os.kill(os.getpid(), signal.SIGTERM)):
+            result = self.run_cli()
+        self.assertEqual((result.code, result.out), (128 + signal.SIGTERM, ""), result.err)
+        self.assertFalse(self.answer.exists())
+
     def test_what_somebody_puts_at_out_during_the_run_stays_as_it_is(self):
         victim = self.tmp / "victim"
         for kind, script, left in (("a file", "echo theirs > '%s'" % self.answer, "theirs\n"),

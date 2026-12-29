@@ -55,6 +55,7 @@ that second run answers, --out has both answers, with a line between them that s
 the first answer alone is the answer.
 """
 import argparse
+import contextlib
 import datetime
 import glob
 import json
@@ -62,6 +63,7 @@ import os
 import re
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -1027,13 +1029,27 @@ def read_prompt(path):
 def save(answer, out):
     """Write the answer to `out`, a new file. What somebody else has put there by now stays as it is. The file that this
     made is removed when writing it fails or a signal ends the script."""
-    file = open(out, "xb")  # outside of `try`, because what makes this fail is not ours to remove
+    file = made = None
     try:
-        with file:
-            file.write(answer)
+        # Held back until what to remove is known, or a signal could end the script right after the file is made.
+        held = signal.pthread_sigmask(signal.SIG_BLOCK, (signal.SIGINT, signal.SIGTERM, signal.SIGHUP))
+        try:
+            file = open(out, "xb")
+            made = os.fstat(file.fileno())
+        finally:
+            signal.pthread_sigmask(signal.SIG_SETMASK, held)
+        file.write(answer)
+        file.close()
     except BaseException:
-        Path(out).unlink(missing_ok=True)
+        # Only the file made here, not what has taken its place. It is still open, so no other file has its inode.
+        with contextlib.suppress(OSError):
+            if made and os.path.samestat(os.lstat(out), made):
+                os.unlink(out)
         raise
+    finally:
+        if file:
+            with contextlib.suppress(OSError):  # after a failed write, closing tries to write the rest and fails again
+                file.close()
 
 
 def main(argv=None):
