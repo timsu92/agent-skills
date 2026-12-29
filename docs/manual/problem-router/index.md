@@ -15,7 +15,7 @@ plugin 裡還有一個 agent `problem-router:external-model`，任何 agent 都�
 ## 維護注意
 
 - **調版本**：改了 `plugins/problem-router/` 底下任何檔案都要調高 `.claude-plugin/plugin.json` 的 `version`，規則見 [README 的開發](../../../README.md#開發)。這個值也是 `upgrade-problem-router` 比對 repo 版本記錄時的「現在的版本」，所以需要已經設定過的 repo 配合的變更，還要在 `migrations.md` 加上新版本的一節，見 [`upgrade-problem-router` 的維護注意](upgrade-problem-router.md#維護注意)
-- **跨 skill 連結的檔案**：下面四組檔案被別支 skill 用相對路徑直接連，所以五支要留在同一個 plugin，搬家、改檔名或改被引用的小標題時，連過來的地方一起改：
+- **跨 skill 連結的檔案**：下面列的檔案被別支 skill 用相對路徑直接連，所以五支要留在同一個 plugin，搬家、改檔名或改被引用的小標題時，連過來的地方一起改：
   - `linting-a-manual` 的 `page-rules.md` 與 `readability.md`，`problem-router` 的 `SKILL.md`、`clarify.md`、`ticket-layer.md` 連到它們，`setup-problem-router` 的 Step 5 引用 `page-rules.md`〈未完成的地方標在內文〉，`upgrade-problem-router` 的 `migrations.md` 逐節讀它們
   - `upgrade-problem-router` 的 `version-record.md`，`problem-router` 的 `SKILL.md` 與 `setup-problem-router` 的 Step 4 照它讀寫版本記錄
   - `upgrade-problem-router` 的 `resume-old-work.md`，`problem-router` 的 `SKILL.md` 分岔表連到它

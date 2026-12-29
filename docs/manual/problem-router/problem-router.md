@@ -92,7 +92,7 @@ Ubuntu 26.04 已經內建這份 profile，只要裝 `bubblewrap`，不用跑後�
 
 **上游的覆寫**：依賴的升級 PR 裡出現下面任何一種變動，都要回頭看括號裡的檔案，因為那裡的覆寫可能失效或變成多餘：
 
-- 被點名的 skill 改名或被移除，每週檢查的 PR 會標出「新版沒有這個 skill」。`superpowers` 與 `mattpocock-skills` 沒有升級 PR，由 CI 的安裝測試裝最新版時擋下來，所以這種紅燈跟當下那個 PR 的改動無關
+- 被點名的 skill 改名或被移除，每週檢查的 PR 會標出「新版沒有這個 skill」。`superpowers` 與 `mattpocock-skills` 的新版不等升級 PR 合併就會到使用者的機器上，而 CI 的安裝測試裝的也是最新版，所以它可能在跟升級無關的 PR 上先紅。紅了先看它指的名稱是不是這個 PR 加上或改到的，不是的話才是上游移除了
 - `pstack` 的 `log.sh` 改了位置、參數或欄位 (`progress-file.md`)，要看什麼見 [pstack 的維護注意](../pstack/index.md#維護注意)
 - `mattpocock-skills:code-review` 改了範圍的給法、改了找 spec 的順序，或不再是 Standards 與 Spec 兩個 sub-agent (`acceptance.md`〈審整個 PR〉、`spec-layer.md`〈整份 spec 的驗收〉，以及 `findings.md`〈派 reviewer 時附上的回報欄位〉，因為欄位貼進它們的 prompt)。1.3.2 起它連還沒 commit 與沒加進 git 的檔案也看，所以 `acceptance.md` 要 worktree 先乾淨，reviewer 也不在裡面放檔案
 - `mattpocock-skills:pr` 拿掉 Summary 那一節的圖與 diff 範例 (`acceptance.md`〈PR〉)
