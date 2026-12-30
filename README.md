@@ -6,8 +6,6 @@
 
 ## 安裝
 
-這個 repo 目前是私有的。兩個 agent 都透過 HTTPS 取得它，所以本機的 git 要先有 GitHub 的憑證，例如先跑 `gh auth login` 再跑 `gh auth setup-git`。
-
 ### Claude Code
 
 ```bash
