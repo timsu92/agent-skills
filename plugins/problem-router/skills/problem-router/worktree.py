@@ -202,7 +202,7 @@ class Watch:
     depend on the folder that a program starts in."""
 
     def __init__(self, folder):
-        self.folder, self.changed = folder, []
+        self.folder, self.changed, self.committed = folder, [], False
         self.places = os.environ.get("PATH", os.defpath).split(os.pathsep)
         self.inside = {place for place in self.places if os.path.isabs(place) and self.holds(place)}
         self.left_out = [place for place in dict.fromkeys(self.places) if not os.path.isabs(place) or place in self.inside
@@ -223,13 +223,19 @@ class Watch:
                     if inside or real.startswith(self.folder + os.sep):
                         yield entry.path, real
 
+    def head(self):
+        """The commit that the worktree is at. Runs git."""
+        return git(self.folder, "rev-parse", "--revs-only", "HEAD")
+
     def begin(self, git_data_too=False):
         """Look at everything as it is now. With `git_data_too` also at git's own data for the worktree, which is elsewhere
         and which a sandbox keeps from being changed. Raises OSError or ValueError."""
+        self.committed = False
         self.outside = data_folders(self.folder) if git_data_too else ()
         self.states, self.data, self.closed, self.programs = self.look()
         self.tops, self.paths, self.commands, self.links = [], set(), set(), {}
         self.read_settings(self.folder)
+        self.start = self.head()
         for path in self.data.keys() - {os.path.join(self.folder, ".git"), *self.outside}:
             with contextlib.suppress(OSError, ValueError):  # git doesn't work in that one, so it runs nothing there either
                 self.read_settings(os.path.dirname(path) if os.path.basename(path) == ".git" else path)
@@ -321,12 +327,17 @@ class Watch:
 
     def sort_changes(self):
         """(the names of what the run has done, (how, name) of all that git ignores, what git says when it can't tell). A
-        folder that is new or gone as a whole stands for what is in it, with a slash at its end.
+        folder that is new or gone as a whole stands for what is in it, with a slash at its end. Also sets `committed`,
+        whether the worktree is at another commit than at begin(), or git can't tell.
 
         The first has no change in one of TEST_CACHES. What git doesn't ignore comes first in it, and in both those nearest
         to the top, so that a cut list keeps what matters.
 
         Runs git, so only when compare() found nothing that it might run."""
+        try:
+            self.committed = self.head() != self.start
+        except (OSError, ValueError):
+            self.committed = True
         data = tuple(path + os.sep for path in self.data)
         links = tuple(path + os.sep for path in self.changed if stat.S_ISLNK(self.now.get(path, (0,))[0]))
         # Without what a link took the place of, because git refuses to look behind one.

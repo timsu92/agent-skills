@@ -53,7 +53,7 @@ class CliCase(unittest.TestCase):
             self.made = None if there else self.answer
 
     def read_lines(self, path):
-        """The JSON lines that fakes/bwrap and fakes/agy write."""
+        """The JSON lines that fakes/agy writes."""
         return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
 
     def read_records(self, path):
