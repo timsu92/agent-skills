@@ -152,9 +152,47 @@ class InvocationTests(GeminiCase):
         self.assertIn("--disable-slash-commands", command)
         self.assertFalse([word for word in command if word.startswith(("--agent", "--sandbox", "--mode="))])
 
+    def passed_settings(self, result):
+        word, = [word for word in self.run_call(result)["command"] if word.startswith("--settings=")]
+        return json.loads(word.partition("=")[2])
+
+    def user_settings(self):
+        return self.home / ".gemini/antigravity-cli/settings.json"
+
+    def test_answer_mode_keeps_the_users_own_permission_rules(self):
+        """agy would use the passed `permissions` in the place of the user's."""
+        own = {"allow": ["command(git)"], "deny": ["read_file(*)", "command(*)"], "ask": ["read_url(*)"]}
+        both = {"permissions": {**own, "deny": [*own["deny"], "write_file(*)"]}}
+        for name, text in (("plain", json.dumps({"permissions": own, "other": 1})),
+                           ("with a BOM", "\ufeff" + json.dumps({"permissions": own}))):
+            with self.subTest(name):
+                self.user_settings().write_text(text, encoding="utf-8")
+                self.assertEqual(self.passed_settings(self.run_cli()), both)
+        for text in ("", " \n", "null", "{}", '{"permissions": null}', '{"permissions": {"deny": null}}'):
+            with self.subTest(text=text):
+                self.user_settings().write_text(text)
+                self.assertEqual(self.passed_settings(self.run_cli()), NO_EDITS)
+
+    def test_answer_mode_does_not_run_when_the_users_rules_cannot_be_told(self):
+        for text in ('{// a comment\n}', '{"permissions": {"deny": ["x",]}}', "[1]", '{"permissions": "x"}', '{"x": NaN}',
+                     '{"permissions": {"deny": "command(*)"}}', '{"permissions": {"deny": ["x", 5]}}'):
+            with self.subTest(text):
+                self.user_settings().write_text(text)
+                result = self.run_cli()
+                self.assertStatus(result, "skipped error")
+                self.assertIn(str(self.user_settings()), result.err)
+                self.assertEqual(result.runs, [])
+        self.user_settings().unlink()
+        self.user_settings().mkdir()
+        self.assertStatus(self.run_cli(), "skipped error")
+
+    def test_the_model_is_told_to_stop_what_it_started_before_it_answers(self):
+        self.assertIn(external_model.STOP_WHAT_RUNS, self.told(self.run_cli())[0])
+
     def test_answer_mode_says_before_the_question_that_nothing_is_to_be_changed(self):
         told, = self.told(self.run_cli())
-        for words in ("Only answer.", "Don't change, create or delete any file, also not with a command", "Only your last message"):
+        for words in ("Only answer.", "Don't change, create or delete any file, also not with a command",
+                      "Don't commit or push", "don't write to a service outside this machine", "Only your last message"):
             self.assertIn(words, told)
         self.assertNotIn("begin", told)
         self.assertNotIn(".md first", told)
@@ -232,6 +270,14 @@ class ContentTests(GeminiCase):
 
 
 class StatusTests(GeminiCase):
+    @unittest.skipIf(os.geteuid() == 0, "root may enter any folder")
+    def test_a_folder_that_cannot_be_entered_is_not_a_missing_agy(self):
+        self.work.chmod(0o600)
+        self.addCleanup(self.work.chmod, 0o700)
+        result = self.run_cli()
+        self.assertStatus(result, "skipped error")
+        self.assertEqual(result.calls, [])
+
     def test_an_agy_that_cannot_be_used_is_skipped_with_the_reason_and_not_asked(self):
         for status, login in (("skipped not-logged-in", SIGNED_OUT),
                               ("skipped not-logged-in", {"exit": 1, "stderr": "Error: not signed in (saved credentials are expired or "
@@ -483,9 +529,14 @@ class WriteTests(GeminiCase):
         self.assertEqual(self.run_call(result)["cwd"], str(self.work))
         told, = self.told(result)
         for words in (*external_model.WRITE_RULES, external_model.WITHOUT_SANDBOX, external_model.RUN_TESTS,
-                      "Only your last message"):
+                      external_model.STOP_WHAT_RUNS, "Only your last message"):
             self.assertIn(words, told)
         self.assertNotIn("Only answer", told)
+
+    def test_the_users_settings_are_left_to_agy_in_write_mode(self):
+        path = self.home / ".gemini/antigravity-cli/settings.json"
+        path.write_text("{// not JSON")
+        self.assertStatus(self.run_steps({"sh": "echo > new"}), "ok")
 
     def test_the_model_is_told_which_folders_of_the_path_it_lacks(self):
         (self.work / "tools").mkdir()
@@ -507,6 +558,17 @@ class WriteTests(GeminiCase):
                 self.assertStatus(result, "ok")
                 self.assertEqual(len(result.runs), 1)
         result = self.run_steps({**failure("network error"), "sh": "git commit -qm y --allow-empty"})
+        self.assertStatus(result, "partial error")
+
+    def test_a_commit_whose_answer_cannot_be_saved_is_partial(self):
+        self.answer = self.tmp / "answers/answer.md"
+        self.answer.parent.mkdir()
+        result = self.run_steps({"sh": "git commit -qm y --allow-empty; rmdir '%s'" % self.answer.parent})
+        self.assertStatus(result, "partial error")
+        self.assertIn("could not write --out", result.err)
+
+    def test_a_head_that_git_cannot_read_after_the_run_counts_as_a_commit(self):
+        result = self.run_steps({**failure("network error"), "sh": 'echo garbage > "$(git rev-parse --git-dir)/HEAD"'})
         self.assertStatus(result, "partial error")
 
     def test_a_model_that_only_asks_whether_to_begin_is_told_to_begin_once(self):

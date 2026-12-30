@@ -130,9 +130,13 @@ NOTE_ROOM = 1000  # bytes that --mode write keeps free for run_writing's note, s
 GEMINI_LIMIT_WORDS = ("quota", "resource_exhausted", "usage limit")
 EMPTY_MESSAGES = 5  # in a row. agy never gives up by itself, and each new try sends the whole conversation again.
 # With --dangerously-skip-permissions agy asks about no tool, and a denied one only gives the model an error. All of
-# agy's tools that edit files need write_file.
-GEMINI_NO_EDITS = json.dumps({"permissions": {"deny": ["write_file(*)"]}})
-ANSWER_RULE = "Only answer. Don't change, create or delete any file, also not with a command that you run."
+# agy's tools that edit files need this one.
+NO_EDITS_RULE = "write_file(*)"
+ANSWER_RULE = ("Only answer. Don't change, create or delete any file, also not with a command that you run. Don't commit or "
+               "push, and don't write to a service outside this machine, such as GitHub.")
+# agy ends only after all that the model started in the background has.
+STOP_WHAT_RUNS = ("Before your last message, stop every server and watcher that you started, because your answer only arrives "
+                  "after they have ended.")
 LAST_MESSAGE = "Only your last message is kept, so it must hold the whole answer."
 REQUEST_FOLLOWS = "===== The request follows ====="
 NOTHING_TO_DO = "NO CHANGES NEEDED"
@@ -564,12 +568,38 @@ def file_line(name):
 def gemini_rules(folder, watch):
     """What Gemini is told before the question, without run_writing's note. `watch` is the same as ask_codex's."""
     rules = [*WRITE_RULES, WITHOUT_SANDBOX, *test_rules(folder, watch)] if watch else [ANSWER_RULE]
-    rules.append(LAST_MESSAGE)
+    rules += [STOP_WHAT_RUNS, LAST_MESSAGE]
     # agy loads AGENTS.md and GEMINI.md by itself, and never CLAUDE.md.
     guide, *loaded = (os.path.join(os.path.realpath(folder), name) for name in ("CLAUDE.md", "AGENTS.md", "GEMINI.md"))
     if os.path.isfile(guide) and not any(os.path.exists(other) and os.path.samefile(guide, other) for other in loaded):
         rules.insert(0, "Read %s first and follow what it says about this project." % guide)
     return rules
+
+
+def gemini_no_edits():
+    """The --settings of --mode answer. agy puts its `permissions` in the place of those in the user's settings.json, so
+    they are repeated here with the editing tools denied too. Rules that agy keeps elsewhere stay in force by themselves.
+
+    Raises ValueError when the file is there and its rules can't be told. agy reads it as plain JSON, with or without a
+    BOM, and ignores all of a file that is not."""
+    path = os.path.join(gemini_home(), "antigravity-cli", "settings.json")
+
+    def refuse(word):
+        raise ValueError("%s is not JSON" % word)
+
+    try:
+        try:
+            text = Path(path).read_bytes().decode("utf-8-sig", "replace")
+        except FileNotFoundError:
+            text = ""
+        settings = json.loads(text, parse_constant=refuse) if text.strip() else {}
+        permissions = (settings or {}).get("permissions") or {}
+        deny = permissions.get("deny") or []
+        if not isinstance(deny, list) or not all(isinstance(rule, str) for rule in deny):
+            raise ValueError("permissions.deny is not a list of strings")
+        return json.dumps({"permissions": {**permissions, "deny": [*deny, NO_EDITS_RULE]}})
+    except (OSError, ValueError, AttributeError, TypeError) as error:
+        raise ValueError("can't read the permission rules in %s, which --mode answer has to pass on to agy: %s" % (path, error))
 
 
 def gemini_message(rules, note, prompt):
@@ -712,9 +742,12 @@ def ask_gemini(folder, prompt, model, effort, watch):
         else:  # such as no network, which says nothing about the login
             reason = "error"
         return "skipped " + reason, b"", said("agy: " + said_why)
+    try:
+        settings = [] if write else ["--settings=" + gemini_no_edits()]
+    except ValueError as error:
+        return "skipped error", b"", said(str(error))
     argv = [agy, "--no-server", "--model=" + model, "--effort=" + effort, "--output-format=stream-json",
-            "--disable-slash-commands", "--dangerously-skip-permissions",
-            *([] if write else ["--settings=" + GEMINI_NO_EDITS])]
+            "--disable-slash-commands", "--dangerously-skip-permissions", *settings]
     rules = gemini_rules(folder, watch)
 
     def ask(note, timeout):
