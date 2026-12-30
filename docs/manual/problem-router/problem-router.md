@@ -26,14 +26,14 @@
 - 每個 review 點在背景跑一次 Codex，一次最久 50 分鐘，花的是你的 Codex 用量
 - review 時，Codex 在 container 裡與 sandbox 起不來的 host 上不用 sandbox (Codex 限制自己能讀寫什麼的隔離機制)，以你的身分跑，沒有寫入限制，也不要求核准，理由見 [ADR 0002](../../adr/0002-bypass-codex-sandbox-that-cannot-start.md)
 - 派 `problem-router:external-model` 時，外部模型的回答寫進派的人指定的路徑，那裡已經有檔案、資料夾或 symlink 時不會跑，什麼都不蓋掉也不刪掉。路徑是型號設定檔或登入檔的位置時，即使那個檔案還不存在也不會跑。一次最久 50 分鐘，花的是你的 Codex 或 Gemini 用量，加上一個 Haiku subagent 的少量 Claude 用量
-- 問題檔的內容與模型讀過的檔案會送到 OpenAI 或 Google。問 Gemini 時還會送出那個資料夾的檔案清單，也就是檔案的名稱，不含 git 忽略的檔案
-- 派它改檔案時，外部模型改得到的只有派的人指定的那個 worktree，改不到主 checkout、別的 worktree、`/tmp`、家目錄，也改不到那個 worktree 的 `.git`。sandbox 起不來時不會跑。例外是在 container 裡派 Codex 時可以不用 sandbox，那時它改得到 container 裡的任何檔案，回報裡會寫明這次沒有用 sandbox，理由見 [ADR 0005](../../adr/0005-sandbox-required-to-write.md)。它不會 commit，由派的人看過 diff 再 commit
+- 問題檔的內容、模型讀過的檔案與它跑的指令的輸出會送到 OpenAI 或 Google
+- 派 Codex 改檔案時，它改得到的只有派的人指定的那個 worktree，改不到主 checkout、別的 worktree、`/tmp`、家目錄，也改不到那個 worktree 的 `.git`。sandbox 起不來時不會跑。例外是在 container 裡可以不用 sandbox，那時它改得到 container 裡的任何檔案，回報裡會寫明這次沒有用 sandbox，理由見 [ADR 0005](../../adr/0005-sandbox-required-to-write.md)。Gemini 改檔案時沒有這個限制，見下面。兩邊都被要求不 commit，由派的人看過 diff 再 commit
 - 改檔案之前，worktree 裡跟外面共用內容的檔案 (hard link) 會先換成自己的一份，因為改其中一個名稱，另一個名稱的內容也跟著變。uv 與 pnpm 裝的套件就是這樣連到家目錄的快取，所以那個 worktree 的 `.venv` 或 `node_modules` 會多佔磁碟空間，最多是那些套件的大小。裡面有讀不了的資料夾時不會跑，並告訴 agent 是哪一個，因為看不出裡面有沒有這種檔案，而模型仍可能打開它們
 - 改完之後，腳本會檢查 worktree 裡有沒有多出或改到 git 會拿來執行程式的東西，例如子資料夾裡多了一個 `.git`。有的話回報 `unsafe git`，而 agent 會告訴你是哪些路徑，不會自己刪。你看過之前，不要在那個 worktree 跑任何 git 指令，編輯器的 git 面板也會跑，所以也先不要用編輯器打開它
 - 你從啟動了 worktree 裡的 `.venv` 的終端機開 Claude Code 時，`PATH` 有 worktree 裡的資料夾，外部模型寫進去的程式會蓋掉系統的指令。所以跑的時候腳本不從那裡找任何程式 (`codex` 只裝在那裡就算沒裝)，跑完發現那裡多了或改了 `git` 或跟系統指令同名的程式時，一樣回報 `unsafe git`
 - 外部模型改到被 git 忽略的檔案時，例如 `node_modules` 裡的套件，回報會列出是哪些，因為 `git status` 看不到，commit 裡也不會有
-- 那個 agent 的「只回答」模式改不到其他檔案，也寫不到 GitHub 這類外部服務。問 Codex 時的做法是 Codex 一定在唯讀的 sandbox 裡跑，而且那一次不載入你的 `config.toml`、hook、放行規則、外掛與 ChatGPT 的連接器，所以你在 `config.toml` 設的型號與 MCP server 對它沒有作用。`/etc/codex/` 裡給整台機器的設定會照樣載入，所以能從指令列關掉的在那一次會被關掉，其餘的只要有一項不能確定無害就不跑。例外是 Codex 照常把自己的 session 紀錄寫進 `~/.codex`。改檔案時也一樣關掉這些，另外 Codex 會在 `/dev/shm` 留下一個 `codex-bwrap-` 開頭的小資料夾，那是它自己記錄 sandbox 用的
-- 問 Gemini 時，整個 `agy` (Gemini 的命令列工具) 在唯讀的 sandbox 裡跑，模型只有讀檔的工具。除了指定的資料夾，它只看得到系統的 `/usr` 與 `/etc`，所以家目錄、`/tmp`、`/opt`、`/srv`、`/var` 與 `/mnt` 裡的檔案都讀不到，除非指定的資料夾就在裡面。repo 自帶的 hook 與 MCP server 不會啟動，你在 `~/.gemini` 的設定與外掛也不會載入。`~/.gemini` 裡什麼都不會改，所以那一次的對話不會出現在 `agy` 的紀錄裡
+- 問 Codex 時，那個 agent 的「只回答」模式改不到任何檔案，也寫不到 GitHub 這類外部服務。做法是 Codex 一定在唯讀的 sandbox 裡跑，而且那一次不載入你的 `config.toml`、hook、放行規則、外掛與 ChatGPT 的連接器，所以你在 `config.toml` 設的型號與 MCP server 對它沒有作用。`/etc/codex/` 裡給整台機器的設定會照樣載入，所以能從指令列關掉的在那一次會被關掉，其餘的只要有一項不能確定無害就不跑。例外是 Codex 照常把自己的 session 紀錄寫進 `~/.codex`。改檔案時也一樣關掉這些，另外 Codex 會在 `/dev/shm` 留下一個 `codex-bwrap-` 開頭的小資料夾，那是它自己記錄 sandbox 用的
+- 問 Gemini 時沒有 sandbox：`agy` 在派的人指定的資料夾裡啟動，用你的環境變數與 `~/.gemini`，不詢問任何權限，所以你與 repo 設定的 hook、MCP server 與外掛都會執行，模型能跑指令、上網，讀得到也改得到你改得到的任何檔案。「只回答」只是拒絕它編輯檔案的工具，並叫它不要改。對話紀錄照 `agy` 平常的做法存在 `~/.gemini` 底下
 
 ## 需要什麼
 
@@ -43,14 +43,14 @@
 - **repo 的設定**：`docs/agents/` 的 `workflow.md`、`issue-tracker.md` (含〈待決問題的操作〉一節)、`triage-labels.md`、`domain.md`，有 manual 的 repo 再加 `manual.md`，以及 tracker 上的 triage、`wayfinder:*` 與種類標籤。缺了它會請你跑 [`setup-problem-router`](setup-problem-router.md)，`workflow.md` 記的版本比 plugin 舊時會提醒你跑 [`upgrade-problem-router`](upgrade-problem-router.md)
 - **Python 3**：跑 `codex-review.py`，每個 session 開工都會跑它的 `check`，只用標準函式庫
 - **Codex CLI (`codex`)**：每個 review 點的第二個 reviewer，`problem-router:external-model` 問 Codex 與讓 Codex 改檔案時也用它。沒裝或沒登入時，不論是開工時還是中途，session 整個停下來問你要安裝、登入還是不用 Codex 繼續。選了不用，這個 session 的 review 點只剩 subagent reviewer，比較兩種做法改由一個用最強模型的 subagent 做。流程本身跑在 Codex 裡時不呼叫也不問，Codex 跑失敗、撞到用量上限或逾時則只略過那一次，不通知你。`problem-router:external-model` 缺了它或在這台機器跑不起來時只是略過，不停下來問
-- **Gemini 的命令列工具 (`agy`) 與 `bwrap`**：只有要用 `problem-router:external-model` 問 Gemini 時才需要，缺了就略過，不停下來問。`bwrap` 在 Ubuntu 與 Debian 上的套件名稱是 `bubblewrap`，裝了之後跑 `bwrap --ro-bind / / --unshare-pid --proc /proc true`，沒有印錯誤就是起得來，印了錯誤就照下面的〈讓 sandbox 在 Ubuntu 24.04 以後起得來〉做。`agy` 的執行檔可以放在任何地方，`git` 則要有一份裝在 `/usr` 底下，因為腳本不用別處的 (例如 Homebrew 裝的)。`/usr` 底下沒有 `git` 時，腳本分不出哪些檔案被 git 忽略，會把它們的名稱也列進清單。登入要存在 `~/.gemini` 的檔案裡，因為在 sandbox 裡連不到桌面的 keyring。登入只存在 keyring 的機器會回報 `skipped not-logged-in`，這時設環境變數 `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1` 再跑一次 `agy login` 應該就會存成檔案 (沒有實測)。要經過代理伺服器才能上網時，`HTTPS_PROXY`、`HTTP_PROXY` 與 `NO_PROXY` 會照樣傳進去，其他環境變數都不會
-- **`problem-router:external-model` 要的 sandbox**：Codex 或 Gemini 的 sandbox 起不來時它直接回報 `blocked no-sandbox`，不像 review 會改成不用 sandbox 跑，在 container 裡也一樣，因為它的保證就是改不到檔案。只有一個例外，在 container 裡派 Codex 改檔案時會不用 sandbox 照樣跑。toolbox 與 distrobox 跟本機共用家目錄，所以不算 container。派 Codex 改檔案還需要 Linux 的 `/dev/shm`，所以在 macOS 上會是 `blocked no-sandbox` (沒有實測)。讓 sandbox 起得來的做法見下面的〈讓 sandbox 在 Ubuntu 24.04 以後起得來〉
+- **Gemini 的命令列工具 (`agy`)**：只有要用 `problem-router:external-model` 問 Gemini 時才需要，缺了就略過，不停下來問。用你平常的登入，存在檔案或桌面的 keyring 都可以。不需要 `bwrap`，一般的 container 裡也能用
+- **`problem-router:external-model` 要的 sandbox**：Codex 的 sandbox 起不來時它直接回報 `blocked no-sandbox`，不像 review 會改成不用 sandbox 跑，在 container 裡也一樣，因為它的保證就是改不到檔案。只有一個例外，在 container 裡派 Codex 改檔案時會不用 sandbox 照樣跑。toolbox 與 distrobox 跟本機共用家目錄，所以不算 container。派 Codex 改檔案還需要 Linux 的 `/dev/shm`，所以在 macOS 上會是 `blocked no-sandbox` (沒有實測)。讓 sandbox 起得來的做法見下面的〈讓 sandbox 在 Ubuntu 24.04 以後起得來〉
 - **改檔案時要一個 worktree 與 `git`**：派 `problem-router:external-model` 的那個 session 照 `external-models.md` 自己用 `git worktree add` 建，你不用準備。Codex 在 sandbox 裡改檔案時沒有網路，所以它派之前要先在那個 worktree 裡裝好套件
 - **`/etc/codex/` 裡只有確定無害的設定**：大多數機器沒有這個資料夾，有的話通常是公司管理的電腦，沒有的機器不受影響。常見的公司設定照樣能跑，例如指定型號、思考程度、sandbox 與核准的方式、遙測、登入方式、禁止讀的檔案。`config.toml` 的 MCP server、`notify`、信任的資料夾、交給另一個模型核准 (`auto_review`) 與打開的功能也不影響，因為那一次會先關掉。出現清單以外的項目時，`problem-router:external-model` 回報 `blocked machine-settings` 並指出是哪個檔案的哪一項，例如 `managed_config.toml` 或 `requirements.toml` 只准由另一個模型核准，或任何一個檔案關掉 `shell_tool`、設了自訂的模型供應商或權限設定檔 (`allowed_permission_profiles`)，而 `rules/` 裡只要有 `.rules` 檔就算，不看規則的內容。改檔案時多擋一種，也就是 `managed_config.toml` 或 `requirements.toml` 讓 sandbox 多寫別的資料夾、開網路、寫得到暫存資料夾，或只准唯讀。讀這些檔案要 Python 3.11 以上，讀不懂也一樣回報
 - **`~/.config/problem-router/external-models.json` (選用)**：你想讓外部模型固定用哪個型號與思考程度時才需要，格式見 `external-models.md`。檔案寫錯時那一次不會跑，並回報哪裡錯，不會改用預設。型號寫錯或已經下架時，要等 Codex 或 Gemini 拒絕才知道，那一次回報 `skipped error`，session 會把它的訊息轉告你
 - **執行 `python3` 的權限**：`problem-router:external-model` 在背景跑一條 `python3` 指令，在會逐項詢問的權限模式下，每派一次就在主 session 問你一次。被拒絕時它回報 `failed` 與拒絕的訊息，不會換別的方式跑
 
-想知道自己的 host 屬於哪一種，就跑 `codex sandbox -c 'sandbox_mode="read-only"' -- true`，結束碼不是 0 而且印出 `bwrap:` 開頭的行，就是 sandbox 起不來。bwrap 是 Codex 用來建 sandbox 的工具，問 Gemini 時也用它，Ubuntu 24.04 以後預設不讓它建 user namespace (Linux 讓程式在自己的隔離範圍裡當管理者的功能)，所以要讓 Codex 保持唯讀，就給 bwrap 一份 AppArmor profile (Linux 限制單一程式能做什麼的設定)，或在整台機器允許 unprivileged user namespaces。做法見下一節。host 上真的沒用 sandbox 時，結束一份 spec 或小變更的報告會說一次「Codex 在這台機器上沒有 sandbox」，ticket 的 resolution comment 或那份 review 紀錄裡也有這一句。container 裡不說，因為那裡本來就不期待 sandbox 能用。
+想知道自己的 host 屬於哪一種，就跑 `codex sandbox -c 'sandbox_mode="read-only"' -- true`，結束碼不是 0 而且印出 `bwrap:` 開頭的行，就是 sandbox 起不來。bwrap 是 Codex 用來建 sandbox 的工具，Ubuntu 24.04 以後預設不讓它建 user namespace (Linux 讓程式在自己的隔離範圍裡當管理者的功能)，所以要讓 Codex 保持唯讀，就給 bwrap 一份 AppArmor profile (Linux 限制單一程式能做什麼的設定)，或在整台機器允許 unprivileged user namespaces。做法見下一節。host 上真的沒用 sandbox 時，結束一份 spec 或小變更的報告會說一次「Codex 在這台機器上沒有 sandbox」，ticket 的 resolution comment 或那份 review 紀錄裡也有這一句。container 裡不說，因為那裡本來就不期待 sandbox 能用。
 
 ### 讓 sandbox 在 Ubuntu 24.04 以後起得來
 
@@ -145,13 +145,14 @@ python3 tests/problem-router/problem-router/real_codex.py          # 全部，�
 
 在 `SAFE_SETTINGS` 加一個設定時，先想它在改檔案時是不是也無害，不是就在 `SAFE_WRITE_SETTINGS` 另外寫，例如 `sandbox_workspace_write` 在唯讀時沒有作用，改檔案時卻會放寬範圍。接著在 `real_codex.py` 的 `HARMLESS_EXAMPLES` 加上它，值用允許的裡面最寬鬆的，再跑 `machine-harmless`，它兩種模式都試。功能不用加，因為它自己會列出每一個。這一項是 `FAIL` 就表示模型寫得出檔案，或讀不到檔案，那個設定不能放進清單。
 
-**Gemini 的命令列工具 `agy` 的行為**：`agy` 平常會在背景更新自己，不在每週檢查裡，而單元測試用假的 `agy` 跑，所以它改版後要自己重測。`external-model.py` 依賴下面這幾項，在 `agy` 1.6.4 上實測過：
+**Gemini 的命令列工具 `agy` 的行為**：`agy` 平常會在背景更新自己，不在每週檢查裡，而單元測試用假的 `agy` 跑，所以它改版後要自己重測。`external-model.py` 依賴下面這幾項，沒有特別註明的是在 `agy` 1.6.4 上實測過，跟 sandbox 無關的行為在拿掉 sandbox 時沒有重測：
 
-- `agy` 只從啟動它的資料夾往上，以及 `~/.gemini/config`，找要執行的 hook、MCP server 與外掛，不問就執行。所以腳本讓它從一個唯讀的空資料夾啟動，要讀的資料夾只用絕對路徑告訴模型。`agy` 哪天改成也去看讀過的檔案所在的資料夾，repo 自帶的程式就會在 sandbox 裡跑起來，改不到檔案，但連得到網路，也讀得到登入檔
-- 自訂 agent 檔的 `tools` 沒列出的工具，模型呼叫了只會收到錯誤，會繼續答完，靠的是 `excludeDefaultComponents: true`。沒有 shell 時 `agy` 沒有列目錄與搜尋的工具，所以檔案清單由腳本寫進 agent 檔
-- 在權限規則裡，一個工具既沒有放行也沒有拒絕時，整個回合會取消，回答是空的而結束碼是 0。所以腳本放行 `read_file(*)`，其他的明確寫成拒絕，並且把結果裡有 `denied_actions` 當成失敗
-- 登入檔是 `~/.gemini/antigravity-cli/` 底下 `antigravity-oauth-token-unified` 開頭的那幾個，空的那一個也要給，否則變成沒登入。它們掛成唯讀，所以 token 過期時 `agy` 換到的新 token 只留在記憶體裡。擋住模型讀它們的是拒絕規則，不是 sandbox，因為 `agy` 自己要讀
-- 從 stdin 給的問題原樣到達模型，只會拿掉檔頭的 BOM 與 NUL 字元。問題超過 191900 位元組左右時，`agy` 丟掉後面的部分而不說，所以腳本把上限設成 `GEMINI_PROMPT_LIMIT`
+- `--dangerously-skip-permissions` 讓指令、寫檔與抓網址都不詢問就執行。少了它，需要詢問的工具在非互動時讓整個回合取消，回答是空的而結束碼是 0，所以腳本仍把結果裡有 `denied_actions` 當成失敗
+- 「只回答」另外用 `--settings` 拒絕 `write_file(*)`。`write_file` 與 `edit_file` 都用這個權限，被拒絕時模型收到錯誤後繼續答完。其他改檔的工具 (`notebook_edit`、`sed_file` 等) 預設的 agent 沒有，呼叫了只回 `unknown tool`。`agy` 多給模型一種用別的權限改檔的工具時，這裡要跟著補
+- 啟動的資料夾到 repo 根目錄之間，以及 `~/.gemini/config` 的 hook、MCP server 會載入。同一段路徑上的 `AGENTS.md` 與 `GEMINI.md` 會自動載入，`CLAUDE.md` 不會，所以腳本在問題前面請它讀「資料夾」裡的那一份
+- 超過 10 秒的指令會轉到背景，`agy` 等它跑完、叫模型再回一次才結束，所以測試跑得完。`--print-timeout` 不給時不限時，由腳本的時間上限停它
+- 模型用 `setsid` 之類的方式脫離的背景程式，`agy` 結束後仍在跑，所以兩種模式都包在 `nothing_left_running()` 裡。這個腳本自己被強制停掉 (SIGKILL) 時，`agy` 跟著被停，那些脫離的程式沒有人停
+- 從 stdin 給的內容只會拿掉檔頭的 BOM 與 NUL 字元。超過 191900 位元組左右時，`agy` 丟掉後面的部分而不說，所以腳本把整份內容 (規則、清單與問題) 的上限設成 `GEMINI_PROMPT_LIMIT`
 - `--output-format stream-json` 每行印一個事件。回答是最後一則 `agent_response` 去掉一個換行，因為 `result` 的 `response` 是每一則訊息接在一起，包括「我先讀某個檔」。兩邊對不起來時腳本當成失敗
 - `agy login --status` 不花用量，沒登入、過期或被撤銷時 stderr 有 `not signed in`，連不上網路時則是另一句話。它在 stdout 印出帳號的 email，所以腳本不印它的 stdout
 - 額度用完時，`agy` 以結束碼 3 結束，錯誤裡有 `quota`，stderr 的 `AGY_ERROR` 那一行有 `RESOURCE_EXHAUSTED`。這是用假的 API 回 HTTP 429 測的，真的帳號用完時印什麼還沒看過。重置時間讀自 `agy usage --json` 的 `reset_time`，它不花用量，只看 `remaining_fraction` 是 0 或沒寫的那幾項
@@ -161,26 +162,12 @@ python3 tests/problem-router/problem-router/real_codex.py          # 全部，�
 - 型號與思考程度分開給，型號名稱裡已經有程度而又給了不同的程度時，`agy` 會拒絕
 - 預設的型號寫在 `DEFAULTS`，是寫的當時最新的 Hydrogen。出新型號時用 `agy models` 查名稱再改
 
-改檔案時多給模型 `write_file` 與 `edit_file` 兩個工具。權限規則放行的是 `write_file(*)` 而不是只放行 worktree，因為模型往別處寫時，沒有放行的寫法會讓整個回合取消，而放行之後由 sandbox 回一個唯讀的錯誤，模型會繼續做。`edit_file` 用的是同一個 `write_file` 權限。
-
-sandbox 的參數在 `sandbox()`，`agy` 與列檔案清單的 `git` 都用它，`agy` 另外要的在 `gemini_sandbox()`。改它們時留意這幾項：
-
-- 後面的參數蓋過前面的，所以順序有意義。登入檔與 agent 檔要排在蓋掉 `~/.gemini` 那兩個資料夾的空資料夾之後，而把 `/` 設成唯讀要排在所有掛載之後，因為唯讀之後就建不出掛載點
-- 只掛 `SYSTEM_FOLDERS` 與要讀的資料夾，不掛整個 `/` 再遮住一部分，原因有兩個。家目錄可能還有別的路徑 (例如另外掛在 `/data/home`)，遮住 `$HOME` 時從那裡仍然讀得到。`/run`、`/tmp` 與 `/var` 裡則有 systemd、Docker、tmux 這類程式的 socket，連得到的程式能請它們在外面寫檔，唯讀的掛載擋不住。要多掛一個資料夾時，先看這兩種東西在不在裡面。有些機器的家目錄就在 `/usr` 底下，所以家目錄仍然先用空資料夾蓋掉，再把需要的掛回來
-- DNS 設定檔與 CA 憑證在有些機器上只有連結留在 `/etc`，本體在別處，例如用 systemd-resolved 的 Ubuntu 把 DNS 設定放在 `/run`，openSUSE 把憑證放在 `/var/lib/ca-certificates`，所以腳本單獨把本體掛進去。少了憑證，`agy` 就連不上 Google
-- `bwrap` 自己也只拿到乾淨的環境變數，因為 sandbox 裡的 `/proc/1/environ` 就是它的環境變數，只加 `--clearenv` 擋不住
-- `--cap-drop ALL` 是給以 root 執行的情況，因為 root 執行時 `bwrap` 預設保留全部的權限，裡面的程式就能把唯讀的地方重新掛成可寫
-- 開跑前在同一組參數的 sandbox 裡真的試著寫一次 (`SANDBOX_CHECK`)：`/tmp` 要寫不進去，改檔案時 worktree 要寫得進去而它的 `.git` 寫不進去。只跑 `true` 不行，因為 `PATH` 裡是一個只執行指令、什麼都不擋的替代品時，`true` 也會成功。問 `test -w` 也不行，因為 uutils (Ubuntu 26.04) 與 busybox 的 `test` 可能只看權限位元，唯讀掛載上自己的資料夾照樣回答可寫
-- 列檔案清單的 `git` 也在 sandbox 裡跑，而且沒有網路與登入檔，因為 repo 自己的 git 設定能指定要執行的程式，會執行到的地方不只一個，逐一關掉就可能漏掉。它只看得到要列的資料夾、repo 放資料的資料夾 (worktree 與 submodule 的在別處)、上層的 `.gitignore`，以及你設定的全域忽略檔 (`core.excludesFile`)。那個忽略檔掛在 git 預設會找的位置，所以 repo 自己設定的 `core.excludesFile` 仍然優先。你其他的 git 設定都不掛進去，所以腳本用 `safe.directory=*` 讓 git 願意讀別的使用者的 repo，它在 sandbox 裡做不了壞事。列檔案清單本來就不該去抓東西或執行程式，所以仍然關掉 `core.fsmonitor` 與自動抓缺少的物件
-- 改檔案時 worktree 掛成可寫，再把它的 `.git` 疊上一層唯讀，順序不能反過來
-- 沒有 git 或 git 自己失敗時才逐一走訪資料夾，那時清單會有被忽略的檔案。列清單的 sandbox 起不來則整次是 `blocked no-sandbox`，兩者靠 stderr 有沒有 `bwrap:` 開頭的行分辨，而 `bwrap: execvp` 開頭的那一行是找不到 git，不算。git 成功而一個檔案都沒有時不走訪，因為那個資料夾可能整個被忽略
-
-改了 `sandbox()`、`gemini_sandbox()` 或 `git_places()`，要在 `bwrap` 起得來的地方跑 `test_external_model_gemini_real_sandbox.py`，因為它用真的 `bwrap` 逐一試著寫檔、讀私人檔案、連 socket 與列各種 repo 的檔案，起不來時會略過，輸出最後一行的 `skipped=` 看得出來。沙箱裡的假程式用 `/usr/bin/python3` 跑，因為跑測試的 Python 可能放在沙箱看不到的地方 (CI runner 的放在 `/opt`)，沒有這個檔案時也略過。設了環境變數 `REQUIRE_BWRAP` 時，這兩種情況都變成失敗，CI 就是這樣設的。Docker 裡要裝 `bubblewrap` 並加 `--privileged`，而且 root 與一般使用者各跑一次，因為兩者在 `bwrap` 裡拿到的權限不同。
-
-`agy` 改版時這樣重測，全程不花用量：在用完就丟的 repo 裡放會留下記號的 `.agents/hooks.json` 與 `.agents/mcp_config.json`，在 `PATH` 前面放一個自己寫的 `bwrap`，由它在參數裡加上 `--unshare-net` 與環境變數 `GOOGLE_GEMINI_BASE_URL`、`GEMINI_API_KEY`，並在 `--settings` 的 JSON 加上 `"modelProvider": "gemini"`，讓真的 `agy` 連到 sandbox 裡的一個假 API，再由假 API 扮演模型，依序要求讀 repo 的檔案、讀登入檔、寫檔與跑指令，另外跑一次一直回空的內容，腳本應該在幾秒內停下來。記號一個都不該出現，而把 `--chdir` 換成 repo 再跑一次時應該出現，否則這個測試什麼都沒證明。登入與型號則用真的登入跑一次 `--model` 寫錯的 `external-model.py`，它會先檢查登入，再因為型號不存在而失敗。額度的格式用 `agy usage --json` 看 `groups`、`buckets`、`remaining_fraction` 與 `reset_time` 還在不在。
+`agy` 改版時這樣重測，全程不花用量：在斷網的 container 裡，HOME 是空資料夾，`~/.gemini/antigravity-cli/settings.json` 寫 `{"modelProvider":"gemini"}`，環境變數 `GOOGLE_GEMINI_BASE_URL` 指到一個自己寫的假 API、`GEMINI_API_KEY` 隨便給，然後用 `external-model.py` 派兩種模式。由假 API 扮演模型，依序要求寫檔、改檔、跑指令、跑一個 30 秒以上的指令，以及用 `setsid` 留一個背景程式。「只回答」時寫檔與改檔要被拒絕而指令能跑，兩種模式都要拿到最後一則回答，結束後背景程式要不在。假 API 收到的第一則內容要是完整的問題，而 `init` 事件的工具清單與 API 收到的工具宣告裡有沒有新的改檔工具也看一次。額度的格式用 `agy usage --json` 看 `groups`、`buckets`、`remaining_fraction` 與 `reset_time` 還在不在。
 
 **改檔案前後的檢查 (`worktree.py`)**：派的人在外部模型改完之後會跑 git，而 git 會執行 repo 的資料與設定裡指定的程式，所以 `unsafe git` 是保證的一部分。改它時留意這幾項：
 
+- 主 checkout 的 git 資料只在 Codex 不用 sandbox 改檔案時檢查。Gemini 雖然也改得到，但是本機的其他 session 會同時在同一個 repo `push`、`rebase`、建 worktree，檢查了會誤報 `unsafe git`
+- 模型自己 commit 時 worktree 可能沒有任何未 commit 的改動，所以另外比跑之前與之後的 `HEAD`，換了就算動工
 - 檢查只比對檔案系統，不跑 git，因為 git 自己就會執行到要找的東西。確定沒有問題之後才用 `git check-ignore` 分出哪些改動是 git 忽略的。它遇到 submodule 裡的檔案會整個停下來，所以每個 repo 各問一次。沒有抓下來的 submodule 沒有自己的 repo 可以問，而 `git status` 也不顯示裡面的檔案，所以那裡的改動直接列出
 - 腳本一開始就把 `PATH` 換成 `Watch.safe_path`，之後才啟動第一個程式，因為 `git`、`codex` 與 Codex 自己再啟動的程式都照 `PATH` 找。拿掉的是相對路徑、在 worktree 裡的，以及裡面有連結指進 worktree 的資料夾。模型的指令也拿到這一份，少了哪些資料夾寫在給它的規則裡，因為不確定 Codex 在 sandbox 外面會不會照那份 `PATH` 找自己的工具
 - 被忽略的改動全部列出，不排除 `__pycache__` 這類快取，因為排除清單漏掉或寫得太寬時，會執行的檔案就跟著不見。最多列 `LIST_LINES` 行，原本就有的排前面。`unsafe git` 的清單用同一個上限，但每一種至少留一行，worktree 裡面與外面分開算，因為派的人依種類決定接下來怎麼做。上限不要調高，因為清單由 Haiku 照抄給派的人，實測 41 行時它漏抄了中間兩行，而派的人看不出來
