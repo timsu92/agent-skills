@@ -1,7 +1,6 @@
 """external-model.py --mode write, with the fake `codex` and real worktrees. The fake has no sandbox, so what these
 tests show is what the script asks for, what it checks before and after a run, and the status it reports. That the real
-sandbox holds is checked by real_codex.py and, for Gemini, by
-test_external_model_gemini_real_sandbox.py."""
+sandbox holds is checked by real_codex.py."""
 import contextlib
 import json
 import os
