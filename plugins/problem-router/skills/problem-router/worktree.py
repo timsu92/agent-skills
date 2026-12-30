@@ -228,8 +228,9 @@ class Watch:
         return git(self.folder, "rev-parse", "--revs-only", "HEAD")
 
     def begin(self, git_data_too=False):
-        """Look at everything as it is now. With `git_data_too` also at git's own data for the worktree, which is elsewhere
-        and which a sandbox keeps from being changed. Raises OSError or ValueError."""
+        """Look at everything as it is now. With `git_data_too` also at git's own data for the worktree, which is elsewhere.
+        Leave it out when a sandbox keeps the run from changing that data, or when others work with it during the run.
+        Raises OSError or ValueError."""
         self.committed = False
         self.outside = data_folders(self.folder) if git_data_too else ()
         self.states, self.data, self.closed, self.programs = self.look()
