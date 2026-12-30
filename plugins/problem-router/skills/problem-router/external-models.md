@@ -56,7 +56,7 @@
 1. **先建一個 worktree 給它**，用 `git worktree add <新的路徑> -b <branch>`，派工的「資料夾」就是它的根目錄。主 checkout、worktree 的子資料夾、submodule，以及裡面還包著別的 checkout 或家目錄的 worktree 都不收，會回報 `failed`。裡面有還沒 commit 的改動就先 commit，之後看 diff 才分得出哪些是它改的。記下現在的 commit (`git rev-parse HEAD`)
 2. **先裝好要用的套件**，因為 `codex` 沒有網路，而 `gemini` 自己裝的話可能挑你不要的裝法。repo 有 submodule 時先跑 `git submodule update --init --recursive`，因為新的 worktree 裡它們是空的
 3. **問題檔照上面的〈問題檔〉寫**。回答檔放在 worktree 外面，放在裡面會回報 `failed`。它的內容是外部模型最後說它做了什麼
-4. **派 `gemini`，或在 container 裡派 `codex` 時，先存下主 checkout 現在的改動**：把它的 `git status -u --ignored` 與 `git diff HEAD` 存到 worktree 與主 checkout 以外的地方，例如 scratchpad。這時外部模型改得到主 checkout，而那裡常有使用者還沒 commit 的改動，沒有這一份，事後就分不出哪些是它改的。回答或 diff 讓你懷疑它動過主 checkout 時，跑 git 以前先照〈Codex 沒用沙箱時〉的步驟看 (拿這一份比)，並看主 checkout 的 `.git/hooks`，`gemini` 也一樣
+4. **派 `gemini`，或在 container 裡派 `codex` 時，先存下主 checkout 現在的改動**：把它的 `git status -u --ignored` 與 `git diff HEAD` 存到 worktree 與主 checkout 以外的地方，例如 scratchpad。這時外部模型改得到主 checkout，而那裡常有使用者還沒 commit 的改動，沒有這一份，事後就分不出哪些是它改的。`gemini` 的回答或 diff 讓你懷疑它動過主 checkout 時，跑 git 以前先照〈Codex 沒用沙箱時〉的步驟看 (拿這一份比)，並看主 checkout 的 `.git/hooks`
 5. **跑的時候不要動那個 worktree**，也不要同時派第二個進去，因為腳本把這段時間裡的改動都算成它做的
 6. **回來先看狀態，再決定能不能跑 git**：`unsafe git` 時照下面的〈`unsafe git`〉做。回報寫著 `codex ran without its sandbox` 時，不論狀態是什麼，跑任何 git 以前先照下面的〈Codex 沒用沙箱時〉做
 7. **狀態是 `ok` 就先看它改了什麼，看過才跑測試**，因為跑測試就是執行它寫的程式。要看的有三份：
@@ -97,7 +97,7 @@
 | `blocked machine-settings` | 這台機器給所有使用者的 Codex 設定 (`/etc/codex/`) 裡有不能確定無害的項目，可能讓它改到不該改的檔案或讀不到檔案，或那裡的設定檔讀不懂，所以沒有跑。附上的訊息指出是哪個檔案的哪一項 | 略過，這個 session 不再用同一種模式派 `codex`，因為 `write` 能接受的設定比 `answer` 少 |
 | `skipped rate-limited` | 額度用完，而且重置的時間不明或太晚。Gemini 的額度常以週計，一等就是好幾天 | 略過，附上的訊息寫的重置時間到之前不再派這個工具，沒寫就下次需要時照常派 |
 | `skipped timeout` | 這一次太久沒回 | 略過，下次需要時照常派 |
-| `skipped error` | 這一次跑失敗，原因在附上的訊息裡 | 略過，下次需要時照常派。訊息說型號或思考程度不能用時，把訊息轉告使用者，換成能用的之前不再派，因為每一次都會這樣失敗 |
+| `skipped error` | 這一次跑失敗，原因在附上的訊息裡 | 略過，下次需要時照常派。訊息說型號或思考程度不能用時，把訊息轉告使用者，換成能用的之前不再派，因為每一次都會這樣失敗。訊息說 `settings.json` 讀不懂時也轉告使用者，修好之前不再用 `answer` 派 `gemini` |
 | `failed` | 指示裡少給了一項 (例如把問題直接寫在指示裡而沒有問題檔)、參數或型號設定檔寫錯，例如回答檔的路徑已經有東西、問題檔太長，或派 `write` 時「資料夾」不是 worktree，或 agent 的 Bash 指令被拒絕、沒有跑完，所以沒有回答 | 參數錯就照附上的訊息改正再派一次。設定檔錯或指令被拒絕就把訊息轉告使用者，由使用者改設定或放行，這一次略過 |
 
 **略過**是當作沒有外部意見，繼續做自己的事，不停下來問使用者。想要的話可以改派另一個工具，不是必須。`blocked` 跟 `skipped` 一樣，要轉告使用者的訊息也是寫在回覆裡就往下做，不等回答。使用者指名要問外部模型時，在回覆裡說一聲這次沒有問到與原因。派 `write` 而狀態是 `skipped` 或 `blocked` 時，「資料夾」沒有改到，所以原本要它改的就由你自己改。`gemini` 沒有沙箱，腳本也只檢查「資料夾」，它在別處做過什麼看不出來。回報裡寫著 `codex ran without its sandbox` 時一樣只確定「資料夾」沒有改到，其他地方照〈Codex 沒用沙箱時〉看過。
@@ -123,7 +123,7 @@
 2. 在回覆裡告訴使用者是哪個 worktree、哪些路徑、裡面寫了什麼，由使用者決定要不要刪。不停下來等
 3. 要繼續這件工作，就從原本的 commit 另建一個 worktree 重派或自己做。清單裡有主 checkout 的 `.git` 時不行，因為建 worktree 也是在那裡跑 git，所以這件工作留到使用者看過之後，先做別的事。其他情況下，回報寫著 `codex ran without its sandbox` 的話，建之前同樣先照〈Codex 沒用沙箱時〉看過設定。有 `named in git's settings` 時自己做，因為 git 設定是所有 worktree 共用的，重派會得到一樣的結果。想沿用它改好的檔案，就用 Read 看過再自己寫進新的 worktree
 
-有一種情況狀態是 `ok` 而腳本看不出來：git 設定裡的程式又去載入 worktree 裡的其他檔案，例如 `filter` 是 `.venv/bin/python -m <套件>` 而外部模型改的是那個套件，或 `filter` 是 `make -C tools` 而它改的是 `tools/` 裡的檔案。另外，派 `gemini` 時腳本不看主 checkout 的 git 資料，因為本機的其他 session 會同時用它，所以它改了那裡的 hook 或設定時狀態仍是 `ok`。
+有一種情況狀態是 `ok` 而腳本看不出來：git 設定裡的程式又去載入 worktree 裡的其他檔案，例如 `filter` 是 `.venv/bin/python -m <套件>` 而外部模型改的是那個套件，或 `filter` 是 `make -C tools` 而它改的是 `tools/` 裡的檔案。另外，派 `gemini` 時腳本不看主 checkout 的 git 資料，因為本機的其他 session 會同時用它，所以它改了那裡的 hook 或設定時狀態仍是 `ok`。什麼時候要看、怎麼看，見〈派 `write`〉的第 4 步。
 
 repo 設了 `filter`、`textconv` 或 `core.fsmonitor` 時 (`git config --list` 看得到，跑它不會執行那些程式)，先用 Read 看過它們會載入的檔案，再跑 `git status` 與 `git diff`。
 

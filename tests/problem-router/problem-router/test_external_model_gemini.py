@@ -174,7 +174,7 @@ class InvocationTests(GeminiCase):
                 self.assertEqual(self.passed_settings(self.run_cli()), NO_EDITS)
 
     def test_answer_mode_does_not_run_when_the_users_rules_cannot_be_told(self):
-        for text in ('{// a comment\n}', '{"permissions": {"deny": ["x",]}}', "[1]", '{"permissions": "x"}', '{"x": NaN}',
+        for text in ('{// a comment\n}', '{"permissions": {"deny": ["x",]}}', "[1]", '{"permissions": "x"}',
                      '{"permissions": {"deny": "command(*)"}}', '{"permissions": {"deny": ["x", 5]}}'):
             with self.subTest(text):
                 self.user_settings().write_text(text)

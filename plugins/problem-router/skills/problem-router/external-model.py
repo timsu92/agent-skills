@@ -19,7 +19,9 @@ then says so, whatever the status is.
 
 Gemini has no sandbox. It runs as the user, with the user's own ~/.gemini, so it can read and change every file the user
 can, run commands and use the network. `--mode answer` takes its tools for editing files away and tells it to change
-nothing, which doesn't keep a command from changing files.
+nothing, which doesn't keep a command from changing files. The permission rules in the user's
+~/.gemini/antigravity-cli/settings.json stay in force, and when `--mode answer` can't read them there, it doesn't run
+Gemini and says `skipped error`.
 
 stdout is one line, the status, and the exit code is 0 for every status:
 
@@ -39,8 +41,8 @@ and with `--mode write` also:
 `ok` and `partial` then also have a list on stderr when the run changed files that git ignores, because `git status` and
 `git diff` don't show those.
 
-What there is to say about the reason goes to stderr. A wrong argument or a broken settings file is no
-status but exit code 2.
+What there is to say about the reason goes to stderr. A wrong argument or a broken settings file of this script (see
+below) is no status but exit code 2.
 
 --out is a path where nothing is yet. It is only ever made as a new file, and after a status it is there only when
 that is `ok`, unless somebody else put something there during the run, which stays.
@@ -584,15 +586,12 @@ def gemini_no_edits():
     BOM, and ignores all of a file that is not."""
     path = os.path.join(gemini_home(), "antigravity-cli", "settings.json")
 
-    def refuse(word):
-        raise ValueError("%s is not JSON" % word)
-
     try:
         try:
             text = Path(path).read_bytes().decode("utf-8-sig", "replace")
         except FileNotFoundError:
             text = ""
-        settings = json.loads(text, parse_constant=refuse) if text.strip() else {}
+        settings = json.loads(text) if text.strip() else {}
         permissions = (settings or {}).get("permissions") or {}
         deny = permissions.get("deny") or []
         if not isinstance(deny, list) or not all(isinstance(rule, str) for rule in deny):
@@ -882,7 +881,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog=PROGRAM, description=__doc__.split("\n\n")[0])
     parser.add_argument("--tool", required=True, choices=DEFAULTS)
     parser.add_argument("--mode", required=True, choices=("answer", "write"),
-                        help="answer: change no file; write: change files in the --cd folder")
+                        help="answer: only answer; write: change files in the --cd folder")
     parser.add_argument("--cd", required=True, type=existing_folder, help="the folder the model works in")
     parser.add_argument("--prompt", required=True, type=existing_file, help="the file with the question")
     parser.add_argument("--out", required=True, type=non_empty,
