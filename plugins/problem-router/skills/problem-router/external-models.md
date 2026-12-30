@@ -1,6 +1,6 @@
 # 外部模型
 
-需要 Claude 以外的模型回答一個問題，或在一個 worktree 裡改檔案時，派 `problem-router:external-model` 這個 agent。它把問題檔原樣交給外部模型、等到結束、把回答一字不差存成檔案，再回報狀態與路徑。同一時間可以派好幾個。這個 agent 只有 Claude Code 有，所以你自己跑在 Codex 裡時，當作沒有外部意見，略過。
+需要 Claude 以外的模型回答一個問題，或在一個 worktree 裡改檔案時，派 `problem-router:external-model` 這個 agent。外部模型只知道問題檔寫的事，所以照下面的〈問題檔〉寫完整再派。agent 把問題檔的內容原樣交給外部模型 (給 `gemini` 時前面另外加幾條規則)、等到結束、把回答一字不差存成檔案，再回報狀態與路徑。同一時間可以派好幾個。這個 agent 只有 Claude Code 有，所以你自己跑在 Codex 裡時，當作沒有外部意見，略過。
 
 ## 派工
 
@@ -47,6 +47,7 @@
 | `answer` | 改不到任何檔案 | 不給它編輯檔案的工具，也叫它不要改，但是它能跑指令，所以這不是保證 |
 | `write` | 只改得到「資料夾」，例外是在 container 裡而沙箱起不來時 | 改得到任何檔案，只靠問題檔告訴它哪些不能動 |
 | 自己跑測試 | 能，需要網路的除外 | 能 |
+| 自己會讀的專案說明 | `AGENTS.md`，沒有時讀 `CLAUDE.md` | `AGENTS.md` 與 `GEMINI.md`，另外腳本請它讀「資料夾」裡的 `CLAUDE.md`。「資料夾」是子資料夾時，根目錄的 `CLAUDE.md` 要在問題裡寫出路徑 |
 
 `gemini` 的問題檔大約最多 177000 位元組，因為腳本會在前面加幾條規則，而 `agy` 收到超過約 190000 位元組時會默默丟掉結尾。超過時腳本不送出，回報 `failed` 並寫出這次最多幾位元組，這時把一部分內容存成檔案，在問題裡寫出路徑。
 
@@ -55,7 +56,7 @@
 1. **先建一個 worktree 給它**，用 `git worktree add <新的路徑> -b <branch>`，派工的「資料夾」就是它的根目錄。主 checkout、worktree 的子資料夾、submodule，以及裡面還包著別的 checkout 或家目錄的 worktree 都不收，會回報 `failed`。裡面有還沒 commit 的改動就先 commit，之後看 diff 才分得出哪些是它改的。記下現在的 commit (`git rev-parse HEAD`)
 2. **先裝好要用的套件**，因為 `codex` 沒有網路，而 `gemini` 自己裝的話可能挑你不要的裝法。repo 有 submodule 時先跑 `git submodule update --init --recursive`，因為新的 worktree 裡它們是空的
 3. **問題檔照上面的〈問題檔〉寫**。回答檔放在 worktree 外面，放在裡面會回報 `failed`。它的內容是外部模型最後說它做了什麼
-4. **派 `gemini`，或在 container 裡派 `codex` 時，先存下主 checkout 現在的改動**：把它的 `git status -u --ignored` 與 `git diff HEAD` 存到 worktree 與主 checkout 以外的地方，例如 scratchpad。這時外部模型改得到主 checkout，而那裡常有使用者還沒 commit 的改動，沒有這一份，事後就分不出哪些是它改的。`gemini` 的回答或 diff 讓你懷疑它改到 worktree 以外時，拿這一份比
+4. **派 `gemini`，或在 container 裡派 `codex` 時，先存下主 checkout 現在的改動**：把它的 `git status -u --ignored` 與 `git diff HEAD` 存到 worktree 與主 checkout 以外的地方，例如 scratchpad。這時外部模型改得到主 checkout，而那裡常有使用者還沒 commit 的改動，沒有這一份，事後就分不出哪些是它改的。回答或 diff 讓你懷疑它動過主 checkout 時，跑 git 以前先照〈Codex 沒用沙箱時〉的步驟看 (拿這一份比)，並看主 checkout 的 `.git/hooks`，`gemini` 也一樣
 5. **跑的時候不要動那個 worktree**，也不要同時派第二個進去，因為腳本把這段時間裡的改動都算成它做的
 6. **回來先看狀態，再決定能不能跑 git**：`unsafe git` 時照下面的〈`unsafe git`〉做。回報寫著 `codex ran without its sandbox` 時，不論狀態是什麼，跑任何 git 以前先照下面的〈Codex 沒用沙箱時〉做
 7. **狀態是 `ok` 就先看它改了什麼，看過才跑測試**，因為跑測試就是執行它寫的程式。要看的有三份：
