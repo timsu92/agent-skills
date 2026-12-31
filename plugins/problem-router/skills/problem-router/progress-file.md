@@ -2,7 +2,7 @@
 
 一組 ticket 一份進度檔，一列一件事，只往後加，不改也不刪舊的列。session 被壓縮、或換一個 session 接手時，靠它知道哪些做完了、接著做哪一個，不靠記憶，也不靠摘要。
 
-每一份只由負責的人寫。一組的由它的 owner 與派出去的 subagent 寫同一份，小變更也算一組。總機 (見 [main-session.md](main-session.md)) 寫自己的 `<spec 編號>-acceptance.tsv`，第一次要寫時就建，記它正在替哪一組做什麼、叫了哪一組、哪一組在等空位、使用者叫停的組與叫停期間，以及整份 spec 的驗收。別人當 owner 的組它只讀不寫，owner 不在時也一樣，因為使用者的 hook 可能把一個 session 最後寫的那一份當成它自己的進度，總機就會因為別組的進度被叫停。
+每一份只由負責的人寫。一組的由它的 owner 與派出去的 subagent 寫同一份，小變更也算一組。總機 (見 [main-session.md](main-session.md)) 寫自己的 `<spec 編號>-acceptance.tsv`，第一次要寫時就建，記它正在替哪一組做什麼、叫了哪一組、哪一組在等空位、叫停期間哪幾組停著，以及整份 spec 的驗收。別人當 owner 的組它只讀不寫，owner 不在時也一樣，因為使用者的 hook 可能把一個 session 最後寫的那一份當成它自己的進度，總機就會因為別組的進度被叫停。
 
 ## 檔案都在主 checkout 的 `.problem-router/`，不進版控
 
@@ -47,7 +47,7 @@ ls -d "${CODEX_HOME:-$HOME/.codex}"/plugins/cache/*/pstack/*/ | sort -V | tail -
 bash <pstack>/skills/show-me-your-work/scripts/log.sh <主 checkout>/.problem-router/progress/<組名>.tsv '<phase>' '<decision>' '<why>' '<evidence>' '<result>'
 ```
 
-- **兩個路徑都直接寫出來**：同一個指令的文字裡要看得到 `log.sh` 這個檔名與進度檔的完整路徑，所以路徑不放進變數，`log.sh` 也不包進別的腳本或函式。使用者可能有 hook 在讀這份檔案 (例如依剩下的單位決定什麼時候換帳號)，它靠指令的文字分辨這一次是不是寫入、寫的是哪一份
+- **兩個路徑都直接寫出來**：同一個指令的文字裡要看得到 `log.sh` 這個檔名與進度檔的完整路徑，所以路徑不放進變數，`log.sh` 也不包進別的腳本或函式。使用者可能有 hook 在讀這份檔案 (例如看用量還夠做幾個單位，決定什麼時候換帳號)，它靠指令的文字分辨這一次是不是寫入、寫的是哪一份
 - **六個參數都要給，直接寫出值**：先查好 commit 再寫進去，不用 `$(...)`，因為 Claude Code 看不出它會執行什麼，每一列都會停下來問權限。時間由 `log.sh` 自己加，沒有證據可指時寫 `none`
 - **證據是指標**：commit、檔案路徑或連結，不貼內容
 

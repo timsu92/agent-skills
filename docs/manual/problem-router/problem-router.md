@@ -133,7 +133,7 @@ Ubuntu 26.04 已經內建這份 profile，只要裝 `bubblewrap`，不用跑後�
 
 **檔案之間的耦合**：下面每一組改一邊就要改另一邊：
 
-- `progress-file.md` 的格式是跟 env_setup 的 smart compact 共同的約定，它從一個 session 最後寫的那一份算出做完幾個單位、還剩幾個，再決定什麼時候換帳號，所以總機不能寫別組的。資料夾的位置、編號的寫法、`todo`、`done`、`dropped` 三個字，以及指令裡要看得到 `log.sh` 與完整路徑，改其中一項就要兩個 repo 一起改
+- `progress-file.md` 的格式是跟 env_setup 的 smart compact 共同的約定，它從一個 session 最後寫的那一份讀出單位做到哪裡，看用量還夠做幾個單位，再決定什麼時候換帳號，所以總機不能寫別組的。資料夾的位置、編號的寫法、`todo`、`done`、`dropped` 三個字，以及指令裡要看得到 `log.sh` 與完整路徑，改其中一項就要兩個 repo 一起改
 - `codex-review.md` 寫出 `codex-review.py review` 的 `--base`、`--spec`、`--findings` 三個參數，也靠它的介面判斷結果：結束碼不是 0 就是呼叫錯了，是 0 而第一行不是 `ok` 就是這一次不能用。等級對應 (P0、P1 是 Critical，P2 是 Important，P3 是 Minor) 要跟腳本寫給 Codex 的那一句相同
 - 每一輪 review 留下的檔名寫在 `ticket-layer.md` 第 5 步，`codex-review.md` 的指令、`findings.md` 的格式與 `progress-file.md` 的接手步驟都照它找檔案
 - re-review 要不要叫 Codex、從哪個 commit 看起，都從上一輪的 findings 檔讀出來，所以 `findings.md` 的格式不能少了每一條的來源與看的範圍
