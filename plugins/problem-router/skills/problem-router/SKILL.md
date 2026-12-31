@@ -100,7 +100,7 @@ triage 標籤說的是接下來輪到誰，種類標籤說的是這張 issue 是
   看不到終點時改走 /mattpocock-skills:wayfinder
           │ 尺寸表
 spec 層 ── 一份 spec 一次
-  開工對帳 → /mattpocock-skills:to-spec → 架構 → /mattpocock-skills:to-tickets → 授權
+  開工對帳 → /mattpocock-skills:to-spec → 架構 → 補上的行為他同意 → /mattpocock-skills:to-tickets → 授權
           │ 分成一組或好幾組，每一組一條 integration branch、一個 PR
 ticket 層 ── owner 帶每一張 ticket 走七步
   1 讀 ticket 與每一則留言，檢查前提 → 2 worktree 與單位 → 3 派實作者 → 4 清理
