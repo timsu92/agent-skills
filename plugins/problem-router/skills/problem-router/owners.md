@@ -36,7 +36,7 @@
 
 ## 壓縮之後或換 session 接手：owner 從進度檔接著做
 
-照 [progress-file.md](progress-file.md)〈壓縮之後或換 session 接手：先讀進度檔，再動手〉認出角色再接著做。`<組名> 停著` 那一列還沒 `closed` 時整組都停著，有事可做了照上面問總機。新開的 session 例外，直接記 `closed`，因為開你就是叫你做，但是使用者叫停的那一組照樣先問總機能不能動，他在這裡說的就是繼續時照上面的規則。spec issue 上這一組最新的驗收留言是「驗收過」，而進度檔最後一列 `verify` 不是時，先照留言補一列，因為 owner 不在時總機只留言。使用者指名你接手時，先確認那個 owner 已經不在，再把指示最後一行的名字換成你的，並告訴總機名字換了、使用者叫你現在做。
+照 [progress-file.md](progress-file.md)〈壓縮之後或換 session 接手：先讀進度檔，再動手〉認出角色再接著做。`<組名> 停著` 那一列還沒 `closed` 時整組都停著：使用者叫停的等他說繼續，其他的有事可做了問總機，都照上面的規則。只有總機剛開的 session 直接記 `closed`，因為開你就是叫你做，而使用者叫停的那一組還要指示寫明他說可以了。spec issue 上這一組最新的驗收留言是「驗收過」，而進度檔最後一列 `verify` 不是時，先照留言補一列，因為 owner 不在時總機只留言。使用者指名你接手時，先確認那個 owner 已經不在，再把指示最後一行的名字換成你的，並告訴總機名字換了，附上使用者的原話。
 
 ## 用 SendMessage 傳，要對方做事的都要求做完回報
 
@@ -50,7 +50,7 @@
 |---|---|---|
 | `held by the receiving session` 的通知 | 一邊跳過權限詢問、另一邊沒有，訊息被扣住，等人在對方的 window 放行，五分鐘沒有人按就丟掉 | 請使用者放行，或把兩邊換成同一種權限模式。確定丟掉了才重傳 |
 | `Failed to send`，`delivery` 是 `unconfirmed` | 對方被 Ctrl+Z 停住了。訊息其實在排隊，恢復之後就會送到 | 不重傳，請使用者在那個 window 打 `fg` |
-| `No agent named … is reachable` | 沒有這個名字的 session | 用 ListAgents 找它現在的名字。找不到就是關掉了：是 owner 就照 [main-session.md](main-session.md)〈平時只讓一個 owner 做事，它剩 1 張 ticket 才開下一個〉重開，是總機就先重讀自己那一份指示，因為接手的總機會改那裡的名字，名字沒變才在自己的 window 請使用者開一個新的 session，在那裡說「接著做 <spec>」 |
+| `No agent named … is reachable` | 沒有這個名字的 session | 用 ListAgents 找它現在的名字。找不到就是關掉了：是 owner 就照 [main-session.md](main-session.md)〈平時只讓一個 owner 做事，它剩 1 張 ticket 才開下一個〉重開，是總機就先重讀自己那一份指示，因為接手的總機會改那裡的名字，名字沒變才在自己的 window 請使用者開一個新的 session，在那裡說「接手 <spec>」 |
 
 ## 要等主 session 做完才能往下時，不默默停著
 
