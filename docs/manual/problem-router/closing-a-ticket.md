@@ -13,7 +13,7 @@
 - spec 寫的已經跟做出來的不同時，spec issue 的本文會更新並多一則留言。只有主 session 會改它，其他 owner 請主 session 改，而且不等它，關票時還沒改好的，交接留言會寫「spec 還沒改」與是哪一句，這一組開 PR 之前再確認改好了沒有
 - manual、詞彙的修訂與新的 ADR 都 commit 在這張 ticket 的 branch，再 merge 回 integration branch 一次
 - 對照 spec 時發現程式做錯了，會派 subagent 修好、review 過，再 merge 一次，所以收尾有時比平常久
-- 它覺得 spec 寫明的功能該改，或分不出是 spec 對還是程式對時，照 [`problem-router`](problem-router.md#會動到什麼) 的方式暫停這張 ticket 問人
+- 它覺得 spec 該改而你用起來會感覺得到 (spec 寫偏的除外)、要解決的問題會變，或分不出是 spec 對還是程式對時，照 [`problem-router`](problem-router.md#會動到什麼) 的方式暫停這張 ticket 問人
 
 關 ticket 與刪 worktree 不是它做的，由 `problem-router` 接著做。
 
