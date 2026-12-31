@@ -79,7 +79,7 @@ phase 寫一個詞，例如 `premise`、`review`，不寫編號，所以這些�
 - **`worktree`**：每開好一個 worktree 寫一列，decision 寫 `git worktree list` 印的完整路徑，evidence 寫 branch，result 寫 `open`。之後收拾時靠它認出哪些是這條流程開的
 - **`step`**：[ticket-layer.md](ticket-layer.md) 的七步與 [spec-layer.md](spec-layer.md)〈收尾〉的五步，加上主 session 做整份 spec 的驗收時的四點，每做完或跳過一步先寫一列，才開始下一步，不把好幾步合成一列，因為單位都 `done` 之後，接手的人只能從這裡知道做到哪一步，漏記的那一步會重做。decision 寫哪一步，例如 `#73 第 5 步做完`、`收尾第 1 步做完`，result 寫接下來是哪一步，例如 `next: 第 6 步`。退回前面的步驟重做時也先記一列，例如 `收尾退回第 2 步：使用者要求修改`，做法見 [acceptance.md](acceptance.md)〈進了收尾又要改時，退回前面的步驟重做碰到的部分〉
 - **`waiting`**：請別的 session 做事、等到結果才能往下時，傳出去的當下就寫一列，等到了再寫一列同樣的 decision，以最後一列為準。decision 寫哪張 ticket 或〈收尾〉哪一步在等什麼，例如 `#73 等總機決定匯出的日期格式`、`收尾第 3 步等驗收結果`，why 寫傳過去的內容，之後才重傳得出來，result 先寫 `open: 等到之後接 <哪一步>`，等到了寫 `closed: <結果>`，總機要你寫成待決問題也算等到了。還沒 `closed` 的 ticket 跟暫停的一樣不在 frontier 裡。停下整組時記的 `<組名> 停著` 也是這一種，見 [owners.md](owners.md)
-- **裁決**：不問人、自己做的決定。decision 寫採用的做法，why 寫考慮過的其他做法與不選的理由，result 寫後續要注意的事
+- **`ruling`**：裁決，也就是不問人、自己做的決定。decision 寫採用的做法，why 寫考慮過的其他做法與不選的理由，result 寫後續要注意的事
 
 ## 壓縮之後或換 session 接手：先讀進度檔，再動手
 

@@ -62,7 +62,7 @@ spec issue 的本文也有同樣的〈待決問題〉節。那裡有一行沒打
 2. 在什麼情況下遇到什麼問題
 3. 查過、試過、測過什麼，各得到什麼結果
 
-寫在 spec issue 上的問題用同一套格式。好幾組時 owner 只寫問題 comment 與之後的決定，本文那一行請主 session 加與打勾，理由見 [spec-layer.md](spec-layer.md)〈只有主 session 改 spec issue，每次修改留一則留言〉。
+寫在 spec issue 上的問題格式相同，但是好幾組時 owner 只寫問題 comment 與之後的決定，spec issue 本文那一行請主 session 加與打勾，見 [spec-layer.md](spec-layer.md)〈只有主 session 改 spec issue，每次修改留一則留言〉。
 
 ## 回答
 
