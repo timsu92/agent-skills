@@ -72,7 +72,7 @@ PR 檔另外有 `branch`、`base`、`reviewer` 三個屬性。
 | Labels | triage 標籤 (字串見 `triage-labels.md`)、種類標籤 `spec` 或 `ticket`、`wayfinder:<type>` | labels |
 | State | issue 是 `open` 或 `closed`，PR 是 `open`、`merged` 或 `closed`，一次只有一個值 | open、closed、merged |
 | Assignee | 認領的人，沒人認領就省略。PR 也可以有，非必填 | assignee |
-| Blocked by | 擋住它的 issue | issue dependencies |
+| Blocked by | 擋住這個 issue 的其他 issue | issue dependencies |
 | Parent | 母票，wayfinder 的子票指向 map | sub-issue |
 | Branch、Base | PR 從哪條 branch merge 進哪條 | head、base |
 | Reviewer | PR 的 reviewer，非必填 | reviewer |

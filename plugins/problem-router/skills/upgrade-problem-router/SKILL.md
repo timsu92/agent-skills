@@ -46,7 +46,7 @@ Step 1 收的每個遷移項目都照它在 [migrations.md](migrations.md) 的�
 | 版本 | 遷移項目 | 結果 | 檔案與行號 | 打算怎麼改 |
 | --- | --- | --- | --- | --- |
 | 0.4.4 | `## Agent skills` 區塊照本地版描述 tracker | 命中 | `CLAUDE.md:12` 寫 issue 放在 `.scratch/` | 照 setup Step 2 改成 `docs/issues/` |
-| 0.4.4 | 同上 | 拿不準 | `docs/agents/domain.md:8` 提到 `.scratch/`，看不出指的是 tracker 還是暫存檔 | 請使用者決定 |
+| 0.4.4 | `## Agent skills` 區塊照本地版描述 tracker | 拿不準 | `docs/agents/domain.md:8` 提到 `.scratch/`，看不出指的是 tracker 還是暫存檔 | 請使用者決定 |
 | 版本記錄 | | 要改 | `docs/agents/workflow.md:3` | `<舊版本>` 改成 `<現在的版本>` |
 
 接著請使用者確認整張表，用 AskUserQuestion 或寫完問題就結束這一回合等回覆都可以。需要使用者決定的事 (例如拿不準的項目、還開著的 issue 要不要補貼種類標籤) 跟這個確認一起問，使用者的同意涵蓋表上的每一列，沒列在表上的改動不做。問題本身要寫出會改哪幾項、各改成什麼，因為 AskUserQuestion 的對話框蓋住前面的表，而只寫「上表」或「這張表」時，使用者看不出自己在同意什麼。表不放進問題裡，因為問題會被截短。

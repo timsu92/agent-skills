@@ -40,9 +40,9 @@ description: Routes a task into the right skill and carries it from idea to PR, 
 | 這件事的形狀 | 去哪 |
 |---|---|
 | spec 發出去之後或小變更做到一半，使用者想改掉已經決定的事，例如「我想改…」「不要 X 了，改成 Y」 | [changing-decisions.md](changing-decisions.md) |
-| 使用者說先暫停、停一下，沒有要改東西。暫停之後他說繼續也是，但是中間壓縮過或換了 session 的看下面兩列 | [main-session.md](main-session.md)〈使用者叫停：都停好了才回報，他說繼續之前不派新的工作〉 |
+| 使用者說先暫停、停一下，沒有要改東西。暫停之後他說繼續也是，但是中間壓縮過或換了 session 的看「做到一半的工作」那兩列 | [main-session.md](main-session.md)〈使用者叫停：都停好了才回報，他說繼續之前不派新的工作〉 |
 | 做到一半的工作，包括壓縮或換 session 之後他說繼續，主 checkout 的 `.problem-router/owners/` 有這份 spec 的指示 (進度檔有 `convert` 而還沒 `closed` 的看「0.5.0 以前」那一列) | [main-session.md](main-session.md)〈壓縮之後或換 session：先認出自己是總機還是 owner〉 |
-| 其他做到一半的工作，`.problem-router/progress/` 有它的進度檔 (`convert` 同上) | [progress-file.md](progress-file.md)〈壓縮之後或換 session 接手：先讀進度檔，再動手〉 |
+| 做到一半的工作，`.problem-router/owners/` 沒有這份 spec 的指示，而 `.problem-router/progress/` 有這份工作的進度檔 (進度檔有 `convert` 而還沒 `closed` 的看「0.5.0 以前」那一列) | [progress-file.md](progress-file.md)〈壓縮之後或換 session 接手：先讀進度檔，再動手〉 |
 | 0.5.0 以前開始的工作：轉換到一半，或沒有進度檔而本機或遠端 (先 `git fetch`) 已經有它的 ticket branch 或 integration branch，或 spec issue 本文只有摘要、全文在 repo 的檔案裡 (升級過的 `docs/agents/workflow.md` 還規定 spec 存成檔案的不算) | 先照 [resume-old-work.md](../upgrade-problem-router/resume-old-work.md) 轉換，不然 review 只看得到 spec 的摘要，ledger 裡的裁決與暫停也沒有人知道 |
 | tracker 上已經有寫好的 ticket，要把它做完 | 照 [ticket-layer.md](ticket-layer.md) 的七步做，再接 [spec-layer.md](spec-layer.md)〈收尾〉開 PR。底下有好幾張 ticket 的 spec 從 [spec-layer.md](spec-layer.md)〈授權〉開始。底下沒有 ticket、也沒貼 `ticket` 的 spec 還沒走完 spec 層，從它的〈架構〉開始，寫好了就接下一步 |
 | 壞了、報錯、變慢 | [debugging.md](debugging.md) |
@@ -62,8 +62,8 @@ description: Routes a task into the right skill and carries it from idea to PR, 
 | 小變更 | 對話，再寫成一張 issue | 走下面的〈小變更〉 |
 | 一份 spec、一張 ticket | spec | `/mattpocock-skills:to-spec`，跳過 `to-tickets`，spec issue 本身就是 ticket |
 | 一份 spec、一組 ticket | spec 與 tickets | 完整的 spec 層加 ticket 層，主 session 當 owner |
-| 一份 spec、好幾組 ticket | spec 與 tickets | 每一組照上一列走，各有自己的 owner、integration branch、進度檔與 PR。主 session 照 [main-session.md](main-session.md) 當總機 |
-| 好幾份 spec | wayfinder 的 map | 每份 spec 各自走上面那幾列 |
+| 一份 spec、好幾組 ticket | spec 與 tickets | 每一組照「一份 spec、一組 ticket」那一列走，各有自己的 owner、integration branch、進度檔與 PR。主 session 照 [main-session.md](main-session.md) 當總機 |
+| 好幾份 spec | wayfinder 的 map | 每份 spec 各自照「一份 spec」開頭的那三列走 |
 
 做到一半發現變大了，停下來說出來，往上換一級。
 

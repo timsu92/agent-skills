@@ -21,11 +21,11 @@ description: 在一個新 repo 上把 problem-router 需要的檔案、標籤與
 | `docs/agents/issue-tracker.md` | `/mattpocock-skills:setup-matt-pocock-skills` | `mattpocock-skills:to-spec`、`mattpocock-skills:to-tickets`、`mattpocock-skills:wayfinder` 不知道 issue 開在哪、怎麼開 |
 | `docs/agents/triage-labels.md` | `/mattpocock-skills:setup-matt-pocock-skills` | 標籤字串未知，貼標籤會貼錯 |
 | `docs/agents/domain.md` | `/mattpocock-skills:setup-matt-pocock-skills` | `GLOSSARY.md` 與 ADR 的位置未知 |
-| `docs/agents/issue-tracker.md` 換成 problem-router 的本地版 (只有 tracker 是本地 markdown 時) | **這支** | 檔案位置、編號、欄位與開關的寫法照 mattpocock 的本地版，一個 feature 一個資料夾，沒有「關閉」，種類標籤也沒有地方貼，pipeline 的〈關 issue〉與 frontier 做不下去。其他 tracker 標「不適用」 |
-| `docs/agents/issue-tracker.md` 的〈待決問題的操作〉一節 | **這支** | `problem-router:problem-router` 暫停 ticket 時不知道在這個 tracker 上怎麼開問題 comment、取連結、寫答案、打勾 |
-| `docs/agents/issue-tracker.md` 的〈PR 的操作〉一節 | **這支** | 一組 ticket 做完時，`problem-router:problem-router` 不知道在這個平台上用什麼指令開 PR、讀回本文與留言。tracker 是本地 markdown 時標「不適用」，因為本地版的〈操作〉已經有了 |
-| `docs/agents/workflow.md` | **這支** | `problem-router:problem-router` 拿不到 repo 的事實：測試指令、長期主線、branch 與 worktree 的命名、遮蔽清單、檔名慣例 |
-| `docs/agents/manual.md` | **這支**（可選） | manual 的骨架未定。沒有 manual 的 repo 標「不適用」 |
+| `docs/agents/issue-tracker.md` 換成 problem-router 的本地版 (只有 tracker 是本地 markdown 時) | **`/problem-router:setup-problem-router`** | 檔案位置、編號、欄位與開關的寫法照 mattpocock 的本地版，一個 feature 一個資料夾，沒有「關閉」，種類標籤也沒有地方貼，pipeline 的〈關 issue〉與 frontier 做不下去。其他 tracker 標「不適用」 |
+| `docs/agents/issue-tracker.md` 的〈待決問題的操作〉一節 | **`/problem-router:setup-problem-router`** | `problem-router:problem-router` 暫停 ticket 時不知道在這個 tracker 上怎麼開問題 comment、取連結、寫答案、打勾 |
+| `docs/agents/issue-tracker.md` 的〈PR 的操作〉一節 | **`/problem-router:setup-problem-router`** | 一組 ticket 做完時，`problem-router:problem-router` 不知道在這個平台上用什麼指令開 PR、讀回本文與留言。tracker 是本地 markdown 時標「不適用」，因為本地版的〈操作〉已經有了 |
+| `docs/agents/workflow.md` | **`/problem-router:setup-problem-router`** | `problem-router:problem-router` 拿不到 repo 的事實：測試指令、長期主線、branch 與 worktree 的命名、遮蔽清單、檔名慣例 |
+| `docs/agents/manual.md` | **`/problem-router:setup-problem-router`**（可選） | manual 的骨架未定。沒有 manual 的 repo 標「不適用」 |
 
 ### 指向
 

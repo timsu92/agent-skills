@@ -59,7 +59,7 @@ bash <pstack>/skills/show-me-your-work/scripts/log.sh <主 checkout>/.problem-ro
 |---|---|
 | phase | 編號 `<ticket>.<第幾個>`，例如 `#73.2`。第一個字不能是 `=`、`+`、`-`、`@`，因為 `log.sh` 會在它前面加單引號，編號就對不上了 |
 | decision | 這個單位做什麼 |
-| why | 它對到哪一條驗收條件，或為什麼需要它 |
+| why | 這個單位對到哪一條驗收條件，或為什麼需要這個單位 |
 | evidence | `done` 時寫 commit |
 | result | 第一個詞是狀態，後面接 `: ` 與說明 |
 

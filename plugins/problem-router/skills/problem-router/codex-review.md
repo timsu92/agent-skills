@@ -30,7 +30,7 @@ cd <這次 review 看的 worktree> && python3 <skill-dir>/codex-review.py review
 
 | 結束碼 | 第一行 | 意思 | 做什麼 |
 |---|---|---|---|
-| 不是 0 | 不是下面兩種狀態 | 呼叫錯了：參數不對，或讀不到 [findings.md](findings.md) 的回報欄位 | 照檔案裡的訊息改正，再跑一次 |
+| 不是 0 | 不是 `ok`，也不是 `skipped …` | 呼叫錯了：參數不對，或讀不到 [findings.md](findings.md) 的回報欄位 | 照檔案裡的訊息改正，再跑一次 |
 | 0 | `ok` | 後面是 Codex 的報告 | 跟 reviewer 的報告一起照 [findings.md](findings.md) 分類 |
 | 0 | `skipped …` | 這一次不能用：沒裝、沒登入、額度用完、逾時或跑失敗 | 當作這一輪沒有 Codex，只看 reviewer 的報告。不停下來問，也不寫進進度檔、留言或給使用者的話 |
 
