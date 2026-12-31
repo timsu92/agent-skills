@@ -69,7 +69,7 @@ description: Routes a task into the right skill and carries it from idea to PR, 
 
 ### 小變更
 
-小變更是沒有 spec 的單張 ticket，剛在對話裡談好的與 tracker 上本來就有的都一樣。使用者說要做之後，主 session 就當 owner，照 [ticket-layer.md](ticket-layer.md) 的七步派 subagent 寫，再照 [spec-layer.md](spec-layer.md)〈收尾〉做到開 PR，不用等他打指令。merge 之後又找到要修的，也不用等他說要做。跟有 spec 的 ticket 只差不為它建 verify skill。
+小變更是沒有 spec 的單張 ticket，剛在對話裡談好的與 tracker 上本來就有的都一樣。使用者說要做之後，主 session 就當 owner，照 [ticket-layer.md](ticket-layer.md) 的七步派 subagent 寫，再照 [spec-layer.md](spec-layer.md)〈收尾〉做到開 PR，不用等他打指令。已經 merge 的組又找到要修的，也不用等他說要做。跟有 spec 的 ticket 只差不為它建 verify skill。
 
 - 還沒有 issue 的，先照 `docs/agents/issue-tracker.md` 開一張，寫下核准的描述，照〈種類標籤〉貼 `ticket`
 - 前提剛在對話裡確認過時，第 1 步只要看程式現在的樣子
