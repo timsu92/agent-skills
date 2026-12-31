@@ -132,7 +132,7 @@ git -C <integration branch 的 worktree> merge --no-ff <ticket branch>
 
 ## 實作者的規則
 
-寫程式的人讀這一節，也就是第 3 步派出去的實作者，小變更時是主 session 自己。
+寫程式的人讀這一節，也就是第 3 步派出去的實作者。
 
 **開工前**自己讀一次 ticket 的本文、每一則留言與指定的 spec 段落。發現派工訊息沒提到的前提不成立時，只是做法不對就照實際情況做並在回報寫明，會改變要解決的問題，或屬於要先問使用者的 ([pausing.md](pausing.md)〈什麼會暫停〉)，就停下來回報 owner。
 
@@ -156,6 +156,6 @@ git -C <integration branch 的 worktree> merge --no-ff <ticket branch>
 
 **發現 ticket 涵蓋、做法卻漏掉的情況**，在這張修完，不寫成已知限制。
 
-**只在指定的 worktree 裡改檔案。** merge、push、開 PR、關 ticket、在 tracker 留言都由 owner 做。要人決定的事回報給 owner，不直接問人，[pausing.md](pausing.md)〈什麼會暫停〉要問的都算。ticket 與 spec 沒寫、使用者感覺得到的小事不停下來，照建議做，寫在回報裡。小變更時你就是主 session，改成照 [pausing.md](pausing.md)〈什麼會暫停〉自己記裁決，要直接告訴他的自己說。
+**只在指定的 worktree 裡改檔案。** merge、push、開 PR、關 ticket、在 tracker 留言都由 owner 做。要人決定的事回報給 owner，不直接問人，[pausing.md](pausing.md)〈什麼會暫停〉要問的都算。ticket 與 spec 沒寫、使用者感覺得到的小事不停下來，照建議做，寫在回報裡。
 
 **回報**寫：每個單位的 commit、跑了哪些指令與結果 (失敗附輸出)、跟 ticket 或 spec 不一樣的地方、做的決定與理由、沒做到的事。沒有實際跑過的不說成跑過。

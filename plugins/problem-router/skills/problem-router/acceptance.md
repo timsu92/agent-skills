@@ -35,7 +35,7 @@
    每個 subagent 的 prompt 最後都貼上 [findings.md](findings.md)〈派 reviewer 時附上的回報欄位〉那一段，並要它把完整報告寫進檔案。它們都不改這個 worktree，要動手試就複製到暫存資料夾，因為多出來的檔案會被別的 reviewer 當成這次的改動
 3. **分類、修、re-review** 照 [ticket-layer.md](ticket-layer.md) 第 5 步的第 3 到第 5 小步，這幾處不同：
    - 檔名開頭用 `final`，修 findings 的單位編號是 `final.<第幾個>`，findings 的來源寫是哪一種檢查
-   - 派一個新的 subagent，直接在這一組的 branch 上修，用哪個模型、什麼時候換人也照 [ticket-layer.md](ticket-layer.md)〈實作者用哪個模型〉，每張 ticket 換過的不算在這裡，而驗收或使用者要求多出來的那一輪不是 re-review，不用換人。小變更由主 session 自己修
+   - 派一個新的 subagent，直接在這一組的 branch 上修，用哪個模型、什麼時候換人也照 [ticket-layer.md](ticket-layer.md)〈實作者用哪個模型〉，每張 ticket 換過的不算在這裡，而驗收或使用者要求多出來的那一輪不是 re-review，不用換人
    - 要人決定的事照 [pausing.md](pausing.md)〈待決問題〉寫在 spec issue 上，寫明是哪一組的，因為 ticket 都關了，沒有 spec 時寫在那張 issue
    - 第 2 輪起只派一個 reviewer (`final-reviewer-<k>.md`)，視情況加 Codex，其他檢查只有照〈進了收尾又要改時，退回前面的步驟重做碰到的部分〉重做時才重新判斷
 

@@ -1,6 +1,6 @@
 ---
 name: problem-router
-description: Routes a task into the right skill and carries it from idea to PR, naming the overrides that apply along the way. Use when starting a feature, investigation, or bug; when asked to implement, finish or resume a ticket, issue or spec; when the user wants to change something a published spec already decided ("我想改…") or says to pause ("先暫停"); when sizing work after grilling; when choosing among wayfinder, grill-with-docs, to-spec, to-tickets, or implement; and before opening a PR for such work.
+description: Routes a task into the right skill and carries it from idea to PR, naming the overrides that apply along the way. Use when starting a feature, investigation, or bug; when asked to implement, finish or resume a ticket, issue or spec; when the user wants to change something a published spec already decided ("我想改…") or says to pause ("先暫停"); when sizing work after grilling; when choosing among wayfinder, grill-with-docs, to-spec, or to-tickets; and before opening a PR for such work.
 ---
 
 # Problem Router
@@ -44,13 +44,13 @@ description: Routes a task into the right skill and carries it from idea to PR, 
 | 做到一半的工作，包括壓縮或換 session 之後他說繼續，主 checkout 的 `.problem-router/owners/` 有這份 spec 的指示 (進度檔有 `convert` 而還沒 `closed` 的看「0.5.0 以前」那一列) | [main-session.md](main-session.md)〈壓縮之後或換 session：先認出自己是總機還是 owner〉 |
 | 做到一半的工作，主 checkout 的 `.problem-router/owners/` 沒有這份 spec 的指示，而 `.problem-router/progress/` 有這份工作的進度檔 (進度檔有 `convert` 而還沒 `closed` 的看「0.5.0 以前」那一列) | [progress-file.md](progress-file.md)〈壓縮之後或換 session 接手：先讀進度檔，再動手〉 |
 | 0.5.0 以前開始的工作：轉換到一半，或沒有進度檔而本機或遠端 (先 `git fetch`) 已經有這份工作的 ticket branch 或 integration branch，或 spec issue 本文只有摘要、全文在 repo 的檔案裡 (升級過的 `docs/agents/workflow.md` 還規定 spec 存成檔案的不算) | 先照 [resume-old-work.md](../upgrade-problem-router/resume-old-work.md) 轉換，不然 review 只看得到 spec 的摘要，ledger 裡的裁決與暫停也沒有人知道 |
-| tracker 上已經有寫好的 ticket，要把它做完 | 照 [ticket-layer.md](ticket-layer.md) 的七步做，再接 [spec-layer.md](spec-layer.md)〈收尾〉開 PR。底下有好幾張 ticket 的 spec 從 [spec-layer.md](spec-layer.md)〈授權〉開始。底下沒有 ticket、也沒貼 `ticket` 的 spec 還沒走完 spec 層，從它的〈架構〉開始，寫好了就接下一步 |
+| tracker 上已經有寫好的 ticket，要把它做完 | 照 [ticket-layer.md](ticket-layer.md) 的七步做，再接 [spec-layer.md](spec-layer.md)〈收尾〉開 PR。沒有 spec 的照下面的〈小變更〉。底下有好幾張 ticket 的 spec 從 [spec-layer.md](spec-layer.md)〈授權〉開始。底下沒有 ticket、也沒貼 `ticket` 的 spec 還沒走完 spec 層，從它的〈架構〉開始，寫好了就接下一步 |
 | 壞了、報錯、變慢 | [debugging.md](debugging.md) |
 | manual 長大了一截，或某頁看起來過期了 | `problem-router:linting-a-manual` |
 | 霧很大：要好幾份 spec，或還看不到終點 | [clarify.md](clarify.md)〈`/mattpocock-skills:wayfinder`〉 |
 | 其他 | [clarify.md](clarify.md) 從第 1 步走 |
 
-`wayfinder`、`grill-with-docs`、`to-spec`、`to-tickets`、`implement` 這幾支 mattpocock-skills 只有人打得動。流程走到它們時停下來，給使用者可以直接貼上的完整一行，連這條流程的覆寫一起寫進去，等人執行。每一行都寫在用到它的那一步，`<…>` 先換成實際的內容再給。
+`wayfinder`、`grill-with-docs`、`to-spec`、`to-tickets` 這幾支 mattpocock-skills 只有人打得動。流程走到它們時停下來，給使用者可以直接貼上的完整一行，連這條流程的覆寫一起寫進去，等人執行。每一行都寫在用到它的那一步，`<…>` 先換成實際的內容再給。
 
 ## 尺寸
 
@@ -59,7 +59,7 @@ description: Routes a task into the right skill and carries it from idea to PR, 
 | 尺寸 | 描述住在哪 | 接下來 |
 |---|---|---|
 | 一兩處，當場講得清 | 請求本身 | 直接做 |
-| 小變更 | 對話，再寫成一張 issue | 走下面的〈小變更〉 |
+| 小變更 | 對話，再寫成一張 issue | 主 session 當 owner，走下面的〈小變更〉 |
 | 一份 spec、一張 ticket | spec | `/mattpocock-skills:to-spec`，跳過 `to-tickets`，spec issue 本身就是 ticket |
 | 一份 spec、一組 ticket | spec 與 tickets | 完整的 spec 層加 ticket 層，主 session 當 owner |
 | 一份 spec、好幾組 ticket | spec 與 tickets | 每一組照「一份 spec、一組 ticket」那一列走，各有自己的 owner、integration branch、進度檔與 PR。主 session 照 [main-session.md](main-session.md) 當總機 |
@@ -69,19 +69,10 @@ description: Routes a task into the right skill and carries it from idea to PR, 
 
 ### 小變更
 
-小變更是一張沒有 spec 的 ticket，照 [ticket-layer.md](ticket-layer.md) 的七步走，包括它的〈一組只有一張 ticket 時，ticket 的 branch 兼當 integration branch〉。不同的只有誰寫程式，因為改動小，由主 session 自己寫：
+小變更是沒有 spec 的單張 ticket，剛在對話裡談好的與 tracker 上本來就有的都一樣。使用者說要做之後，主 session 就當 owner，照 [ticket-layer.md](ticket-layer.md) 的七步派 subagent 寫，再照 [spec-layer.md](spec-layer.md)〈收尾〉做到開 PR，不用等他打指令。merge 之後又找到要修的，也不用等他說要做。跟有 spec 的 ticket 只差不為它建 verify skill。
 
-1. 照 `docs/agents/issue-tracker.md` 開一張 issue，寫下對話裡核准的描述，照〈種類標籤〉貼 `ticket`。前提剛在對話裡確認過，所以第 1 步只要看程式現在的樣子
-2. 做第 2 步，開 worktree、列出單位
-3. 第 3 步改成請使用者打這一行：
-
-   ```
-   /mattpocock-skills:implement <issue 編號>，在 <worktree 路徑> 做，照 problem-router 的 ticket-layer.md〈實作者的規則〉，每個單位做完就 commit，最後不跑 code-review，接著做 problem-router〈小變更〉的第 4 點
-   ```
-
-   修的是已經 merge 的組、問題也查證過時，不等使用者打。那支 skill 只有使用者叫得動，所以主 session 直接照 [ticket-layer.md](ticket-layer.md)〈實作者的規則〉寫
-
-4. 接著做第 4 步到第 7 步，再照 [spec-layer.md](spec-layer.md)〈收尾〉開 PR
+- 還沒有 issue 的，先照 `docs/agents/issue-tracker.md` 開一張，寫下核准的描述，照〈種類標籤〉貼 `ticket`
+- 前提剛在對話裡確認過時，第 1 步只要看程式現在的樣子
 
 ## 種類標籤
 

@@ -41,7 +41,6 @@
 | `mattpocock-skills:domain-modeling` | [`problem-router:closing-a-ticket`](problem-router/closing-a-ticket.md#維護注意)、[`problem-router:problem-router`](problem-router/problem-router.md#維護注意) |
 | `mattpocock-skills:grill-with-docs` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意) |
 | `mattpocock-skills:grilling` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意) |
-| `mattpocock-skills:implement` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意) |
 | `mattpocock-skills:pr` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意) |
 | `mattpocock-skills:prototype` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意) |
 | `mattpocock-skills:research` | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意) |

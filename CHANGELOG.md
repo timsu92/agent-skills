@@ -56,6 +56,7 @@
 - **problem-router 0.5.0**：自己直接呼叫 `codex-review.py` 的地方要跟著改，因為 `compare` 指令與 `--plan`、`--brief` 兩個參數拿掉了，沒裝與沒登入的狀態從 `unavailable <原因>` 改成 `skipped <原因>`，而 `--spec` 指的檔案不存在時改成呼叫錯誤 (#90)
 - **problem-router 0.5.0**：實作者不再一律用 sonnet、修到第 4 輪才換更強的模型。現在先看你指定的，再看 `/pstack:setup-pstack` 寫的 `~/.claude/rules/pstack-models.md`，都沒有才先用 sonnet，而第一次修完還有大問題時就換成跟 owner (帶那一組的 session) 同一個模型。跑過 `setup-pstack` 的人會照那份設定，它的預設是 opus，用量會比 sonnet 多。想固定用某個模型時，在 repo 的 `docs/agents/workflow.md` 寫一句，例如「實作者用 sonnet」，它比那份設定優先 (#84)
 - **problem-router 0.5.0**：不再請你確認測試要從哪裡切入，也不再問 ticket 怎麼切，兩件都照 spec 的架構一節。不同意時改 spec issue 的那一節，或直接告訴 agent (#79)
+- **problem-router 0.5.0**：沒有 spec 的小改動不再請你貼 `/mattpocock-skills:implement`，你說要做之後 agent 就派 subagent 寫、一路做到開 PR，跟有 spec 的 ticket 一樣。很小的改動也要多一個 subagent 從頭讀起 (#75)
 
 ### 修正的
 

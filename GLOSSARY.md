@@ -21,7 +21,7 @@ _Avoid_: 用它稱呼長期主線、feature branch
 _Avoid_: prototype (那是用完就丟的)、stub
 
 **小變更**:
-不寫 spec、只開一張 issue 的改動，描述住在核准它的對話裡，做完開一個 PR。
+不寫 spec、只有一張 issue 的改動，剛在對話裡談好的與 tracker 上本來就有的都算，做完開一個 PR。
 _Avoid_: hotfix、小修
 
 ## spec 與 ticket
@@ -45,7 +45,7 @@ _Avoid_: 影響範圍 (那是 PR 的一節，寫 diff 以外可能跟著變的�
 _Avoid_: 主 agent、coordinator
 
 **owner**:
-負責一組 ticket 的 session，派出實作者與 reviewer、讀它們的回報、做裁決，自己不寫程式 (小變更例外，由主 session 自己寫)。只有一組時，就是跟使用者討論的那個 session。
+負責一組 ticket 的 session，派出實作者與 reviewer、讀它們的回報、做裁決，自己不寫程式。只有一組時，就是跟使用者討論的那個 session。
 _Avoid_: 主 agent、orchestrator
 
 **總機**:
