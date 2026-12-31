@@ -7,14 +7,14 @@
 - **只有一組**
 - **主 session 不在 tmux 裡、跑在 Codex 裡，或 `tmux show-options -gv default-shell` 不是 zsh 或 bash**：照分組的順序一組做完再做下一組，前一組只剩暫停的 ticket 時先做下一組。下面只做第 1 節與〈使用者叫停〉
 
-## 誰決定什麼：總機只決定從使用者說過的話推得出的事，推不出的問使用者
+## 誰決定什麼：要先問而推不出的才問使用者，小事照建議做
 
 | 要決定的事 | 誰決定 |
 |---|---|
-| 不屬於 [pausing.md](pausing.md)〈什麼會暫停〉的事 | owner 裁決，記在進度檔 |
+| 不屬於 [pausing.md](pausing.md)〈什麼會暫停〉的事，他感覺得到的小事也在內 | owner 裁決，不問他，記在進度檔 |
 | 屬於它，owner 推不出，但是總機從他說過的話、整份 spec 與 ticket 推得出答案 | 總機，決定與理由留言在那張 ticket |
 | 組與組誰先做、分組與 spec 本文怎麼改、哪一組什麼時候開或接著做 | 總機 |
-| 總機推不出來、他感覺得到而沒說過，或會改掉他說過的 | 使用者，說明代價，照 [pausing.md](pausing.md)〈待決問題〉寫下來 |
+| 屬於它，總機也推不出來 | 使用者，說明代價，照 [pausing.md](pausing.md)〈待決問題〉寫下來 |
 | 動手之前一定要有同意的事，merge 進長期主線與發版也算 | 使用者，總機與 owner 都不能代 |
 
 **做的事跟 spec 對不起來時，總機 (只有一組時是主 session) 先判斷是不是 spec 寫錯**，因為 spec 也只是記下來的東西。對照使用者說過的話 (設計草稿、記下的決定、他在對話裡的回答)，是 spec 寫偏了就改回來並留言，不問。找不到他說過的依據就當成他沒說過。
@@ -105,9 +105,11 @@ bash <skill-dir>/open-owner.sh <組名> <主 checkout> <主 checkout>/.problem-r
 
 ## owner 問上來時，從 tracker 推得出的直接回，推不出才問使用者
 
-1. **先從 tracker 重讀 spec 與那張 ticket**，包括每一則留言，不靠記憶。推得出答案的 (包括判斷出是 spec 寫偏了) 就決定，在那張 ticket 留言寫下決定與理由，再回覆 owner
-2. **判斷不了、他感覺得到而沒說過，或會改掉他說過的**：回覆 owner「照 pausing.md 寫成待決問題，把連結傳給我」
+1. **先從 tracker 重讀 spec 與那張 ticket**，包括每一則留言，不靠記憶。推得出答案的 (包括判斷出是 spec 寫偏了) 與小事就決定，在那張 ticket 留言寫下決定與理由，再回覆 owner
+2. **屬於 [pausing.md](pausing.md)〈什麼會暫停〉要問使用者、而你推不出答案的**：回覆 owner「照 pausing.md 寫成待決問題，把連結傳給我」
 3. **拿到連結才在自己的 window 問使用者**，選項與建議照那則 comment，因為先問的話，寫好的 comment 可能跟問出去的不一樣。把回答的原話傳給 owner，由 owner 寫回 tracker 再接著做。它停著時照第 3 節看能不能叫，在同一則訊息寫明接著做，或寫回 tracker 就好、先等，並記一列。要使用者同意才能動手的，只說哪一個 window 在等他，他在這裡說可以時也請他到那個 window 說，因為總機轉述的不算使用者同意
+
+**要直接告訴使用者的小事**，owner 傳來的與你自己決定的，都照 [pausing.md](pausing.md)〈什麼會暫停〉在你的 window 說，不用回覆 owner。他不同意時把原話傳給那個 owner 照著改。
 
 **兩組互相在等**時由總機決定誰先做，再照 [spec-layer.md](spec-layer.md)〈分組寫回 spec issue 的架構一節〉改分組，並告訴兩邊。
 
