@@ -172,16 +172,24 @@ class InvocationTests(GeminiCase):
             with self.subTest(text=text):
                 self.user_settings().write_text(text)
                 self.assertEqual(self.passed_settings(self.run_cli()), NO_EDITS)
+        nulls = {"allow": None, "ask": None}  # agy takes these in --settings too
+        self.user_settings().write_text(json.dumps({"permissions": nulls}))
+        self.assertEqual(self.passed_settings(self.run_cli()), {"permissions": {**nulls, **NO_EDITS["permissions"]}})
 
     def test_answer_mode_does_not_run_when_the_users_rules_cannot_be_told(self):
-        for text in ('{// a comment\n}', '{"permissions": {"deny": ["x",]}}', "[1]", '{"permissions": "x"}',
-                     '{"permissions": {"deny": "command(*)"}}', '{"permissions": {"deny": ["x", 5]}}'):
-            with self.subTest(text):
-                self.user_settings().write_text(text)
-                result = self.run_cli()
-                self.assertStatus(result, "skipped error")
-                self.assertIn(str(self.user_settings()), result.err)
-                self.assertEqual(result.runs, [])
+        not_lists = {name: ['{"permissions": {"%s": %s}}' % (name, value) for value in ('"command(*)"', '["x", 5]', "{}")]
+                     for name in ("allow", "ask", "deny")}
+        for name, texts in {None: ['{// a comment\n}', '{"permissions": {"deny": ["x",]}}', "[1]", '{"permissions": "x"}'],
+                            **not_lists}.items():
+            for text in texts:
+                with self.subTest(text):
+                    self.user_settings().write_text(text)
+                    result = self.run_cli()
+                    self.assertStatus(result, "skipped error")
+                    self.assertIn(str(self.user_settings()), result.err)
+                    if name:
+                        self.assertIn("permissions.%s is not a list of strings" % name, result.err)
+                    self.assertEqual(result.runs, [])
         self.user_settings().unlink()
         self.user_settings().mkdir()
         self.assertStatus(self.run_cli(), "skipped error")

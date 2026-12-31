@@ -593,10 +593,12 @@ def gemini_no_edits():
             text = ""
         settings = json.loads(text) if text.strip() else {}
         permissions = (settings or {}).get("permissions") or {}
-        deny = permissions.get("deny") or []
-        if not isinstance(deny, list) or not all(isinstance(rule, str) for rule in deny):
-            raise ValueError("permissions.deny is not a list of strings")
-        return json.dumps({"permissions": {**permissions, "deny": [*deny, NO_EDITS_RULE]}})
+        # agy refuses the whole --settings over one of these, and says nothing of the file that it came from.
+        for name in ("allow", "ask", "deny"):
+            rules = permissions.get(name)
+            if rules is not None and not (isinstance(rules, list) and all(isinstance(rule, str) for rule in rules)):
+                raise ValueError("permissions.%s is not a list of strings" % name)
+        return json.dumps({"permissions": {**permissions, "deny": [*(permissions.get("deny") or []), NO_EDITS_RULE]}})
     except (OSError, ValueError, AttributeError, TypeError) as error:
         raise ValueError("can't read the permission rules in %s, which --mode answer has to pass on to agy: %s" % (path, error))
 
