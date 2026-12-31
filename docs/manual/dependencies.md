@@ -85,7 +85,7 @@
 |---|---|---|---|
 | Codex CLI (`codex`) | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意) 與 `problem-router:external-model` 這個 agent | 每個 review 點只剩 subagent reviewer (一組只有一張 ticket 時的 final review 本來就不用 Codex)，`external-model` 問不了 Codex，細節見 [`problem-router` 的需要什麼](problem-router/problem-router.md#需要什麼) | [`problem-router` 的維護注意](problem-router/problem-router.md#維護注意) |
 | tmux | [`problem-router:problem-router`](problem-router/problem-router.md#維護注意) 與 [`tools:tmux`](tools/tmux.md) | 好幾組 ticket 不各開 window，一組做完再做下一組，`tools:tmux` 整支不能用 | [`problem-router` 的維護注意](problem-router/problem-router.md#維護注意) 與 [`tools:tmux` 的維護注意](tools/tmux.md#維護注意) |
-| Gemini 的命令列工具 (`agy`) 與 `bwrap` | `problem-router:external-model` 這個 agent | 問不了 Gemini，其他都照常 | [`problem-router` 的維護注意](problem-router/problem-router.md#維護注意) |
+| Gemini 的命令列工具 (`agy`) | `problem-router:external-model` 這個 agent | 問不了 Gemini，其他都照常 | [`problem-router` 的維護注意](problem-router/problem-router.md#維護注意) |
 
 ## 依賴出新版時
 

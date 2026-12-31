@@ -147,6 +147,12 @@ class ContentTests(ModelCase):
 
 
 class StatusTests(ModelCase):
+    def test_the_manual_that_a_missing_sandbox_points_to_has_the_fix(self):
+        manual = Path("docs/manual/problem-router/problem-router.md")
+        result = self.run_cli(FAKE_CODEX_SANDBOX_EXIT="1", FAKE_CODEX_SANDBOX_STDERR=BWRAP)
+        self.assertStatus(result, "blocked no-sandbox", "bwrap-userns-restrict", str(manual))
+        self.assertIn("sudo apparmor_parser -r /etc/apparmor.d/bwrap-userns-restrict\n", (SCRIPT.parents[4] / manual).read_text())
+
     def test_a_codex_that_cannot_be_used_is_skipped_with_the_reason_and_not_asked(self):
         for reason, options in (("not-installed", {"installed": False}),
                                 ("not-logged-in", {"FAKE_CODEX_LOGIN_EXIT": "1"}),

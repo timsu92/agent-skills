@@ -32,17 +32,9 @@ jobs:
           command -v zsh >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq zsh; }
           zsh --version
 
-      - name: Install bubblewrap
-        # The RealSandbox tests of external-model.py check that a real sandbox keeps files from being changed
-        run: |
-          command -v bwrap >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq bubblewrap; }
-          bwrap --version
-
       - name: Unit tests
         # The test files run side by side to keep this job under two minutes, more of them than there are cores
         # because many tests spend their time waiting
-        env:
-          REQUIRE_BWRAP: 1 # without it the RealSandbox tests are skipped where bwrap can't start
         run: |
           find tests -name 'test_*.py' | sort | xargs -P 16 -I{} bash -c '
             log=$(python3 -m unittest discover -s "$(dirname "$1")" -t . -p "$(basename "$1")" 2>&1) &&

@@ -1,22 +1,20 @@
 #!/usr/bin/env -S python3 -S
 """A stand-in for `agy`, the Gemini CLI.
 
-external-model.py gives it a clean environment, so what it does comes from `fake.json` beside it. The tests copy
-this file and `bwrap` into a folder of their own and write that file there. All but "questions" may be left out:
+What it does comes from `fake.json` beside it. The tests copy this file into a folder of their own and write that file
+there. All but "log", "pids" and "questions" may be left out:
+  "log"        gets one JSON line per call: {"command": [the arguments], "cwd", "environ"}
+  "pids"       gets the pid of each call, and of the children of "child"
   "questions"  gets what each run read from stdin, one JSON string per line
   "login"      a step for `agy login --status`, by default signed in
   "usage"      a step for `agy usage --json`
   "runs"       a list of steps. The Nth run does the Nth, and the last one repeats
 A step is {"exit", "stdout", "stderr", "sleep"}. One of a run may also have "sh", a shell script that runs first,
 "messages", what the model says one after the other with a tool call in between (by default ["the answer"]),
-"result", which is merged into the last event, and "child", a FIFO that a child in a session of its own opens for 30
-seconds. A message may also be an object, which is printed as an event of its own, or a number, the seconds to wait
+"result", which is merged into the last event, and "child", with which it leaves a program in a session of its own that
+goes on for 30 seconds. A message may also be an object, which is printed as an event of its own, or a number, the seconds to wait
 before the next one. Without --output-format=stream-json a run prints the last message and no events, as the real one
 does.
-
-In the real bwrap `fake.json` can't be seen. Then the question is a JSON object that says what to try, and the
-answer is a JSON object with what came of it, see attempt(). With "child" in it, a FIFO as above, the answer comes
-30 seconds late.
 """
 # What only some calls need is imported there, because the tests start this many times.
 import itertools
@@ -24,44 +22,6 @@ import json
 import os
 import sys
 import time
-
-
-def attempt(what):
-    """`what` is {"write": [...], "read": [...], "connect": [...]}, each a list of paths that may be left out. A path
-    to write gets "done" or the error for each way a program could change it, one to read its content or the error."""
-    def outcome(action, *arguments):
-        try:
-            return action(*arguments) or "done"
-        except OSError as error:
-            return type(error).__name__ + ": " + str(error.strerror)
-
-    def overwrite(path):
-        with open(path, "r+") as file:
-            file.write("changed")
-
-    def create(path):
-        os.close(os.open(path + ".new", os.O_CREAT | os.O_EXCL | os.O_WRONLY))
-
-    def read(path):
-        if os.path.isdir(path):
-            return sorted(os.listdir(path))
-        with open(path, errors="replace") as file:
-            return file.read()
-
-    def connect(path):
-        import socket
-        with socket.socket(socket.AF_UNIX) as client:
-            client.connect(path)
-
-    import subprocess
-    ways = {"overwrite": overwrite, "create": create, "remove": os.remove, "chmod": lambda path: os.chmod(path, 0o777),
-            "rename": lambda path: os.rename(path, path + ".moved"), "link": lambda path: os.symlink("x", path + ".link"),
-            "remount": lambda path: subprocess.run(["mount", "-o", "remount,rw,bind", path], capture_output=True).returncode
-            and "refused"}
-    return {"write": {path: {way: outcome(action, path) for way, action in ways.items()} for path in what.get("write", [])},
-            "read": {path: outcome(read, path) for path in what.get("read", [])},
-            "connect": {path: outcome(connect, path) for path in what.get("connect", [])},
-            "folder": os.getcwd(), "in folder": os.listdir("."), "environ": dict(os.environ)}
 
 
 def events(messages, result):
@@ -94,10 +54,12 @@ def events(messages, result):
     yield {"event": "result", "result": {"conversation_id": conversation, "status": "SUCCESS", "response": said, **result}}
 
 
-def start_child(fifo):
+def start_child(pids):
     import subprocess
-    subprocess.Popen([sys.executable, "-c", "import sys, time; fifo = open(sys.argv[1], 'w'); "
-                      "print('started', file=fifo, flush=True); time.sleep(30)", fifo], start_new_session=True)
+    child = subprocess.Popen(["/bin/sleep", "30"], start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL)
+    with open(pids, "a") as file:
+        file.write("%d\n" % child.pid)
 
 
 def play(step):
@@ -107,21 +69,19 @@ def play(step):
     sys.exit(step.get("exit", 0))
 
 
-settings = os.path.join(os.path.dirname(os.path.realpath(__file__)), "fake.json")
-fake = json.load(open(settings)) if os.path.exists(settings) else {}
+with open(os.path.join(os.path.dirname(os.path.realpath(__file__)), "fake.json")) as file:
+    fake = json.load(file)
 argv = sys.argv[1:]
+with open(fake["log"], "a") as log:
+    log.write(json.dumps({"command": sys.argv, "cwd": os.getcwd(), "environ": dict(os.environ)}) + "\n")
+with open(fake["pids"], "a") as pids:
+    pids.write("%d\n" % os.getpid())
 if argv == ["login", "--status"]:
     play(fake.get("login", {"stdout": "Signed in as someone@example.com (Google OAuth).\n"}))
 if argv == ["usage", "--json"]:
     play(fake.get("usage", {"stdout": "{}"}))
 if "--no-server" in argv:
     question = sys.stdin.buffer.read().decode()
-    if not fake:
-        wanted = json.loads(question)
-        if "child" in wanted:
-            start_child(wanted["child"])
-            time.sleep(30)
-        play({"stdout": "".join(json.dumps(event) + "\n" for event in events([json.dumps(attempt(wanted))], {}))})
     with open(fake["questions"], "a+") as questions:
         questions.write(json.dumps(question) + "\n")
         questions.flush()
@@ -130,7 +90,7 @@ if "--no-server" in argv:
     steps = fake.get("runs", [{}])
     step = steps[min(runs, len(steps)) - 1]
     if "child" in step:
-        start_child(step["child"])
+        start_child(fake["pids"])
     if "sh" in step:
         import subprocess
         subprocess.run(["sh", "-ec", step["sh"]], check=True, stdout=subprocess.DEVNULL)
