@@ -23,7 +23,7 @@ session 關掉之後要接著做，開一個新的，告訴它接著做哪一份
 - spec 的全文就是 spec issue 的本文，repo 裡不會多一份檔案，理由見 [ADR 0004](../../adr/0004-spec-lives-only-on-the-tracker.md)。定完架構、切完 ticket 與實作中改到設計時，它會更新本文，每次都留一則留言寫改了什麼。改到的是介面時，每一張還開著的 ticket 上也各多一則留言
 - 做到一半要改清單外的檔案時，更新 ticket 本文的〈會改的檔案〉
 - review 找到這次改動以前就有的問題時，另開一張 issue，貼 `needs-triage` 角色的標籤。會讓你遺失資料、或讓專案主打的功能失效 (包括算出錯的結果卻不報錯) 的例外，在當下那張 ticket 修，程式裡沒有類似的做法可照時先問你
-- review 找到的小問題，改幾行就好的當場修掉。修完再審只剩這種時，負責這一組的 session 看過改動、完整測試綠了就結束，不再審一輪
+- review 修完再審只剩小問題、修正也只有幾行時，不多跑一輪，由負責這一組的 session 看過改動、完整測試綠了就結束
 - 要人決定的事寫成 tracker 上的一則 comment，並在 ticket 或 spec issue 本文的〈待決問題〉節加一行 checklist，session 照樣做別的 ticket。好幾組時，負責一組的 session ([owner](../../../GLOSSARY.md#角色)) 先問帶全局的那一個 ([總機](../../../GLOSSARY.md#角色))，總機也決定不了的才會問到你，理由見 [ADR 0003](../../adr/0003-pause-the-ticket-and-ask-the-main-session-first.md)
 - 什麼時候停下、用量怎麼花、資料會不會不見，以及會改掉你說過的事，它先問你並說明代價，spec 沒寫到、好幾組時兩層 session 都同意也一樣。從你說過的話或 spec 與 ticket 推得出答案的，以及你感覺不到的 (例如內部怎麼寫)，它自己決定。做出來的跟 spec 對不起來，而對照你說過的話是 spec 寫偏了時，它改回 spec 並留言，不問你
 - 上面那幾種與本來就只有你能決定的 (例如難以取捨又很難改回來的介面) 以外，你沒說過、用起來感覺得到的是小事，它照建議做，PR 本文不列。你照原本的習慣會找不到或會誤會的 (例如原本顯示在螢幕上的改成只寫進 log)，它決定時就告訴你，不等你回答，你不同意時再照你說的改。其他的都不說，例如看得懂的文字改動、只換位置，以及你自己回答過的。過夜工作最後的回報也照這個挑要列的決定
@@ -143,7 +143,7 @@ Ubuntu 26.04 已經內建這份 profile，只要裝 `bubblewrap`，不用跑後�
 - `codex-review.md` 寫出 `codex-review.py review` 的 `--base`、`--spec`、`--findings` 三個參數，也靠它的介面判斷結果：結束碼不是 0 就是呼叫錯了，是 0 而第一行不是 `ok` 就是這一次不能用。等級對應 (P0、P1 是 Critical，P2 是 Important，P3 是 Minor) 要跟腳本寫給 Codex 的那一句相同
 - 每一輪 review 留下的檔名寫在 `ticket-layer.md` 第 5 步，`codex-review.md` 的指令、`findings.md` 的格式與 `progress-file.md` 的接手步驟都照它找檔案
 - re-review 要不要叫 Codex、從哪個 commit 看起，都從上一輪的 findings 檔讀出來，所以 `findings.md` 的格式不能少了每一條的來源與看的範圍
-- re-review 只剩 Minor 時不再跑一輪，寫在 `ticket-layer.md` 第 5 步的開頭、第 4 小步與完成判準，`progress-file.md` 的接手步驟與 `acceptance.md`「上次審到的 commit」照它，因為接手的人與收尾的人不一定讀過第 5 步，改條件時一起改。哪些 Minor 要修只寫在 `findings.md` 的分類表
+- re-review 只剩 Minor 而修正只有幾行時不再跑一輪，寫在 `ticket-layer.md` 第 5 步的開頭、第 4 小步與完成判準，`progress-file.md` 的接手步驟與 `acceptance.md`「上次審到的 commit」照它，因為接手的人與收尾的人不一定讀過第 5 步，改條件時一起改。哪些 Minor 要修只寫在 `findings.md` 的分類表
 - `codex-review.py` 在 re-review 時給 Codex 的指示點名 findings 檔的〈要修〉那一節，要它只回報那一節的每一條修好了沒有，因為不修的也寫在同一份檔案。`findings.md` 的範本改這個節名時兩邊一起改
 - 整份 spec 的驗收什麼時候開始，寫在 `main-session.md`〈一組做完之後，由總機告訴使用者，由 owner 收拾〉、`spec-layer.md`〈收尾〉第 5 步與〈整份 spec 的驗收〉的開頭、`progress-file.md` 的接手步驟，因為總機、自己帶組的主 session、做驗收的人與接手的人讀的是不同的地方，改條件時四處一起改
 - `<組名> 另開小變更` 那一列的寫法在 `acceptance.md`〈進了收尾又要改時，退回前面的步驟重做碰到的部分〉，`main-session.md` 的接手步驟、`progress-file.md` 的接手清單與 `spec-layer.md` 關 spec issue 的條件靠它認出還在做的小變更，改它的寫法時一起改

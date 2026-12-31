@@ -113,6 +113,6 @@ phase 寫一個詞，例如 `premise`、`review`，不寫編號，所以這些�
    接著做時：
    - **那一步在哪裡**：七步的照 [ticket-layer.md](ticket-layer.md)，好幾張 ticket 時每一張看它自己的最後一列。〈收尾〉的照 [spec-layer.md](spec-layer.md)
    - **那一步還有 `todo`**：從第一個 `todo` 做起，再做那一步剩下的，例如修完 findings 接 re-review 或 owner 的檢查。停在半路的實作者照 [ticket-layer.md](ticket-layer.md) 第 3 步先叫回來
-   - **那一步是 review**：`reviews/<組名>/` 裡同一張 ticket (整個 PR 的是 `final`)、同一輪、已經寫完的報告才不重跑。第 `<k>` 輪的 findings 修完之後，要的是第 `<k>` 加一輪的報告，re-review 只剩 Minor 的那一輪除外，照 [ticket-layer.md](ticket-layer.md) 第 5 步第 4 小步做完
+   - **那一步是 review**：`reviews/<組名>/` 裡同一張 ticket (整個 PR 的是 `final`)、同一輪、已經寫完的報告才不重跑。第 `<k>` 輪的 findings 修完之後，要的是第 `<k>` 加一輪的報告，re-review 只剩 Minor 而修正只有幾行的那一輪除外，照 [ticket-layer.md](ticket-layer.md) 第 5 步第 4 小步做完
 
 **完成判準**：每個單位都知道最後的狀態，`done` 的沒有重做，暫停的與還在 `waiting` 的 ticket 除了上面的例外都沒有動，`start` 那一列已經寫了。
