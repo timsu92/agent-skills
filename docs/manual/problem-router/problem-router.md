@@ -145,7 +145,7 @@ python3 tests/problem-router/problem-router/real_codex.py          # 全部，�
 
 在 `SAFE_SETTINGS` 加一個設定時，先想它在改檔案時是不是也無害，不是就在 `SAFE_WRITE_SETTINGS` 另外寫，例如 `sandbox_workspace_write` 在唯讀時沒有作用，改檔案時卻會放寬範圍。接著在 `real_codex.py` 的 `HARMLESS_EXAMPLES` 加上它，值用允許的裡面最寬鬆的，再跑 `machine-harmless`，它兩種模式都試。功能不用加，因為它自己會列出每一個。這一項是 `FAIL` 就表示模型寫得出檔案，或讀不到檔案，那個設定不能放進清單。
 
-**Gemini 的命令列工具 `agy` 的行為**：`agy` 平常會在背景更新自己，不在每週檢查裡，而單元測試用假的 `agy` 跑，所以它改版後要自己重測。`external-model.py` 依賴下面這幾項，沒有特別註明的是在 `agy` 1.6.4 上實測過，跟 sandbox 無關的行為在拿掉 sandbox 時沒有重測：
+**Gemini 的命令列工具 `agy` 的行為**：`agy` 平常會在背景更新自己，不在每週檢查裡，而單元測試用假的 `agy` 跑，所以它改版後要自己重測。`external-model.py` 依賴下面這幾項，沒有特別註明的是在 `agy` 1.6.4 上實測過，跟 sandbox 無關的行為在拿掉 sandbox 時沒有重測。權限規則、hook 與 MCP server 的載入、長指令、結束後不留程式在 1.6.6 上重看過，長度上限、空白回答、額度與 503 沒有：
 
 - `--dangerously-skip-permissions` 讓指令、寫檔與抓網址都不詢問就執行。少了它，需要詢問的工具在非互動時讓整個回合取消，回答是空的而結束碼是 0，所以腳本仍把結果裡有 `denied_actions` 當成失敗
 - 「只回答」另外用 `--settings` 拒絕 `write_file(*)`。`--settings` 裡的 `permissions` 會整組取代 `~/.gemini/antigravity-cli/settings.json` 的那一組，不是合併，所以腳本讀那個檔案，把你的整組規則連同這一條一起傳。`~/.gemini/config/config.json` 與 `config/projects/` 裡的規則不受影響，照樣生效。`agy` 把 `settings.json` 當成嚴格的 JSON 讀 (可以有 BOM)，有註解、多餘的逗號或型別不對時整個檔案被忽略而且不說，裡面的規則兩種模式都沒有作用，所以「只回答」遇到這種檔案回報 `skipped error`。使用者只拒絕特定指令 (例如 `command(rm)`) 時，同時有 `write_file(*)` 這條拒絕規則會讓「把輸出寫進檔案的指令」繞過它，這是 `agy` 自己的行為，`command(*)` 不受影響。改 `agy` 版本時，這幾項都要重測。`write_file` 與 `edit_file` 都用這個權限，被拒絕時模型收到錯誤後繼續答完。其他改檔的工具 (`notebook_edit`、`sed_file` 等) 預設的 agent 沒有，呼叫了只回 `unknown tool`。`agy` 多給模型一種用別的權限改檔的工具時，這裡要跟著補
