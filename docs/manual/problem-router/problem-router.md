@@ -54,14 +54,14 @@ session 關掉之後要接著做，開一個新的，告訴它接著做哪一份
 ### 驗收：實際啟動你的程式操作，再告訴你結果
 
 - 驗收時實際啟動你的程式並操作。這一組改到的操作介面 (例如命令列、網頁) 還沒有 verify skill 時，在 `.claude/skills/verify-<名稱>/` 建一支，跟那一組的 PR 一起進來，之後的驗收都用它，小變更則不建。好幾組都改到同一個介面時只由其中一組建，寫在 spec issue 的分組裡
-- 一份 spec 有好幾組時，每一組驗收完都在 spec issue 留一則留言，標題寫驗收過或還沒驗收過。主要功能沒辦法實際操作時 (例如要真的帳號或硬體) 是後者，PR 照樣開，其他組也照常做，只有要用到它程式碼的組會等你說可以、自己試過，或直接 merge 那個 PR。都驗收過之後另開一條名稱以 `-acceptance` 結尾的 branch 與 worktree，把各組併在一起再驗一次，它不會 push，全部 merge 並比對過之後刪掉。併起來找到問題時，那一組的 PR 還沒 merge 就退回它修，並馬上請你先不要按 merge。已經 merge 的另開一張小變更的 issue 與 PR 直接修，不等你打指令
+- 一份 spec 有好幾組時，每一組驗收完都在 spec issue 留一則留言，標題寫驗收過或還沒驗收過。主要功能沒辦法實際操作時 (例如要真的帳號或硬體) 是後者，PR 照樣開，其他組也照常做，只有要用到它程式碼的組會等你說可以、自己試過，或直接 merge 那個 PR。都驗收過之後另開一條名稱以 `-acceptance` 結尾的 branch 與 worktree，把各組併在一起再驗一次，它不會 push，全部 merge 並比對過之後刪掉。併起來找到問題時，那一組的 PR 還沒 merge 就退回它修，並馬上請你先不要按 merge。已經 merge 的另開一張小變更的 issue 與 PR 直接修，不等你說要做
 - 一組驗收過、PR 開好時告訴你一次，harness 有推播工具時也發推播，單張 ticket 做完不說。PR 要等別的 PR 先 merge 時，會請你 merge 完說一聲，因為它看不到你在網頁上按了 merge，要你說了才會更新下一個 PR
 
 ### Codex 與 Gemini：花你在那兩家的用量，讀到的檔案會送出去
 
 - 架構有爭議時，把同一個設計問題交給 Codex 與 Gemini 各做一版，花的是你在那兩家的用量
 - 過夜的工作結束時，把進度檔、`git log`、交接留言與 findings 給 Codex 或 Gemini 檢查一次，花的是你在那兩家的用量。找到而且查證成立的寫進那一組的 PR，對話紀錄不會給它們
-- 每個 review 點在背景跑一次 Codex，但是一組只有一張 ticket 時 (小變更也是) 的 final review 不跑它。修了它提的問題，或你在 PR 上要求的修改做完之後再跑一次 (再審只剩小問題時不跑)，一次最久 50 分鐘，花的是你的 Codex 用量
+- 每個 review 點在背景跑一次 Codex，但是一組只有一張 ticket 時 (小變更也是) 的 final review 不跑它。修了它提的問題，或你在 PR 上要求的修改做完之後再跑一次 (再審只剩小問題、修正也只有幾行時不跑)，一次最久 50 分鐘，花的是你的 Codex 用量
 - review 時，Codex 在 container 裡與 sandbox 起不來的 host 上不用 sandbox (Codex 限制自己能讀寫什麼的隔離機制)，以你的身分跑，沒有寫入限制，也不要求核准，理由見 [ADR 0002](../../adr/0002-bypass-codex-sandbox-that-cannot-start.md)
 - 派 `problem-router:external-model` 時，外部模型的回答寫進派的人指定的路徑，那裡已經有檔案、資料夾或 symlink 時不會跑，什麼都不蓋掉也不刪掉。路徑是型號設定檔或登入檔的位置時，即使那個檔案還不存在也不會跑。一次最久 50 分鐘，花的是你的 Codex 或 Gemini 用量，加上一個 Haiku subagent 的少量 Claude 用量
 - 問題檔的內容、模型讀過的檔案與它跑的指令的輸出會送到 OpenAI 或 Google
@@ -123,7 +123,7 @@ Ubuntu 26.04 已經內建這份 profile，只要裝 `bubblewrap`，不用跑後�
 - `pstack:blast-radius` 不再列出 Risks，或 `pstack:interrogate` 改了意圖從哪裡來、不再替每個 subagent 開 worktree (`acceptance.md`〈審整個 PR〉)
 - `pstack:create-verification-skill` 改了 skill 放的位置、`features/` 的寫法或小節編號，或不再只挑一個主要的介面 (`acceptance.md`〈每個操作介面一支 verify skill，審 PR 之前先補好〉)
 - `pstack:show-me-your-work` 改了〈Cross-model review of the trail〉要找的四種問題 (`acceptance.md`〈過夜的工作做到開好 PR 為止〉)，因為那四種是抄過來的
-- 那五支 `mattpocock-skills` 改成模型也能觸發，或別支改成只有人能觸發 (`SKILL.md`〈Step 1：分岔〉)
+- 那四支 `mattpocock-skills` 改成模型也能觸發，或別支改成只有人能觸發 (`SKILL.md`〈Step 1：分岔〉)
 - `mattpocock-skills:to-spec` 改了範本的節名、改了跟使用者確認測試位置的那一步，或不再禁止寫檔案路徑，以及 `mattpocock-skills:to-tickets` 改了問使用者切法的那一步、不再禁止寫檔案路徑，或不再禁止改 parent issue (`spec-layer.md` 裡給使用者貼上的兩行)，因為那兩行覆寫的就是這些
 - `mattpocock-skills:codebase-design` 的 `DESIGN-IT-TWICE.md` 改名或搬走，或 `pstack:architect` 改了挑設計的三個標準 (`spec-layer.md` 的架構一節)。標準是抄過來的，因為原文只有一句，而叫 agent 去讀的話，它會照原文改走 `pstack` 的另一支 skill `arena`
 - `mattpocock-skills:grilling` 改了事實由誰查、查的時候其他題目等不等 (`clarify.md` 第 4 步的覆寫)。1.3.1 的原文寫了不等，1.3.2 拿掉那一句，所以覆寫要在兩種寫法下都說得通
