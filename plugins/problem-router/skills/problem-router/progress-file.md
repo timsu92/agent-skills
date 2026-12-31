@@ -2,7 +2,7 @@
 
 一組 ticket 一份進度檔，一列一件事，只往後加，不改也不刪舊的列。session 被壓縮、或換一個 session 接手時，靠它知道哪些做完了、接著做哪一個，不靠記憶，也不靠摘要。
 
-每一份只由負責的人寫。一組的由它的 owner 與派出去的 subagent 寫同一份，小變更也算一組。總機 (見 [main-session.md](main-session.md)) 寫自己的 `<spec 編號>-acceptance.tsv`，第一次要寫時就建，記它正在替哪一組做什麼、叫了哪一組、哪一組在等空位、叫停期間哪幾組停著，以及整份 spec 的驗收。別人當 owner 的組它只讀不寫，owner 不在時也一樣，因為使用者的 hook 可能把一個 session 最後寫的那一份當成它自己的進度，總機就會因為別組的進度被叫停。
+每一份只由負責的人寫。一組的由它的 owner 與派出去的 subagent 寫同一份，小變更也算一組。總機 (見 [main-session.md](main-session.md)) 寫自己的 `<spec 編號>-acceptance.tsv`，第一次要寫時就建，記它正在替哪一組做什麼、叫了哪一組、哪一組在等空位、叫停期間叫停了哪幾組，以及整份 spec 的驗收。別人當 owner 的組它只讀不寫，owner 不在時也一樣，因為使用者的 hook 可能把一個 session 最後寫的那一份當成它自己的進度，總機就會因為別組的進度被叫停。
 
 ## 檔案都在主 checkout 的 `.problem-router/`，不進版控
 
@@ -105,14 +105,14 @@ phase 寫一個詞，例如 `premise`、`review`，不寫編號，所以這些�
    - 那個 worktree 的 ticket 還有 `todo`：最前面那個 `todo` 的
    - 沒有 `todo`：最後一列 `step` 的下一步留下的，例如第 4 步的註解清理
 4. 壓縮之前派出去的 subagent 與背景的 Codex 可能還在跑。先確認它們結束了沒有，還在跑就等，不要另派一個做同樣的事。Codex 的輸出檔是空的就是沒跑完，已經停掉的重跑一次
-5. 寫一列 `start`，再當這一組的 owner，程式由派出去的實作者寫，停在半路的照 [ticket-layer.md](ticket-layer.md) 第 3 步先叫回來，只有小變更是自己寫。還有沒 `closed` 的 `<組名> 停著` 時，使用者這次說的就是繼續就先記 `closed` (依序帶好幾組的在第 1 點已經記了)，不然整組都停著：是 `stopping` 的照 [pausing.md](pausing.md) 停完再回報，好幾組的 owner 照第 1 點的 owners.md 那一節，只有一組或自己帶組時等使用者說繼續。有還沒 `closed` 的 `改法` 列 (`等改法 <k>` 也算) 時，照 [changing-decisions.md](changing-decisions.md)〈壓縮之後，從進度檔的 `改法` 列接〉。整組沒停著時先看每一張 ticket 是哪一種：
+5. 寫一列 `start`，再當這一組的 owner，程式由派出去的實作者寫，只有小變更是自己寫。還有沒 `closed` 的 `<組名> 停著` 時，使用者這次說的就是繼續就先記 `closed` (依序帶好幾組的在第 1 點已經記了)，不然整組都停著：是 `stopping` 的照 [pausing.md](pausing.md) 停完再回報，好幾組的 owner 照第 1 點的 owners.md 那一節，只有一組或自己帶組時等使用者說繼續。有還沒 `closed` 的 `改法` 列 (`等改法 <k>` 也算) 時，照 [changing-decisions.md](changing-decisions.md)〈壓縮之後，從進度檔的 `改法` 列接〉。整組沒停著時先看每一張 ticket 是哪一種：
    - **暫停的** (〈待決問題〉還有沒打勾的)：使用者回答之前不動它，只有停在收尾、最後一列 `step` 還不是 `next: 有回答之後…` 的，照 `problem-router:closing-a-ticket` 先做完等回答時能做、還沒做的，〈待決問題〉裡已經問過的不再問一次
    - **還在等的** (`waiting` 還沒有 `closed`，〈收尾〉的步驟也算)：也先不動它。壓縮過的先看那一列寫的報告在不在，在就請主 session 再傳一次結論，因為結果可能在壓縮前就送到了，不在才繼續等。新的 session 向主 session 重問一次 (不用再寫一列)，因為回覆可能送到已經關掉的 session
    - **其他已經開工的**：從最後一列 `step` 的 `next:` 接著做，一列都沒有就從第 1 步
 
    接著做時：
    - **那一步在哪裡**：七步的照 [ticket-layer.md](ticket-layer.md)，好幾張 ticket 時每一張看它自己的最後一列。〈收尾〉的照 [spec-layer.md](spec-layer.md)
-   - **那一步還有 `todo`**：從第一個 `todo` 做起，再做那一步剩下的，例如修完 findings 接 re-review
+   - **那一步還有 `todo`**：從第一個 `todo` 做起，再做那一步剩下的，例如修完 findings 接 re-review。停在半路的實作者照 [ticket-layer.md](ticket-layer.md) 第 3 步先叫回來
    - **那一步是 review**：`reviews/<組名>/` 裡同一張 ticket (整個 PR 的是 `final`)、同一輪、已經寫完的報告才不重跑。第 `<k>` 輪的 findings 修完之後，要的是第 `<k>` 加一輪的報告
 
 **完成判準**：每個單位都知道最後的狀態，`done` 的沒有重做，暫停的與還在 `waiting` 的 ticket 除了上面的例外都沒有動，`start` 那一列已經寫了。

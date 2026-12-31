@@ -152,8 +152,8 @@ Ubuntu 26.04 已經內建這份 profile，只要裝 `bubblewrap`，不用跑後�
 - owner 停下來時記的 `<組名> 停著` 寫在 `owners.md`，只說它有沒有在做事，使用者讓不讓它做看總機的 `叫停期間` 列。`progress-file.md` 的〈其他的列〉與接手步驟、`pausing.md`〈回答〉靠 `停著` 分辨能不能直接接著做，改其中一處時其他要一起看。自己一組接一組帶的主 session 沒有 `叫停期間` 列，叫停也記在 `停著`，接手步驟挑進度檔的清單把它排在最前面，因為挑中之後只讀那一份，排在後面就看不到別組的叫停
 - 開下一組的條件在 `main-session.md`〈平時只讓一個 owner 做事，它剩 1 張 ticket 才開下一個〉，它數的東西寫在別的地方：owner 什麼時候通知、怎麼記停著在 `owners.md`，暫停怎麼辨認在 `pausing.md`，驗收留言與收尾退回的 `step` 在 `acceptance.md`，分組在 `spec-layer.md`，叫停期間誰能動在 `main-session.md`〈使用者叫停：都停好了才回報，他說繼續之前不派新的工作〉，指令照 `progress-file.md` 的欄位。改其中一項時，看那一節還數得出來嗎
 - 停下的步驟只寫在 `pausing.md`〈使用者叫停或要改決定時，在乾淨的地方停〉，`main-session.md`、`owners.md` 與 `changing-decisions.md` 指過去
-- 叫停與改決定在進度檔記的列，靠 `main-session.md`〈平時只讓一個 owner 做事，它剩 1 張 ticket 才開下一個〉那行指令撈出來，它認 decision 的結尾 (`停著`、`等空位`、`等確認`) 與整個等於 `叫停期間` 的，而 `progress-file.md` 的接手步驟與 `main-session.md`〈壓縮之後或換 session：先認出自己是總機還是 owner〉靠同樣的字分辨。改這些字時，寫幾列假的進度檔跑那行指令確認撈得到。`叫停期間` 那一列每次整列重寫、只看最後一列，所以別件事不能用這個 decision
-- 使用者感覺得到而沒說過的行為要先問他，判斷標準寫在 `pausing.md`〈什麼會暫停〉，spec 寫錯時不問寫在 `main-session.md`〈誰決定什麼〉。`spec-layer.md`〈切 ticket 之前：你替使用者補上的行為，他同意了才往下〉、`ticket-layer.md` 第 1 步與〈實作者的規則〉、`owners.md`〈owner 決定不了的事先問總機〉與 `closing-a-ticket` 第 1 步各照它寫自己那一段，改標準時一起看
+- 叫停與改決定在進度檔記的列，靠 `main-session.md`〈平時只讓一個 owner 做事，它剩 1 張 ticket 才開下一個〉那行指令撈出來，它認 decision 的結尾 (`停著`、`等空位`、`等確認`) 與整個等於 `叫停期間` 的，而 `progress-file.md` 的接手步驟與 `main-session.md`〈壓縮之後或換 session：先認出自己是總機還是 owner〉靠同樣的字分辨。改這些字時，寫幾列假的進度檔跑那行指令確認撈得到。`叫停期間` 每次有變動就再記一列完整的、只看最後一列，所以別件事不能用這個 decision
+- 使用者感覺得到而沒說過的行為要先問他，判斷標準寫在 `pausing.md`〈什麼會暫停〉，spec 寫錯時不問寫在 `main-session.md`〈誰決定什麼〉。`spec-layer.md`〈切 ticket 之前：你替使用者補上的行為，他同意了才往下〉、`ticket-layer.md` 第 1 步與〈實作者的規則〉、`acceptance.md`〈PR〉、`owners.md`〈owner 決定不了的事先問總機〉與 `closing-a-ticket` 第 1 步各照它寫自己那一段，改標準時一起看
 - 實作者停在半路時叫回同一個，寫在 `ticket-layer.md` 第 3 步，`changing-decisions.md` 與 `progress-file.md` 的接手步驟指過去
 - `changing-decisions.md` 傳給 owner 的訊息寫出它自己的〈owner 收到之後〉，`SKILL.md`〈回答使用者：講用起來的差別，直接說同不同意〉被 `pausing.md` 與 `changing-decisions.md` 指到，節名改了要一起改
 - 用量的兩個上限分在兩個檔案：同時在做事的 owner 數在 `main-session.md`，一個 session 同時做的 ticket 數在 `spec-layer.md`〈一次一張還是並行〉，因為只有一組時不讀 `main-session.md`。這一頁的〈會動到什麼〉也寫了這兩個數字，改上限時一起改
