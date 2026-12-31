@@ -16,7 +16,7 @@
 
 **上次審過之後多出來的改動**用這兩個指令列，好幾張 ticket 的組重做時也用：
 
-- `git log -p --remerge-diff <上次審到的 commit>..HEAD --not <PR base>`：上次審到的 commit 是最後一份 `final-findings-<k>.md` 寫的 HEAD。只有一張 ticket、還沒有那一份時，用那張 ticket 最後一份 findings 檔寫的
+- `git log -p --remerge-diff <上次審到的 commit>..HEAD --not <PR base>`：上次審到的 commit 是最後一份 `final-findings-<k>.md` 寫的 HEAD。只有一張 ticket、還沒有那一份時，用那張 ticket 最後一份 findings 檔寫的。最後一輪照 [ticket-layer.md](ticket-layer.md) 第 5 步第 4 小步由 owner 看過就結束的，改用那一步做完那一列寫的 commit
 - `git show --remerge-diff <解過衝突的 commit>`：解在 `<PR base>` 裡的衝突，commit 在進度檔最後一列 `pr-base`，審過的不用再看。好幾張 ticket 時，第 1 輪也把它給 Standards 與 Spec
 
 派出去的都是沒寫過這份程式的新 subagent。
@@ -78,7 +78,7 @@ verify skill 教 agent 怎麼啟動、操作一個程式並留下證據，放在
 - **測不了**：先看原因成不成立，換一種做法再試一次。還是測不了的寫進 PR 的〈證據〉
 - **項目以外的問題**：驗收者順便發現的，照 [findings.md](findings.md) 分類，要修的跟沒過的一起修
 
-沒過的都修好了才下結論。owner 在進度檔記一列，phase 寫 `verify`，evidence 寫驗收的 commit，result 寫結論與測不了的項目。spec 有好幾組時，主 session 另外在 spec issue 留一則驗收留言，標題寫結論，內容寫組名、branch、commit、`<PR base>` 與測不了的項目。結論只有兩種：
+沒過的都修好了才下結論。owner 在進度檔記一列，phase 寫 `verify`，evidence 寫驗收的 commit，result 寫結論與測不了的項目。之後又有 commit 時，跟〈進了收尾又要改時，退回前面的步驟重做碰到的部分〉重走第 3 步一樣：沒碰到驗過的項目、也沒有新的行為就沿用結論，補一列 `verify` 寫新的 commit，不然只重驗碰到的與新的。spec 有好幾組時，主 session 另外在 spec issue 留一則驗收留言，標題寫結論，內容寫組名、branch、commit、`<PR base>` 與測不了的項目。結論只有兩種：
 
 - **驗收過**：主要功能都操作過，或照五種檢查的表不用操作。通知分組裡在等它的每一組，因為它們只看這則留言決定能不能併，什麼時候通知見 [main-session.md](main-session.md)〈一組做完之後，由總機告訴使用者，由 owner 收拾〉
 - **還沒驗收過**：主要功能測不了。PR 照樣開，在〈要決定的事〉問使用者。有好幾組時，只有要用到它程式碼的組會等，其他組照常做，所以主 session 也照 [pausing.md](pausing.md) 在 spec issue 寫成待決問題

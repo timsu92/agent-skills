@@ -36,4 +36,4 @@ cd <這次 review 看的 worktree> && python3 <skill-dir>/codex-review.py review
 
 壓縮之後不知道結束碼時，看第一行就分得出是哪一列。檔案是空的不算在表裡，照 [progress-file.md](progress-file.md)〈壓縮之後或換 session 接手：先讀進度檔，再動手〉第 4 點處理。
 
-Codex 的等級對應到 findings 的等級：P0、P1 是 Critical，P2 是 Important，P3 是 Minor。
+Codex 的等級對應到 findings 的等級：P0、P1 是 Critical，P2 是 Important，P3 是 Minor。Codex 在 sandbox 裡常常跑不了需要 Docker 或網路的測試，所以它說修好了多半只是讀過程式碼，實際跑過的證據看 reviewer 與 owner 自己跑的測試。

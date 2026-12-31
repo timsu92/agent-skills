@@ -6,7 +6,7 @@
 
 **完成判準**：每個單位都是 `done` 或 `dropped`，review 的每條 finding 都有歸類而且要修的都修好了，併入最新內容之後的完整測試是綠的，ticket 上有交接留言。
 
-下面的 `<base>` 是這一組的 integration branch。每做完一步、每做一個裁決，都先照 [progress-file.md](progress-file.md)〈其他的列〉在進度檔記一列，再往下做。壓縮之後或新的 session 接手時，先照它的〈壓縮之後或換 session 接手〉找出該接哪一步。
+下面的 `<base>` 是這一組的 integration branch。每做完一步、每做一個裁決，都先照 [progress-file.md](progress-file.md)〈其他的列〉在進度檔記一列，再往下做。第 1 步就要記而 branch 還沒開時，先照 `docs/agents/workflow.md` 決定它的名稱，進度檔照那個名稱建。壓縮之後或新的 session 接手時，先照它的〈壓縮之後或換 session 接手〉找出該接哪一步。
 
 ## 一組只有一張 ticket 時，ticket 的 branch 兼當 integration branch
 
@@ -57,7 +57,7 @@ git worktree add --no-track <path> -b <ticket branch> <base>   # --no-track：�
 - 第 1 步的結論：哪些前提不成立、實際情況是什麼、改成怎麼做
 - worktree 的路徑、`log.sh` 與進度檔的完整路徑、單位的編號
 
-它回報之後，owner 自己看過才往下：每個單位在進度檔有 `done`，`git log` 有對應的 commit，worktree 是乾淨的，再跑一次完整測試。回報裡的數字與行為，要寫進交接留言、PR 或告訴使用者的，自己跑一次核對。它做的決定與理由、跟 ticket 不一樣的地方、沒做到或沒測到的事，各補一列裁決再記這一步做完，因為這些只寫在回報裡，換 session 就讀不到了。裡面有要直接告訴使用者的小事，照 [pausing.md](pausing.md)〈什麼會暫停〉說。整張還沒做完就停下的 (例如用量用完、叫停，或 smart compact 請它在單位之間停下)，先用 SendMessage 叫同一個接著做，因為它記得讀過什麼、試過什麼。叫不回來 (例如 owner 換了 session) 才派新的，從進度檔接著做。
+它回報之後，owner 自己看過才往下：每個單位在進度檔有 `done`，`git log` 有對應的 commit，worktree 是乾淨的，再跑一次完整測試。紅的是這張新寫或改到的測試，就補一列 `todo` 單位交回同一個實作者。紅的是沒改到的，在 `<base>` 上跑同一條來比，偶爾才紅的兩邊跑同樣次數。那裡也紅就是既有問題，照 [findings.md](findings.md) 處理，只有這裡紅就是這張弄壞的，一樣交回去修。回報裡的數字與行為，要寫進交接留言、PR 或告訴使用者的，自己跑一次核對。它做的決定與理由、跟 ticket 不一樣的地方、沒做到或沒測到的事，各補一列裁決再記這一步做完，因為這些只寫在回報裡，換 session 就讀不到了。裡面有要直接告訴使用者的小事，照 [pausing.md](pausing.md)〈什麼會暫停〉說。整張還沒做完就停下的 (例如用量用完、叫停，或 smart compact 請它在單位之間停下)，先用 SendMessage 叫同一個接著做，因為它記得讀過什麼、試過什麼。叫不回來 (例如 owner 換了 session) 才派新的，從進度檔接著做。
 
 它回報需要決定的事時，owner 照 [pausing.md](pausing.md)〈什麼會暫停〉判斷，不用問人的就裁決並記一列，再叫它繼續。
 
@@ -82,25 +82,25 @@ git worktree add --no-track <path> -b <ticket branch> <base>   # --no-track：�
 先跑 alint 再清註解，因為修 alint 找到的問題時可能又多寫了註解：
 
 1. **`zyx:alint` 有裝才跑，沒有就略過**：owner 自己在 ticket 的 worktree 照它跑，`--base` 給 `<base>`。它帶著自己的一套規則，跟 repo 的規定或現有寫法衝突的那一條不算，其他的一次交給實作者修，不修的寫一句理由
-2. **清理註解**：另派一個 subagent 看這張新增或改過的每一條註解與 docstring，逐條問：「刪掉它之後，改這段程式的人會不會做錯？」不會就刪，會就只留下現在的限制那一句。它只改註解，改完跑測試再 commit。`git diff <base>...HEAD` 裡一條都沒有才跳過
+2. **清理註解**：一個 worktree 一次只讓一個人改，所以交回給實作者修的都做完、commit 了，才另派一個 subagent 看這張新增或改過的每一條註解與 docstring，逐條問：「刪掉它之後，改這段程式的人會不會做錯？」不會就刪，會就只留下現在的限制那一句。它只改註解，改完跑測試再 commit。`git diff <base>...HEAD` 裡一條都沒有才跳過
 
 ## 5. 一位獨立 reviewer 加 Codex 同時看，一次修完，再只看修正的範圍
 
 檔案都放在主 checkout 的 `.problem-router/reviews/<組名>/`，檔名以 ticket 編號開頭，`<k>` 是第幾輪，從 1 開始。每一輪留下 `<ticket>-reviewer-<k>.md`、`<ticket>-codex-<k>.txt` (這一輪不用叫 Codex 時沒有) 與 `<ticket>-findings-<k>.md`。
 
-壓縮之後看編號最大的那一輪。還沒有 findings 檔時，先照 [codex-review.md](codex-review.md) 判斷這一輪要不要叫 Codex，補跑該有而沒有的報告 (第 2 輪起，判斷看上一輪的 findings 檔，補跑照第 5 小步的範圍)，齊了接第 3 小步。有 findings 檔而「要修」不是空的，進度檔裡修這一輪的單位 `done` 了接第 5 小步，不然接第 4 小步。
+壓縮之後看編號最大的那一輪。還沒有 findings 檔時，先照 [codex-review.md](codex-review.md) 判斷這一輪要不要叫 Codex，補跑該有而沒有的報告 (第 2 輪起，判斷看上一輪的 findings 檔，補跑照第 5 小步的範圍)，齊了接第 3 小步。有 findings 檔而「要修」不是空的，進度檔裡修這一輪的單位 `done` 了接第 5 小步，不然接第 4 小步。第 4 小步最後那種只剩 Minor 的，`done` 了不接第 5 小步，接 owner 看 diff 與跑測試。
 
 1. **存下 ticket 與 spec**：兩張 issue 都存本文與**每一則**留言，因為 spec 後來的修改與理由只寫在留言。ticket 存成 `<ticket>-ticket.md`，spec 存成 `<ticket>-spec.md` (兩者是同一張 issue，或小變更沒有 spec 時，只存前一份)。每一輪都重存，因為中間可能多了留言
 2. **同一個回合派出兩邊**：
    - **reviewer**：一個沒寫過這份程式的新 subagent，不改程式。給它 worktree、`git diff <base>...HEAD`、上面存好的檔案，要它逐條回答驗收條件做到了沒有並附證據，再找做得不對的地方：會出錯的輸入、沒有測到行為的測試、違反 repo 規則的寫法。prompt 最後貼上 [findings.md](findings.md)〈派 reviewer 時附上的回報欄位〉那一段，報告存成 `<ticket>-reviewer-<k>.md`
    - **Codex**：照 [codex-review.md](codex-review.md) 跑，不能用就略過
 3. **兩邊都回來才分類**：照 [findings.md](findings.md) 逐條確認、分類，寫成這一輪的 findings 檔。「要修」是空的，這一步就做完了
-4. **一次修完**：`<k>` 是 4 以上時，先照 [findings.md](findings.md)〈修了三輪還有要修的，先檢查方向再往下修〉檢查。在進度檔補一列 `todo` 單位「修第 `<k>` 輪 findings」，把 findings 檔交給實作者一次修完，叫不回來時派一個同模型的新實作者。照〈實作者用哪個模型〉第 3 項用 `sonnet` 的，re-review 的 findings 檔「要修」還有 Critical 或 Important 就換人：派一個新的，`model` 明寫 owner 自己的 (例如 `opus`)，因為不寫的話會用到使用者替 subagent 設定的預設模型。給它 ticket、這份 findings 檔與 `git diff <base>...HEAD`，並在進度檔記一列。之後這張都由它修，要再派新的也用同一個模型
+4. **一次修完**：`<k>` 是 4 以上時，先照 [findings.md](findings.md)〈修了三輪還有要修的，先檢查方向再往下修〉檢查。在進度檔補一列 `todo` 單位「修第 `<k>` 輪 findings」，把 findings 檔交給實作者一次修完，叫不回來時派一個同模型的新實作者。照〈實作者用哪個模型〉第 3 項用 `sonnet` 的，re-review 的 findings 檔「要修」還有 Critical 或 Important 就換人：派一個新的，`model` 明寫 owner 自己的 (例如 `opus`)，因為不寫的話會用到使用者替 subagent 設定的預設模型。給它 ticket、這份 findings 檔與 `git diff <base>...HEAD`，並在進度檔記一列。之後這張都由它修，要再派新的也用同一個模型。re-review 的 findings 檔 (第 2 輪起，而且那一輪有 reviewer 的報告)「要修」只剩 Minor 時，修完不接第 5 小步，owner 看過 diff、完整測試綠了就做完這一步，不再跑一輪，這一步做完的那一列 evidence 寫看過的 commit
 5. **re-review 只看修正的範圍**：`<k>` 加一，重做第 1 到第 3 小步，派出去的兩邊改成：
    - **reviewer**：原本那一個，叫不回來時派一個新的。給它上一輪的 findings 檔與 `git diff <修正前的 commit>..HEAD` (修正前的 commit 是那份 findings 檔寫的 HEAD)，要它逐條回答「要修」的修好了沒有，以及這次修正有沒有弄壞新的東西
    - **Codex**：這一輪要不要叫、參數差在哪裡，見 [codex-review.md](codex-review.md)
 
-**完成判準**：最後一輪的 findings 檔「要修」是空的，每一輪「不修」的都有理由。
+**完成判準**：最後一輪的 findings 檔「要修」是空的，或照第 4 小步是只剩 Minor 而修完看過了，每一輪「不修」的都有理由。
 
 ## 6. 併入 integration branch 最新的內容，測試綠了才 merge 回去
 
