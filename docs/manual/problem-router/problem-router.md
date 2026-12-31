@@ -25,7 +25,7 @@ session 關掉之後要接著做，開一個新的，告訴它接著做哪一份
 - review 找到這次改動以前就有的問題時，另開一張 issue，貼 `needs-triage` 角色的標籤。會讓你遺失資料、或讓專案主打的功能失效 (包括算出錯的結果卻不報錯) 的例外，在當下那張 ticket 修，程式裡沒有類似的做法可照時先問你
 - 要人決定的事寫成 tracker 上的一則 comment，並在 ticket 或 spec issue 本文的〈待決問題〉節加一行 checklist，session 照樣做別的 ticket。好幾組時，負責一組的 session ([owner](../../../GLOSSARY.md#角色)) 先問帶全局的那一個 ([總機](../../../GLOSSARY.md#角色))，總機也決定不了的才會問到你，理由見 [ADR 0003](../../adr/0003-pause-the-ticket-and-ask-the-main-session-first.md)
 - 什麼時候停下、用量怎麼花、資料會不會不見，以及會改掉你說過的事，它先問你並說明代價，spec 沒寫到、好幾組時兩層 session 都同意也一樣。從你說過的話或 spec 與 ticket 推得出答案的，以及你感覺不到的 (例如內部怎麼寫)，它自己決定。做出來的跟 spec 對不起來，而對照你說過的話是 spec 寫偏了時，它改回 spec 並留言，不問你
-- 除了本來就只有你能決定的 (例如難以取捨又很難改回來的介面)，其他你沒說過、用起來感覺得到的是小事，它照建議做，PR 本文不列。你照原本的習慣會找不到或會誤會的 (例如原本顯示在螢幕上的改成只寫進 log)，它決定時就告訴你，不等你回答，你不同意時再照你說的改。看得懂的文字改動、只換位置，以及你自己回答過的不說。過夜工作最後的回報也照這個挑要列的決定
+- 上面那幾種與本來就只有你能決定的 (例如難以取捨又很難改回來的介面) 以外，你沒說過、用起來感覺得到的是小事，它照建議做，PR 本文不列。你照原本的習慣會找不到或會誤會的 (例如原本顯示在螢幕上的改成只寫進 log)，它決定時就告訴你，不等你回答，你不同意時再照你說的改。其他的都不說，例如看得懂的文字改動、只換位置，以及你自己回答過的。過夜工作最後的回報也照這個挑要列的決定
 - spec 發出去之後、切 ticket 之前，把寫 spec 與定架構時替你補上而要先問的行為一次列給你，每一項寫用起來會怎樣與代價，你同意了才往下，同意的內容記成 spec issue 的留言。只有一張 ticket 的 spec 也一樣
 - harness 有推播工具時，要問你的時候發一次推播通知
 - 切完 ticket 之後問你一次三項授權 (merge 回 integration branch、關 ticket、開 PR)，記成 spec issue 的留言，之後每一組都不再問
@@ -154,7 +154,7 @@ Ubuntu 26.04 已經內建這份 profile，只要裝 `bubblewrap`，不用跑後�
 - 開下一組的條件在 `main-session.md`〈平時只讓一個 owner 做事，它剩 1 張 ticket 才開下一個〉，它數的東西寫在別的地方：owner 什麼時候通知、怎麼記停著在 `owners.md`，暫停怎麼辨認在 `pausing.md`，驗收留言與收尾退回的 `step` 在 `acceptance.md`，分組在 `spec-layer.md`，叫停期間誰能動在 `main-session.md`〈使用者叫停：都停好了才回報，他說繼續之前不派新的工作〉，指令照 `progress-file.md` 的欄位。改其中一項時，看那一節還數得出來嗎
 - 停下的步驟只寫在 `pausing.md`〈使用者叫停或要改決定時，在乾淨的地方停〉，`main-session.md`、`owners.md` 與 `changing-decisions.md` 指過去
 - 叫停與改決定在進度檔記的列，靠 `main-session.md`〈平時只讓一個 owner 做事，它剩 1 張 ticket 才開下一個〉那行指令撈出來，它認 decision 的結尾 (`停著`、`等空位`、`等確認`) 與整個等於 `叫停期間` 的，而 `progress-file.md` 的接手步驟與 `main-session.md`〈壓縮之後或換 session：先認出自己是總機還是 owner〉靠同樣的字分辨。改這些字時，寫幾列假的進度檔跑那行指令確認撈得到。`叫停期間` 每次有變動就再記一列完整的、只看最後一列，所以別件事不能用這個 decision。`pausing.md` 寫進 `停著` 那一列 why 的叫停地點與原話不能拿掉，因為接手的總機靠它們補記沒有總機收到的叫停，新的 owner 靠叫停地點認出使用者叫停的組
-- 哪些行為要先問使用者、哪些小事要直接告訴他、哪些不說，只完整寫在 `pausing.md`〈什麼會暫停〉。`main-session.md`〈誰決定什麼〉與〈owner 問上來時〉、`spec-layer.md`〈切 ticket 之前：替使用者補上而要先問的行為，他同意了才往下〉、`ticket-layer.md` 第 1、3 步與〈實作者的規則〉、`owners.md`〈owner 決定不了的事先問總機〉、`acceptance.md` 的過夜回報、`findings.md` 的分類表、`changing-decisions.md` 開頭不走的那一種與 `closing-a-ticket` 第 1 步指過去，改標準時看它們那幾句還對不對。spec 寫錯時不問寫在 `main-session.md`〈誰決定什麼〉
+- 哪些行為要先問使用者、哪些小事要直接告訴他、哪些不說，只完整寫在 `pausing.md`〈什麼會暫停〉。`main-session.md`〈誰決定什麼〉與〈owner 問上來時〉、`spec-layer.md`〈切 ticket 之前：替使用者補上而要先問的行為，他同意了才往下〉、`ticket-layer.md` 第 1、3 步與〈實作者的規則〉、`owners.md`〈owner 決定不了的事先問總機〉、`acceptance.md` 的過夜回報、`findings.md` 的分類表、`changing-decisions.md` 開頭不走的那一種與 `closing-a-ticket` 第 1 步指過去，改標準時看它們那幾句還對不對，而要告訴他的小事在裁決列上的「告訴使用者」字樣，`pausing.md` 與 `acceptance.md` 兩處一起改。spec 寫錯時不問寫在 `main-session.md`〈誰決定什麼〉
 - 實作者停在半路時叫回同一個，寫在 `ticket-layer.md` 第 3 步，`changing-decisions.md` 與 `progress-file.md` 的接手步驟指過去
 - `changing-decisions.md` 傳給 owner 的訊息寫出它自己的〈owner 收到之後〉，`SKILL.md`〈回答使用者：講用起來的差別，直接說同不同意〉被 `pausing.md` 與 `changing-decisions.md` 指到，節名改了要一起改
 - 用量的兩個上限分在兩個檔案：同時在做事的 owner 數在 `main-session.md`，一個 session 同時做的 ticket 數在 `spec-layer.md`〈一次一張還是並行〉，因為只有一組時不讀 `main-session.md`。這一頁的〈會動到什麼〉也寫了這兩個數字，改上限時一起改

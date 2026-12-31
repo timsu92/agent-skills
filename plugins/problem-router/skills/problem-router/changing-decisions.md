@@ -5,7 +5,7 @@ spec 發出去之後，要推翻它、ADR 或已經回答過的決定時走這�
 - **spec 還沒發出去**：說一句影響就直接改記下它的地方：`NOTES.md`，用 wayfinder 時是 map 的 branch 與那張票
 - **小變更** (沒有 spec 的 ticket)：說一句影響就直接改，在它的 issue 留言。推翻 ADR 的才走這份
 - **三樣都沒推翻**：小的照原本的做法改，例如他要開好的 PR 多一個範例，照 [acceptance.md](acceptance.md)〈進了收尾又要改時，退回前面的步驟重做碰到的部分〉，大的照 [SKILL.md](SKILL.md)〈尺寸〉往上換一級
-- **他不同意告訴過他的小事**：直接照他說的改，寫進 spec 的也一樣，spec 由主 session 改並留言
+- **他不同意告訴過他的小事**：不用評估，也不用再等他確認，直接照第 4 步改
 - **整份 spec 的 PR 都 merge 了**：是新的需求，從 [SKILL.md](SKILL.md)〈Step 1：分岔〉走
 
 下面的**主 session** 是跟使用者對話、走這四步的那一個。只有一組，或它自己一組接一組帶時，它也是 owner，好幾組各開 window 時是總機。新開的 session 先照 [progress-file.md](progress-file.md)〈壓縮之後或換 session 接手〉認出角色、讀進度檔。使用者在某個 owner 的 window 說想改時，那個 owner 把原話傳給總機，跟他說接下來由總機討論，再照 [owners.md](owners.md)〈要等主 session 做完才能往下時，不默默停著〉等總機的評估請求，這段期間不派新的工作。他在這裡說確認時也傳原話，等總機的通知才動手。

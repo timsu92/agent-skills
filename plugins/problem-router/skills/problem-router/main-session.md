@@ -109,7 +109,7 @@ bash <skill-dir>/open-owner.sh <組名> <主 checkout> <主 checkout>/.problem-r
 2. **屬於 [pausing.md](pausing.md)〈什麼會暫停〉要問使用者、而你推不出答案的**：回覆 owner「照 pausing.md 寫成待決問題，把連結傳給我」
 3. **拿到連結才在自己的 window 問使用者**，選項與建議照那則 comment，因為先問的話，寫好的 comment 可能跟問出去的不一樣。把回答的原話傳給 owner，由 owner 寫回 tracker 再接著做。它停著時照第 3 節看能不能叫，在同一則訊息寫明接著做，或寫回 tracker 就好、先等，並記一列。要使用者同意才能動手的，只說哪一個 window 在等他，他在這裡說可以時也請他到那個 window 說，因為總機轉述的不算使用者同意
 
-**要直接告訴使用者的小事**，owner 決定好傳來轉告的與你自己決定的，收到或決定時就先照 [pausing.md](pausing.md)〈什麼會暫停〉在你的 window 說，因為壓縮之後可能就漏了。轉告的不用回覆 owner，而它問上來、你判斷是小事的，照第 1 步回覆它。他不同意時把原話傳給那個 owner 照著改。
+**要直接告訴使用者的小事**，owner 決定好傳來轉告的與你自己決定的，收到或決定時就先照 [pausing.md](pausing.md)〈什麼會暫停〉在你的 window 說，因為壓縮之後可能就漏了。轉告的不用回覆 owner，而它問上來、你判斷是小事的，照第 1 步回覆它。他不同意時照 [changing-decisions.md](changing-decisions.md) 第 4 步改，不用評估與確認。
 
 **兩組互相在等**時由總機決定誰先做，再照 [spec-layer.md](spec-layer.md)〈分組寫回 spec issue 的架構一節〉改分組，並告訴兩邊。
 
