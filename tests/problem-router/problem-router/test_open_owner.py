@@ -1,8 +1,8 @@
-"""Every test runs its own tmux server with `-L` and `-f /dev/null`, so it never touches the developer's tmux. In CI
-(CI=true) a missing tmux or zsh fails instead of being left out, so the checks cannot silently stop. What the real
+"""Every test runs its own tmux server with `-L` or `-S` and `-f /dev/null`, so it never touches the developer's tmux.
+In CI (CI=true) a missing tmux or zsh fails instead of being left out, so the checks cannot silently stop. What the real
 Claude Code does with the command is checked by open-owner-real/run.sh. The tests run from bash here and from zsh in
 test_open_owner_zsh.py. Keep each shell in a file of its own: CI runs test files side by side and is meant to take
-under two minutes."""
+under two minutes. What --own-session does is tested in test_open_owner_own_session.py and its zsh file."""
 import json
 import os
 import pathlib
@@ -23,7 +23,8 @@ if shutil.which("tmux") is None and not CI:
     raise unittest.SkipTest("tmux is not installed")
 
 
-class OpenOwner:
+class Tmux:
+    """The user's tmux with one window that the script runs in, and a fake claude."""
     shell = rc = ask = plain = None
 
     def setUp(self):
@@ -38,15 +39,22 @@ class OpenOwner:
         # Ubuntu's global zshrc runs compinit, which can stop the startup with a question of its own
         (self.tmp / "home" / ".zshenv").write_text("skip_global_compinit=1\n")
         self.write_rc("")
-        self.socket = f"open-owner-test-{uuid.uuid4().hex[:8]}"
-        self.tmux("start-server", ";", "set-option", "-g", "default-shell", shutil.which(self.shell), ";",
-                  "new-session", "-d", "-s", "user", "-n", "main", "-x", "150", "-y", "40", "sleep 300")
-        path, pid, self.pane = self.tmux("display-message", "-p", "#{socket_path} #{pid} #{pane_id}").split()
-        self.addCleanup(pathlib.Path(path).unlink, missing_ok=True)
-        self.addCleanup(self.tmux, "kill-server")
-        self.env |= {"TMUX": f"{path},{pid},0", "TMUX_PANE": self.pane}
+        self.start_server("-L", f"open-owner-test-{uuid.uuid4().hex[:8]}")
         self.file = self.tmp / "first.md"
         self.file.write_text("你是這一組的 owner。\n")
+
+    def start_server(self, *server):
+        """The user's tmux from here on, with one window that the script runs in."""
+        self.server = list(server)
+        self.tmux("start-server", ";", "set-option", "-g", "default-shell", shutil.which(self.shell), ";",
+                  "new-session", "-d", "-s", "user", "-n", "main", "-x", "150", "-y", "40", "sleep 300")
+        path, pid, self.pane = self.tmux(
+            "display-message", "-p", "-t", "=user:", "#{socket_path}\t#{pid}\t#{pane_id}").split("\t")
+        # tmux writes a \ before some $ in what it prints.
+        self.socket_path = server[1] if server[0] == "-S" else path
+        self.addCleanup(pathlib.Path(self.socket_path).unlink, missing_ok=True)
+        self.addCleanup(subprocess.run, ["tmux", "-S", self.socket_path, "kill-server"], capture_output=True)
+        self.env |= {"TMUX": f"{self.socket_path},{pid},0", "TMUX_PANE": self.pane}
 
     def write_rc(self, first):
         # /etc/profile sets PATH again in a login shell.
@@ -54,14 +62,18 @@ class OpenOwner:
 
     def tmux(self, *args):
         env = {k: v for k, v in self.env.items() if not k.startswith("TMUX")}
-        return subprocess.run(["tmux", "-L", self.socket, "-f", "/dev/null", *args], env=env, check=True,
+        return subprocess.run(["tmux", *self.server, "-f", "/dev/null", *args], env=env, check=True,
                               capture_output=True, text=True).stdout.strip()
 
     def windows(self):
         return self.tmux("list-windows", "-a", "-F", "#{session_name}:#{window_name}").splitlines()
 
-    def popen(self, name="75-main-flow", folder=None, file=None, **env):
-        command = ["bash", str(SCRIPT), name, str(folder or self.tmp / "repo"), str(file or self.file)]
+    def sessions(self):
+        return sorted(self.tmux("list-sessions", "-F", "#{session_name}").splitlines())
+
+    def popen(self, name="75-main-flow", folder=None, file=None, own=False, **env):
+        command = ["bash", str(SCRIPT), *["--own-session"] * own, name, str(folder or self.tmp / "repo"),
+                   str(file or self.file)]
         return subprocess.Popen(command, env={k: v for k, v in (self.env | env).items() if v is not None},
                                 cwd=self.tmp, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
@@ -96,6 +108,8 @@ class OpenOwner:
     def screen(self):
         return self.tmux("capture-pane", "-p", "-t", "user:75-main-flow")
 
+
+class OpenOwner(Tmux):
     def test_the_owner_gets_the_file_as_its_first_prompt(self):
         text = "a\tb `date` $HOME $(date) \"q\" 's' \\ !! 中文；結尾;\n\n第二段\n;"
         self.file.write_text(text + "\n")
@@ -325,9 +339,10 @@ class OpenOwner:
         self.assertEqual(self.opened()["argv"][-1], text)
 
     def test_wrong_usage_exits_2(self):
-        result = subprocess.run(["bash", str(SCRIPT), "x"], env=self.env, capture_output=True, text=True)
-        self.assertEqual(result.returncode, 2)
-        self.assertIn("usage", result.stderr)
+        for arguments in ["x"], ["--own-session", "x", "y"]:
+            result = subprocess.run(["bash", str(SCRIPT), *arguments], env=self.env, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 2, arguments)
+            self.assertIn("usage", result.stderr)
 
 
 if CI or shutil.which("bash"):

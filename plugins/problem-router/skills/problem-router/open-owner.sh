@@ -1,19 +1,24 @@
 #!/usr/bin/env bash
-# open-owner.sh <name> <folder> <file with the first instruction>
+# open-owner.sh [--own-session] <name> <folder> <file with the first instruction>
 #
 # Opens a window in the tmux session this runs in, starts Claude Code under the user's shell (zsh or bash) there, and
 # gives it the file's text as its first prompt. Run it from the session the owner will talk to: the owner gets the same
 # permission mode and config folder, because Claude Code holds messages between a session that skips permission prompts
 # and one that does not, and sessions with different config folders do not see each other.
 #
+# With --own-session it opens a tmux session of its own instead, for a Claude Code that the user looks after. The
+# session is named after <name>, with - for what tmux would read as something else, and a number when that name is taken.
+#
 # Once the owner is working on the instruction, prints `pane: <pane>` and `name: <name>`, exit 0. The name is not
-# <name> when another session already had that one. Otherwise says why on stderr, closes the window again unless it can
-# see that the owner has begun, exit 1. Wrong usage exits 2.
+# <name> when another session already had that one. With --own-session a third line, `attach: <command>`, opens the
+# session from a terminal outside tmux, in zsh and bash. Otherwise says why on stderr, closes the window or the tmux
+# session again unless it can see that the owner has begun, exit 1. Wrong usage exits 2.
 #
 # $OPEN_OWNER_TIMEOUT is how many seconds the shell, and then the owner, may take to get ready (default 50 each).
 set -uo pipefail
 
 pane='' shell='' tty='' actual='' trouble=''
+own='' who='the owner' place=window
 id=$(python3 -c 'import uuid; print(uuid.uuid4())')
 
 fail() {
@@ -26,23 +31,29 @@ close_window() {
   local screen
   [ -n "$pane" ] || return
   if owner_working; then
-    echo "open-owner.sh: the owner \"$actual\" has begun, so its window $pane stays open. Do not open it again" >&2
+    local stays="window $pane stays open. Do not open it again"
+    [ -z "$own" ] || stays="tmux session stays open. Do not open it again. attach: $(attach_command "$pane")"
+    echo "open-owner.sh: $who \"$actual\" has begun, so its $stays" >&2
     return
   fi
   screen=$(tmux capture-pane -p -J -t "$pane" 2>/dev/null | grep -v '^ *$')
   tmux kill-pane -t "$pane" 2>/dev/null
-  echo "The window is closed again.${screen:+ This was on it:}" >&2
+  echo "The $place is closed again.${screen:+ This was on it:}" >&2
   [ -z "$screen" ] || printf '%s\n' "$screen" >&2
 }
 trap close_window EXIT
 
+still_there() {
+  case $'\n'$(tmux list-panes -a -F '#{pane_id} #{pane_dead}')$'\n' in
+    *$'\n'"$pane 0"$'\n'*) ;;
+    *) fail "the shell ended, and the $place with it" ;;
+  esac
+}
+
 wait_until() {
   local end=$((SECONDS + ${OPEN_OWNER_TIMEOUT:-50}))
   until "$@"; do
-    case $'\n'$(tmux list-panes -a -F '#{pane_id} #{pane_dead}')$'\n' in
-      *$'\n'"$pane 0"$'\n'*) ;;
-      *) fail "the shell ended, and the window with it" ;;
-    esac
+    still_there
     [ "$SECONDS" -lt "$end" ] || return 1
     sleep 0.3
   done
@@ -123,16 +134,60 @@ for line in sys.stdin:
 print(mode)' 2>/dev/null
 }
 
-# In names and folders, tmux expands what follows a #, and takes a ; at the end as the end of the command.
-literal() {
-  local text=${1//#/##}
-  case $text in *\;) text=${text%;}\\\; ;; esac
-  printf %s "$text"
+# An argument of tmux that ends in ; ends the command, unless a \ stands before it.
+no_end() {
+  case $1 in
+    *\;) printf %s "${1%;}\;" ;;
+    *) printf %s "$1" ;;
+  esac
 }
 
-[ $# -eq 3 ] || { echo "usage: open-owner.sh <name> <folder> <file with the first instruction>" >&2; exit 2; }
+# In names and folders, tmux also expands what follows a #.
+literal() {
+  no_end "${1//#/##}"
+}
+
+# One word in zsh and bash. Quoted also when it begins with =, which zsh would take for the name of a command.
+quoted() {
+  printf "'%s'" "$(printf %s "$1" | sed "s/'/'\\\\''/g")"
+}
+
+# The = keeps tmux from taking another session whose name begins the same way. Without -u, tmux writes _ for letters
+# that the locale does not have. The socket comes from $TMUX, because tmux writes a \ before some $ in what it prints.
+attach_command() {
+  local session socket=${TMUX%,*,*} server=''
+  session=$(tmux -u display-message -p -t "$1" '#{session_name}')
+  [ -z "${TMUX_TMPDIR:-}" ] && [ "$socket" = "/tmp/tmux-$(id -u)/default" ] || server="-S $(quoted "$socket") "
+  printf 'tmux %sa -t %s' "$server" "$(quoted "$(no_end "=$session")")"
+}
+
+# Prints the pane. With destroy-unattached on, tmux removes a session that nobody is attached to, so it is turned off in
+# the same command. Without -t, that would change the caller's session. The session gets its name afterwards, because
+# tmux writes some names differently from how it was given them.
+new_session() {
+  tmux new-session -d -P -F '#{pane_id}' -s "open-owner-$id" -n "$(literal "$name")" -c "$(literal "$folder")" \; \
+    set-option -t "=open-owner-$id:" destroy-unattached off
+}
+
+# A . or : in a target names a window or pane, and a $ at its start a session by number. Renaming fails when the name is
+# taken, also by a script that runs at the same time.
+name_session() {
+  local base=${name//[.:\$]/-} number=1 said
+  local new=$base
+  until said=$(tmux rename-session -t "$pane" -- "$(literal "$new")" 2>&1); do
+    case $said in *'duplicate session'*) ;; *) still_there; fail "tmux did not name the session: $said" ;; esac
+    number=$((number + 1))
+    new=$base-$number
+  done
+}
+
+[ "${1:-}" != --own-session ] || { own=1 who='Claude Code' place='tmux session'; shift; }
+[ $# -eq 3 ] || {
+  echo "usage: open-owner.sh [--own-session] <name> <folder> <file with the first instruction>" >&2
+  exit 2
+}
 name=$1 file=$3
-[ -n "$name" ] || fail "the owner needs a name"
+[ -n "$name" ] || fail "$who needs a name"
 folder=$(CDPATH='' cd -- "$2" 2>/dev/null && pwd) || fail "no such folder: $2"
 case $file in /*) ;; *) file=$PWD/$file ;; esac
 [ -f "$file" ] && [ -r "$file" ] || fail "cannot read the instruction file: $file"
@@ -149,9 +204,14 @@ esac
 [ -n "${TMUX:-}" ] || fail "this session is not inside tmux, so there is nowhere to open a window"
 
 mode=$(permission_mode)
-[ -n "$mode" ] || echo "open-owner.sh: this session's permission mode is unknown, so the owner starts in your default mode" >&2
+[ -n "$mode" ] || echo "open-owner.sh: this session's permission mode is unknown, so $who starts in your default mode" >&2
 
-pane=$(tmux new-window -d -P -F '#{pane_id}' -n "$(literal "$name")" -c "$(literal "$folder")") || fail "tmux did not open a window"
+if [ -z "$own" ]; then
+  pane=$(tmux new-window -d -P -F '#{pane_id}' -n "$(literal "$name")" -c "$(literal "$folder")") || fail "tmux did not open a window"
+else
+  pane=$(new_session) || fail "tmux did not open a session"
+  name_session
+fi
 read -r shell tty <<<"$(tmux display-message -p -t "$pane" '#{pane_pid} #{pane_tty}')"
 
 wait_until shell_ready || fail "the shell is not ready for a command. It has to be zsh or bash"
@@ -162,8 +222,9 @@ config="-u CLAUDE_CONFIG_DIR"
 [ -z "${CLAUDE_CONFIG_DIR:-}" ] || config=CLAUDE_CONFIG_DIR=$(printf %q "$CLAUDE_CONFIG_DIR")
 tmux send-keys -t "$pane" -l "env $config CLAUDE_CODE_NO_FLICKER=1 claude --session-id=$id --name=$(printf %q "$name")${mode:+ --permission-mode $mode} -- \"\$(<$(printf %q "$file"))\""
 tmux send-keys -t "$pane" Enter
-wait_until owner_working || fail "the owner did not start working${trouble:+. Looking at it went wrong at least once, the last time with: $trouble}"
+wait_until owner_working || fail "$who did not start working${trouble:+. Looking at it went wrong at least once, the last time with: $trouble}"
 
 opened=$pane pane=''
 tmux rename-window -t "$opened" -- "$(literal "$actual")"
 printf 'pane: %s\nname: %s\n' "$opened" "$actual"
+[ -z "$own" ] || printf 'attach: %s\n' "$(attach_command "$opened")"

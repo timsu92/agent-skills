@@ -4,6 +4,8 @@
 A main session, opened in tmux like a user does, runs open-owner.sh with its Bash tool. The fake API makes Claude do
 whatever the prompt says: a prompt `CALL {"name": ..., "input": ...}` answers with that tool call, any other with "ok".
 """
+import contextlib
+import fcntl
 import http.server
 import json
 import os
@@ -12,8 +14,10 @@ import re
 import shlex
 import signal
 import socket
+import struct
 import subprocess
 import sys
+import termios
 import threading
 import time
 
@@ -145,20 +149,21 @@ def transcript():
     return [json.loads(line) for line in found[0].read_text().splitlines()] if found else []
 
 
-def open_owner(text="你是 owner。\n", name="75-main-flow", folder=REPO, env=""):
+def open_owner(text="你是 owner。\n", name="75-main-flow", folder=REPO, env="", options=()):
     path = HOME / "first.md"
     path.write_text(text)
-    command = shlex.join(["bash", SCRIPT, name, str(folder), str(path)])
+    command = shlex.join(["bash", SCRIPT, *options, name, str(folder), str(path)])
     return main_calls("Bash", {"command": f"{env} {command}; echo exit=$?", "description": "open the owner"})
 
 
-def opened(**kwargs):
+def opened(more="", **kwargs):
+    """The owner's name and pane, and what the pattern `more` finds in the lines after them."""
     result = open_owner(**kwargs)
-    match = re.fullmatch(r"pane: (%\d+)\nname: (\S+)\nexit=0", result.strip())
+    match = re.fullmatch(rf"pane: (%\d+)\nname: (\S+)\n{more}exit=0", result.strip())
     expect(f"open-owner.sh succeeds, its output {result!r}", bool(match))
     environment = pathlib.Path(f"/proc/{sessions()[match[2]]['pid']}/environ").read_bytes().split(b"\0")
     expect("NO_FLICKER", b"CLAUDE_CODE_NO_FLICKER=1" in environment)
-    return match[2], match[1]
+    return (match[2], match[1], *match.groups()[2:])
 
 
 def talk(owner):
@@ -191,6 +196,59 @@ def case_ctrl_z():
     wait("zsh", lambda: "suspended" in screen(pane) and screen(pane).strip().endswith("ready>"))
     type_in(pane, "fg")
     wait("the owner", lambda: f" {name} ─" in screen(pane))
+
+
+@contextlib.contextmanager
+def terminal(command, columns, rows):
+    """Runs the command in a terminal of that size outside tmux. Gives what types into it."""
+    master, slave = os.openpty()
+    fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", rows, columns, 0, 0))
+    env = {"PATH": os.environ["PATH"], "HOME": str(HOME), "TERM": "xterm-256color", "LANG": "C.UTF-8"}
+    process = subprocess.Popen(["zsh", "-f", "-c", command], stdin=slave, stdout=slave, stderr=slave, env=env,
+                               start_new_session=True, preexec_fn=lambda: fcntl.ioctl(0, termios.TIOCSCTTY, 0))
+    os.close(slave)
+
+    def read():
+        with contextlib.suppress(OSError):
+            while os.read(master, 65536):
+                pass
+    threading.Thread(target=read, daemon=True).start()
+    try:
+        yield lambda keys: (os.write(master, keys.encode()), time.sleep(0.5))
+    finally:
+        process.kill()
+        process.wait()
+        os.close(master)
+
+
+def case_own_session():
+    """A session of its own starts at 80x24. The printed command attaches a larger terminal to it, Claude Code draws at
+    the new width and takes what is typed there, and Ctrl+Z goes back to the shell."""
+    def size():
+        return sh("tmux", "display-message", "-p", "-t", pane, "#{window_width}x#{window_height}").strip()
+
+    def widest_rule():
+        return max(map(len, re.findall("─+", screen(pane))), default=0)
+
+    name, pane, command = opened(more=r"attach: (.+)\n", options=["--own-session"])
+    expect("the command", command, "tmux a -t '=75-main-flow'")
+    expect("the windows", sh("tmux", "list-windows", "-a", "-F", "#{session_name}:#{window_name}").split(),
+           [f"75-main-flow:{name}", "user:main"])
+    expect("the size with nobody attached", size(), "80x24")
+    wait("the session to be idle", lambda: sessions()[name]["status"] == "idle")
+    wait("the screen drawn at 80 columns", lambda: widest_rule() == 80)
+    with terminal(command, 200, 50) as send:
+        wait("the client", lambda: sh("tmux", "list-clients", "-F", "#{session_name}").split() == ["75-main-flow"])
+        wait("the window to take the terminal's size", lambda: size() == "200x49")
+        wait("the screen drawn again at 200 columns", lambda: widest_rule() == 200)
+        send("typed-in-the-terminal")
+        send("\r")
+        wait("the message to arrive", lambda: "typed-in-the-terminal" in prompts)
+        wait("the answer on the screen", lambda: re.search(r"typed-in-the-terminal\s+● ok", screen(pane)))
+        send("\x1a")
+        wait("zsh", lambda: "suspended" in screen(pane) and screen(pane).strip().endswith("ready>"))
+        send("fg\r")
+        wait("Claude Code", lambda: f" {name} ─" in screen(pane))
 
 
 def case_startup_question():
