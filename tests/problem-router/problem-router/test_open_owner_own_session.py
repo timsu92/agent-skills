@@ -1,5 +1,6 @@
 """What --own-session opens. See test_open_owner.py, which holds what the two share. The test of the default server only
-runs in CI and in a container, because elsewhere that is where the developer's server lives."""
+runs in CI and in a container, because elsewhere that is where the developer's server lives, and not when a server is
+there already."""
 import contextlib
 import fcntl
 import json
@@ -130,7 +131,10 @@ exec '{shutil.which("tmux")}' "$@"
         lock = open(f"/tmp/open-owner-default-server-{os.getuid()}.lock", "w")
         self.addCleanup(lock.close)
         fcntl.flock(lock, fcntl.LOCK_EX)
-        self.start_server("-S", f"/tmp/tmux-{os.getuid()}/default")
+        default = f"/tmp/tmux-{os.getuid()}/default"
+        if subprocess.run(["tmux", "-S", default, "list-sessions"], capture_output=True).returncode == 0:
+            self.skipTest("somebody's tmux server is on the default socket, and this test would change and kill it")
+        self.start_server("-S", default)
         command = self.opened_apart()
         self.assertEqual(command, "tmux a -t '=75-main-flow'")
         self.assert_attaches(command, "75-main-flow")
