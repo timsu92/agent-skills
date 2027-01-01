@@ -159,6 +159,6 @@ git -C <integration branch 的 worktree> merge --no-ff <ticket branch>
 
 **發現 ticket 涵蓋、做法卻漏掉的情況**，在這張修完，不寫成已知限制。
 
-**只在指定的 worktree 裡改檔案。** merge、push、開 PR、關 ticket、在 tracker 留言都由 owner 做。要人決定的事回報給 owner，不直接問人，[pausing.md](pausing.md)〈什麼會暫停〉要問的都算。ticket 與 spec 沒寫、使用者感覺得到的小事不停下來，照建議做，寫在回報裡。
+**只在指定的 worktree 裡改檔案。** merge、push、開 PR、開或關 issue、在 tracker 留言都由 owner 做。要人決定的事回報給 owner，不直接問人，[pausing.md](pausing.md)〈什麼會暫停〉要問的都算。ticket 與 spec 沒寫、使用者感覺得到的小事不停下來，照建議做，寫在回報裡。
 
 **回報**寫：每個單位的 commit、跑了哪些指令與結果 (失敗附輸出)、跟 ticket 或 spec 不一樣的地方、做的決定與理由、沒做到的事。沒有實際跑過的不說成跑過。
