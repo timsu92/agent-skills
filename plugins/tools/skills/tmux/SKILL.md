@@ -247,7 +247,7 @@ tmux list-panes -a -F '#{pane_id} #{pane_pid}' | grep -qxF "$mine" && tmux kill-
 bash <problem-router 的 SKILL.md 所在目錄>/open-owner.sh --own-session <名字> <工作目錄> <指示的檔案>
 ```
 
-沒有這支 skill 時照本節其他小節做，只有開的指令與告訴他怎麼過去的指令不同。開的指令換成下面這一段。名字只用字母、數字與 `-`，因為別的字元 tmux 可能改掉或當成別的意思，而同名的 session 已經存在時指令失敗，換一個名字。`destroy-unattached` 在同一次呼叫裡關掉，因為他的設定開著它時，沒人接上的 session 會馬上消失：
+沒有這支 skill 時照本節其他小節做，只有開的指令與告訴他怎麼過去的指令不同。開的指令換成下面這一段。名字只用字母、數字與 `-`，因為別的字元 tmux 可能改掉或當成別的意思，而同名的 session 已經存在時指令失敗，換一個名字。`<工作目錄>` 照第 1 節的寫法。`destroy-unattached` 在同一次呼叫裡關掉，因為他的設定開著它時，沒人接上的 session 會馬上消失：
 
 ```bash
 mine=$(tmux new-session -d -s <名字> -c <工作目錄> -P -F '#{pane_id} #{pane_pid}' \; set-option -t '=<名字>:' destroy-unattached off)
