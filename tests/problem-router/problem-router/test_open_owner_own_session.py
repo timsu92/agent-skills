@@ -15,14 +15,8 @@ import unittest
 from .test_open_owner import CI, Tmux
 
 
-class OwnSession(Tmux):
-    def opened_apart(self, *args, **kwargs):
-        """The command that the script prints for the session it opened."""
-        self.opened(*args, own=True, **kwargs)
-        pane, name, attach = self.out.splitlines()
-        self.assertRegex(pane + "\n" + name, r"^pane: %\d+\nname: .")
-        self.assertTrue(attach.startswith("attach: tmux "), attach)
-        return attach.removeprefix("attach: ")
+class Outside(Tmux):
+    """With terminals outside tmux, where the user pastes what the script prints."""
 
     @contextlib.contextmanager
     def terminal(self, command, shell):
@@ -41,17 +35,17 @@ class OwnSession(Tmux):
             with contextlib.suppress(OSError):
                 while chunk := os.read(master, 65536):
                     shown.extend(chunk)
-        reader = threading.Thread(target=read, daemon=True)
-        reader.start()
+            # Closed here and not below, or the next pipe could get the number while this still reads from it.
+            os.close(master)
+        threading.Thread(target=read, daemon=True).start()
         try:
+            self.wait(lambda: shown)  # the prompt
             os.write(master, command.encode() + b"\n")
             yield tty, lambda: shown.decode(errors="replace")
         finally:
             with contextlib.suppress(ProcessLookupError):
                 os.killpg(process.pid, signal.SIGKILL)
             process.wait()
-            reader.join(timeout=5)
-            os.close(master)
             self.wait(lambda: tty not in self.clients())
 
     def clients(self):
@@ -67,6 +61,16 @@ class OwnSession(Tmux):
                 self.wait(lambda: tty in self.clients() or "find session" in shown())
                 self.assertEqual(self.clients().get(tty), session, shown())
 
+
+class OwnSession(Outside):
+    def opened_apart(self, *args, **kwargs):
+        """The command that the script prints for the session it opened."""
+        self.opened(*args, own=True, **kwargs)
+        pane, name, attach = self.out.splitlines()
+        self.assertRegex(pane + "\n" + name, r"^pane: %\d+\nname: .")
+        self.assertTrue(attach.startswith("attach: tmux "), attach)
+        return attach.removeprefix("attach: ")
+
     def test_a_session_of_its_own_and_the_command_that_attaches_to_exactly_it(self):
         self.tmux("new-session", "-d", "-s", "75-main-flow-long", "-n", "main", "sleep 300")
         command = self.opened_apart()
@@ -79,7 +83,20 @@ class OwnSession(Tmux):
         self.assert_attaches(command, None)
 
     def test_a_session_of_its_own_takes_the_next_free_name(self):
-        both = [self.popen(own=True), self.popen(own=True)]
+        # A tmux that holds the first rename of each script until both are about to make it, so both want one name.
+        gate = self.tmp / "gate"
+        gate.mkdir()
+        (gate / "tmux").write_text(f"""#!/bin/sh
+gate='{gate}'
+if [ "$1" = rename-session ]; then
+  : >"$gate/renaming-$PPID"
+  while [ "$(ls "$gate" | grep -c '^renaming-')" -lt 2 ]; do sleep 0.02; done
+fi
+exec '{shutil.which("tmux")}' "$@"
+""")
+        (gate / "tmux").chmod(0o755)
+        path = f"{gate}:{self.env['PATH']}"
+        both = [self.popen(own=True, PATH=path), self.popen(own=True, PATH=path)]
         for process in both:
             out, err = process.communicate(timeout=50)
             self.assertEqual(process.returncode, 0, err)

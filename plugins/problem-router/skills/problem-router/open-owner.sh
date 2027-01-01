@@ -9,6 +9,10 @@
 # With --own-session it opens a tmux session of its own instead, for a Claude Code that the user looks after. The
 # session is named after <name>, with - for what tmux would read as something else, and a number when that name is taken.
 #
+# A tmux session has one coordinator, the Claude Code that opens owners in it. Without --own-session the caller is
+# recorded as that. Where another live one is already, nothing is opened, and it prints a line that moves the caller into
+# a tmux session of its own.
+#
 # Once the owner is working on the instruction, prints `pane: <pane>` and `name: <name>`, exit 0. The name is not
 # <name> when another session already had that one. With --own-session a third line, `attach: <command>`, opens the
 # session from a terminal outside tmux, in zsh and bash. Otherwise says why on stderr, closes the window or the tmux
@@ -152,13 +156,21 @@ quoted() {
   printf "'%s'" "$(printf %s "$1" | sed "s/'/'\\\\''/g")"
 }
 
-# The = keeps tmux from taking another session whose name begins the same way. Without -u, tmux writes _ for letters
-# that the locale does not have. The socket comes from $TMUX, because tmux writes a \ before some $ in what it prints.
+# `-S <socket> `, or nothing for the default server, which is where a plain `tmux` goes. The socket comes from $TMUX,
+# because tmux writes a \ before some $ in what it prints.
+server_option() {
+  local socket=${TMUX%,*,*}
+  [ -z "${TMUX_TMPDIR:-}" ] && [ "$socket" = "/tmp/tmux-$(id -u)/default" ] || printf -- '-S %s ' "$(quoted "$socket")"
+}
+
+# The = keeps tmux from taking another session whose name begins the same way.
+attach_to() {
+  printf 'tmux %sa -t %s' "$(server_option)" "$(quoted "$(no_end "=$1")")"
+}
+
+# Without -u, tmux writes _ for letters that the locale does not have.
 attach_command() {
-  local session socket=${TMUX%,*,*} server=''
-  session=$(tmux -u display-message -p -t "$1" '#{session_name}')
-  [ -z "${TMUX_TMPDIR:-}" ] && [ "$socket" = "/tmp/tmux-$(id -u)/default" ] || server="-S $(quoted "$socket") "
-  printf 'tmux %sa -t %s' "$server" "$(quoted "$(no_end "=$session")")"
+  attach_to "$(tmux -u display-message -p -t "$1" '#{session_name}')"
 }
 
 # Prints the pane. With destroy-unattached on, tmux removes a session that nobody is attached to, so it is turned off in
@@ -178,6 +190,69 @@ name_session() {
     case $said in *'duplicate session'*) ;; *) still_there; fail "tmux did not name the session: $said" ;; esac
     number=$((number + 1))
     new=$base-$number
+  done
+}
+
+# Prints the name of the live Claude Code with that session ID. Exit 1 when there is none, 2 when the list cannot tell.
+live_name() {
+  python3 -c '
+import json, subprocess, sys
+try:
+    listed = subprocess.run(["claude", "agents", "--json"], capture_output=True, text=True, timeout=5, check=True)
+    names = [s["name"] for s in json.loads(listed.stdout) if s.get("sessionId") == sys.argv[1] and "pid" in s]
+except Exception:
+    sys.exit(2)
+print(*names[:1])
+sys.exit(not names)' "$1"
+}
+
+# The line moves the caller's window, with what runs in it, into a tmux session that it makes. Two coordinators in one
+# window are taken apart instead. Each command of the line runs only when the one before worked.
+turn_away() {
+  local other=$1 other_name=$2 own_name where width height window base number=1 new move
+  where=$(tmux -u display-message -p -t "$other" '#{window_index} (#{window_name})')
+  read -r width height window <<<"$(tmux display-message -p -t "$TMUX_PANE" '#{window_width} #{window_height} #{window_id}')"
+  own_name=$(live_name "${CLAUDE_CODE_SESSION_ID:-}") || own_name=coordinator
+  base=${own_name//[.:\$\\[:cntrl:]]/-}
+  new=$base
+  while tmux has-session -t "$(no_end "=$new")" 2>/dev/null; do
+    number=$((number + 1))
+    new=$base-$number
+  done
+  if [ "$(tmux display-message -p -t "$other" '#{window_id}')" = "$window" ]; then
+    move="break-pane -d -s $TMUX_PANE -t $(quoted "=$new:") \\; kill-window -t $(quoted "=$new:^")"
+  else
+    move="move-window -k -s $window -t $(quoted "=$new:^")"
+  fi
+  echo "open-owner.sh: this tmux session already has a coordinator, \"$other_name\" in window $where, and it has only one, so nothing was opened. Move into a tmux session of your own with the first line, then run this again:" >&2
+  printf 'tmux %snew-session -d -s %s -x %s -y %s \\; set-option -t %s destroy-unattached off \\; %s\n' \
+    "$(server_option)" "$(quoted "$(literal "$new")")" "$width" "$height" "$(quoted "=$new:")" "$move" >&2
+  printf 'attach: %s\n' "$(attach_to "$new")" >&2
+  exit 1
+}
+
+# The tmux session keeps its coordinator's pane and session ID in a user option, where the coordinators of other
+# repositories see them too. tmux compares and sets it in one step, so of two that run at once only one gets it. It does
+# not stand in the way when it cannot tell whether the other one still runs.
+take_coordinator() {
+  local session held other id other_name me attempt mark=@open-owner-coordinator
+  [ -n "${TMUX_PANE:-}" ] || return 0
+  session=$(tmux display-message -p '#{session_id}')
+  me="$TMUX_PANE ${CLAUDE_CODE_SESSION_ID:-}"
+  for attempt in 1 2 3; do
+    held=$(tmux show-options -qv -t "$session" $mark)
+    read -r other id <<<"$held"
+    if [ -n "$held" ] && [ "$other" != "$TMUX_PANE" ] &&
+      tmux list-panes -s -t "$session" -F '#{pane_id}' | grep -qx "$other"; then
+      other_name=$(live_name "$id")
+      case $? in
+        0) turn_away "$other" "$other_name" ;;
+        2) return 0 ;;
+      esac
+    fi
+    [ -n "${CLAUDE_CODE_SESSION_ID:-}" ] || return 0
+    tmux if-shell -F -t "$session:" "#{==:#{$mark},$held}" "set-option -t '$session' $mark '$me'"
+    [ "$(tmux show-options -qv -t "$session" $mark)" != "$me" ] || return 0
   done
 }
 
@@ -202,6 +277,8 @@ print("command" if text.startswith("/") else "text" if text else "empty")' "$fil
   empty) fail "the instruction file is empty: $file" ;;
 esac
 [ -n "${TMUX:-}" ] || fail "this session is not inside tmux, so there is nowhere to open a window"
+
+[ -n "$own" ] || take_coordinator
 
 mode=$(permission_mode)
 [ -n "$mode" ] || echo "open-owner.sh: this session's permission mode is unknown, so $who starts in your default mode" >&2

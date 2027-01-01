@@ -128,13 +128,17 @@ def start_main(mode="default"):
     wait("the main session's first answer", lambda: "● ok" in screen("user:main"))
 
 
-def main_calls(tool, arguments):
+MAIN = ("user:main", "main-session")
+
+
+def main_calls(tool, arguments, caller=MAIN):
+    target, name = caller
     prompt = "CALL " + json.dumps({"name": tool, "input": arguments}, ensure_ascii=False)
-    before = len(transcript())
-    type_in("user:main", prompt)
+    before = len(transcript(name))
+    type_in(target, prompt)
 
     def result():
-        for row in transcript()[before:]:
+        for row in transcript(name)[before:]:
             if row.get("type") == "user" and isinstance(row["message"]["content"], list):
                 for block in row["message"]["content"]:
                     if block["type"] == "tool_result":
@@ -143,17 +147,17 @@ def main_calls(tool, arguments):
     return wait(f"the result of {tool}", result, 110)
 
 
-def transcript():
-    session = sessions()["main-session"]["sessionId"]
+def transcript(name):
+    session = sessions()[name]["sessionId"]
     found = list((HOME / ".claude/projects").glob(f"*/{session}.jsonl"))
     return [json.loads(line) for line in found[0].read_text().splitlines()] if found else []
 
 
-def open_owner(text="你是 owner。\n", name="75-main-flow", folder=REPO, env="", options=()):
+def open_owner(text="你是 owner。\n", name="75-main-flow", folder=REPO, env="", options=(), caller=MAIN):
     path = HOME / "first.md"
     path.write_text(text)
     command = shlex.join(["bash", SCRIPT, *options, name, str(folder), str(path)])
-    return main_calls("Bash", {"command": f"{env} {command}; echo exit=$?", "description": "open the owner"})
+    return main_calls("Bash", {"command": f"{env} {command}; echo exit=$?", "description": "open the owner"}, caller)
 
 
 def opened(more="", **kwargs):
@@ -212,13 +216,14 @@ def terminal(command, columns, rows):
         with contextlib.suppress(OSError):
             while os.read(master, 65536):
                 pass
+        # Closed here and not below, or the next pipe could get the number while this still reads from it.
+        os.close(master)
     threading.Thread(target=read, daemon=True).start()
     try:
-        yield lambda keys: (os.write(master, keys.encode()), time.sleep(0.5))
+        yield lambda keys: os.write(master, keys.encode())
     finally:
         process.kill()
         process.wait()
-        os.close(master)
 
 
 def case_own_session():
@@ -242,6 +247,7 @@ def case_own_session():
         wait("the window to take the terminal's size", lambda: size() == "200x49")
         wait("the screen drawn again at 200 columns", lambda: widest_rule() == 200)
         send("typed-in-the-terminal")
+        wait("the text in the input box", lambda: "typed-in-the-terminal" in screen(pane))
         send("\r")
         wait("the message to arrive", lambda: "typed-in-the-terminal" in prompts)
         wait("the answer on the screen", lambda: re.search(r"typed-in-the-terminal\s+● ok", screen(pane)))
@@ -249,6 +255,37 @@ def case_own_session():
         wait("zsh", lambda: "suspended" in screen(pane) and screen(pane).strip().endswith("ready>"))
         send("fg\r")
         wait("Claude Code", lambda: f" {name} ─" in screen(pane))
+
+
+def case_second_coordinator():
+    """Another main session in the same tmux session is turned away. The printed line moves it into a tmux session of its
+    own, where it keeps running and opens its owner."""
+    def option():
+        return sh("tmux", "show-options", "-qv", "-t", "=user:", "@open-owner-coordinator").split()
+
+    opened()
+    expect("who the tmux session records", option()[1], sessions()["main-session"]["sessionId"])
+    sh("tmux", "new-window", "-d", "-n", "second", "-t", "=user:", "-c", str(REPO))
+    wait("zsh", lambda: "ready>" in screen("user:second"))
+    type_in("user:second", "claude --name second-session --permission-mode default hello")
+    wait("its first answer", lambda: "● ok" in screen("user:second"))
+    pane = sh("tmux", "display-message", "-p", "-t", "user:second", "#{pane_id}").strip()
+
+    result = open_owner(name="owner-2", caller=("user:second", "second-session"))
+    expect(f"it is turned away, output {result!r}",
+           "exit=1" in result and 'already has a coordinator, "main-session" in window 0 (main)' in result)
+    move, attach = re.findall(r"^(tmux new-session .+)\nattach: (.+)$", result, re.M)[0]
+    expect("no owner yet", "owner-2" in windows(), False)
+    sh("zsh", "-f", "-c", move)
+    expect("the command to attach", attach, "tmux a -t '=second-session'")
+    expect("where it is now", sh("tmux", "display-message", "-p", "-t", pane, "#{session_name}").strip(),
+           "second-session")
+    with terminal(attach, 160, 50):
+        wait("the client", lambda: sh("tmux", "list-clients", "-F", "#{session_name}").split() == ["second-session"])
+        opened(name="owner-2", caller=(pane, "second-session"))
+    expect("the windows of the new session",
+           sh("tmux", "list-windows", "-t", "=second-session:", "-F", "#{window_name}").split(), ["second", "owner-2"])
+    expect("the first one keeps its mark", option()[1], sessions()["main-session"]["sessionId"])
 
 
 def case_startup_question():
