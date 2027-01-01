@@ -290,7 +290,7 @@ python3 tests/problem-router/problem-router/real_codex.py          # 全部，�
 **開 owner 靠的 Claude Code 行為**：`open-owner.sh`、`main-session.md` 與 `owners.md` 依賴下面這幾項，都在 2.1.358 上看過。Claude Code 改版後跑 `bash tests/problem-router/problem-router/open-owner-real/run.sh`，它在 Docker 裡用真的 tmux、zsh 與最新的 Claude Code 接假的 API 跑過前六項，第一次會下載 Claude Code：
 
 - `--session-id` 可以跟 `--name` 一起用，腳本自己指定 id，再用它認出 owner
-- 送出第一則訊息時，transcript 就有一列 `type` 是 `user`，更前面有一列 `agent-name` 寫著定案的名字，而沒登入這類失敗的回答帶著 `isApiErrorMessage`。這三樣官方文件都沒寫，所以改版時最先看它們
+- 送出第一則訊息時，transcript 就有一列 `type` 是 `user`，更前面有一列 `agent-name` 寫著定案的名字。回答是 `assistant` 列，而沒登入這類失敗的回答也是，只是多帶著 `isApiErrorMessage`。清單變成 `busy` 時 transcript 檔已經在了，但是 `user` 那一列晚約 0.1 秒，回答也比清單變回 `idle` 晚約 0.1 秒，所以腳本先讀清單再讀 transcript，還沒寫到的就再看一次。這幾樣官方文件都沒寫，所以改版時最先看它們
 - `claude agents --json` 列出別的 window 裡的互動 session，開始做事時 `status` 是 `busy`，欄位見[官方文件](https://code.claude.com/docs/en/agent-view#list-sessions-as-json)。程序已經不在的背景 session 也會列出來，而且沒有 `pid` 與 `status`。同一頁開頭說互動 session 不會出現，講的是 agent view 的畫面，不是這個指令。腳本把它當成第二個來源，因為使用者可以關掉 transcript
 - 同名的 session 已經存在時，後開的自己換一個名字。通常在送出第一則訊息之前就換好，而機器忙時會晚到之後，所以另一個活著的 session 還持有那個名字時，腳本等它換好才印名字，等到上限仍沒換就印原名
 - `claude -- "<文字>"` 原樣送出第一則訊息，`/` 開頭的當成指令執行
