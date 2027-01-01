@@ -2,7 +2,7 @@
 
 **owner** 負責一組 ticket：派 subagent、看結果、做裁決，自己不寫程式。只有一組時，主 session 就是 owner。
 
-**等 subagent 時，做不受影響的工作，沒有就結束這一回合**，它做完的通知會叫醒你。剛派出的與用 SendMessage 叫回來的都一樣會通知，雖然 SendMessage 的結果沒有寫。只要它改一小處時也這樣等，不在前景跑 `sleep`，因為 `sleep` 跑著時使用者與總機的訊息都進不來。
+**等 subagent 時，做不受影響的工作，沒有就結束這一回合**，因為在 Claude Code 它做完的通知會叫醒你，別的環境不結束回合，改用那裡等 subagent 的工具。剛派出的與用 SendMessage 叫回來的都一樣會通知，雖然 SendMessage 的結果沒有寫。只要它改一小處時也這樣等，不在前景跑 `sleep`，因為 `sleep` 跑著時使用者與總機的訊息都進不來。
 
 每張 ticket 照順序走這七步：讀 ticket 與留言、開 worktree 並列出單位、派實作者、清理、review、併入最新內容並測試、收尾。
 

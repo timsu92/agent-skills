@@ -254,4 +254,4 @@ mine=$(tmux new-session -d -s <名字> -c <工作目錄> -P -F '#{pane_id} #{pan
 pane=${mine% *}
 ```
 
-告訴他怎麼過去的指令是 `tmux a -t '=<名字>'`。`#{socket_path}` 不是 `/tmp/tmux-<uid>/default`，或你的環境設了 `TMUX_TMPDIR` 時，他的指令要指到同一個 server，寫成 `tmux -S '<socket 路徑>' a -t '=<名字>'`
+告訴他怎麼過去的指令是 `tmux a -t '=<名字>'`。socket 路徑取 `${TMUX%,*,*}`，不用 `#{socket_path}`，因為 tmux 印出來時會在某些 `$` 前加反斜線。它不是 `/tmp/tmux-<uid>/default`，或你的環境設了 `TMUX_TMPDIR` 時，他的指令要指到同一個 server，寫成 `tmux -S '<socket 路徑>' a -t '=<名字>'`

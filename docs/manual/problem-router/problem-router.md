@@ -37,7 +37,7 @@ session 關掉之後要接著做，開一個新的，告訴它接著做哪一份
 ### window 與用量：同時做的有上限，你可以叫停或改決定
 
 - 一份 spec 分成好幾組、而你在 tmux 裡用 Claude Code 時，在你的 tmux session 裡一組開一個 window，各跑一個獨立的 Claude Code session，用的是你的帳號額度，權限模式跟原本的 session 相同。window 是一個接一個開的，因為同時做的越多，額度用得越快：平時只有一個在做，它剩 1 張 ticket 才開下一個，同時在做的最多 2 個。剩下的 ticket 都在等你回答或等別組的不算在做，所以下一組會先開，而你回答時沒有空位的話，它等到有空位才接著做。你直接在它的 window 叫它現在做時它照做，在做的會暫時超過 2 個。window 在背景開，不會切走你的畫面，開不起來時會自己關掉，做完的則留著由你關。window 裡是 shell 加上它啟動的 `claude`，所以按 Ctrl+Z 回到 shell、`fg` 回去，而停住的期間別的 session 傳來的訊息會排隊
-- 一個 tmux session 只有一個總機，因為裡面除了你自己開的 window 都歸它管。同一個 session 裡已經有另一個總機時 (例如另一個 repo 的)，後來的不開 owner，告訴你那一個的名字與一行指令，你執行後它的 window 搬到自己的 tmux session，裡面的 Claude Code 不中斷
+- 一個 tmux session 只有一個總機，因為裡面除了你自己開的 window 都歸它管。同一個 session 裡已經有另一個總機時 (例如另一個 repo 的)，後來的不開 owner，告訴你那一個的名字與一行指令，你執行後它的 window 搬到自己的 tmux session，裡面的 Claude Code 不中斷。它靠你的 tmux session 上的 user option `@open-owner-coordinator` 認出總機，總機結束後這個記號還留著但不擋人，想清掉時在那個 session 裡跑 `tmux set-option -u @open-owner-coordinator`
 - 你請總機開一個由你自己顧的 Claude Code (例如另外查一個 bug) 時，它開在獨立的 tmux session，給你 `tmux a -t` 的指令。它不算進總機在帶的組，叫停也不傳給它
 - 好幾組時，還有組在做或等著開的話，總機用一般文字列出編號的選項問你，問完就停下來，不跳選單，因為選單開著時它收不到 owner 的訊息
 - 帶一組的 session 派出或叫回 subagent 之後，沒有別的事就結束這一回合等通知，不用 `sleep` 乾等，所以你打的字馬上進得去
@@ -287,16 +287,16 @@ python3 tests/problem-router/problem-router/real_codex.py          # 全部，�
 - Claude Code 會在背景指令的輸出檔最後加一行 `[exited with code 0]`，內文要說明它不是腳本的輸出，否則 Haiku 會抄進回報或多寫一段解釋
 - `omitClaudeMd: true` 讓它不讀你的 `CLAUDE.md`，因為它只照抄狀態與路徑，不需要那些規則
 
-**開 owner 靠的 Claude Code 行為**：`open-owner.sh`、`main-session.md` 與 `owners.md` 依賴下面這幾項，都在 2.1.358 上看過。Claude Code 改版後跑 `bash tests/problem-router/problem-router/open-owner-real/run.sh`，它在 Docker 裡用真的 tmux、zsh 與最新的 Claude Code 接假的 API 跑過前五項，第一次會下載 Claude Code：
+**開 owner 靠的 Claude Code 行為**：`open-owner.sh`、`main-session.md` 與 `owners.md` 依賴下面這幾項，都在 2.1.358 上看過。Claude Code 改版後跑 `bash tests/problem-router/problem-router/open-owner-real/run.sh`，它在 Docker 裡用真的 tmux、zsh 與最新的 Claude Code 接假的 API 跑過前六項，第一次會下載 Claude Code：
 
 - `--session-id` 可以跟 `--name` 一起用，腳本自己指定 id，再用它認出 owner
 - 送出第一則訊息時，transcript 就有一列 `type` 是 `user`，更前面有一列 `agent-name` 寫著定案的名字，而沒登入這類失敗的回答帶著 `isApiErrorMessage`。這三樣官方文件都沒寫，所以改版時最先看它們
 - `claude agents --json` 列出別的 window 裡的互動 session，開始做事時 `status` 是 `busy`，欄位見[官方文件](https://code.claude.com/docs/en/agent-view#list-sessions-as-json)。程序已經不在的背景 session 也會列出來，而且沒有 `pid` 與 `status`。同一頁開頭說互動 session 不會出現，講的是 agent view 的畫面，不是這個指令。腳本把它當成第二個來源，因為使用者可以關掉 transcript
 - 同名的 session 已經存在時，後開的自己換一個名字。通常在送出第一則訊息之前就換好，而機器忙時會晚到之後，所以另一個活著的 session 還持有那個名字時，腳本等它換好才印名字，等到上限仍沒換就印原名
 - `claude -- "<文字>"` 原樣送出第一則訊息，`/` 開頭的當成指令執行
+- session 裡跑的指令讀得到 `CLAUDE_CODE_SESSION_ID`，而它就是 `claude agents --json` 裡那一筆的 `sessionId`，`--resume` 之後也不變。這個指令只列同一個 `CLAUDE_CONFIG_DIR` 的 session。腳本靠這幾項認出 tmux session 記著的總機是不是自己、還在不在
 - 兩個 session 的權限模式一個跳過詢問、另一個沒有時，訊息被扣住，其他組合直接送達，規則見[官方文件](https://code.claude.com/docs/en/cross-session-messaging)。目前的權限模式只有 transcript 裡最後一則 `permissionMode` 看得到，讀不到時腳本會在 stderr 說明，並照你預設的模式開
 - `owners.md` 那張表引用了訊息送不到時看到的三種原文 (`held by the receiving session`、`Failed to send`、`No agent named … is reachable`)，這三句測試不會檢查，改版後要自己看
-- session 裡跑的指令讀得到 `CLAUDE_CODE_SESSION_ID`，而它就是 `claude agents --json` 裡那一筆的 `sessionId`，腳本靠這兩項認出 tmux session 記著的總機還在不在
 
 **shell 的行為**：`open-owner.sh` 要等 shell 讀得到指令才打字，不然打進去的字會被啟動檔裡正在等回答的東西吃掉。它先看終端機的設定，zsh 的行編輯器會打開 `inlcr`，bash 的會關掉 `icrnl`，而啟動檔裡用 `read` 問問題時兩者都不會變。啟動檔跑的程式卻可能把終端機設成一樣的樣子，例如切成 raw 模式或用 `read -e` 的腳本，所以在 Linux 上再從 `/proc` 看拿著終端機的是誰。互動的 shell 忽略 Ctrl+Z 的訊號而腳本不會，但是 bash 跑啟動檔時跟它叫的程式在同一個 process group，所以另外要求它不是停在等子程序或 pipe (kernel 的 `wchan`)。啟動檔用 `trap` 接住 Ctrl+Z 的訊號時，shell 改成接住而不是忽略，所以 pane 自己的 shell 兩種都算，而別的程序只算忽略，因為全螢幕的程式也會接住它。拿著終端機的 process group，第一個程序已經結束時 (例如開了 `set -m` 又用 pipe 執行會問問題的程式)，前面還有別的程序，當作沒就緒。其他 kernel 不說的項目 (macOS 沒有 `/proc`) 當作就緒。分不出來的是 shell 自己在問問題，也就是啟動檔直接用 bash 的 `read -e` 或 zsh 的 `vared`，這時指令打進那個問題裡，owner 不會開始做，腳本回報失敗並印出畫面。要支援別種 shell，就要找出它的行編輯器改了哪一項。
 

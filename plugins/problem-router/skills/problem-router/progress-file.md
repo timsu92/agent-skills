@@ -88,7 +88,7 @@ phase 寫一個詞，例如 `premise`、`review`，不寫編號，所以這些�
 1. 照上面找到主 checkout。`owners/` 裡有這份 spec 的指示時，先照 [main-session.md](main-session.md)〈壓縮之後或換 session：先認出自己是總機還是 owner〉認出角色，是總機就改照那一節做。是 owner 就照 [owners.md](owners.md)〈壓縮之後或換 session 接手：owner 從進度檔接著做〉，讀那一組的指示，裡面有使用者同意過的事與總機的名字。再列出 `progress/`，挑出這一組的那一份，整份讀過。一個 session 依序帶好幾組時，在這份 spec 的進度檔裡挑，由上往下，第一個符合的就用：
    1. 有 `停著` 還沒 `closed` 的那一份，`<spec 編號>-acceptance.tsv` 也算。使用者這次說的就是繼續時，記 `closed` 再從頭挑一次
    2. 有 `改法` 列還沒 `closed` 的那一份
-   3. 照分組順序第一組還有事可做的，還沒開工、沒有進度檔的也算。收尾或重做收尾還沒走到第 5 步的 (看最後一列 `step`)，以及 tracker 上 PR 已經 merge 而還沒收拾的都算。`既有問題` 列最後是 `open: 收尾第 5 步…`、`open: 要修…`，或是 `closed: 要修` 而它寫的那份進度檔還沒走到第 5 步的也算。只剩等使用者 merge 或回答的不算
+   3. 照分組順序第一組還有事可做的，還沒開工、沒有進度檔的也算。收尾或重做收尾還沒走到第 5 步的 (看最後一列 `step`)，以及 tracker 上 PR 已經 merge 而還沒收拾的都算。`既有問題` 列最後是 `open: 收尾第 5 步…` 或 `open: 要修…` 的也算，`closed: 要修` 而它寫的那份進度檔還沒走到第 5 步，或 PR 已經 merge 而還沒收拾的也算。只剩等使用者 merge 或回答的不算
    4. 整份 spec 的驗收還有事可做的，依下面的順序看 `<spec 編號>-acceptance.tsv`，只剩等使用者 merge 或回答的不算：
       - `<組名> 另開小變更` (見 [acceptance.md](acceptance.md)〈進了收尾又要改時，退回前面的步驟重做碰到的部分〉) 還沒 `closed` 的，照它寫的進度檔接著做，PR 已經 merge 的收拾
       - 整份 spec 的驗收做到一半的接著做

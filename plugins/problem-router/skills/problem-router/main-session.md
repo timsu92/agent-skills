@@ -1,6 +1,6 @@
 # 好幾組 ticket 時主 session 當總機，owner 一個接一個開
 
-**總機**是主 session 在有好幾組時的另一個名字。它自己不帶組，留著決定什麼時候開哪一組、回答 owner 決定不了的事、改 spec issue、在組與組之間轉告。每個 owner 是使用者的 tmux 裡一個 window 的獨立 session，使用者看得到，也能直接打字進去。傳訊息、等結果與訊息送不到怎麼辦，照 [owners.md](owners.md)〈用 SendMessage 傳，要對方做事的都要求做完回報〉與〈要等主 session 做完才能往下時，不默默停著〉。
+**總機**是主 session 在有好幾組時的另一個名字。它自己不帶組，留著決定什麼時候開哪一組、回答 owner 決定不了的事、改 spec issue、在組與組之間轉告。每個 owner 是使用者的 tmux 裡一個 window 的獨立 session，使用者看得到，也能直接打字進去。傳訊息、等結果與訊息送不到怎麼辦，照 [owners.md](owners.md)〈用 SendMessage 傳，要對方做事的都要求做完回報〉與〈要等主 session 做完才能往下時，不默默停著〉。總機自己派 subagent 時 (例如派驗收者、做整份 spec 的驗收) 怎麼等，照 [ticket-layer.md](ticket-layer.md) 開頭那一段。
 
 **問使用者時，還有組在做或等著開就用一般文字問**：選項編號，問完結束這一回合。選單 (例如 AskUserQuestion) 開著時 owner 的訊息進不來，做完的組沒人回，後面的組也不開。沒有別的組能做時 (例如開工前問授權) 可以用選單。
 
@@ -160,7 +160,7 @@ bash <skill-dir>/open-owner.sh <組名> <主 checkout> <主 checkout>/.problem-r
 ## 一組做完之後，由總機告訴使用者，由 owner 收拾
 
 - **PR 開好時**：owner 把 PR 的連結、要使用者決定的事傳過來。照 [acceptance.md](acceptance.md)〈通知：一組驗收過、PR 開好就說一聲，說完接著做〉告訴使用者，並請他 merge 之後在總機這裡說一聲，因為沒有人看得到他按了。owner 一起傳來既有問題的，照 [acceptance.md](acceptance.md)〈這次另開的既有問題 issue，PR 開好時連同建議問使用者〉放在同一則訊息問
-- **使用者說 merge 了** (在 owner 的 window 說的由 owner 轉告)：那一組還是「還沒驗收過」的，先照 [acceptance.md](acceptance.md)〈主 session 對照原始輸出，逐項判斷過了沒有〉決定要不要補「驗收過」的留言。再轉告那個 owner 照 [spec-layer.md](spec-layer.md)〈收尾〉第 5 步收拾，不用等空位，也不算叫它接著做，window 已經關掉時由總機收拾。owner 還在退回重做的，先請它停下並回報做好的 commit，收到才轉告它收拾。為了要它修而記的 `等空位` 記 `closed`。併過這一組的其他組要再併一次，停著的照第 3 節有空位才叫。它們併完由各自的 owner 照 [acceptance.md](acceptance.md)〈併進來的內容沒變，就沿用驗收結論〉比對，有差別時才會來請你留「還沒驗收過」，在那之前不留，也不請使用者先不要按它們的 merge。spec issue 由總機關，要等每一組都 merge，時機也見第 5 步
+- **使用者說 merge 了** (在 owner 的 window 說的由 owner 轉告)：那一組還是「還沒驗收過」的，先照 [acceptance.md](acceptance.md)〈主 session 對照原始輸出，逐項判斷過了沒有〉決定要不要補「驗收過」的留言。再轉告那個 owner 照 [spec-layer.md](spec-layer.md)〈收尾〉第 5 步收拾，不用等空位，也不算叫它接著做，window 已經關掉時由總機收拾。owner 還在退回重做的，先請它停下並回報做好的 commit，收到才轉告它收拾。為了要它修而記的 `等空位` 記 `closed`。併過這一組的其他組要再併一次，停著的照第 3 節有空位才叫。它們併完由各自的 owner 照 [acceptance.md](acceptance.md)〈併進來的內容沒變，就沿用驗收結論〉比對，有差別時才會來請你留「還沒驗收過」，在那之前不留，也不請使用者先不要按它們的 merge。沒有差別的，owner 更新好 PR 會傳給你，由你告訴使用者那個 PR 可以按了。spec issue 由總機關，要等每一組都 merge，時機也見第 5 步
 - **spec issue 多了「驗收過」的留言**：把連結傳給分組裡在等它、而且正在做事的 owner。停著的與還沒開的照第 3 節，叫它的訊息附上連結。「還沒驗收過」的留言不用通知
 - **整份 spec 的驗收**：有好幾組，每一組最新的一則驗收留言都是「驗收過」，而整份 spec 的驗收還沒開始 (主 session 自己的 `<spec 編號>-acceptance.tsv` 沒有 `worktree` 那一列)，就做 [spec-layer.md](spec-layer.md)〈整份 spec 的驗收：每一組都驗收過之後，使用者 merge 之前〉
 - **merge 之後又找到要修的**：由總機另開一個 PR，不交給 owner，見 [acceptance.md](acceptance.md)〈進了收尾又要改時，退回前面的步驟重做碰到的部分〉

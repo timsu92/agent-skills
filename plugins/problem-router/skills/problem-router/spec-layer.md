@@ -156,7 +156,7 @@ frontier 空了而這一組還有開著的 ticket，要先看剩下的是不是�
 - **一組 ticket**：spec issue 上主 session 替它留的最新一則驗收留言，標題是「驗收過」，不是「還沒驗收過」，見 [acceptance.md](acceptance.md)〈主 session 對照原始輸出，逐項判斷過了沒有〉。併留言寫的那個 commit，不用自己再驗一次
 - **wayfinder 的 map**：開了 PR 就能併，因為裡面只有文件。併它的 branch 最新的 commit
 
-**怎麼併**：不論什麼時候都用〈收尾〉第 1 步那一段指令，跑完整測試，再替併進來的每一組在進度檔記一列，phase 寫 `upstream`，decision 寫哪一組，evidence 寫它的 commit。
+**怎麼併**：不論什麼時候都用〈收尾〉第 1 步那一段指令併入，跑完整測試 (已經驗收過而重併的，照 [acceptance.md](acceptance.md)〈併進來的內容沒變，就沿用驗收結論〉先比對，沒有差別就不跑)，再替併進來的每一組在進度檔記一列，phase 寫 `upstream`，decision 寫哪一組，evidence 寫它的 commit。
 
 **再併一次的時機**：主 session 通知它又改了，或它的 PR merge 了。這一組已經在〈收尾〉的，照 [acceptance.md](acceptance.md)〈進了收尾又要改時，退回前面的步驟重做碰到的部分〉做。
 
