@@ -34,6 +34,17 @@
 
 **8. 清理** —— `mattpocock-skills:diagnosing-bugs` Phase 6。原症狀不再重現、回歸測試通過（或已記錄位置的缺席）、`[DEBUG-` 全數清除、猜對的那個假設寫進 commit 或 PR 訊息。
 
+## 偶爾才紅的：修的是先後順序，重跑轉綠不算沒事
+
+一開始就當 bug 處理的，和做 ticket 途中碰到的，都適用。上面的順序照走，只有這幾處不同：
+
+- **偶爾才紅就先當成先後順序的問題 (race condition)**：重跑一次變綠只代表這次沒碰到
+- **第 1 步先讓它更常發生**：照 `mattpocock-skills:diagnosing-bugs` Phase 1 的〈Non-deterministic bugs〉，再找出是哪兩件事的先後會出錯。那一步完成判準的「決定性」改成「紅的比例夠高而且固定」
+- **修的是順序**：例如改成等那件事真的發生，不是多等幾秒。修好後用同一個容易出錯的方法再跑，確認不再紅
+- **只有證明純粹是機器慢，才能調高等待上限**：要看到那件事最後確實發生、結果也對，依據寫進 commit message
+
+跟這次改動無關、長期主線上本來就有的，照 [findings.md](findings.md) 另開 issue，附上怎麼讓它更常發生，不拖住手上的 ticket。
+
 ## 遮蔽
 
 展示任何指令輸出前，先把機敏欄位換成 `<REDACTED>`。要遮什麼由 repo 決定，見 `docs/agents/workflow.md`。
