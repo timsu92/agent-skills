@@ -108,6 +108,24 @@ class Tmux:
     def screen(self):
         return self.tmux("capture-pane", "-p", "-t", "user:75-main-flow")
 
+    def looks(self, process, more):
+        """Returns once the script has read the list that many more times, or has ended."""
+        looked = self.tmp / "fake/looked"
+        count = lambda: len(looked.read_text().splitlines()) if looked.exists() else 0
+        start = count()
+        self.wait(lambda: process.poll() is not None or count() >= start + more)
+
+    def let_go(self, process, what, result):
+        """Lets the fake go on, and returns once the script has looked at the result, or has ended."""
+        (self.tmp / "fake" / what).touch()
+        self.wait(lambda: any(result in path.read_text() for folder in ("fake/sessions", "home/.claude/projects/-repo")
+                              for path in (self.tmp / folder).glob("*.json*")))
+        self.looks(process, 3)
+
+    def stopped(self, process):
+        process.terminate()
+        return process.communicate(timeout=50)
+
 
 class OpenOwner(Tmux):
     def test_the_owner_gets_the_file_as_its_first_prompt(self):

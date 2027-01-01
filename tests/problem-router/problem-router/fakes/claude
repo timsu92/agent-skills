@@ -33,6 +33,10 @@ if sys.argv[1:] == ["agents", "--json"]:
         (folder / "failed").touch()
         sys.exit("the list is broken")
     print(json.dumps(sessions()))
+    if "prompt while looking" in behaviour and (folder / "prompted").exists():
+        (folder / "prompt").touch()
+        while not (folder / "asked").exists():
+            time.sleep(0.05)
     sys.exit()
 
 call = {"argv": sys.argv[1:], "cwd": os.getcwd(), "env": dict(os.environ)}
@@ -59,7 +63,7 @@ def status(value):
 
 def write(*more):
     rows.extend(more)
-    if "no transcript" not in behaviour:
+    if "no transcript" not in behaviour and not ("hook" in behaviour and not (folder / "hook").exists()):
         transcript.mkdir(parents=True, exist_ok=True)
         (transcript / f"{entry['sessionId']}.jsonl").write_text(
             "".join(json.dumps(row) + "\n" for row in rows) + '{"type": "assis')  # still being written
@@ -85,10 +89,20 @@ time.sleep(1)
 (folder / "started").write_text(str(time.time()))
 if "never busy" not in behaviour:
     status("busy")
-# The list changes before the transcript does. Each of these holds back what comes after it until the test lets it go.
+# The list changes before the transcript does. Each `wait_for` holds back what comes after it until the test lets it go.
+if "hook" in behaviour:  # one that runs before the prompt is taken, and until then there is no transcript
+    wait_for("hook")
+    if "blocks" in behaviour:
+        status("idle")
+        write()
+        wait_for("again")  # the user sends another prompt
+        status("busy")
+    write()
 if "late prompt" in behaviour:
     wait_for("prompt")
+    status("idle")  # without a login, the turn is over before the transcript has the prompt
 write({"type": "user", "message": {}})
+(folder / "asked").touch()
 # Claude Code can take the first prompt before it takes another name, and the turn can be over by then.
 if "late rename" in behaviour or "goes idle" in behaviour:
     wait_for("rename")

@@ -21,7 +21,7 @@
 # $OPEN_OWNER_TIMEOUT is how many seconds the shell, and then the owner, may take to get ready (default 50 each).
 set -uo pipefail
 
-pane='' shell='' tty='' actual='' trouble='' unsettled='' begun=''
+pane='' shell='' tty='' actual='' trouble='' begun='' settled='' listed='["", false]'
 own='' who='the owner' place=window
 id=$(python3 -c 'import uuid; print(uuid.uuid4())')
 
@@ -90,66 +90,84 @@ shell_ready() {
   esac
 }
 
-# $trouble keeps the last thing that went wrong with looking, also when later looks work. Once a look has seen the owner
-# working, it has begun, also when a later one cannot tell. Only an error as its one answer takes that back. After any
-# other answer, it may have changed files.
+# Looks once, and sets:
+#   $begun    the owner has been seen working, so it may have changed files. Only an error as its one answer, or a hook
+#             that turned the prompt down, takes that back, not a look that cannot tell
+#   $settled  a later look would not change the outcome
+#   $listed   the name in the last list that had the owner, and whether another live session had that name too. Claude
+#             Code can take the first prompt before it takes another name, and the list knows the new name first
+#   $trouble  the last thing that went wrong with looking, also when later looks work
 #
-# $unsettled is set while the next look can still find more. Claude Code can take the first prompt before it takes
-# another name, so a name that another live session holds is not final. The list changes before the transcript does: it
-# says `busy` before the prompt is in there, and `idle` before the answer is. The transcript itself exists by then,
-# unless the user turned transcripts off, and then only the list knows. So the list is read first, and only one that can
-# be read settles what was unsettled. The transcript's last line may still be half written.
+# The list says `busy` before the hooks of the prompt run, and `idle` once the turn is over or a hook turned the prompt
+# down. The transcript exists only after those hooks, and the prompt and the answer are in it about 0.1 s after the list
+# changed. So the transcript decides, and the prompt is being worked on only if it was there before the list was read.
+# The user can turn transcripts off, and then only the list knows. The caller has no transcript either then, because both
+# use the same config folder. The transcript's last line may still be half written.
 owner_working() {
   local seen status
+  settled=''
   seen=$(python3 -c '
 import glob, json, os, subprocess, sys
-trouble, mine, status, held, looked = "", None, None, set(), False
+owner, caller, wanted, begun, listed = sys.argv[1:]
+config = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
+
+def transcript(session):
+    return glob.glob(glob.escape(config) + "/projects/*/" + session + ".jsonl")
+
+def read():
+    name, asked, answered, failed = "", False, False, False
+    for path in transcript(owner):
+        for line in open(path, encoding="utf-8", errors="replace"):
+            row = json.loads(line) if line.endswith("\n") else {}
+            if row.get("type") == "agent-name":
+                name = row["agentName"]
+            elif row.get("type") in ("user", "assistant") and not row.get("isMeta"):
+                error = bool(row.get("isApiErrorMessage"))
+                answered = answered or row["type"] == "assistant" and not error
+                asked, failed = True, error and not answered
+    return name, asked, answered, failed
+
+asked_before = read()[1]
+(name, shared), status, trouble = json.loads(listed), None, ""
 try:
-    listed = subprocess.run(["claude", "agents", "--json"], capture_output=True, text=True, timeout=5)
-    for session in json.loads(listed.stdout or "[]"):
-        if session.get("sessionId") == sys.argv[1]:
-            mine, status = session["name"], session.get("status")
-        elif "pid" in session:
-            held.add(session.get("name"))
-    trouble, looked = listed.stderr.strip(), listed.returncode == 0
+    result = subprocess.run(["claude", "agents", "--json"], capture_output=True, text=True, timeout=5)
+    trouble = result.stderr.strip()
+    sessions = json.loads(result.stdout or "[]")
+    for session in sessions:
+        if session.get("sessionId") == owner:
+            name, status = session["name"], session.get("status")
+            shared = any("pid" in s and s.get("name") == name for s in sessions if s is not session)
 except Exception as error:
     trouble = str(error)
-name, recorded, asked, answered, failed = "", False, False, False, False
-config = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
-for path in glob.glob(glob.escape(config) + "/projects/*/" + sys.argv[1] + ".jsonl"):
-    recorded = True
-    for line in open(path, encoding="utf-8", errors="replace"):
-        row = json.loads(line) if line.endswith("\n") else {}
-        if row.get("type") == "agent-name":
-            name = row["agentName"]
-        elif row.get("type") in ("user", "assistant") and not row.get("isMeta"):
-            error = bool(row.get("isApiErrorMessage"))
-            answered = answered or row["type"] == "assistant" and not error
-            asked, failed = True, error and not answered
-if failed or not (asked or mine and (sys.argv[3] or status == "busy")):
+exists = transcript(owner)
+own_name, asked, answered, failed = read()
+if failed or exists and not asked and status == "idle":
+    begun = ""
+elif asked or status == "busy":
+    begun = "1"
+if not begun:
     print(trouble)
-    sys.exit(4 if failed else 1)
-if mine and not (asked and name):
-    name = mine
-name = name or sys.argv[2]
-if name in held and mine:
-    name = mine
-print(name)
-complete = answered or not recorded or asked and (status == "busy" or not mine)
-sys.exit(0 if complete and name not in held and (looked or not sys.argv[4]) else 3)' "$id" "$name" "$begun" "$unsettled" 2>&1)
+    sys.exit(4)
+settled = answered or asked_before and status != "idle" or not exists and not transcript(caller)
+print(json.dumps([name, shared]))
+print(name or own_name or wanted)
+sys.exit(0 if settled and not shared else 3)' \
+    "$id" "${CLAUDE_CODE_SESSION_ID:-}" "$name" "$begun" "$listed" 2>&1)
   status=$?
-  seen=${seen##*$'\n'}
   case $status in
-    0) actual=$seen unsettled='' begun=1 ;;
-    3) actual=$seen unsettled=1 begun=1 ;;
-    4) trouble=${seen:-$trouble} begun='' ;;
-    *) trouble=${seen:-$trouble} ;;
+    0 | 3) begun=1 actual=${seen##*$'\n'} listed=${seen%%$'\n'*} ;;
+    *)
+      [ "$status" != 4 ] || begun=''
+      seen=${seen##*$'\n'}
+      trouble=${seen:-$trouble}
+      ;;
   esac
+  [ "$status" != 0 ] || settled=1
   [ -n "$begun" ]
 }
 
 owner_settled() {
-  owner_working && [ -z "$unsettled" ]
+  owner_working && [ -n "$settled" ]
 }
 
 # The transcript's last line may still be half written.

@@ -378,6 +378,50 @@ def case_not_logged_in():
     expect("no window is left", windows(), ["main"])
 
 
+def prompt_hook(command):
+    """Claude Code runs this before it takes a prompt. The list says `busy` by then, and there is no transcript yet."""
+    settings = HOME / ".claude/settings.json"
+    hooks = {"UserPromptSubmit": [{"hooks": [{"type": "command", "command": command}]}]}
+    settings.write_text(json.dumps({**json.loads(settings.read_text()), "hooks": hooks}))
+
+
+def case_prompt_hook():
+    prompt_hook("sleep 1")
+    name, _ = opened()
+    expect("the owner had its first prompt when the script ended", "你是 owner。" in prompts)
+    talk(name)
+
+
+def case_prompt_hook_not_logged_in():
+    prompt_hook("sleep 1")
+    case_not_logged_in()
+
+
+def case_prompt_hook_turns_it_down():
+    prompt_hook("sleep 1; ! grep -q turn-this-down || { echo the-hook-said-no >&2; exit 2; }")
+    result = open_owner(text="turn-this-down\n", env="OPEN_OWNER_TIMEOUT=8")
+    expect(f"it fails, output {result!r}", "exit=1" in result and "did not start working" in result)
+    expect("it shows why", "the-hook-said-no" in result)
+    expect("no window is left", windows(), ["main"])
+
+
+def case_transcripts_turned_off():
+    """Then only the list tells that the owner has begun, and the script does not wait for its limit of 50 seconds."""
+    with (HOME / ".zshrc").open("a") as rc:
+        rc.write("export CLAUDE_CODE_SKIP_PROMPT_HISTORY=1\n")
+    sh("tmux", "new-window", "-d", "-n", "second", "-t", "=user:", "-c", str(REPO))
+    wait("zsh", lambda: "ready>" in screen("user:second"))
+    type_in("user:second", "claude --name second-session --permission-mode default hello")
+    wait("its first answer", lambda: "● ok" in screen("user:second"))
+    first, said = HOME / "first.md", HOME / "said"
+    first.write_text("你是 owner。\n")
+    command = f"{shlex.join(['bash', SCRIPT, 'owner', str(REPO), str(first)])} >{said} 2>&1; echo exit=$? >>{said}"
+    type_in("user:second", "CALL " + json.dumps({"name": "Bash", "input": {"command": command, "description": "open"}}))
+    wait("the script to end", lambda: said.exists() and "exit=" in said.read_text(), 30)
+    expect(f"it succeeds, output {said.read_text()!r}", "name: owner\nexit=0" in said.read_text())
+    expect("no transcript but the main session's", len(list((HOME / ".claude/projects").glob("*/*.jsonl"))), 1)
+
+
 def case_name_in_use():
     """Claude Code renames the second session of a name."""
     first, _ = opened()
