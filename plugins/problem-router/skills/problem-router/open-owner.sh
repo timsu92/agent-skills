@@ -21,7 +21,7 @@
 # $OPEN_OWNER_TIMEOUT is how many seconds the shell, and then the owner, may take to get ready (default 50 each).
 set -uo pipefail
 
-pane='' shell='' tty='' actual='' trouble='' contested='' begun=''
+pane='' shell='' tty='' actual='' trouble='' unsettled='' begun=''
 own='' who='the owner' place=window
 id=$(python3 -c 'import uuid; print(uuid.uuid4())')
 
@@ -90,55 +90,66 @@ shell_ready() {
   esac
 }
 
-# $trouble keeps the last thing that went wrong with looking, also when later looks work. The first turn can be over
-# between two looks, so `busy` alone would miss it. Claude Code can take the first prompt before it takes another name,
-# so a name that another live session holds is not final yet, and $contested is set, which only a list that can be read
-# takes back. Once a look has seen the owner working, it has begun for good, because a later look can find it idle with
-# no transcript. The transcript's last line may still be half written. The user can turn transcripts off, and then only
-# the list knows.
+# $trouble keeps the last thing that went wrong with looking, also when later looks work. Once a look has seen the owner
+# working, it has begun, also when a later one cannot tell. Only an error as its one answer takes that back. After any
+# other answer, it may have changed files.
+#
+# $unsettled is set while the next look can still find more. Claude Code can take the first prompt before it takes
+# another name, so a name that another live session holds is not final. The list changes before the transcript does: it
+# says `busy` before the prompt is in there, and `idle` before the answer is. The transcript itself exists by then,
+# unless the user turned transcripts off, and then only the list knows. So the list is read first, and only one that can
+# be read settles what was unsettled. The transcript's last line may still be half written.
 owner_working() {
   local seen status
   seen=$(python3 -c '
 import glob, json, os, subprocess, sys
-name, begun = "", False
-config = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
-for path in glob.glob(glob.escape(config) + "/projects/*/" + sys.argv[1] + ".jsonl"):
-    for line in open(path, encoding="utf-8", errors="replace"):
-        row = json.loads(line) if line.endswith("\n") else {}
-        if row.get("type") == "agent-name":
-            name = row["agentName"]
-        elif row.get("type") in ("user", "assistant") and not row.get("isMeta"):
-            begun = not row.get("isApiErrorMessage")
-trouble, mine, held, looked = "", None, set(), False
+trouble, mine, status, held, looked = "", None, None, set(), False
 try:
     listed = subprocess.run(["claude", "agents", "--json"], capture_output=True, text=True, timeout=5)
     for session in json.loads(listed.stdout or "[]"):
         if session.get("sessionId") == sys.argv[1]:
-            mine = session["name"]
-            if not (begun and name) and (begun or sys.argv[3] or session.get("status") == "busy"):
-                name, begun = mine, True
+            mine, status = session["name"], session.get("status")
         elif "pid" in session:
             held.add(session.get("name"))
     trouble, looked = listed.stderr.strip(), listed.returncode == 0
 except Exception as error:
     trouble = str(error)
+name, recorded, asked, answered, failed = "", False, False, False, False
+config = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
+for path in glob.glob(glob.escape(config) + "/projects/*/" + sys.argv[1] + ".jsonl"):
+    recorded = True
+    for line in open(path, encoding="utf-8", errors="replace"):
+        row = json.loads(line) if line.endswith("\n") else {}
+        if row.get("type") == "agent-name":
+            name = row["agentName"]
+        elif row.get("type") in ("user", "assistant") and not row.get("isMeta"):
+            error = bool(row.get("isApiErrorMessage"))
+            answered = answered or row["type"] == "assistant" and not error
+            asked, failed = True, error and not answered
+if failed or not (asked or mine and (sys.argv[3] or status == "busy")):
+    print(trouble)
+    sys.exit(4 if failed else 1)
+if mine and not (asked and name):
+    name = mine
 name = name or sys.argv[2]
 if name in held and mine:
     name = mine
-print(name if begun else trouble)
-sys.exit((3 if name in held or sys.argv[4] and not looked else 0) if begun else 1)' "$id" "$name" "$begun" "$contested" 2>&1)
+print(name)
+complete = answered or not recorded or asked and (status == "busy" or not mine)
+sys.exit(0 if complete and name not in held and (looked or not sys.argv[4]) else 3)' "$id" "$name" "$begun" "$unsettled" 2>&1)
   status=$?
   seen=${seen##*$'\n'}
   case $status in
-    0) actual=$seen contested='' begun=1 ;;
-    3) actual=$seen contested=1 begun=1 ;;
+    0) actual=$seen unsettled='' begun=1 ;;
+    3) actual=$seen unsettled=1 begun=1 ;;
+    4) trouble=${seen:-$trouble} begun='' ;;
     *) trouble=${seen:-$trouble} ;;
   esac
   [ -n "$begun" ]
 }
 
-owner_named() {
-  owner_working && [ -z "$contested" ]
+owner_settled() {
+  owner_working && [ -z "$unsettled" ]
 }
 
 # The transcript's last line may still be half written.
@@ -324,7 +335,7 @@ config="-u CLAUDE_CONFIG_DIR"
 [ -z "${CLAUDE_CONFIG_DIR:-}" ] || config=CLAUDE_CONFIG_DIR=$(printf %q "$CLAUDE_CONFIG_DIR")
 tmux send-keys -t "$pane" -l "env $config CLAUDE_CODE_NO_FLICKER=1 claude --session-id=$id --name=$(printf %q "$name")${mode:+ --permission-mode $mode} -- \"\$(<$(printf %q "$file"))\""
 tmux send-keys -t "$pane" Enter
-wait_until owner_named || owner_working || fail "$who did not start working${trouble:+. Looking at it went wrong at least once, the last time with: $trouble}"
+wait_until owner_settled || owner_working || fail "$who did not start working${trouble:+. Looking at it went wrong at least once, the last time with: $trouble}"
 
 opened=$pane pane=''
 tmux rename-window -t "$opened" -- "$(literal "$actual")"

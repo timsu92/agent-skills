@@ -65,6 +65,12 @@ def write(*more):
             "".join(json.dumps(row) + "\n" for row in rows) + '{"type": "assis')  # still being written
 
 
+def wait_for(name):
+    (folder / "prompted").touch()
+    while not (folder / name).exists():
+        time.sleep(0.05)
+
+
 with open(folder / "naming", "w") as naming:  # two that start at once get two names
     fcntl.flock(naming, fcntl.LOCK_EX)
     taken = [s["name"] for s in sessions()]
@@ -79,16 +85,23 @@ time.sleep(1)
 (folder / "started").write_text(str(time.time()))
 if "never busy" not in behaviour:
     status("busy")
+# The list changes before the transcript does. Each of these holds back what comes after it until the test lets it go.
+if "late prompt" in behaviour:
+    wait_for("prompt")
 write({"type": "user", "message": {}})
 # Claude Code can take the first prompt before it takes another name, and the turn can be over by then.
 if "late rename" in behaviour or "goes idle" in behaviour:
-    (folder / "prompted").touch()
-    while not (folder / "rename").exists():
-        time.sleep(0.05)
+    wait_for("rename")
     if "late rename" in behaviour:
         entry["name"] += "-quiet-river"  # only the list has the new name, as before the transcript is written
     status("idle" if "goes idle" in behaviour else "busy")
+if "late answer" in behaviour:
+    wait_for("answer")
+if "some work" in behaviour:
+    write({"type": "assistant", "message": {}}, {"type": "user", "toolUseResult": {}, "message": {}})
 if "api error" in behaviour:
     write({"type": "assistant", "isApiErrorMessage": True, "message": {}})
     print("Not logged in", flush=True)
+elif "never busy" in behaviour or "goes idle" in behaviour:
+    write({"type": "assistant", "message": {}})
 time.sleep(60)
