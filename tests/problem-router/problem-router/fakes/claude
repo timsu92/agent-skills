@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""A stand-in for the `claude` CLI, for test_open_owner.py. Like Claude Code, a session is idle before it is busy, takes
+"""A stand-in for the `claude` CLI, for test_open_owner*.py. Like Claude Code, a session is idle before it is busy, takes
 another name when a live session already has the one asked for, and writes its transcript below the config folder."""
+import fcntl
 import json
 import os
 import pathlib
@@ -23,6 +24,9 @@ if sys.argv[1:] == ["agents", "--json"]:
     if "list fails" in behaviour and not ("only once" in behaviour and (folder / "failed").exists()):
         (folder / "failed").touch()
         sys.exit("the list is broken")
+    if (folder / "prompted").exists():
+        with (folder / "looked").open("a") as looked:
+            looked.write("\n")
     print(json.dumps(sessions()))
     sys.exit()
 
@@ -35,8 +39,6 @@ if "trust" in behaviour:
 
 options = dict(a.split("=", 1) for a in sys.argv[1:sys.argv.index("--")] if "=" in a)
 name = options["--name"]
-if name in [s["name"] for s in sessions()]:
-    name += "-quiet-river"
 entry = {"pid": os.getpid(), "sessionId": options["--session-id"], "name": name, "kind": "interactive"}
 mine = folder / "sessions" / f"{os.getpid()}.json"
 transcript = pathlib.Path(os.environ.get("CLAUDE_CONFIG_DIR") or pathlib.Path.home() / ".claude") / "projects/-repo"
@@ -57,13 +59,27 @@ def write(*more):
             "".join(json.dumps(row) + "\n" for row in rows) + '{"type": "assis')  # still being written
 
 
-status("idle")
+with open(folder / "naming", "w") as naming:  # two that start at once get two names
+    fcntl.flock(naming, fcntl.LOCK_EX)
+    taken = [s["name"] for s in sessions()]
+    if name in taken and behaviour not in ("late rename", "no rename"):
+        name, number = name + "-quiet-river", 1
+        while name in taken:  # no two live sessions of Claude Code share a name
+            name, number = f"{options['--name']}-quiet-river-{number + 1}", number + 1
+    entry["name"] = name
+    status("idle")
 write({"type": "agent-name", "agentName": name}, {"type": "user", "isMeta": True, "message": {}})
 time.sleep(1)
 (folder / "started").write_text(str(time.time()))
 if "never busy" not in behaviour:
     status("busy")
 write({"type": "user", "message": {}})
+if behaviour == "late rename":  # Claude Code can take the first prompt before it takes another name
+    (folder / "prompted").touch()
+    while not (folder / "rename").exists():
+        time.sleep(0.05)
+    entry["name"] += "-quiet-river"
+    status("busy")  # only the list has the new name, as before the transcript is written
 if "api error" in behaviour:
     write({"type": "assistant", "isApiErrorMessage": True, "message": {}})
     print("Not logged in", flush=True)

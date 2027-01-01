@@ -21,7 +21,7 @@
 # $OPEN_OWNER_TIMEOUT is how many seconds the shell, and then the owner, may take to get ready (default 50 each).
 set -uo pipefail
 
-pane='' shell='' tty='' actual='' trouble=''
+pane='' shell='' tty='' actual='' trouble='' contested=''
 own='' who='the owner' place=window
 id=$(python3 -c 'import uuid; print(uuid.uuid4())')
 
@@ -91,11 +91,12 @@ shell_ready() {
 }
 
 # $trouble keeps the last thing that went wrong with looking, also when later looks work. The first turn can be over
-# between two looks, so `busy` alone would miss it. The transcript has the final name before the first prompt. Its last
-# line may still be half written. The user can turn transcripts off, and then only the list knows.
+# between two looks, so `busy` alone would miss it. Claude Code can take the first prompt before it takes another name,
+# so a name that another live session holds is not final yet, and $contested is set. The transcript's last line may still
+# be half written. The user can turn transcripts off, and then only the list knows.
 owner_working() {
-  local seen
-  if seen=$(python3 -c '
+  local seen status
+  seen=$(python3 -c '
 import glob, json, os, subprocess, sys
 name, begun = "", False
 config = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
@@ -106,24 +107,38 @@ for path in glob.glob(glob.escape(config) + "/projects/*/" + sys.argv[1] + ".jso
             name = row["agentName"]
         elif row.get("type") in ("user", "assistant") and not row.get("isMeta"):
             begun = not row.get("isApiErrorMessage")
-trouble = ""
-if not (begun and name):
-    try:
-        listed = subprocess.run(["claude", "agents", "--json"], capture_output=True, text=True, timeout=5)
-        for session in json.loads(listed.stdout or "[]"):
-            if session.get("sessionId") == sys.argv[1] and (begun or session.get("status") == "busy"):
-                name, begun = session["name"], True
-        trouble = listed.stderr.strip()
-    except Exception as error:
-        trouble = str(error)
-print((name or sys.argv[2]) if begun else trouble)
-sys.exit(not begun)' "$id" "$name" 2>&1); then
-    actual=${seen##*$'\n'}
-  else
-    seen=${seen##*$'\n'}
-    trouble=${seen:-$trouble}
-    return 1
-  fi
+trouble, mine, held = "", None, set()
+try:
+    listed = subprocess.run(["claude", "agents", "--json"], capture_output=True, text=True, timeout=5)
+    for session in json.loads(listed.stdout or "[]"):
+        if session.get("sessionId") == sys.argv[1]:
+            mine = session["name"]
+            if not (begun and name) and (begun or session.get("status") == "busy"):
+                name, begun = mine, True
+        elif "pid" in session:
+            held.add(session.get("name"))
+    trouble = listed.stderr.strip()
+except Exception as error:
+    trouble = str(error)
+name = name or sys.argv[2]
+if name in held and mine:
+    name = mine
+print(name if begun else trouble)
+sys.exit((3 if name in held else 0) if begun else 1)' "$id" "$name" 2>&1)
+  status=$?
+  seen=${seen##*$'\n'}
+  case $status in
+    0) actual=$seen contested='' ;;
+    3) actual=$seen contested=1 ;;
+    *)
+      trouble=${seen:-$trouble}
+      return 1
+      ;;
+  esac
+}
+
+owner_named() {
+  owner_working && [ -z "$contested" ]
 }
 
 # The transcript's last line may still be half written.
@@ -299,7 +314,7 @@ config="-u CLAUDE_CONFIG_DIR"
 [ -z "${CLAUDE_CONFIG_DIR:-}" ] || config=CLAUDE_CONFIG_DIR=$(printf %q "$CLAUDE_CONFIG_DIR")
 tmux send-keys -t "$pane" -l "env $config CLAUDE_CODE_NO_FLICKER=1 claude --session-id=$id --name=$(printf %q "$name")${mode:+ --permission-mode $mode} -- \"\$(<$(printf %q "$file"))\""
 tmux send-keys -t "$pane" Enter
-wait_until owner_working || fail "$who did not start working${trouble:+. Looking at it went wrong at least once, the last time with: $trouble}"
+wait_until owner_named || owner_working || fail "$who did not start working${trouble:+. Looking at it went wrong at least once, the last time with: $trouble}"
 
 opened=$pane pane=''
 tmux rename-window -t "$opened" -- "$(literal "$actual")"

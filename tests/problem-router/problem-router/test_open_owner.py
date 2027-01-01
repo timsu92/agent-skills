@@ -248,11 +248,11 @@ class OpenOwner(Tmux):
 
     def test_the_real_name_is_known_from_the_list_or_the_transcript_alone(self):
         self.opened()
-        for how in "list fails", "no transcript":
+        for how, name in ("list fails", "75-main-flow-quiet-river"), ("no transcript", "75-main-flow-quiet-river-2"):
             with self.subTest(how):
                 self.behave(how)
                 self.opened()
-                self.assertIn("name: 75-main-flow-quiet-river\n", self.out)
+                self.assertIn(f"name: {name}\n", self.out)
 
     def test_the_owner_gets_the_callers_permission_mode(self):
         folder = self.tmp / "config/projects/-repo"

@@ -103,8 +103,8 @@ exec '{shutil.which("tmux")}' "$@"
         self.assertEqual(self.sessions(), ["75-main-flow", "75-main-flow-2", "user"])
         before = self.windows()
         command = self.opened_apart()
-        self.assertIn("name: 75-main-flow-quiet-river\n", self.out)
-        self.assertCountEqual(self.windows(), [*before, "75-main-flow-3:75-main-flow-quiet-river"])
+        self.assertIn("name: 75-main-flow-quiet-river-2\n", self.out)
+        self.assertCountEqual(self.windows(), [*before, "75-main-flow-3:75-main-flow-quiet-river-2"])
         self.assert_attaches(command, "75-main-flow-3")
 
     def test_a_session_of_its_own_can_be_attached_to_whatever_its_name(self):
