@@ -21,7 +21,7 @@
 # $OPEN_OWNER_TIMEOUT is how many seconds the shell, and then the owner, may take to get ready (default 50 each).
 set -uo pipefail
 
-pane='' shell='' tty='' actual='' trouble='' contested=''
+pane='' shell='' tty='' actual='' trouble='' contested='' begun=''
 own='' who='the owner' place=window
 id=$(python3 -c 'import uuid; print(uuid.uuid4())')
 
@@ -92,8 +92,10 @@ shell_ready() {
 
 # $trouble keeps the last thing that went wrong with looking, also when later looks work. The first turn can be over
 # between two looks, so `busy` alone would miss it. Claude Code can take the first prompt before it takes another name,
-# so a name that another live session holds is not final yet, and $contested is set. The transcript's last line may still
-# be half written. The user can turn transcripts off, and then only the list knows.
+# so a name that another live session holds is not final yet, and $contested is set, which only a list that can be read
+# takes back. Once a look has seen the owner working, it has begun for good, because a later look can find it idle with
+# no transcript. The transcript's last line may still be half written. The user can turn transcripts off, and then only
+# the list knows.
 owner_working() {
   local seen status
   seen=$(python3 -c '
@@ -107,34 +109,32 @@ for path in glob.glob(glob.escape(config) + "/projects/*/" + sys.argv[1] + ".jso
             name = row["agentName"]
         elif row.get("type") in ("user", "assistant") and not row.get("isMeta"):
             begun = not row.get("isApiErrorMessage")
-trouble, mine, held = "", None, set()
+trouble, mine, held, looked = "", None, set(), False
 try:
     listed = subprocess.run(["claude", "agents", "--json"], capture_output=True, text=True, timeout=5)
     for session in json.loads(listed.stdout or "[]"):
         if session.get("sessionId") == sys.argv[1]:
             mine = session["name"]
-            if not (begun and name) and (begun or session.get("status") == "busy"):
+            if not (begun and name) and (begun or sys.argv[3] or session.get("status") == "busy"):
                 name, begun = mine, True
         elif "pid" in session:
             held.add(session.get("name"))
-    trouble = listed.stderr.strip()
+    trouble, looked = listed.stderr.strip(), listed.returncode == 0
 except Exception as error:
     trouble = str(error)
 name = name or sys.argv[2]
 if name in held and mine:
     name = mine
 print(name if begun else trouble)
-sys.exit((3 if name in held else 0) if begun else 1)' "$id" "$name" 2>&1)
+sys.exit((3 if name in held or sys.argv[4] and not looked else 0) if begun else 1)' "$id" "$name" "$begun" "$contested" 2>&1)
   status=$?
   seen=${seen##*$'\n'}
   case $status in
-    0) actual=$seen contested='' ;;
-    3) actual=$seen contested=1 ;;
-    *)
-      trouble=${seen:-$trouble}
-      return 1
-      ;;
+    0) actual=$seen contested='' begun=1 ;;
+    3) actual=$seen contested=1 begun=1 ;;
+    *) trouble=${seen:-$trouble} ;;
   esac
+  [ -n "$begun" ]
 }
 
 owner_named() {
@@ -209,16 +209,23 @@ name_session() {
 }
 
 # Prints the name of the live Claude Code with that session ID. Exit 1 when there is none, 2 when the list cannot tell.
+# Claude Code lists the sessions of its own config folder only, so $2, as the mark keeps it, says where to look.
 live_name() {
   python3 -c '
-import json, subprocess, sys
+import json, os, subprocess, sys
 try:
-    listed = subprocess.run(["claude", "agents", "--json"], capture_output=True, text=True, timeout=5, check=True)
+    env = dict(os.environ)
+    if len(sys.argv) > 2:
+        env.pop("CLAUDE_CONFIG_DIR", None)
+        if sys.argv[2] != "-":
+            env["CLAUDE_CONFIG_DIR"] = os.fsdecode(bytes.fromhex(sys.argv[2]))
+    listed = subprocess.run(["claude", "agents", "--json"], env=env, capture_output=True, text=True, timeout=5,
+                            check=True)
     names = [s["name"] for s in json.loads(listed.stdout) if s.get("sessionId") == sys.argv[1] and "pid" in s]
 except Exception:
     sys.exit(2)
 print(*names[:1])
-sys.exit(not names)' "$1"
+sys.exit(not names)' "$@"
 }
 
 # The line moves the caller's window, with what runs in it, into a tmux session that it makes. Two coordinators in one
@@ -246,20 +253,23 @@ turn_away() {
   exit 1
 }
 
-# The tmux session keeps its coordinator's pane and session ID in a user option, where the coordinators of other
-# repositories see them too. tmux compares and sets it in one step, so of two that run at once only one gets it. It does
-# not stand in the way when it cannot tell whether the other one still runs.
+# The tmux session keeps its coordinator's pane, session ID and config folder in a user option, where the coordinators
+# of other repositories see them too. The folder is in hex, or - for none, so that nothing in it means something to tmux.
+# tmux compares and sets the option in one step, so of two that run at once only one gets it. The same session ID is the
+# same coordinator, also after --resume in another pane. It does not stand in the way when it cannot tell whether the
+# other one still runs.
 take_coordinator() {
-  local session held other id other_name me attempt mark=@open-owner-coordinator
+  local session held other id kept other_name me folder=- attempt mark=@open-owner-coordinator
   [ -n "${TMUX_PANE:-}" ] || return 0
   session=$(tmux display-message -p '#{session_id}')
-  me="$TMUX_PANE ${CLAUDE_CODE_SESSION_ID:-}"
+  [ -z "${CLAUDE_CONFIG_DIR:-}" ] || folder=$(printf %s "$CLAUDE_CONFIG_DIR" | od -An -v -tx1 | tr -d ' \n')
+  me="$TMUX_PANE ${CLAUDE_CODE_SESSION_ID:-} $folder"
   for attempt in 1 2 3; do
     held=$(tmux show-options -qv -t "$session" $mark)
-    read -r other id <<<"$held"
-    if [ -n "$held" ] && [ "$other" != "$TMUX_PANE" ] &&
+    read -r other id kept <<<"$held"
+    if [ -n "$held" ] && [ "$other" != "$TMUX_PANE" ] && [ "$id" != "${CLAUDE_CODE_SESSION_ID:-}" ] &&
       tmux list-panes -s -t "$session" -F '#{pane_id}' | grep -qx "$other"; then
-      other_name=$(live_name "$id")
+      other_name=$(live_name "$id" "$kept")
       case $? in
         0) turn_away "$other" "$other_name" ;;
         2) return 0 ;;

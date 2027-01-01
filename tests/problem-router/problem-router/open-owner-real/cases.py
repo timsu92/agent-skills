@@ -107,8 +107,9 @@ def screen(target):
     return sh("tmux", "capture-pane", "-p", "-J", "-t", target)
 
 
-def sessions():
-    return {s["name"]: s for s in json.loads(sh("claude", "agents", "--json"))}
+def sessions(config=None):
+    folder = [] if config is None else ["env", f"CLAUDE_CONFIG_DIR={config}"]
+    return {s["name"]: s for s in json.loads(sh(*folder, "claude", "agents", "--json"))}
 
 
 def windows():
@@ -132,13 +133,13 @@ MAIN = ("user:main", "main-session")
 
 
 def main_calls(tool, arguments, caller=MAIN):
-    target, name = caller
+    target, name, *config = caller  # the third is its config folder, when it has one of its own
     prompt = "CALL " + json.dumps({"name": tool, "input": arguments}, ensure_ascii=False)
-    before = len(transcript(name))
+    before = len(transcript(name, *config))
     type_in(target, prompt)
 
     def result():
-        for row in transcript(name)[before:]:
+        for row in transcript(name, *config)[before:]:
             if row.get("type") == "user" and isinstance(row["message"]["content"], list):
                 for block in row["message"]["content"]:
                     if block["type"] == "tool_result":
@@ -147,9 +148,9 @@ def main_calls(tool, arguments, caller=MAIN):
     return wait(f"the result of {tool}", result, 110)
 
 
-def transcript(name):
-    session = sessions()[name]["sessionId"]
-    found = list((HOME / ".claude/projects").glob(f"*/{session}.jsonl"))
+def transcript(name, config=None):
+    session = sessions(config)[name]["sessionId"]
+    found = list((pathlib.Path(config or HOME / ".claude") / "projects").glob(f"*/{session}.jsonl"))
     return [json.loads(line) for line in found[0].read_text().splitlines()] if found else []
 
 
@@ -259,7 +260,8 @@ def case_own_session():
 
 def case_second_coordinator():
     """Another main session in the same tmux session is turned away. The printed line moves it into a tmux session of its
-    own, where it keeps running and opens its owner."""
+    own, where it keeps running and opens its owner. The first one, resumed in another window, is still the
+    coordinator."""
     def option():
         return sh("tmux", "show-options", "-qv", "-t", "=user:", "@open-owner-coordinator").split()
 
@@ -286,6 +288,63 @@ def case_second_coordinator():
     expect("the windows of the new session",
            sh("tmux", "list-windows", "-t", "=second-session:", "-F", "#{window_name}").split(), ["second", "owner-2"])
     expect("the first one keeps its mark", option()[1], sessions()["main-session"]["sessionId"])
+
+    first = sessions()["main-session"]
+    os.kill(first["pid"], signal.SIGTERM)
+    wait("the first one to end", lambda: "main-session" not in sessions())
+    sh("tmux", "new-window", "-d", "-n", "resumed", "-t", "=user:", "-c", str(REPO))
+    wait("zsh", lambda: "ready>" in screen("user:resumed"))
+    type_in("user:resumed", f"claude --resume {first['sessionId']} --name main-session --permission-mode default")
+    wait("its history", lambda: "● ok" in screen("user:resumed"))
+    expect("the session ID after --resume", sessions()["main-session"]["sessionId"], first["sessionId"])
+    opened(name="owner-3", caller=("user:resumed", "main-session"))
+    expect("the mark moves with it", option()[0],
+           sh("tmux", "display-message", "-p", "-t", "user:resumed", "#{pane_id}").strip())
+
+
+def case_config_folders():
+    """Claude Code lists only the sessions of its own config folder. A coordinator is turned away by one with another
+    folder while that one runs, both ways round, and takes its place once it has ended."""
+    other = HOME / "other config"
+    other.mkdir()
+    (other / ".claude.json").write_text((HOME / ".claude.json").read_text())
+    (other / "settings.json").write_text((HOME / ".claude/settings.json").read_text())
+
+    def holder():
+        return sh("tmux", "show-options", "-qv", "-t", "=user:", "@open-owner-coordinator").split()[1:]
+
+    def coordinator(name, config=None):
+        sh("tmux", "new-window", "-d", "-n", name, "-t", "=user:", "-c", str(REPO))
+        wait("zsh", lambda: "ready>" in screen(f"user:{name}"))
+        folder = f"CLAUDE_CONFIG_DIR={shlex.quote(str(config))} " if config else ""
+        type_in(f"user:{name}", f"{folder}claude --name {name} --permission-mode default hello")
+        wait("its first answer", lambda: "● ok" in screen(f"user:{name}"))
+        return (f"user:{name}", name, config) if config else (f"user:{name}", name)
+
+    def leave(name, config=None):
+        os.kill(sessions(config)[name]["pid"], signal.SIGTERM)
+        wait(f"{name} to end", lambda: name not in sessions(config))
+
+    def turned_away(caller, by):
+        result = open_owner(name="owner-x", caller=caller)
+        expect(f"{caller[1]} is turned away by {by}, output {result!r}",
+               "exit=1" in result and f'already has a coordinator, "{by}"' in result)
+
+    def takes_over(caller, owner, config=None):
+        result = open_owner(name=owner, caller=caller)
+        expect(f"{caller[1]} opens its owner, output {result!r}", "exit=0" in result)
+        expect("who the tmux session records", holder(), [sessions(config)[caller[1]]["sessionId"],
+                                                          str(config).encode().hex() if config else "-"])
+
+    opened()
+    elsewhere = coordinator("elsewhere", other)
+    turned_away(elsewhere, "main-session")
+    leave("main-session")
+    takes_over(elsewhere, "owner-2", other)
+    third = coordinator("third")
+    turned_away(third, "elsewhere")
+    leave("elsewhere", other)
+    takes_over(third, "owner-3")
 
 
 def case_startup_question():

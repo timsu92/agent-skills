@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """A stand-in for the `claude` CLI, for test_open_owner*.py. Like Claude Code, a session is idle before it is busy, takes
-another name when a live session already has the one asked for, and writes its transcript below the config folder."""
+another name when a live session already has the one asked for, writes its transcript below the config folder, and lists
+only the sessions of its own config folder."""
 import fcntl
 import json
 import os
@@ -10,23 +11,27 @@ import time
 
 folder = pathlib.Path(os.environ["FAKE_CLAUDE_DIR"])
 behaviour = (folder / "behaviour").read_text() if (folder / "behaviour").exists() else ""
+config = os.environ.get("CLAUDE_CONFIG_DIR") or None
 
 
 def sessions():
     found = [json.loads(path.read_text()) for path in (folder / "sessions").glob("*.json")]
+    found = [s for s in found if s.pop("configDir", None) == config]
     alive = [s for s in found if "pid" not in s or pathlib.Path(f"/proc/{s['pid']}").exists()]
     return sorted(alive, key=lambda s: "pid" in s)
 
 
 if sys.argv[1:] == ["agents", "--json"]:
+    if (folder / "prompted").exists():
+        with (folder / "looked").open("a") as looked:
+            looked.write("\n")
+    if (folder / "broken").exists():
+        sys.exit("the list is broken")
     if "list hangs" in behaviour:
         time.sleep(60)
     if "list fails" in behaviour and not ("only once" in behaviour and (folder / "failed").exists()):
         (folder / "failed").touch()
         sys.exit("the list is broken")
-    if (folder / "prompted").exists():
-        with (folder / "looked").open("a") as looked:
-            looked.write("\n")
     print(json.dumps(sessions()))
     sys.exit()
 
@@ -39,7 +44,8 @@ if "trust" in behaviour:
 
 options = dict(a.split("=", 1) for a in sys.argv[1:sys.argv.index("--")] if "=" in a)
 name = options["--name"]
-entry = {"pid": os.getpid(), "sessionId": options["--session-id"], "name": name, "kind": "interactive"}
+entry = {"pid": os.getpid(), "sessionId": options["--session-id"], "name": name, "kind": "interactive",
+         "configDir": config}
 mine = folder / "sessions" / f"{os.getpid()}.json"
 transcript = pathlib.Path(os.environ.get("CLAUDE_CONFIG_DIR") or pathlib.Path.home() / ".claude") / "projects/-repo"
 rows = []
@@ -62,7 +68,7 @@ def write(*more):
 with open(folder / "naming", "w") as naming:  # two that start at once get two names
     fcntl.flock(naming, fcntl.LOCK_EX)
     taken = [s["name"] for s in sessions()]
-    if name in taken and behaviour not in ("late rename", "no rename"):
+    if name in taken and "late rename" not in behaviour and "no rename" not in behaviour:
         name, number = name + "-quiet-river", 1
         while name in taken:  # no two live sessions of Claude Code share a name
             name, number = f"{options['--name']}-quiet-river-{number + 1}", number + 1
@@ -74,12 +80,14 @@ time.sleep(1)
 if "never busy" not in behaviour:
     status("busy")
 write({"type": "user", "message": {}})
-if behaviour == "late rename":  # Claude Code can take the first prompt before it takes another name
+# Claude Code can take the first prompt before it takes another name, and the turn can be over by then.
+if "late rename" in behaviour or "goes idle" in behaviour:
     (folder / "prompted").touch()
     while not (folder / "rename").exists():
         time.sleep(0.05)
-    entry["name"] += "-quiet-river"
-    status("busy")  # only the list has the new name, as before the transcript is written
+    if "late rename" in behaviour:
+        entry["name"] += "-quiet-river"  # only the list has the new name, as before the transcript is written
+    status("idle" if "goes idle" in behaviour else "busy")
 if "api error" in behaviour:
     write({"type": "assistant", "isApiErrorMessage": True, "message": {}})
     print("Not logged in", flush=True)

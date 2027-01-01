@@ -21,6 +21,47 @@ class LateName(Tmux):
         self.assertIn("name: 75-main-flow-quiet-river\n", out, err)
         self.assertEqual(self.windows(), ["user:main", "user:75-main-flow", "user:75-main-flow-quiet-river"])
 
+    def looks(self, process, more):
+        """Returns once the script has read the list that many more times, or has ended."""
+        looked = self.tmp / "fake/looked"
+        count = lambda: len(looked.read_text().splitlines()) if looked.exists() else 0
+        start = count()
+        self.wait(lambda: process.poll() is not None or count() >= start + more)
+
+    def test_an_owner_seen_working_has_begun_when_its_turn_is_over_before_the_new_name(self):
+        self.opened()
+        self.behave("late rename, goes idle, no transcript")
+        process = self.popen()
+        self.looks(process, 2)
+        (self.tmp / "fake/rename").touch()
+        out, err = process.communicate(timeout=50)
+        self.assertIn("name: 75-main-flow-quiet-river\n", out, err)
+
+    def test_an_owner_seen_working_keeps_its_window_also_when_nothing_can_tell_any_more(self):
+        self.opened()
+        self.behave("no rename, goes idle, no transcript")
+        process = self.popen(OPEN_OWNER_TIMEOUT="600")
+        self.looks(process, 2)
+        (self.tmp / "fake/rename").touch()
+        (self.tmp / "fake/broken").touch()
+        self.looks(process, 3)
+        process.terminate()
+        _, err = process.communicate(timeout=50)
+        self.assertIn("has begun, so its window", err)
+        self.assertEqual(len(self.windows()), 3, err)
+
+    def test_a_list_that_cannot_be_read_does_not_settle_a_taken_name(self):
+        self.opened()
+        self.behave("late rename")
+        process = self.popen(OPEN_OWNER_TIMEOUT="600")
+        self.looks(process, 2)
+        (self.tmp / "fake/broken").touch()
+        self.looks(process, 3)
+        (self.tmp / "fake/rename").touch()
+        (self.tmp / "fake/broken").unlink()
+        out, err = process.communicate(timeout=50)
+        self.assertIn("name: 75-main-flow-quiet-river\n", out, err)
+
     def test_a_name_that_only_a_session_without_a_process_has_is_final(self):
         dead = {"sessionId": "x", "name": "75-main-flow", "kind": "background", "state": "working"}
         (self.tmp / "fake/sessions/dead.json").write_text(json.dumps(dead))

@@ -16,12 +16,14 @@ class Coordinator(Outside):
         """A window of the user's with a program that keeps running, as a coordinator does."""
         return self.tmux("new-window", "-d", "-P", "-F", "#{pane_id}", "-t", "=user:", "-n", name, "sleep 300")
 
-    def coordinator(self, name, pane):
+    def coordinator(self, name, pane, config=None):
         """What the Bash tool of a live coordinator in that pane has in its environment."""
         session = str(uuid.uuid4())
-        entry = {"pid": os.getpid(), "sessionId": session, "name": name, "kind": "interactive", "status": "idle"}
+        entry = {"pid": os.getpid(), "sessionId": session, "name": name, "kind": "interactive", "status": "idle",
+                 "configDir": config}
         (self.tmp / "fake/sessions" / f"{session}.json").write_text(json.dumps(entry))
-        return {"TMUX_PANE": pane, "CLAUDE_CODE_SESSION_ID": session}
+        env = {"TMUX_PANE": pane, "CLAUDE_CODE_SESSION_ID": session}
+        return env | {"CLAUDE_CONFIG_DIR": config} if config else env
 
     def gone(self, coordinator):
         (self.tmp / "fake/sessions" / f"{coordinator['CLAUDE_CODE_SESSION_ID']}.json").unlink()
@@ -70,7 +72,7 @@ class Coordinator(Outside):
                 self.opened(f"owner-{number}", **second)
                 self.assertIn(f"{new}:owner-{number}", self.windows())
                 self.assertEqual(self.of(f"={new}:owner-{number}", "#{window_width}x#{window_height}"), "150x40")
-                self.assertEqual(self.mark(f"={new}:"), f"{pane} {second['CLAUDE_CODE_SESSION_ID']}")
+                self.assertEqual(self.mark(f"={new}:"), f"{pane} {second['CLAUDE_CODE_SESSION_ID']} -")
                 self.assert_attaches(attach, new)
 
     def test_two_coordinators_in_one_window_are_taken_apart(self):
@@ -102,7 +104,11 @@ class Coordinator(Outside):
         # The same pane with another session ID, as after /clear.
         again = self.coordinator("main-session", pane)
         self.opened("owner-2", **again)
-        self.assertEqual(self.mark(), f"{pane} {again['CLAUDE_CODE_SESSION_ID']}")
+        self.assertEqual(self.mark(), f"{pane} {again['CLAUDE_CODE_SESSION_ID']} -")
+        # --resume keeps the session ID, and the pane it ran in before stays with its shell.
+        pane = self.new_pane("c")
+        self.opened("owner-3", **again | {"TMUX_PANE": pane})
+        self.assertEqual(self.mark(), f"{pane} {again['CLAUDE_CODE_SESSION_ID']} -")
         held = self.mark()
         self.opened("apart", own=True, **self.coordinator("second", self.new_pane("b")))
         self.assertEqual((self.mark(), self.mark("=apart:")), (held, ""))
@@ -116,7 +122,7 @@ class Coordinator(Outside):
         def takes_over(number):
             pane, env = coordinators[number]
             self.opened(f"owner-{number}", **env)
-            self.assertEqual(self.mark(), f"{pane} {env['CLAUDE_CODE_SESSION_ID']}")
+            self.assertEqual(self.mark(), f"{pane} {env['CLAUDE_CODE_SESSION_ID']} -")
         takes_over(0)
         self.gone(coordinators[0][1])
         takes_over(1)
@@ -130,6 +136,24 @@ class Coordinator(Outside):
         self.behave("list fails")
         self.opened("owner-4", **coordinators[4][1])
         self.assertEqual(self.mark(), held)
+
+    def test_a_coordinator_with_another_config_folder_counts_as_long_as_it_runs(self):
+        config = str(self.tmp / "c o'n \"#{x},} $y 中" / ("x" * 48))
+        holder = self.coordinator("one", self.new_pane("a"), config)
+        self.opened("owner-1", **holder)
+        # Claude Code does not list the sessions of another config folder, so both ways round have to look in the other.
+        for number, (name, folder) in enumerate((("two", None), ("three", config)), 2):
+            with self.subTest(name):
+                pane = self.new_pane(name)
+                next_one = self.coordinator(name, pane, folder)
+                move, _ = self.turned_away(next_one)
+                self.assertIn(f'already has a coordinator, "{"one" if number == 2 else "two"}"', self.err)
+                self.assertIn(f"'={name}:'", move)  # its own name, from its own folder
+                self.gone(holder)
+                self.opened(f"owner-{number}", **next_one)
+                kept = folder.encode().hex() if folder else "-"
+                self.assertEqual(self.mark(), f"{pane} {next_one['CLAUDE_CODE_SESSION_ID']} {kept}")
+                holder = next_one
 
     def test_of_two_that_run_at_once_only_one_gets_the_mark(self):
         first = self.coordinator("main-session", self.new_pane("a"))
