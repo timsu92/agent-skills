@@ -7,7 +7,7 @@
 ## 測試指令
 
 - **完整測試套件**：`python3 -m unittest discover -s tests && python3 scripts/validate.py --base origin/HEAD`。少了 `--base` 就不會檢查改了 plugin 有沒有調版本，CI 會擋下來
-- **條件式**：以 root 跑時有幾條靠檔案權限擋讀寫的測試會略過，所以也要用一般使用者跑一次。`tests/tools/tmux/` 與開 owner 的測試 (`tests/problem-router/problem-router/` 的 `test_open_owner.py`、`test_open_owner_own_session.py` 與它們的 `_zsh.py`) 在沒有 `tmux` 的機器上整個略過。連預設 tmux server 的那一條只在 CI 與 container 裡跑，因為別的地方那個 server 是開發者正在用的。沒有 `zsh` 時，這兩處 zsh 那一半不會被找到，也不顯示略過，所以全綠不代表跑過。`tests/problem-router/problem-router/real_codex.py` 對真的 Codex 檢查，同一個資料夾的 `open-owner-real/run.sh` 在 Docker 裡用真的 Claude Code 檢查開 owner 與獨立的 session，兩支都不在 `unittest discover` 裡，要手動跑
+- **條件式**：以 root 跑時有幾條靠檔案權限擋讀寫的測試會略過，所以也要用一般使用者跑一次。`tests/tools/tmux/` 與開 owner 的測試 (`tests/problem-router/problem-router/` 的 `test_open_owner*.py`，`test_open_owner_real.py` 除外) 在沒有 `tmux` 的機器上整個略過。連預設 tmux server 的那一條只在 CI 與 container 裡跑，因為別的地方那個 server 是開發者正在用的。沒有 `zsh` 時，這兩處 zsh 那一半不會被找到，也不顯示略過，所以全綠不代表跑過。`tests/problem-router/problem-router/real_codex.py` 對真的 Codex 檢查，同一個資料夾的 `open-owner-real/run.sh` 在 Docker 裡用真的 Claude Code 檢查開 owner 與獨立的 session，兩支都不在 `unittest discover` 裡，要手動跑
 - **不算數的子專案**：無
 
 ## 測試檔的位置

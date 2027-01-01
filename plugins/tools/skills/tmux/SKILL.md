@@ -1,6 +1,6 @@
 ---
 name: tmux
-description: Drives an interactive terminal program through tmux, either on a private server the agent operates alone without touching the user's tmux, or in a new window of the user's current tmux session for what the user has to see or type. Use when a task needs a program that only works interactively, such as a TUI, a REPL, a menu that asks questions, or another Claude Code session, or when the user asks for a window to watch or type in, such as to log in themselves.
+description: Drives an interactive terminal program through tmux, on a private server the agent operates alone without touching the user's tmux, in a new window of the user's current tmux session for what the user has to see or type, or in a separate tmux session for a Claude Code the user looks after themselves. Use when a task needs a program that only works interactively, such as a TUI, a REPL, a menu that asks questions, or another Claude Code session, when the user asks for a window to watch or type in, such as to log in themselves, or when they ask for a Claude Code that they will talk to.
 ---
 
 # tmux
@@ -13,6 +13,7 @@ description: Drives an interactive terminal program through tmux, either on a pr
 
 - **自己的 server** (第 1 到 6 節)：agent 自己操作的程式，使用者不用看。其他情況都用這個，拿不準時也是
 - **使用者的 tmux** (最後一節)：使用者要看得到、要能自己打字或要他自己操作的，例如登入，或他要你開一個他看的視窗
+- **使用者的 tmux 裡另一個 session** (最後一節的〈他要自己顧的 Claude Code 開在獨立的 session〉)：他要你開、之後由他直接跟它說話的 Claude Code。登入這類做完就結束的事仍然開 window
 
 ## 1. 開自己的 server
 
@@ -108,7 +109,7 @@ rm -f "${sock_path:?}"
 
 ## 使用者要看或要操作時：在他的 tmux 開新的 window
 
-這裡不用 `t`，指令直接下給 tmux，它連到 `$TMUX` 指的 server，也就是使用者正在用的那一個。第 2 到 5 節照做，`t` 換成 tmux，`main:0.0` 換成 `"${pane:?}"`，也就是下面記下的 pane 編號。`:?` 讓 `pane` 沒設好時指令直接報錯，因為 tmux 把空的目標當成你自己的 pane。第 1 節與第 6 節不做，因為在他的 server 上只開自己的 window、操作它、關掉它，他的選項與其他 pane 都照原樣。
+他要自己顧的 Claude Code 不開 window，照本節最後一小節。這裡不用 `t`，指令直接下給 tmux，它連到 `$TMUX` 指的 server，也就是使用者正在用的那一個。第 2 到 5 節照做，`t` 換成 tmux，`main:0.0` 換成 `"${pane:?}"`，也就是下面記下的 pane 編號。`:?` 讓 `pane` 沒設好時指令直接報錯，因為 tmux 把空的目標當成你自己的 pane。第 1 節與第 6 節不做，因為在他的 server 上只開自己的 window、操作它、關掉它，他的選項與其他 pane 都照原樣。
 
 ### 先確認自己在他的 tmux 裡
 
@@ -235,3 +236,22 @@ tmux list-panes -a -F '#{pane_id} #{pane_pid}' | grep -qxF "$mine" && tmux kill-
 他當下叫你關就直接關。他先前交代「跑完就關」時，結束時他正在看是預期中的事，看得出他在裡面動手才留著並告訴他：送東西前看的那三個數字裡，第二個不是 `1` (他分割了 window)、第三個不是 `0` (他在捲畫面)、畫面上有別人打的東西，或 `ready` 不成立 (有程式還在跑)。用 `kill-pane` 而不是 `kill-window`，因為他可能把這個 pane 併進自己的 window，或在旁邊分割出他的 pane，`kill-window` 會把那些一起關掉。
 
 **判準**：`mine` 那一行不在 `list-panes` 裡，或已經告訴他 window 留著。
+
+### 他要自己顧的 Claude Code 開在獨立的 session
+
+你所在的 session 裡的 window 是你在管的，他自己顧的混在裡面時，分不出哪一個歸誰。
+
+有 `problem-router:problem-router` 這支 skill 時，第一則指示寫進 `mktemp` 開的檔案，執行它的 `SKILL.md` 旁邊那支腳本，把印出的 `attach:` 指令原樣給他：
+
+```bash
+bash <problem-router 的 SKILL.md 所在目錄>/open-owner.sh --own-session <名字> <工作目錄> <指示的檔案>
+```
+
+沒有這支 skill 時照本節其他小節做，只有開的指令與告訴他怎麼過去的指令不同。開的指令換成下面這一段。名字只用字母、數字與 `-`，因為別的字元 tmux 可能改掉或當成別的意思，而同名的 session 已經存在時指令失敗，換一個名字。`destroy-unattached` 在同一次呼叫裡關掉，因為他的設定開著它時，沒人接上的 session 會馬上消失：
+
+```bash
+mine=$(tmux new-session -d -s <名字> -c <工作目錄> -P -F '#{pane_id} #{pane_pid}' \; set-option -t '=<名字>:' destroy-unattached off)
+pane=${mine% *}
+```
+
+告訴他怎麼過去的指令是 `tmux a -t '=<名字>'`。`#{socket_path}` 不是 `/tmp/tmux-<uid>/default`，或你的環境設了 `TMUX_TMPDIR` 時，他的指令要指到同一個 server，寫成 `tmux -S '<socket 路徑>' a -t '=<名字>'`

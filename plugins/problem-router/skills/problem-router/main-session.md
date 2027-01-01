@@ -58,7 +58,7 @@ claude agents --json | python3 -c 'import json,os,sys; print(next(s["name"] for 
 
 **收到 owner 的訊息、使用者跟你說話、接手、自己在 spec issue 留了驗收留言時，都照下面做一次**，不靠記憶或 owner 說的，因為它忘了說時，後面的組會一直不開。有一組正在開時，記下它的名字之前不開也不叫別組，因為從別處還看不出它開了。
 
-1. **數誰在做事**：看 ListAgents 裡的 window，與這個指令印出的列，進度檔不整份讀：
+1. **數誰在做事**：看 ListAgents 裡各組的 owner (名字記在指示最後一行的)，與這個指令印出的列，進度檔不整份讀：
 
    ```bash
    cd <主 checkout>/.problem-router/progress && awk -F'\t' '$2 ~ /^(step|upstream)$/ || $3 ~ / (停著|等空位|等確認)$/ || $3 == "叫停期間" {r[FILENAME " " ($2 == "step" ? $2 : $3)] = $0} END {for (k in r) print k "\t" r[k]}' <每一組與自己已經有的 .tsv> | sort
@@ -99,9 +99,26 @@ bash <skill-dir>/open-owner.sh <組名> <主 checkout> <主 checkout>/.problem-r
 
 重開同一組時，在同一個指令裡先刪掉這一行，開好再寫新的。owner 還沒開始做就傳過去的訊息，會排到第一則指示前面，所以等腳本印出名字才傳。
 
-失敗時 stderr 寫了原因與當時的畫面，window 已經關掉，所以處理好原因就能重跑。只有寫著 `has begun` 時不重跑，因為那個 owner 已經在做事，window 還開著，照它寫的名字記下來就好。要使用者動手的 (例如信任資料夾、登入、shell 啟動時在問問題)，讓他在那個資料夾的一個新的 window 處理，再重跑。這個 window 在裝了 `tools` 時照 `tools:tmux` 替他開好，沒裝就告訴他在哪個資料夾自己開一個。
+失敗而 stderr 寫著這個 tmux session 已經有總機時，什麼都沒開。把它印的總機名字、搬 window 的那一行與 `attach:` 指令原樣給使用者，請他執行，搬走的是你自己的 window。他說搬好了再重跑，在那之前一個 owner 都不開。
+
+其他的失敗，stderr 寫了原因與當時的畫面，window 已經關掉，所以處理好原因就能重跑。只有寫著 `has begun` 時不重跑，因為那個 owner 已經在做事，window 還開著，照它寫的名字記下來就好。要使用者動手的 (例如信任資料夾、登入、shell 啟動時在問問題)，讓他在那個資料夾的一個新的 window 處理，再重跑。這個 window 在裝了 `tools` 時照 `tools:tmux` 替他開好，沒裝就告訴他在哪個資料夾自己開一個。
 
 **完成判準**：名字記在指示的最後一行，也告訴使用者這個 window 做哪一組、可以直接在裡面打字。
+
+## 一個 tmux session 只有一個總機，使用者要自己顧的開在另一個
+
+你所在的 tmux session 裡，除了使用者自己開的，每個 window 的 Claude Code 都歸你管，所以開之前先分清楚這一個由誰顧。這份 spec 的組照上面開在 window。使用者請你開、之後由他自己顧的 (例如調查另一個 bug，或做跟這份 spec 無關的 ticket) 開在獨立的 tmux session：
+
+1. 第一則指示寫進 `mktemp` 開的檔案，寫明要做的事、使用者會直接跟它說話、不用向誰回報。`.problem-router/owners/` 裡的每一個檔案都代表一組，所以不放那裡
+2. 用同一支腳本加 `--own-session`，`<資料夾>` 是它要做事的地方。失敗時跟第 4 節一樣照 stderr 處理
+
+   ```bash
+   bash <skill-dir>/open-owner.sh --own-session <名字> <資料夾> <指示的檔案>
+   ```
+
+3. 把它印的 `attach:` 指令原樣給使用者
+
+它不是 owner，所以第 3 節不把它算成在做事的，進度檔不記它，叫停與恢復也不傳給它。
 
 ## owner 問上來時，從 tracker 推得出的直接回，推不出才問使用者
 

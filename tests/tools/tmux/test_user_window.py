@@ -627,6 +627,28 @@ class Closing(UserTmux):
                 self.wait("the prompt", idle)
 
 
+class OpeningASessionOfItsOwn(UserTmux):
+    def test_the_command_given_attaches_to_it_and_no_window_is_added(self):
+        for shell, unattached in product(SHELLS, ("off", "on")):
+            with self.subTest(shell=shell, destroy_unattached=unattached):
+                self.use_shell(shell)
+                if unattached == "on":  # a user's setting that removes a session nobody is attached to
+                    for session in "work:", "other:":
+                        self.tmux("set-option", "-t", session, "destroy-unattached", "off")
+                    self.tmux("set-option", "-g", "destroy-unattached", "on")
+                windows = self.tmux("list-windows", "-t", "work:", "-F", "#{window_id}").stdout
+                script = block("new-session").replace("<名字>", "bug-42").replace("<工作目錄>", shlex.quote(str(self.tmp)))
+                result = self.agent_runs(f'{script}\nprintf "%s\\n%s\\n" "$mine" "$pane"', shell)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                mine, pane = result.stdout.splitlines()
+                self.assertEqual(self.display(pane, "#{session_name}"), "bug-42")
+                self.assertEqual(self.tmux("list-windows", "-t", "work:", "-F", "#{window_id}").stdout, windows)
+                self.wait("the prompt", lambda: self.is_ready(mine, shell))
+                command = prose(r"寫成 `(tmux -S '<socket 路徑>' a -t '=<名字>')`")
+                self.attach("bug-42", command.replace("<socket 路徑>", str(self.sockets[self.socket]))
+                            .replace("<名字>", "bug-42"))
+
+
 class CustomisedTmux(UserTmux):
     config = ("set -g base-index 1\nsetw -g pane-base-index 1\nset -g prefix C-a\nunbind C-b\n"
               "set -g remain-on-exit on\nset -g allow-rename on\nset -g renumber-windows on\nset -g mouse on\n")

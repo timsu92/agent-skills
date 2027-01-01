@@ -35,6 +35,8 @@ session 關掉之後要接著做，開一個新的，告訴它接著做哪一份
 ### window 與用量：同時做的有上限，你可以叫停或改決定
 
 - 一份 spec 分成好幾組、而你在 tmux 裡用 Claude Code 時，在你的 tmux session 裡一組開一個 window，各跑一個獨立的 Claude Code session，用的是你的帳號額度，權限模式跟原本的 session 相同。window 是一個接一個開的，因為同時做的越多，額度用得越快：平時只有一個在做，它剩 1 張 ticket 才開下一個，同時在做的最多 2 個。剩下的 ticket 都在等你回答或等別組的不算在做，所以下一組會先開，而你回答時沒有空位的話，它等到有空位才接著做。你直接在它的 window 叫它現在做時它照做，在做的會暫時超過 2 個。window 在背景開，不會切走你的畫面，開不起來時會自己關掉，做完的則留著由你關。window 裡是 shell 加上它啟動的 `claude`，所以按 Ctrl+Z 回到 shell、`fg` 回去，而停住的期間別的 session 傳來的訊息會排隊
+- 一個 tmux session 只有一個總機，因為裡面除了你自己開的 window 都歸它管。同一個 session 裡已經有另一個總機時 (例如另一個 repo 的)，後來的不開 owner，告訴你那一個的名字與一行指令，你執行後它的 window 搬到自己的 tmux session，裡面的 Claude Code 不中斷
+- 你請總機開一個由你自己顧的 Claude Code (例如另外查一個 bug) 時，它開在獨立的 tmux session，給你 `tmux a -t` 的指令。它不算進總機在帶的組，叫停也不傳給它
 - 每個 session 最多同時做 3 張 ticket，只有一組時也一樣，暫停的不算
 - spec 發出去之後想推翻它、ADR 或回答過的決定時 (告訴過你的小事除外，你不同意就直接改)，相關的組先只評估、只停會被改到的 ticket，你看過影響並確認之前，程式、文件、spec 與 ticket 都維持原樣。評估寫在 `.problem-router/reviews/`，要改的是共用的程式時另外派一個 subagent 查會弄壞什麼。要改的部分屬於已經關掉的 ticket 時開新的
 - 你說「先暫停」時不再派新的工作，在跑的實作者做完手上那一小步並 commit 才停，所以不是立刻停下。沒指定哪一組就全部停，在某一組的 window 說只停那一組。停好之後告訴你做到哪裡，你說繼續才接著做。叫停的組你只叫它做一件事時，做完照樣停著
@@ -149,7 +151,7 @@ Ubuntu 26.04 已經內建這份 profile，只要裝 `bubblewrap`，不用跑後�
 - `spec-layer.md`〈開工對帳〉靠進度檔的 `worktree` 列認出哪些 worktree 是這條流程開的，那一列的寫法在 `progress-file.md`
 - 怎麼叫 Codex 與 Gemini 問問題、改檔案只寫在 `external-models.md`，`SKILL.md`〈三層〉、`spec-layer.md` 的架構一節與 `acceptance.md` 的過夜一節連到它。`acceptance.md` 與 `spec-layer.md`〈收尾〉指到 `owners.md`，怎麼傳訊息、怎麼等別的 session 只寫在那裡。什麼時候通知哪一組、開哪一組只寫在 `main-session.md` (`acceptance.md` 指到它的〈一組做完之後〉)，而「驗收過」與「還沒驗收過」是什麼意思只寫在 `acceptance.md`
 - `spec-layer.md` 規定的架構一節是 `ticket-layer.md` 第 1 步檢查前提與測試切入點的依據，它也用小標題指到〈只有主 session 改 spec issue，每次修改留一則留言〉、〈分組寫回 spec issue 的架構一節〉與〈開 integration branch〉，節名改了要一起改
-- `main-session.md` 寫出 `open-owner.sh` 的三個參數、它印的 `name:` 與 `has begun`。`spec-layer.md` 的〈授權〉、`SKILL.md` 的分岔表與尺寸表、`resume-old-work.md` 指到 `main-session.md`，`spec-layer.md`〈只有主 session 改 spec issue，每次修改留一則留言〉與 `pausing.md` 指到 `owners.md`
+- `main-session.md` 寫出 `open-owner.sh` 的三個參數、`--own-session`、它印的 `name:`、`attach:`、`has begun` 與「已經有總機」那一則訊息，`tools:tmux` 也寫出 `--own-session`。`spec-layer.md` 的〈授權〉、`SKILL.md` 的分岔表與尺寸表、`resume-old-work.md` 指到 `main-session.md`，`spec-layer.md`〈只有主 session 改 spec issue，每次修改留一則留言〉與 `pausing.md` 指到 `owners.md`
 - `main-session.md` 的第一則指示點名 `owners.md` 與它的接手那一節、`ticket-layer.md` 的七步，以及 `spec-layer.md` 的〈開 integration branch〉、〈ticket 迴圈〉與〈收尾〉，並把授權留言的內容抄給 owner，所以〈授權〉的項目增減時，看範本涵蓋得到嗎
 - owner 停下來時記的 `<組名> 停著` 寫在 `owners.md`，只說它有沒有在做事，使用者讓不讓它做看總機的 `叫停期間` 列。`progress-file.md` 的〈其他的列〉與接手步驟、`pausing.md`〈回答〉靠 `停著` 分辨能不能直接接著做，改其中一處時其他要一起看。自己一組接一組帶的主 session 沒有 `叫停期間` 列，叫停也記在 `停著`，接手步驟挑進度檔的清單把它排在最前面，因為挑中之後只讀那一份，排在後面就看不到別組的叫停
 - 開下一組的條件在 `main-session.md`〈平時只讓一個 owner 做事，它剩 1 張 ticket 才開下一個〉，它數的東西寫在別的地方：owner 什麼時候通知、怎麼記停著在 `owners.md`，暫停怎麼辨認在 `pausing.md`，驗收留言與收尾退回的 `step` 在 `acceptance.md`，分組在 `spec-layer.md`，叫停期間誰能動在 `main-session.md`〈使用者叫停：都停好了才回報，他說繼續之前不派新的工作〉，指令照 `progress-file.md` 的欄位。改其中一項時，看那一節還數得出來嗎
@@ -286,9 +288,10 @@ python3 tests/problem-router/problem-router/real_codex.py          # 全部，�
 - `claude -- "<文字>"` 原樣送出第一則訊息，`/` 開頭的當成指令執行
 - 兩個 session 的權限模式一個跳過詢問、另一個沒有時，訊息被扣住，其他組合直接送達，規則見[官方文件](https://code.claude.com/docs/en/cross-session-messaging)。目前的權限模式只有 transcript 裡最後一則 `permissionMode` 看得到，讀不到時腳本會在 stderr 說明，並照你預設的模式開
 - `owners.md` 那張表引用了訊息送不到時看到的三種原文 (`held by the receiving session`、`Failed to send`、`No agent named … is reachable`)，這三句測試不會檢查，改版後要自己看
+- session 裡跑的指令讀得到 `CLAUDE_CODE_SESSION_ID`，而它就是 `claude agents --json` 裡那一筆的 `sessionId`，腳本靠這兩項認出 tmux session 記著的總機還在不在
 
 **shell 的行為**：`open-owner.sh` 要等 shell 讀得到指令才打字，不然打進去的字會被啟動檔裡正在等回答的東西吃掉。它先看終端機的設定，zsh 的行編輯器會打開 `inlcr`，bash 的會關掉 `icrnl`，而啟動檔裡用 `read` 問問題時兩者都不會變。啟動檔跑的程式卻可能把終端機設成一樣的樣子，例如切成 raw 模式或用 `read -e` 的腳本，所以在 Linux 上再從 `/proc` 看拿著終端機的是誰。互動的 shell 忽略 Ctrl+Z 的訊號而腳本不會，但是 bash 跑啟動檔時跟它叫的程式在同一個 process group，所以另外要求它不是停在等子程序或 pipe (kernel 的 `wchan`)。啟動檔用 `trap` 接住 Ctrl+Z 的訊號時，shell 改成接住而不是忽略，所以 pane 自己的 shell 兩種都算，而別的程序只算忽略，因為全螢幕的程式也會接住它。拿著終端機的 process group，第一個程序已經結束時 (例如開了 `set -m` 又用 pipe 執行會問問題的程式)，前面還有別的程序，當作沒就緒。其他 kernel 不說的項目 (macOS 沒有 `/proc`) 當作就緒。分不出來的是 shell 自己在問問題，也就是啟動檔直接用 bash 的 `read -e` 或 zsh 的 `vared`，這時指令打進那個問題裡，owner 不會開始做，腳本回報失敗並印出畫面。要支援別種 shell，就要找出它的行編輯器改了哪一項。
 
 **50 分鐘的總上限**：一次 `review` 或外部模型的呼叫最久 50 分鐘，是為了讓等待不碰到 prompt cache 的一小時並留 10 分鐘的餘裕，session 也不會閒置到 auto compact，所以調整 `external_cli.py` 與兩支腳本的各段上限時，總和不要超過它。`agents/external-model.md` 給 Bash 的 `timeout` 也要比它長。
 
-**驗證**：改了 `codex-review.py`、`external-model.py`、`external_cli.py`、`worktree.py`、`worktree-leftovers.sh` 或 `open-owner.sh` 之後跑 `python3 -m unittest discover -s tests`。`test_open_owner.py` 用假的 `claude` 配上真的 tmux，bash 與 zsh 各跑一次 (zsh 那一半在 `test_open_owner_zsh.py`，因為 CI 讓測試檔平行跑，兩個 shell 放同一個檔案就超過兩分鐘)，本機沒有 zsh 時只跑 bash 那一半，CI 兩種都有。改了 `open-owner.sh` 另外跑上面那支 `run.sh`。其他檔案是給 agent 讀的 markdown，沒有單元測試，改了之後怎麼驗證、跑到哪裡看[測試 skill 的行為](../testing-skills.md)。
+**驗證**：改了 `codex-review.py`、`external-model.py`、`external_cli.py`、`worktree.py`、`worktree-leftovers.sh` 或 `open-owner.sh` 之後跑 `python3 -m unittest discover -s tests`。`test_open_owner*.py` 用假的 `claude` 配上真的 tmux，跟 shell 有關的幾支 bash 與 zsh 各跑一次 (zsh 那一半在檔名以 `_zsh.py` 結尾的檔案，因為 CI 讓測試檔平行跑，兩個 shell 放同一個檔案就超過兩分鐘)，本機沒有 zsh 時只跑 bash 那一半，CI 兩種都有。改了 `open-owner.sh` 另外跑上面那支 `run.sh`。其他檔案是給 agent 讀的 markdown，沒有單元測試，改了之後怎麼驗證、跑到哪裡看[測試 skill 的行為](../testing-skills.md)。
