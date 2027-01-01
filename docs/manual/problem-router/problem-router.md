@@ -37,6 +37,8 @@ session 關掉之後要接著做，開一個新的，告訴它接著做哪一份
 - 一份 spec 分成好幾組、而你在 tmux 裡用 Claude Code 時，在你的 tmux session 裡一組開一個 window，各跑一個獨立的 Claude Code session，用的是你的帳號額度，權限模式跟原本的 session 相同。window 是一個接一個開的，因為同時做的越多，額度用得越快：平時只有一個在做，它剩 1 張 ticket 才開下一個，同時在做的最多 2 個。剩下的 ticket 都在等你回答或等別組的不算在做，所以下一組會先開，而你回答時沒有空位的話，它等到有空位才接著做。你直接在它的 window 叫它現在做時它照做，在做的會暫時超過 2 個。window 在背景開，不會切走你的畫面，開不起來時會自己關掉，做完的則留著由你關。window 裡是 shell 加上它啟動的 `claude`，所以按 Ctrl+Z 回到 shell、`fg` 回去，而停住的期間別的 session 傳來的訊息會排隊
 - 一個 tmux session 只有一個總機，因為裡面除了你自己開的 window 都歸它管。同一個 session 裡已經有另一個總機時 (例如另一個 repo 的)，後來的不開 owner，告訴你那一個的名字與一行指令，你執行後它的 window 搬到自己的 tmux session，裡面的 Claude Code 不中斷
 - 你請總機開一個由你自己顧的 Claude Code (例如另外查一個 bug) 時，它開在獨立的 tmux session，給你 `tmux a -t` 的指令。它不算進總機在帶的組，叫停也不傳給它
+- 好幾組時，還有組在做或等著開的話，總機用一般文字列出編號的選項問你，問完就停下來，不跳選單，因為選單開著時它收不到 owner 的訊息
+- 帶一組的 session 派出或叫回 subagent 之後，沒有別的事就結束這一回合等通知，不用 `sleep` 乾等，所以你打的字馬上進得去
 - 每個 session 最多同時做 3 張 ticket，只有一組時也一樣，暫停的不算
 - spec 發出去之後想推翻它、ADR 或回答過的決定時 (告訴過你的小事除外，你不同意就直接改)，相關的組先只評估、只停會被改到的 ticket，你看過影響並確認之前，程式、文件、spec 與 ticket 都維持原樣。評估寫在 `.problem-router/reviews/`，要改的是共用的程式時另外派一個 subagent 查會弄壞什麼。要改的部分屬於已經關掉的 ticket 時開新的
 - 你說「先暫停」時不再派新的工作，在跑的實作者做完手上那一小步並 commit 才停，所以不是立刻停下。沒指定哪一組就全部停，在某一組的 window 說只停那一組。停好之後告訴你做到哪裡，你說繼續才接著做。叫停的組你只叫它做一件事時，做完照樣停著
@@ -151,6 +153,7 @@ Ubuntu 26.04 已經內建這份 profile，只要裝 `bubblewrap`，不用跑後�
 - `spec-layer.md`〈開工對帳〉靠進度檔的 `worktree` 列認出哪些 worktree 是這條流程開的，那一列的寫法在 `progress-file.md`
 - 怎麼叫 Codex 與 Gemini 問問題、改檔案只寫在 `external-models.md`，`SKILL.md`〈三層〉、`spec-layer.md` 的架構一節與 `acceptance.md` 的過夜一節連到它。`acceptance.md` 與 `spec-layer.md`〈收尾〉指到 `owners.md`，怎麼傳訊息、怎麼等別的 session 只寫在那裡。什麼時候通知哪一組、開哪一組只寫在 `main-session.md` (`acceptance.md` 指到它的〈一組做完之後〉)，而「驗收過」與「還沒驗收過」是什麼意思只寫在 `acceptance.md`
 - `spec-layer.md` 規定的架構一節是 `ticket-layer.md` 第 1 步檢查前提與測試切入點的依據，它也用小標題指到〈只有主 session 改 spec issue，每次修改留一則留言〉、〈分組寫回 spec issue 的架構一節〉與〈開 integration branch〉，節名改了要一起改
+- `ticket-layer.md` 開頭靠的是 Claude Code 在 subagent 做完時通知派它的 session，用 `SendMessage` 叫回來的也通知，而 `SendMessage` 的結果不寫這件事。改版後不通知的話，owner 會停在那裡等不到結果
 - `main-session.md` 寫出 `open-owner.sh` 的三個參數、`--own-session`、它印的 `name:`、`attach:`、`has begun` 與「已經有總機」那一則訊息，`tools:tmux` 也寫出 `--own-session`。`spec-layer.md` 的〈授權〉、`SKILL.md` 的分岔表與尺寸表、`resume-old-work.md` 指到 `main-session.md`，`spec-layer.md`〈只有主 session 改 spec issue，每次修改留一則留言〉與 `pausing.md` 指到 `owners.md`
 - `main-session.md` 的第一則指示點名 `owners.md` 與它的接手那一節、`ticket-layer.md` 的七步，以及 `spec-layer.md` 的〈開 integration branch〉、〈ticket 迴圈〉與〈收尾〉，並把授權留言的內容抄給 owner，所以〈授權〉的項目增減時，看範本涵蓋得到嗎
 - owner 停下來時記的 `<組名> 停著` 寫在 `owners.md`，只說它有沒有在做事，使用者讓不讓它做看總機的 `叫停期間` 列。`progress-file.md` 的〈其他的列〉與接手步驟、`pausing.md`〈回答〉靠 `停著` 分辨能不能直接接著做，改其中一處時其他要一起看。自己一組接一組帶的主 session 沒有 `叫停期間` 列，叫停也記在 `停著`，接手步驟挑進度檔的清單把它排在最前面，因為挑中之後只讀那一份，排在後面就看不到別組的叫停

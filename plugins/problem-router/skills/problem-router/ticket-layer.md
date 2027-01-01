@@ -2,6 +2,8 @@
 
 **owner** 負責一組 ticket：派 subagent、看結果、做裁決，自己不寫程式。只有一組時，主 session 就是 owner。
 
+**等 subagent 時，做不受影響的工作，沒有就結束這一回合**，它做完的通知會叫醒你。剛派出的與用 SendMessage 叫回來的都一樣會通知，雖然 SendMessage 的結果沒有寫。只要它改一小處時也這樣等，不在前景跑 `sleep`，因為 `sleep` 跑著時使用者與總機的訊息都進不來。
+
 每張 ticket 照順序走這七步：讀 ticket 與留言、開 worktree 並列出單位、派實作者、清理、review、併入最新內容並測試、收尾。
 
 **完成判準**：每個單位都是 `done` 或 `dropped`，review 的每條 finding 都有歸類而且要修的都修好了，併入最新內容之後的完整測試是綠的，ticket 上有交接留言。
@@ -102,7 +104,7 @@ git worktree add --no-track <path> -b <ticket branch> <base>   # --no-track：�
    - **reviewer**：一個沒寫過這份程式的新 subagent，不改程式。給它 worktree、`git diff <base>...HEAD`、上面存好的檔案，要它逐條回答驗收條件做到了沒有並附證據，再找做得不對的地方：會出錯的輸入、沒有測到行為的測試、違反 repo 規則的寫法。prompt 最後貼上 [findings.md](findings.md)〈派 reviewer 時附上的回報欄位〉那一段，報告存成 `<ticket>-reviewer-<k>.md`
    - **Codex**：照 [codex-review.md](codex-review.md) 跑，不能用就略過
 3. **兩邊都回來才分類**：照 [findings.md](findings.md) 逐條確認、分類，寫成這一輪的 findings 檔。「要修」是空的，這一步就做完了
-4. **一次修完**：在進度檔補一列 `todo` 單位「修第 `<k>` 輪 findings」，把 findings 檔交給實作者一次修完，叫不回來就派一個同模型的。這三種不同：
+4. **一次修完**：在進度檔補一列 `todo` 單位「修第 `<k>` 輪 findings」，把 findings 檔交給實作者一次修完，叫不回來就派一個同模型的，交出去之後照本頁開頭那樣等。這三種不同：
    - **第 4 輪起還有 Critical 或 Important**：先照 [findings.md](findings.md)〈修了三輪還有要修的，先檢查方向再往下修〉檢查
    - **照〈實作者用哪個模型〉第 3 項用 `sonnet`，re-review 還有 Critical 或 Important**：派一個新的，`model` 明寫 owner 自己的 (例如 `opus`)，因為不寫的話會用到使用者替 subagent 設定的預設模型。給它 ticket、findings 檔與 `git diff <base>...HEAD`，在進度檔記一列，之後這張都由它修，再派新的也用這個模型
    - **re-review 只剩 Minor** (那一輪有 reviewer 的報告)：修完由 owner 看過 diff、完整測試綠了就做完第 5 步，不接第 5 小步，做完那一列的 evidence 寫看過的 commit。修正超過幾行的照常接第 5 小步，因為這裡看的是改動大小，不只是等級
