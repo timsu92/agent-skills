@@ -287,11 +287,13 @@ python3 tests/problem-router/problem-router/real_codex.py          # 全部，�
 - Claude Code 會在背景指令的輸出檔最後加一行 `[exited with code 0]`，內文要說明它不是腳本的輸出，否則 Haiku 會抄進回報或多寫一段解釋
 - `omitClaudeMd: true` 讓它不讀你的 `CLAUDE.md`，因為它只照抄狀態與路徑，不需要那些規則
 
-**開 owner 靠的 Claude Code 行為**：`open-owner.sh`、`main-session.md` 與 `owners.md` 依賴下面這幾項，都在 2.1.358 上看過。Claude Code 改版後跑 `bash tests/problem-router/problem-router/open-owner-real/run.sh`，它在 Docker 裡用真的 tmux、zsh 與最新的 Claude Code 接假的 API 跑過前六項，第一次會下載 Claude Code：
+**開 owner 靠的 Claude Code 行為**：`open-owner.sh`、`main-session.md` 與 `owners.md` 依賴下面這幾項，都在 2.1.358 上看過。Claude Code 改版後跑 `bash tests/problem-router/problem-router/open-owner-real/run.sh`，它在 Docker 裡用真的 tmux、zsh 與最新的 Claude Code 接假的 API 跑過前八項，第一次會下載 Claude Code：
 
 - `--session-id` 可以跟 `--name` 一起用，腳本自己指定 id，再用它認出 owner
-- 送出第一則訊息時，transcript 就有一列 `type` 是 `user`，更前面有一列 `agent-name` 寫著定案的名字。回答是 `assistant` 列，而沒登入這類失敗的回答也是，只是多帶著 `isApiErrorMessage`。清單變成 `busy` 時 transcript 檔已經在了，但是 `user` 那一列晚約 0.1 秒，回答也比清單變回 `idle` 晚約 0.1 秒，所以腳本先讀清單再讀 transcript，還沒寫到的就再看一次。這幾樣官方文件都沒寫，所以改版時最先看它們
-- `claude agents --json` 列出別的 window 裡的互動 session，開始做事時 `status` 是 `busy`，欄位見[官方文件](https://code.claude.com/docs/en/agent-view#list-sessions-as-json)。程序已經不在的背景 session 也會列出來，而且沒有 `pid` 與 `status`。同一頁開頭說互動 session 不會出現，講的是 agent view 的畫面，不是這個指令。腳本把它當成第二個來源，因為使用者可以關掉 transcript
+- 送出第一則訊息時，transcript 就有一列 `type` 是 `user`，更前面有一列 `agent-name` 寫著定案的名字。回答是 `assistant` 列，而沒登入這類失敗的回答也是，只是多帶著 `isApiErrorMessage`。這幾樣官方文件都沒寫，所以改版時最先看它們，以及下面兩項
+- 清單比 transcript 早變。使用者的 `UserPromptSubmit` 或 `SessionStart` hook 還在跑時清單就是 `busy`，transcript 檔要等 hook 跑完才建立，第一則訊息再晚約 0.1 秒寫進去，而回答比清單變回 `idle` 晚約 0.1 秒。hook 擋下第一則訊息時，清單變回 `idle`，檔在而裡面一直沒有那則訊息。所以開始了沒有以 transcript 為準，還沒寫到的就再看一次
+- 使用者可以關掉 transcript (`CLAUDE_CODE_SKIP_PROMPT_HISTORY`)，這時才只看清單。分辨的方法是看總機自己有沒有 transcript，因為它跟 owner 用同一個設定目錄，而它呼叫腳本時自己的檔一定已經在了，`/clear`、`--resume` 與 `--fork-session` 之後也是。只有 owner 那一邊關掉時 (例如它的資料夾另外設定)，每開一個都要等到上限才回報成功
+- `claude agents --json` 列出別的 window 裡的互動 session，開始做事時 `status` 是 `busy`，欄位見[官方文件](https://code.claude.com/docs/en/agent-view#list-sessions-as-json)。程序已經不在的背景 session 也會列出來，而且沒有 `pid` 與 `status`。同一頁開頭說互動 session 不會出現，講的是 agent view 的畫面，不是這個指令
 - 同名的 session 已經存在時，後開的自己換一個名字。通常在送出第一則訊息之前就換好，而機器忙時會晚到之後，所以另一個活著的 session 還持有那個名字時，腳本等它換好才印名字，等到上限仍沒換就印原名
 - `claude -- "<文字>"` 原樣送出第一則訊息，`/` 開頭的當成指令執行
 - session 裡跑的指令讀得到 `CLAUDE_CODE_SESSION_ID`，而它就是 `claude agents --json` 裡那一筆的 `sessionId`，`--resume` 之後也不變。這個指令只列同一個 `CLAUDE_CONFIG_DIR` 的 session。腳本靠這幾項認出 tmux session 記著的總機是不是自己、還在不在
