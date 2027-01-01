@@ -78,7 +78,7 @@ phase 寫一個詞，例如 `premise`、`review`，不寫編號，所以這些�
 - **`start`**：每次接手寫一列，也就是壓縮之後，以及新的 session 開始做這一組時。decision 寫從哪個單位或哪一步接著做，evidence 寫 worktree 與現在的 commit，result 寫 `open`
 - **`worktree`**：每開好一個 worktree 寫一列，decision 寫 `git worktree list` 印的完整路徑，evidence 寫 branch，result 寫 `open`。之後收拾時靠它認出哪些是這條流程開的
 - **`step`**：[ticket-layer.md](ticket-layer.md) 的七步與 [spec-layer.md](spec-layer.md)〈收尾〉的五步，加上主 session 做整份 spec 的驗收時的四點，每做完或跳過一步先寫一列，才開始下一步，不把好幾步合成一列，因為單位都 `done` 之後，接手的人只能從這裡知道做到哪一步，漏記的那一步會重做。decision 寫哪一步，例如 `#73 第 5 步做完`、`收尾第 1 步做完`，result 寫接下來是哪一步，例如 `next: 第 6 步`。退回前面的步驟重做時也先記一列，例如 `收尾退回第 2 步：使用者要求修改`，做法見 [acceptance.md](acceptance.md)〈進了收尾又要改時，退回前面的步驟重做碰到的部分〉
-- **`waiting`**：請別的 session 做事、等到結果才能往下時，傳出去的當下就寫一列，等到了再寫一列同樣的 decision，以最後一列為準。decision 寫哪張 ticket 或〈收尾〉哪一步在等什麼，例如 `#73 等總機決定匯出的日期格式`、`收尾第 3 步等驗收結果`，why 寫傳過去的內容，之後才重傳得出來，result 先寫 `open: 等到之後接 <哪一步>`，等到了寫 `closed: <結果>`，總機要你寫成待決問題也算等到了。還沒 `closed` 的 ticket 跟暫停的一樣不在 frontier 裡。停下整組時記的 `<組名> 停著` 也是這一種，見 [owners.md](owners.md)
+- **`waiting`**：請別的 session 做事、等到結果才能往下時，傳出去的當下就寫一列，等到了再寫一列同樣的 decision，以最後一列為準。decision 寫哪張 ticket 或〈收尾〉哪一步在等什麼，例如 `#73 等總機決定匯出的日期格式`、`收尾第 3 步等驗收結果`，why 寫傳過去的內容，之後才重傳得出來，result 先寫 `open: 等到之後接 <哪一步>`，等到了寫 `closed: <結果>`，總機要你寫成待決問題也算等到了。還沒 `closed` 的 ticket 跟暫停的一樣不在 frontier 裡。停下整組時記的 `<組名> 停著` 也是這一種，見 [owners.md](owners.md)。另開的既有問題 issue 也用這一種記，decision 寫 `既有問題 <issue>`，它不讓任何 ticket 離開 frontier，寫法見 [acceptance.md](acceptance.md)〈這次另開的既有問題 issue，PR 開好時連同建議問使用者〉
 - **`ruling`**：裁決，也就是不問人、自己做的決定。decision 寫採用的做法，why 寫考慮過的其他做法與不選的理由，result 寫後續要注意的事
 
 ## 壓縮之後或換 session 接手：先讀進度檔，再動手
@@ -88,7 +88,7 @@ phase 寫一個詞，例如 `premise`、`review`，不寫編號，所以這些�
 1. 照上面找到主 checkout。`owners/` 裡有這份 spec 的指示時，先照 [main-session.md](main-session.md)〈壓縮之後或換 session：先認出自己是總機還是 owner〉認出角色，是總機就改照那一節做。是 owner 就照 [owners.md](owners.md)〈壓縮之後或換 session 接手：owner 從進度檔接著做〉，讀那一組的指示，裡面有使用者同意過的事與總機的名字。再列出 `progress/`，挑出這一組的那一份，整份讀過。一個 session 依序帶好幾組時，在這份 spec 的進度檔裡挑，由上往下，第一個符合的就用：
    1. 有 `停著` 還沒 `closed` 的那一份，`<spec 編號>-acceptance.tsv` 也算。使用者這次說的就是繼續時，記 `closed` 再從頭挑一次
    2. 有 `改法` 列還沒 `closed` 的那一份
-   3. 照分組順序第一組還有事可做的，還沒開工、沒有進度檔的也算。收尾或重做收尾還沒走到第 5 步的 (看最後一列 `step`)，以及 tracker 上 PR 已經 merge 而還沒收拾的都算。只剩等使用者 merge 或回答的不算
+   3. 照分組順序第一組還有事可做的，還沒開工、沒有進度檔的也算。收尾或重做收尾還沒走到第 5 步的 (看最後一列 `step`)，以及 tracker 上 PR 已經 merge 而還沒收拾的都算。`既有問題` 列最後是 `open: 收尾第 5 步…` 或 `open: 要修…` 的也算。只剩等使用者 merge 或回答的不算
    4. 整份 spec 的驗收還有事可做的，依下面的順序看 `<spec 編號>-acceptance.tsv`，只剩等使用者 merge 或回答的不算：
       - `<組名> 另開小變更` (見 [acceptance.md](acceptance.md)〈進了收尾又要改時，退回前面的步驟重做碰到的部分〉) 還沒 `closed` 的，照它寫的進度檔接著做，PR 已經 merge 的收拾
       - 整份 spec 的驗收做到一半的接著做
@@ -109,6 +109,8 @@ phase 寫一個詞，例如 `premise`、`review`，不寫編號，所以這些�
    - **暫停的** (〈待決問題〉還有沒打勾的)：使用者回答之前不動它，只有停在收尾、最後一列 `step` 還不是 `next: 有回答之後…` 的，照 `problem-router:closing-a-ticket` 先做完等回答時能做、還沒做的，〈待決問題〉裡已經問過的不再問一次
    - **還在等的** (`waiting` 還沒有 `closed`，〈收尾〉的步驟也算)：也先不動它。壓縮過的先看那一列寫的報告在不在，在就請主 session 再傳一次結論，因為結果可能在壓縮前就送到了，不在才繼續等。新的 session 向主 session 重問一次 (不用再寫一列)，因為回覆可能送到已經關掉的 session
    - **其他已經開工的**：從最後一列 `step` 的 `next:` 接著做，一列都沒有就從第 1 步
+
+   `既有問題` 列不算上面的「還在等的」。每一張看最後一列，照 [acceptance.md](acceptance.md)〈這次另開的既有問題 issue，PR 開好時連同建議問使用者〉接著做：問了還沒回答的不重問，告訴使用者還在等他的事時列進去
 
    接著做時：
    - **那一步在哪裡**：七步的照 [ticket-layer.md](ticket-layer.md)，好幾張 ticket 時每一張看它自己的最後一列。〈收尾〉的照 [spec-layer.md](spec-layer.md)

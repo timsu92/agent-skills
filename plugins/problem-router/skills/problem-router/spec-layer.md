@@ -217,7 +217,7 @@ git merge --no-edit <PR base>
 
 ### 5. 告訴使用者，PR merge 之後收拾
 
-照 [acceptance.md](acceptance.md)〈通知：一組驗收過、PR 開好就說一聲，說完接著做〉。說之前先在進度檔記這一步，result 寫 `next: PR merge 之後收拾`，因為說完可能就沒有下一個回合。
+照 [acceptance.md](acceptance.md)〈通知：一組驗收過、PR 開好就說一聲，說完接著做〉。說之前先在進度檔記這一步，result 寫 `next: PR merge 之後收拾`，因為說完可能就沒有下一個回合。這一組這次另開過既有問題的 issue 時，照 [acceptance.md](acceptance.md)〈這次另開的既有問題 issue，PR 開好時連同建議問使用者〉放在同一則訊息問。
 
 自己一組接一組帶的主 session 在這裡接整份 spec 的驗收：有好幾組，每一組最新的一則驗收留言都是「驗收過」，而整份 spec 的驗收還沒開始 (主 session 自己的 `<spec 編號>-acceptance.tsv` 沒有 `worktree` 那一列)，就做〈整份 spec 的驗收〉。最後一則「驗收過」是之後才補上的也一樣。已經開始而退回這一組修的，回到它的第 3 點接著做。
 

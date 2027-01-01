@@ -23,6 +23,7 @@ session 關掉之後要接著做，開一個新的，告訴它接著做哪一份
 - spec 的全文就是 spec issue 的本文，repo 裡不會多一份檔案，理由見 [ADR 0004](../../adr/0004-spec-lives-only-on-the-tracker.md)。定完架構、切完 ticket 與實作中改到設計時，它會更新本文，每次都留一則留言寫改了什麼。改到的是介面時，每一張還開著的 ticket 上也各多一則留言
 - 做到一半要改清單外的檔案時，更新 ticket 本文的〈會改的檔案〉
 - review 找到這次改動以前就有的問題時，另開一張 issue，貼 `needs-triage` 角色的標籤。會讓你遺失資料、或讓專案主打的功能失效 (包括算出錯的結果卻不報錯) 的例外，在當下那張 ticket 修，程式裡沒有類似的做法可照時先問你
+- 另開的那些 issue，在它告訴你 PR 開好的同一則訊息裡逐張給建議：現在修、先留著或關掉，並寫明是實際遇到的還是用假資料看到的。你說要修時，由發現它的同一個 session 另開一個 PR。說先留著的不再問第二次
 - review 修完再審只剩小問題、修正也只有幾行時，不多跑一輪，由負責這一組的 session 看過改動、完整測試綠了就結束
 - 要人決定的事寫成 tracker 上的一則 comment，並在 ticket 或 spec issue 本文的〈待決問題〉節加一行 checklist，session 照樣做別的 ticket。好幾組時，負責一組的 session ([owner](../../../GLOSSARY.md#角色)) 先問帶全局的那一個 ([總機](../../../GLOSSARY.md#角色))，總機也決定不了的才會問到你，理由見 [ADR 0003](../../adr/0003-pause-the-ticket-and-ask-the-main-session-first.md)
 - 什麼時候停下、用量怎麼花、資料會不會不見，以及會改掉你說過的事，它先問你並說明代價，spec 沒寫到、好幾組時兩層 session 都同意也一樣。從你說過的話或 spec 與 ticket 推得出答案的，以及你感覺不到的 (例如內部怎麼寫)，它自己決定。做出來的跟 spec 對不起來，而對照你說過的話是 spec 寫偏了時，它改回 spec 並留言，不問你
@@ -153,6 +154,7 @@ Ubuntu 26.04 已經內建這份 profile，只要裝 `bubblewrap`，不用跑後�
 - `spec-layer.md`〈開工對帳〉靠進度檔的 `worktree` 列認出哪些 worktree 是這條流程開的，那一列的寫法在 `progress-file.md`
 - 怎麼叫 Codex 與 Gemini 問問題、改檔案只寫在 `external-models.md`，`SKILL.md`〈三層〉、`spec-layer.md` 的架構一節與 `acceptance.md` 的過夜一節連到它。`acceptance.md` 與 `spec-layer.md`〈收尾〉指到 `owners.md`，怎麼傳訊息、怎麼等別的 session 只寫在那裡。什麼時候通知哪一組、開哪一組只寫在 `main-session.md` (`acceptance.md` 指到它的〈一組做完之後〉)，而「驗收過」與「還沒驗收過」是什麼意思只寫在 `acceptance.md`
 - `spec-layer.md` 規定的架構一節是 `ticket-layer.md` 第 1 步檢查前提與測試切入點的依據，它也用小標題指到〈只有主 session 改 spec issue，每次修改留一則留言〉、〈分組寫回 spec issue 的架構一節〉與〈開 integration branch〉，節名改了要一起改
+- 既有問題的 `waiting` 列靠 decision 開頭的 `既有問題` 分辨，寫法在 `acceptance.md`，`progress-file.md` 與 `main-session.md` 的接手步驟用它把這些列挑出來，也用它排除在「做到一半」之外，改這個詞時三處一起改
 - `ticket-layer.md` 開頭靠的是 Claude Code 在 subagent 做完時通知派它的 session，用 `SendMessage` 叫回來的也通知，而 `SendMessage` 的結果不寫這件事。改版後不通知的話，owner 會停在那裡等不到結果
 - `main-session.md` 寫出 `open-owner.sh` 的三個參數、`--own-session`、它印的 `name:`、`attach:`、`has begun` 與「已經有總機」那一則訊息，`tools:tmux` 也寫出 `--own-session`。`spec-layer.md` 的〈授權〉、`SKILL.md` 的分岔表與尺寸表、`resume-old-work.md` 指到 `main-session.md`，`spec-layer.md`〈只有主 session 改 spec issue，每次修改留一則留言〉與 `pausing.md` 指到 `owners.md`
 - `main-session.md` 的第一則指示點名 `owners.md` 與它的接手那一節、`ticket-layer.md` 的七步，以及 `spec-layer.md` 的〈開 integration branch〉、〈ticket 迴圈〉與〈收尾〉，並把授權留言的內容抄給 owner，所以〈授權〉的項目增減時，看範本涵蓋得到嗎
