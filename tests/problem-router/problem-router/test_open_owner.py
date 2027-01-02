@@ -212,7 +212,7 @@ class OpenOwner(Tmux):
     def test_an_owner_that_has_begun_is_never_closed(self):
         dead = {"sessionId": "x", "name": "old", "kind": "background", "state": "working"}
         (self.tmp / "fake/sessions/dead.json").write_text(json.dumps(dead))
-        for how in [], ["never busy"], ["no transcript"], ["list fails"], ["list hangs"]:
+        for how in [], ["never busy"], ["no transcript"], ["list fails", "some work"], ["list hangs", "some work"]:
             with self.subTest(how):
                 self.behave(*how)
                 name = "-".join(["owner", *how]).replace(" ", "-")
@@ -266,7 +266,8 @@ class OpenOwner(Tmux):
 
     def test_the_real_name_is_known_from_the_list_or_the_transcript_alone(self):
         self.opened()
-        for how, name in ("list fails", "75-main-flow-quiet-river"), ("no transcript", "75-main-flow-quiet-river-2"):
+        for how, name in (("list fails, some work", "75-main-flow-quiet-river"),
+                          ("no transcript", "75-main-flow-quiet-river-2")):
             with self.subTest(how):
                 self.behave(how)
                 self.opened()

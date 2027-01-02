@@ -31,7 +31,8 @@ class Begun(Tmux):
         self.assertEqual(self.windows(), windows)
 
     def assert_opened(self, process, name):
-        out, err = process.communicate(timeout=50)
+        self.wait(lambda: process.poll() is not None)
+        out, err = process.communicate()
         self.assertIn(f"name: {name}\n", out, err)
 
     def test_an_error_as_the_only_answer_takes_back_that_it_was_seen_working(self):
@@ -56,6 +57,16 @@ class Begun(Tmux):
 
     def test_busy_is_not_enough_when_the_prompt_arrives_after_the_list_was_read(self):
         process = self.begin("late prompt", "prompt while looking", "late answer", "api error")
+        self.looks(process, 2)
+        self.assert_waits(process)
+        self.let_go(process, "answer", "isApiErrorMessage")
+        self.assert_closed(process, ["user:main"])
+
+    def test_a_list_that_cannot_be_read_is_not_busy(self):
+        process = self.begin("late prompt", "late answer", "api error")
+        self.let_go(process, "prompt", '"idle"')
+        self.assert_waits(process)
+        (self.tmp / "fake/broken").touch()
         self.looks(process, 2)
         self.assert_waits(process)
         self.let_go(process, "answer", "isApiErrorMessage")
@@ -104,6 +115,7 @@ class Begun(Tmux):
         process = self.waiting_for_the_answer_with_the_new_name()
         (self.tmp / "fake/broken").touch()
         self.looks(process, 2)
+        self.assert_waits(process)
         (self.tmp / "fake/answer").touch()
         self.assert_opened(process, "75-main-flow-quiet-river")
 
@@ -113,6 +125,35 @@ class Begun(Tmux):
         self.looks(process, 3)
         (self.tmp / "fake/answer").touch()
         self.assert_opened(process, "75-main-flow-quiet-river")
+
+    def test_the_transcript_alone_can_tell_the_new_name(self):
+        self.opened()
+        process = self.begin("late rename", "told", "late answer", "some work")
+        (self.tmp / "fake/broken").touch()
+        self.looks(process, 2)
+        (self.tmp / "fake/rename").touch()
+        (self.tmp / "fake/answer").touch()
+        self.assert_opened(process, "75-main-flow-quiet-river")
+
+    def test_a_name_in_use_is_not_final_before_the_list_has_the_owner(self):
+        self.opened()
+        process = self.begin("late listing", "no rename", "some work")
+        self.assert_waits(process)
+        (self.tmp / "fake/listed").touch()
+        self.assert_opened(process, "75-main-flow-quiet-river")
+
+    def test_remembers_from_before_the_owner_began_that_the_name_is_in_use(self):
+        self.opened()
+        process = self.begin("first another name", "no rename", "some work")
+        (self.tmp / "fake/broken").touch()
+        self.let_go(process, "named", "toolUseResult")
+        self.assert_waits(process)
+        self.assertIn("has begun, so its window", self.stopped(process)[1])
+
+    def test_the_first_name_in_the_list_is_not_the_one_the_owner_takes(self):
+        process = self.begin("first another name")
+        (self.tmp / "fake/named").touch()
+        self.assert_opened(process, "75-main-flow")
 
 
 if CI or shutil.which("bash"):

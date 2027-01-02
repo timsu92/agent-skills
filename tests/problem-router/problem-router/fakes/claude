@@ -56,6 +56,8 @@ rows = []
 
 
 def status(value):
+    if "late listing" in behaviour and not (folder / "listed").exists():
+        return
     new = mine.with_suffix(".tmp")
     new.write_text(json.dumps({**entry, "status": value}))
     new.replace(mine)
@@ -82,6 +84,10 @@ with open(folder / "naming", "w") as naming:  # two that start at once get two n
         name, number = name + "-quiet-river", 1
         while name in taken:  # no two live sessions of Claude Code share a name
             name, number = f"{options['--name']}-quiet-river-{number + 1}", number + 1
+    if "first another name" in behaviour:  # for a moment the list has a name of Claude Code's own, and no status
+        entry["name"] = "repo-ce"
+        mine.write_text(json.dumps(entry))
+        wait_for("named")
     entry["name"] = name
     status("idle")
 write({"type": "agent-name", "agentName": name}, {"type": "user", "isMeta": True, "message": {}})
@@ -107,7 +113,9 @@ write({"type": "user", "message": {}})
 if "late rename" in behaviour or "goes idle" in behaviour:
     wait_for("rename")
     if "late rename" in behaviour:
-        entry["name"] += "-quiet-river"  # only the list has the new name, as before the transcript is written
+        entry["name"] += "-quiet-river"  # the list has the new name first
+    if "told" in behaviour:
+        write({"type": "agent-name", "agentName": entry["name"]})
     status("idle" if "goes idle" in behaviour else "busy")
 if "late answer" in behaviour:
     wait_for("answer")
@@ -118,4 +126,8 @@ if "api error" in behaviour:
     print("Not logged in", flush=True)
 elif "never busy" in behaviour or "goes idle" in behaviour:
     write({"type": "assistant", "message": {}})
+if "late listing" in behaviour:
+    wait_for("listed")
+    entry["name"] += "-quiet-river"
+    status("busy")
 time.sleep(60)
