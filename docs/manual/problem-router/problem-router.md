@@ -39,7 +39,7 @@ session 關掉之後要接著做，開一個新的，告訴它接著做哪一份
 - 一份 spec 分成好幾組、而你在 tmux 裡用 Claude Code 時，在你的 tmux session 裡一組開一個 window，各跑一個獨立的 Claude Code session，用的是你的帳號額度，權限模式跟原本的 session 相同。window 是一個接一個開的，因為同時做的越多，額度用得越快：平時只有一個在做，它剩 1 張 ticket 才開下一個，同時在做的最多 2 個。剩下的 ticket 都在等你回答或等別組的不算在做，所以下一組會先開，而你回答時沒有空位的話，它等到有空位才接著做。你直接在它的 window 叫它現在做時它照做，在做的會暫時超過 2 個。window 在背景開，不會切走你的畫面，開不起來時會自己關掉，做完的則留著由你關。window 裡是 shell 加上它啟動的 `claude`，所以按 Ctrl+Z 回到 shell、`fg` 回去，而停住的期間別的 session 傳來的訊息會排隊
 - 一個 tmux session 只有一個總機，因為裡面除了你自己開的 window 都歸它管。同一個 session 裡已經有另一個總機時 (例如另一個 repo 的)，後來的不開 owner，告訴你那一個的名字與一行指令，你執行後它的 window 搬到自己的 tmux session，裡面的 Claude Code 不中斷。它靠你的 tmux session 上的 user option `@open-owner-coordinator` 認出總機，總機結束後這個記號還留著但不擋人，想清掉時在那個 session 裡跑 `tmux set-option -u @open-owner-coordinator`
 - 你請總機開一個由你自己顧的 Claude Code (例如另外查一個 bug) 時，它開在獨立的 tmux session，給你 `tmux a -t` 的指令。它不算進總機在帶的組，叫停也不傳給它
-- 好幾組時，還有組在做或等著開的話，總機用一般文字列出編號的選項問你，問完就停下來，不跳選單，因為選單開著時它收不到 owner 的訊息
+- 好幾組時，除了在等你回答的組，還有別組在做或等著開的話，總機用一般文字列出編號的選項問你，問完就停下來，不跳選單，因為選單開著時它收不到 owner 的訊息
 - 帶一組的 session 派出或叫回 subagent 之後，沒有別的事就結束這一回合等通知，不用 `sleep` 乾等，所以你打的字馬上進得去
 - 每個 session 最多同時做 3 張 ticket，只有一組時也一樣，暫停的不算
 - spec 發出去之後想推翻它、ADR 或回答過的決定時 (告訴過你的小事除外，你不同意就直接改)，相關的組先只評估、只停會被改到的 ticket，你看過影響並確認之前，程式、文件、spec 與 ticket 都維持原樣。評估寫在 `.problem-router/reviews/`，要改的是共用的程式時另外派一個 subagent 查會弄壞什麼。要改的部分屬於已經關掉的 ticket 時開新的

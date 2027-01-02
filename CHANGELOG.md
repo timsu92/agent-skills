@@ -30,7 +30,7 @@
 - **problem-router 0.5.0**：一組做完之後，由沒寫過它的 agent 照使用者的方式實際操作，過了才開 PR 並通知你，說完接著做別的，不停下來等 merge。因為缺帳號或硬體而操作不了時，PR 照樣開並寫明哪裡沒測到。一份 spec 有好幾組時，每一組都驗收過之後，再把它們合在一起驗收一次，找到的問題退回那一組修。repo 還沒有教 agent 怎麼操作那個介面的 verify skill 時會建一支，跟著 PR 進來。裝了 `zyx` 的機器另外跑它的 `alint` 與 `human-voice`。過夜的工作結束時，agent 會自己把進度檔、`git log`、交接留言與 findings 交給 Codex 或 Gemini 檢查一次，花的是你在那一家的用量，這些內容會送到 OpenAI 或 Google (#83)
 - **problem-router 0.5.0**：一份 spec 有好幾組 ticket、主 session 又跑在 tmux 裡時，每一組由獨立的 session 在自己的 window 做，你看得到也能直接打字進去。原本的 session 一個接一個開：平常一組在做，它剩 1 張 ticket 才開下一組，同時在做事的最多 2 組。剩下的 ticket 都在等你回答的組不佔名額，空出來的給別組。它們決定不了的事先問原本的 session，那裡也決定不了才問你 (#80、#92)
 - **problem-router 0.5.0**：一個 tmux session 只有一個總機。同一個 session 裡已經有總機時，後來的不開 owner，告訴你那一個的名字與一行指令，你執行後它的 window 搬到自己的 tmux session 接著做。請它開一個由你自己顧的 Claude Code (例如另外查一個 bug) 時，它開在獨立的 tmux session，給你 `tmux a -t` 的指令 (#75)
-- **problem-router 0.5.0**：好幾組時，還有組在做或等著開的話，原本的 session 用一般文字列出編號的選項問你，不跳選單，因為選單開著時它收不到 owner 的訊息。帶一組的 session 等 subagent 時結束這一回合等通知，不用 `sleep` 乾等，所以你打的字馬上進得去 (#75)
+- **problem-router 0.5.0**：好幾組時，除了在等你回答的組，還有別組在做或等著開的話，原本的 session 用一般文字列出編號的選項問你，不跳選單，因為選單開著時它收不到 owner 的訊息。帶一組的 session 等 subagent 時結束這一回合等通知，不用 `sleep` 乾等，所以你打的字馬上進得去 (#75)
 - **problem-router 0.5.0**：做的途中發現以前就有的問題而另開 issue 時，issue 裡寫明是實際遇到的還是用假資料看到的。PR 開好時逐張告訴你建議現在修、先留著還是關掉，你說要修才另開 PR 修，說先留著的不再問 (#75)
 - **problem-router 0.5.0**：偶爾才紅的測試與 bug 當成先後順序的問題來修，重跑轉綠、調高等待上限或加 `sleep` 不算修好。review 看到沒有依據就調高上限或加 `sleep` 的改動會提出來 (#75)
 - **problem-router 0.5.0**：一組 merge 之後，已經驗收過的其他組併進最新的內容而沒有任何變化時，沿用驗收結論，不重跑檢查，也不請你先別 merge (#75)
