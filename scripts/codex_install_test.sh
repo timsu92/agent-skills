@@ -56,4 +56,6 @@ for plugin in $plugins; do
     [[ -f "$cache/$plugin/$version/skills/$name/SKILL.md" ]] || fail "$plugin: skill $name missing from the Codex cache"
   done
 done
+python3 "$src/scripts/check_pstack.py" "$(echo "$cache"/pstack/*/)" ||
+  fail "the installed pstack is not what marketplace.json and our skills expect"
 echo "codex_install_test: OK"

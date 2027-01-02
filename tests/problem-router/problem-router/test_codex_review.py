@@ -93,15 +93,15 @@ class CliCase(unittest.TestCase):
 
 
 class CheckTests(CliCase):
-    def test_codex_missing_from_path_is_unavailable_not_installed(self):
+    def test_codex_missing_from_path_is_skipped_not_installed(self):
         result = self.run_cli("check", installed=False)
-        self.assertEqual(result.out, "unavailable not-installed\n")
-        self.assertStatus(result, "unavailable not-installed")
+        self.assertEqual(result.out, "skipped not-installed\n")
+        self.assertStatus(result, "skipped not-installed")
 
-    def test_login_status_exit_1_is_unavailable_not_logged_in(self):
+    def test_login_status_exit_1_is_skipped_not_logged_in(self):
         result = self.run_cli("check", env={"FAKE_CODEX_LOGIN_EXIT": "1"})
-        self.assertEqual(result.out, "unavailable not-logged-in\n")
-        self.assertStatus(result, "unavailable not-logged-in")
+        self.assertEqual(result.out, "skipped not-logged-in\n")
+        self.assertStatus(result, "skipped not-logged-in")
         self.assertEqual(result.calls, [["login", "status"]])
 
     def test_installed_and_logged_in_is_ok(self):
@@ -114,7 +114,7 @@ class CheckTests(CliCase):
         for code in ("126", "127"):  # the shell's "not executable" and "not found", from a broken shim
             with self.subTest(code):
                 result = self.run_cli("check", env={"FAKE_CODEX_LOGIN_EXIT": code})
-                self.assertEqual(result.out, "unavailable not-installed\n")
+                self.assertEqual(result.out, "skipped not-installed\n")
 
     def test_a_codex_the_system_cannot_execute_is_not_installed(self):
         broken = Path(self.tmp.name) / "broken"
@@ -122,8 +122,8 @@ class CheckTests(CliCase):
         (broken / "codex").write_text("#!/nonexistent/interpreter\n")
         (broken / "codex").chmod(0o755)
         result = self.run_cli("check", env={"PATH": str(broken)})
-        self.assertEqual(result.out, "unavailable not-installed\n")
-        self.assertStatus(result, "unavailable not-installed")
+        self.assertEqual(result.out, "skipped not-installed\n")
+        self.assertStatus(result, "skipped not-installed")
 
     def test_inside_codex_is_skipped_and_never_calls_codex(self):
         for variable in ("CODEX_THREAD_ID", "CODEX_SESSION_ID"):
@@ -143,8 +143,8 @@ class CheckTests(CliCase):
         self.assertStatus(result, "ok")
 
 
-SPEC = "docs/specs/23-codex-review.md#codex-wrapper"
-PLANS = ["docs/superpowers/plans/2026-11-18-first.md", "docs/superpowers/plans/2026-11-18-second.md"]
+# `--spec` must name a file that exists and nothing here reads it, so this module stands in for one.
+SPEC = str(Path(__file__).resolve()) + "#codex-wrapper"
 BASE_REVIEW = ["review", "--base", "main", "--spec", SPEC]
 
 
@@ -179,7 +179,7 @@ class ReviewStatusTests(ReviewCase):
         self.assertEqual(result.out, "ok\nthe review")
         self.assertNotIn("progress", result.err)
 
-    def test_failed_codex_is_skipped_error_not_unavailable_or_ok(self):
+    def test_failed_codex_is_skipped_error_not_ok(self):
         result = self.run_cli(*BASE_REVIEW, env={
             "FAKE_CODEX_EXEC_EXIT": "1", "FAKE_CODEX_REVIEW_TEXT": "half a review",
             "FAKE_CODEX_STDERR": "workspace routing discovery failed\n"})
@@ -196,8 +196,8 @@ class ReviewStatusTests(ReviewCase):
                 self.assertStatus(result, "skipped error")
 
     def test_review_stops_at_the_same_check_without_running_a_review(self):
-        cases = (("not installed", dict(installed=False), "unavailable not-installed"),
-                 ("not logged in", dict(env={"FAKE_CODEX_LOGIN_EXIT": "1"}), "unavailable not-logged-in"),
+        cases = (("not installed", dict(installed=False), "skipped not-installed"),
+                 ("not logged in", dict(env={"FAKE_CODEX_LOGIN_EXIT": "1"}), "skipped not-logged-in"),
                  ("inside codex", dict(env={"CODEX_THREAD_ID": "019e-abc"}), "skipped inside-codex"))
         for name, kwargs, status in cases:
             with self.subTest(name):
@@ -257,9 +257,16 @@ class ReviewStatusTests(ReviewCase):
             "exec review stdin_null=True stdout_null=True"])
 
     def test_the_review_leaves_no_output_file_behind(self):
-        result = self.run_cli(*BASE_REVIEW, env={"FAKE_CODEX_REVIEW_TEXT": "x"})
+        # A temp directory of this test's own, so files other processes create while tests run in
+        # parallel don't count. run_cli clears the environment and tempfile caches its directory,
+        # so TMPDIR would not reach the script: point tempfile itself at the directory instead.
+        private = Path(self.tmp.name) / "tmp"
+        private.mkdir()
+        with mock.patch.object(tempfile, "tempdir", str(private)):
+            result = self.run_cli(*BASE_REVIEW, env={"FAKE_CODEX_REVIEW_TEXT": "x"})
         call = self.review_call(result)
-        self.assertFalse(os.path.exists(call[call.index("-o") + 1]))
+        self.assertEqual(Path(call[call.index("-o") + 1]).parent.parent, private)
+        self.assertEqual(os.listdir(private), [])
 
     def test_a_scope_and_a_spec_are_required_and_the_scopes_exclude_each_other(self):
         for argv in (["review", "--spec", SPEC],
@@ -270,16 +277,41 @@ class ReviewStatusTests(ReviewCase):
                 self.assertEqual(result.code, 2)
                 self.assertEqual(result.calls, [])
 
-
     def test_an_empty_argument_is_a_usage_error(self):
         for argv in (["review", "--base", "", "--spec", SPEC],
                      ["review", "--commit", "", "--spec", SPEC],
-                     ["review", "--base", "main", "--spec", ""],
-                     ["review", "--base", "main", "--spec", SPEC, "--plan", ""]):
+                     ["review", "--base", "main", "--spec", ""]):
             with self.subTest(argv):
                 result = self.run_cli(*argv)
                 self.assertEqual(result.code, 2)
                 self.assertEqual(result.calls, [])
+
+    def test_a_spec_that_is_not_an_existing_file_is_a_usage_error_that_names_it(self):
+        # From a folder of its own, so that the relative values below are known not to exist.
+        previous = os.getcwd()
+        os.chdir(self.tmp.name)
+        self.addCleanup(os.chdir, previous)
+        missing = str(Path(self.tmp.name) / "nope.md")
+        for value in (missing, missing + "#anchor", "docs/nope.md", "docs/nope.md#anchor", "empty", "empty#anchor",
+                      "#anchor"):
+            with self.subTest(value):
+                self.log.unlink(missing_ok=True)
+                result = self.run_cli("review", "--base", "main", "--spec", SPEC, "--spec", value, installed=False)
+                self.assertEqual((result.code, result.out, result.calls), (2, "", []), result.err)
+                self.assertIn(value, result.err)
+
+    def test_a_relative_spec_starts_from_the_current_folder_with_or_without_an_anchor(self):
+        previous = os.getcwd()
+        os.chdir(self.tmp.name)
+        self.addCleanup(os.chdir, previous)
+        Path("docs").mkdir()
+        for name in ("spec.md", "issue#90.md"):  # a `#` in the file's own name is not the anchor's
+            (Path("docs") / name).write_text("x\n")
+        for value in ("docs/spec.md", "docs/spec.md#part", "docs/issue#90.md", "docs/issue#90.md#part"):
+            with self.subTest(value):
+                self.log.unlink(missing_ok=True)
+                text = self.instructions(self.run_cli("review", "--base", "main", "--spec", value))
+                self.assertIn("- **spec**：" + value, text.splitlines())
 
 
 class ReviewArgumentTests(ReviewCase):
@@ -309,32 +341,29 @@ class ReviewArgumentTests(ReviewCase):
                 call = self.review_call(self.run_cli(*BASE_REVIEW, container=False, env=env))
                 self.assertNotIn(BYPASS, call)
 
-    def test_container_review_bypasses_codex_own_sandbox(self):
+    def test_container_review_bypasses_codex_own_sandbox_instead_of_read_only(self):
         call = self.review_call(self.run_cli(*BASE_REVIEW, container=True))
         self.assertIn(BYPASS, call)
+        self.assertFalse([arg for arg in call if arg.startswith("sandbox_mode")])
 
-    def test_instructions_name_the_spec_with_its_anchor_and_every_plan(self):
-        text = self.instructions(self.run_cli(
-            *BASE_REVIEW, "--plan", PLANS[0], "--plan", PLANS[1]))
-        for path in [SPEC] + PLANS:
-            self.assertIn(path, text)
+    def spec_files(self, *names):
+        files = [Path(self.tmp.name) / name for name in names]
+        for file in files:
+            file.write_text("SPEC-BODY-MARKER: the spec's own words\n")
+        return [str(file) for file in files]
 
-    def test_every_spec_a_plan_names_reaches_codex(self):
-        # A plan's **Spec:** line often has several anchors.
-        specs = ["docs/specs/23-x.md#codex-wrapper", "docs/specs/23-x.md#testing-decisions"]
+    def test_instructions_name_every_spec_with_its_anchor(self):
+        ticket, spec = self.spec_files("ticket.md", "spec.md")
+        specs = [ticket, spec + "#codex-wrapper", spec + "#testing-decisions"]
         text = self.instructions(self.run_cli(
-            "review", "--base", "main", "--spec", specs[0], "--spec", specs[1]))
+            "review", "--base", "main", "--spec", specs[0], "--spec", specs[1], "--spec", specs[2]))
         for path in specs:
-            self.assertIn(path, text)
+            self.assertIn("- **spec**：" + path, text.splitlines())
 
     def test_instructions_carry_the_paths_and_not_the_spec_text(self):
-        spec_file = Path(self.tmp.name) / "spec.md"
-        spec_file.write_text("SPEC-BODY-MARKER: the spec's own words\n")
-        plan_file = Path(self.tmp.name) / "plan.md"
-        plan_file.write_text("PLAN-BODY-MARKER: the plan's own words\n")
-        call = self.review_call(self.run_cli(
-            "review", "--base", "main", "--spec", str(spec_file) + "#anchor", "--plan", str(plan_file)))
-        self.assertIn(str(spec_file) + "#anchor", self.config(call, "developer_instructions"))
+        spec, = self.spec_files("spec.md")
+        call = self.review_call(self.run_cli("review", "--base", "main", "--spec", spec + "#anchor"))
+        self.assertIn(spec + "#anchor", self.config(call, "developer_instructions"))
         self.assertFalse(any("BODY-MARKER" in arg for arg in call))
 
     def test_instructions_ask_for_the_reviewer_fields_and_map_codex_levels(self):
@@ -362,99 +391,69 @@ class ReReviewTests(ReviewCase):
         super().setUp()
         self.findings = Path(self.tmp.name) / "fix-2-1.md"
         self.findings.write_text("FINDINGS-BODY-MARKER: the list the fixer got\n")
-        self.brief = Path(self.tmp.name) / "task-2-brief.md"
-        self.brief.write_text("BRIEF-BODY-MARKER: the task's own words\n")
 
-    def test_findings_and_brief_are_listed_by_path_under_the_background_documents(self):
-        text = self.instructions(self.run_cli(
-            *BASE_REVIEW, "--findings", str(self.findings), "--brief", str(self.brief)))
-        lines = text.splitlines()
-        self.assertIn("- **findings**：" + str(self.findings), lines)
-        self.assertIn("- **brief**：" + str(self.brief), lines)
-        # Under the same list as the spec, not after the paragraph or the fields.
-        self.assertLess(lines.index("- **spec**：" + SPEC), lines.index("- **findings**：" + str(self.findings)))
-        self.assertLess(lines.index("- **brief**：" + str(self.brief)), lines.index(""))
-
-    def test_findings_alone_lists_no_brief(self):
-        text = self.instructions(self.run_cli(*BASE_REVIEW, "--findings", str(self.findings)))
-        self.assertIn("- **findings**：" + str(self.findings), text.splitlines())
-        self.assertNotIn("- **brief**：", text)
-
-    def test_a_re_review_paragraph_asks_for_every_finding_and_then_new_breakage(self):
+    def re_review_paragraph(self):
         text = self.instructions(self.run_cli(*BASE_REVIEW, "--findings", str(self.findings)))
         paragraphs = [p for p in text.split("\n\n") if p.startswith(self.LEAD)]
         self.assertEqual(len(paragraphs), 1, text)
-        paragraph = paragraphs[0]
-        self.assertIn("findings", paragraph)
-        self.assertIn("每一條", paragraph)
-        self.assertIn("修正", paragraph)
-        self.assertIn("新", paragraph)
+        return paragraphs[0]
+
+    def test_findings_is_listed_by_path_under_the_background_documents(self):
+        lines = self.instructions(self.run_cli(*BASE_REVIEW, "--findings", str(self.findings))).splitlines()
+        self.assertIn("- **findings**：" + str(self.findings), lines)
+        # Under the same list as the spec, not after the paragraph or the fields.
+        self.assertLess(lines.index("- **spec**：" + SPEC), lines.index("- **findings**：" + str(self.findings)))
+        self.assertLess(lines.index("- **findings**：" + str(self.findings)), lines.index(""))
+
+    def test_a_re_review_paragraph_asks_about_each_item_to_fix_only_and_then_new_breakage(self):
+        paragraph = self.re_review_paragraph()
+        self.assertIn("findings 的〈要修〉那一節的每一條回報它修好了沒有", paragraph)
+        self.assertIn("其他節不用回報", paragraph)
+        self.assertIn("這一輪的修正有沒有弄壞新的東西", paragraph)
+
+    def test_the_section_the_paragraph_names_is_one_the_findings_template_has(self):
+        name = self.re_review_paragraph().split("〈")[1].split("〉")[0]
+        template = SCRIPT.with_name("findings.md").read_text(encoding="utf-8")
+        self.assertIn("\n## %s\n" % name, template)
 
     def test_the_paragraph_asks_what_a_not_fixed_item_still_lacks(self):
-        text = self.instructions(self.run_cli(*BASE_REVIEW, "--findings", str(self.findings)))
-        paragraph = next(p for p in text.split("\n\n") if p.startswith(self.LEAD))
+        paragraph = self.re_review_paragraph()
         self.assertIn("沒修好的寫出還差什麼", paragraph)
         self.assertIn("已經分類過", paragraph)
 
-    def test_the_brief_sentence_appears_only_with_a_brief(self):
-        sentence = "brief 是這個 task 原本的任務說明，修正之後的程式碼仍要做到它要求的事。"
-        with_brief = self.instructions(self.run_cli(
-            *BASE_REVIEW, "--findings", str(self.findings), "--brief", str(self.brief)))
-        self.log.unlink(missing_ok=True)
-        without = self.instructions(self.run_cli(*BASE_REVIEW, "--findings", str(self.findings)))
-        paragraph = next(p for p in with_brief.split("\n\n") if p.startswith(self.LEAD))
-        self.assertIn(sentence, paragraph)
-        self.assertNotIn("brief 是", without)
-
     def test_without_findings_there_is_no_re_review_paragraph_or_label(self):
         text = self.instructions(self.run_cli(*BASE_REVIEW))
-        for absent in ("re-review", "- **findings**：", "- **brief**："):
+        for absent in ("re-review", "- **findings**："):
             self.assertNotIn(absent, text)
 
-    def test_the_paths_are_given_and_never_the_files_contents(self):
-        call = self.review_call(self.run_cli(
-            *BASE_REVIEW, "--findings", str(self.findings), "--brief", str(self.brief)))
+    def test_the_path_is_given_and_never_the_files_contents(self):
+        call = self.review_call(self.run_cli(*BASE_REVIEW, "--findings", str(self.findings)))
         self.assertFalse(any("BODY-MARKER" in arg for arg in call))
 
-    def test_the_spec_plan_and_reviewer_fields_stay_with_the_new_arguments(self):
-        text = self.instructions(self.run_cli(
-            *BASE_REVIEW, "--plan", PLANS[0], "--findings", str(self.findings), "--brief", str(self.brief)))
-        for kept in (SPEC, PLANS[0], "- **spec**：", "- **plan**：",
-                     "**觸發條件**", "**可能性**", "**修正成本**", "P0", "Critical"):
+    def test_the_spec_and_reviewer_fields_stay_with_findings(self):
+        text = self.instructions(self.run_cli(*BASE_REVIEW, "--findings", str(self.findings)))
+        for kept in (SPEC, "- **spec**：", "**觸發條件**", "**可能性**", "**修正成本**", "P0", "Critical"):
             self.assertIn(kept, text)
 
-    def test_a_brief_without_findings_is_a_usage_error(self):
-        result = self.run_cli(*BASE_REVIEW, "--brief", str(self.brief))
-        self.assertEqual(result.code, 2)
-        self.assertIn("--findings", result.err)
-        self.assertEqual(result.calls, [])
-        self.assertEqual(result.out, "")
-
     def test_a_missing_file_or_a_directory_or_an_empty_value_is_a_usage_error(self):
-        for flag in ("--findings", "--brief"):
-            for value in (str(Path(self.tmp.name) / "nope.md"), self.tmp.name, "", "  "):
-                with self.subTest(flag=flag, value=value):
-                    self.log.unlink(missing_ok=True)
-                    other = ["--brief", str(self.brief)] if flag == "--findings" else ["--findings", str(self.findings)]
-                    result = self.run_cli(*BASE_REVIEW, flag, value, *other)
-                    self.assertEqual(result.code, 2)
-                    self.assertNotEqual(result.err, "")
-                    self.assertEqual(result.calls, [])
-                    self.assertEqual(result.out, "")
+        for value in (str(Path(self.tmp.name) / "nope.md"), self.tmp.name, "", "  "):
+            with self.subTest(value=value):
+                self.log.unlink(missing_ok=True)
+                result = self.run_cli(*BASE_REVIEW, "--findings", value)
+                self.assertEqual(result.code, 2)
+                self.assertNotEqual(result.err, "")
+                self.assertEqual(result.calls, [])
+                self.assertEqual(result.out, "")
 
-    def test_each_of_the_two_may_be_given_at_most_once(self):
+    def test_findings_may_be_given_at_most_once(self):
         other = Path(self.tmp.name) / "other.md"
         other.write_text("x\n")
-        for argv in (["--findings", str(self.findings), "--findings", str(other)],
-                     ["--findings", str(self.findings), "--brief", str(self.brief), "--brief", str(other)]):
-            with self.subTest(argv):
-                self.log.unlink(missing_ok=True)
-                result = self.run_cli(*BASE_REVIEW, *argv)
-                self.assertEqual(result.code, 2)
-                self.assertEqual(result.calls, [])
+        result = self.run_cli(*BASE_REVIEW, "--findings", str(self.findings), "--findings", str(other))
+        self.assertEqual(result.code, 2)
+        self.assertEqual(result.calls, [])
 
     def test_a_usage_error_never_reaches_the_login_check(self):
-        result = self.run_cli(*BASE_REVIEW, "--brief", str(self.brief), installed=False)
+        result = self.run_cli(*BASE_REVIEW, "--findings", self.tmp.name, installed=False)
         self.assertEqual(result.code, 2)
         self.assertEqual(result.out, "")
 
@@ -967,321 +966,6 @@ class TerminationTests(LimitCase):
         self.assertIsNone(external_cli.held_signals)
 
 
-PROMPT_LEAD = "請比較兩種做法，"
-SCHEMA = SCRIPT.with_name("compare-schema.json")
-SECTIONS = ("spec", "實作者的做法", "reviewer 的替代做法")
-# What Codex answers with in the schema's shape, as Step 1's run showed: the bare object in the -o file.
-ANSWER = json.dumps({
-    "implementer": {"pros": ["少一層"], "cons": ["之後難擴充"]},
-    "reviewer": {"pros": ["好擴充"], "cons": ["多一個函式"]},
-    "recommendation": "implementer", "reason": "spec 只要求兩數相加"}, ensure_ascii=False, indent=2) + "\n"
-
-
-class CompareCase(LimitCase):
-    """`compare <file>` against the fake `codex`. LimitCase gives it the usage-limit and timeout setups."""
-
-    def setUp(self):
-        super().setUp()
-        self.description = Path(self.tmp.name) / "compare-1-1.md"
-        self.write_description()
-
-    def write_description(self, **sections):
-        """The three sections, each overridden by a keyword (spec, implementer, reviewer) or left as a
-        marker line that names its section. A value of None leaves the heading out."""
-        bodies = {"spec": "SPEC-BODY-MARKER: docs/specs/31.md#codex-wrapper",
-                  "implementer": "IMPLEMENTER-BODY-MARKER: 直接相加",
-                  "reviewer": "REVIEWER-BODY-MARKER: 用 sum"}
-        bodies.update(sections)
-        parts = [("## %s\n\n%s\n" % (heading, body)) for heading, body in zip(SECTIONS, bodies.values())
-                 if body is not None]
-        self.description.write_text("\n".join(parts))
-
-    def compare_args(self, path=None):
-        return ["compare", str(path or self.description)]
-
-    def execs(self, result):
-        return [call for call in result.calls if call[:1] == ["exec"]]
-
-    def compare_call(self, result):
-        calls = self.execs(result)
-        self.assertEqual(len(calls), 1, result.calls)
-        return calls[0]
-
-    def run_compare(self, text=ANSWER, **kwargs):
-        env = {"FAKE_CODEX_EXEC_TEXT": text}
-        env.update(kwargs.pop("env", {}))
-        return self.run_cli(*self.compare_args(), env=env, **kwargs)
-
-
-class CompareCommandTests(CompareCase):
-    def test_it_runs_codex_exec_with_the_schema_and_never_exec_review(self):
-        call = self.compare_call(self.run_compare())
-        self.assertEqual(call[0], "exec")
-        self.assertNotEqual(call[1], "review")
-        self.assertNotIn("review", call)
-        self.assertEqual(call[call.index("--output-schema") + 1], str(SCHEMA))
-        self.assertTrue(os.path.isabs(str(SCHEMA)) and SCHEMA.is_file())
-        self.assertEqual(call.count("-o"), 1)
-
-    def test_the_prompt_starts_as_agreed_and_names_the_description_files_absolute_path(self):
-        # What the controller may well pass: a bare name, from the directory the file is in.
-        previous = os.getcwd()
-        os.chdir(self.tmp.name)
-        self.addCleanup(os.chdir, previous)
-        relative = self.description.name
-        result = self.run_cli("compare", relative, env={"FAKE_CODEX_EXEC_TEXT": ANSWER})
-        call = self.compare_call(result)
-        prompts = [arg for arg in call if arg.startswith(PROMPT_LEAD)]
-        self.assertEqual(len(prompts), 1, call)
-        self.assertEqual(call[1], prompts[0])  # the positional prompt, right after `exec`
-        self.assertIn(str(self.description.resolve()), prompts[0])
-
-    def test_claude_md_is_a_fallback_instruction_file_in_every_container_setting(self):
-        for container in (False, True):
-            with self.subTest(container=container):
-                self.log.unlink(missing_ok=True)
-                call = self.compare_call(self.run_compare(container=container))
-                self.assertEqual(self.config(call, "project_doc_fallback_filenames"), ["CLAUDE.md"])
-
-    def test_host_is_read_only_and_never_bypasses_the_sandbox_even_when_codex_fails(self):
-        for name, env in (("answers", {}), ("fails", {"FAKE_CODEX_EXEC_SEQUENCE": json.dumps([{"exit": 1}])})):
-            with self.subTest(name):
-                self.log.unlink(missing_ok=True)
-                call = self.compare_call(self.run_compare(env=env))
-                self.assertEqual(self.config(call, "sandbox_mode"), "read-only")
-                self.assertNotIn(BYPASS, call)
-
-    def test_container_bypasses_codex_own_sandbox_instead_of_read_only(self):
-        call = self.compare_call(self.run_compare(container=True))
-        self.assertIn(BYPASS, call)
-        self.assertFalse([arg for arg in call if arg.startswith("sandbox_mode")])
-
-    def test_the_description_files_text_never_reaches_the_command_line(self):
-        call = self.compare_call(self.run_compare())
-        for marker in ("SPEC-BODY-MARKER", "IMPLEMENTER-BODY-MARKER", "REVIEWER-BODY-MARKER", "docs/specs/31.md"):
-            self.assertFalse([arg for arg in call if marker in arg], marker)
-
-    def test_codex_never_waits_on_stdin_and_its_stdout_is_not_collected(self):
-        streams = Path(self.tmp.name) / "streams.txt"
-        result = self.run_compare(env={"FAKE_CODEX_STREAMS": str(streams)})
-        self.compare_call(result)
-        # The fake records the first two words of the command, which for compare are `exec` and the prompt.
-        lines = [line for line in streams.read_text().splitlines() if line.startswith("exec ")]
-        self.assertEqual(len(lines), 1, lines)
-        self.assertTrue(lines[0].endswith("stdin_null=True stdout_null=True"), lines[0])
-
-
-class CompareStatusTests(CompareCase):
-    def test_the_answer_follows_the_status_line_unchanged(self):
-        result = self.run_compare()
-        self.assertStatus(result, "ok")
-        self.assertEqual(result.out, "ok\n" + ANSWER)
-        self.assertEqual(result.err, "")
-
-    def test_an_answer_that_is_not_the_schemas_object_is_skipped_error_with_the_reason(self):
-        keys = json.loads(ANSWER)
-        cases = [("prose", "兩種做法差不多"), ("array", "[1, 2]"), ("a string", '"ok"'), ("null", "null"),
-                 ("fenced", "```json\n" + ANSWER + "```\n")]
-        cases += [("no " + key, json.dumps({k: v for k, v in keys.items() if k != key})) for key in keys]
-        for name, text in cases:
-            with self.subTest(name):
-                result = self.run_compare(text)
-                self.assertEqual(result.out, "skipped error\n")
-                self.assertStatus(result, "skipped error")
-                self.assertNotEqual(result.err.strip(), "")
-
-    def test_the_diagnostic_for_a_missing_key_names_it(self):
-        keys = json.loads(ANSWER)
-        del keys["reason"]
-        result = self.run_compare(json.dumps(keys))
-        self.assertIn("reason", result.err)
-
-    def test_codex_failure_or_an_empty_answer_is_skipped_error_not_ok(self):
-        cases = (("exit 1", {"FAKE_CODEX_EXEC_SEQUENCE": json.dumps([{"exit": 1, "text": ANSWER}])}),
-                 ("empty", {"FAKE_CODEX_EXEC_TEXT": ""}), ("no file", {"FAKE_CODEX_NO_OUTPUT": "1"}),
-                 ("sandbox", {"FAKE_CODEX_EXEC_SEQUENCE": json.dumps([{"text": ANSWER, "stderr": "bwrap: No permissions to create a new namespace\n"}])}))
-        for name, env in cases:
-            with self.subTest(name):
-                result = self.run_compare(env=env)
-                self.assertEqual(result.out, "skipped error\n")
-                self.assertStatus(result, "skipped error")
-
-    def test_it_stops_at_the_same_check_without_running_codex(self):
-        cases = (("not installed", dict(installed=False), "unavailable not-installed"),
-                 ("not logged in", dict(env={"FAKE_CODEX_LOGIN_EXIT": "1"}), "unavailable not-logged-in"),
-                 ("inside codex", dict(env={"CODEX_THREAD_ID": "019e-abc"}), "skipped inside-codex"))
-        for name, kwargs, status in cases:
-            with self.subTest(name):
-                self.log.unlink(missing_ok=True)
-                result = self.run_cli(*self.compare_args(), **kwargs)
-                self.assertEqual(result.out, status + "\n")
-                self.assertStatus(result, status)
-                self.assertEqual(self.execs(result), [])
-
-    def test_the_status_is_the_first_line_when_stderr_is_merged_into_stdout(self):
-        env = {"PATH": self.path_with_fake, "FAKE_CODEX_LOG": str(self.log),
-               "FAKE_CODEX_EXEC_SEQUENCE": json.dumps([{"exit": 1, "stderr": "boom\n"}])}
-        merged = Path(self.tmp.name) / "merged.txt"
-        with open(merged, "w") as sink:
-            subprocess.run([str(SCRIPT), *self.compare_args()], env=env, stdout=sink, stderr=subprocess.STDOUT)
-        self.assertEqual(merged.read_text().splitlines()[:1], ["skipped error"])
-
-    def test_the_leftover_files_are_not_kept(self):
-        # A temp directory of this test's own, so files other processes create while tests run in
-        # parallel don't count. run_cli clears the environment and tempfile caches its directory,
-        # so TMPDIR would not reach the script: point tempfile itself at the directory instead.
-        private = Path(self.tmp.name) / "tmp"
-        private.mkdir()
-        with mock.patch.object(tempfile, "tempdir", str(private)):
-            self.run_compare()
-        self.assertEqual(os.listdir(private), [])
-
-
-class CompareReuseTests(CompareCase):
-    """That `compare` goes through the same run_review and wait_for_reset as `review`. #29's cases
-    are not tested again."""
-
-    def run_compare_limited(self, **kwargs):
-        env = {"FAKE_CODEX_EXEC_TEXT": ANSWER}
-        env.update(kwargs.pop("env", {}))
-        return self.run_limited(args=self.compare_args(), env=env, **kwargs)
-
-    def test_a_usage_limit_is_waited_out_and_the_same_command_run_again(self):
-        sequence = [{"exit": 1, "stderr": LIMIT_MESSAGE}, {"exit": 0, "text": ANSWER}]
-        result = self.run_compare_limited(sequence=sequence, rate_limits=limits(window(5 * MINUTE)))
-        self.assertEqual(result.out, "ok\n" + ANSWER)
-        self.assertEqual(self.sleeps, [5 * MINUTE + 30])
-        first, second = (call[:call.index("-o")] for call in self.execs(result))
-        self.assertEqual(first, second)
-        self.assertEqual(len(self.server_runs(result)), 1)
-
-    def test_a_reset_too_late_for_a_retry_is_skipped_rate_limited_without_waiting(self):
-        result = self.run_compare_limited(rate_limits=limits(window(41 * MINUTE)))
-        self.assertEqual(result.out, "skipped rate-limited\n")
-        self.assertEqual(self.sleeps, [])
-
-    def test_a_run_over_its_limit_is_skipped_timeout_and_killed(self):
-        with mock.patch.object(codex_review, "REVIEW_TIMEOUT", 0.5):
-            result = self.run_compare_limited(sequence=[{"exit": 0, "text": ANSWER, "sleep": 30}])
-        self.assertEqual(result.out, "skipped timeout\n")
-        self.assertGone([int(pid) for pid in self.pidfile.read_text().split()])
-
-    def test_the_first_run_gets_only_what_is_left_of_the_total(self):
-        with mock.patch.object(codex_review, "TOTAL_LIMIT", 2.0):
-            result = self.run_compare_limited(sequence=[{"exit": 0, "text": ANSWER, "sleep": 30}])
-        self.assertEqual(result.out, "skipped timeout\n")
-        self.assertStatus(result, "skipped timeout")
-        self.assertEqual(self.server_runs(result), [])
-        self.assertGone([int(pid) for pid in self.pidfile.read_text().split()])
-
-    def test_the_diagnostics_do_not_call_it_a_review(self):
-        with mock.patch.object(codex_review, "REVIEW_TIMEOUT", 0.5):
-            timed_out = self.run_compare_limited(sequence=[{"exit": 0, "text": ANSWER, "sleep": 30}])
-        failed = self.run_compare_limited(sequence=[{"exit": 1}])
-        waited = self.run_compare_limited(rate_limits=limits(window(5 * MINUTE)),
-                                          sequence=[{"exit": 1, "stderr": LIMIT_MESSAGE}, {"exit": 1}])
-        for result in (timed_out, failed, waited):
-            self.assertNotEqual(result.err, "")
-            self.assertNotIn("review", result.err.replace("codex-review.py", ""))
-
-
-class CompareDescriptionTests(CompareCase):
-    def assertUsageError(self, result, *named):
-        self.assertEqual(result.code, 2)
-        self.assertEqual(result.out, "")
-        self.assertEqual(result.calls, [])  # no login check, no Codex
-        for word in named:
-            self.assertIn(word, result.err)
-
-    def test_a_missing_heading_is_a_usage_error_that_names_it(self):
-        for key, heading in zip(("spec", "implementer", "reviewer"), SECTIONS):
-            with self.subTest(heading):
-                self.log.unlink(missing_ok=True)
-                self.write_description(**{key: None})
-                self.assertUsageError(self.run_cli(*self.compare_args(), installed=False), "## " + heading)
-
-    def test_an_empty_section_is_a_usage_error_that_names_it(self):
-        for key, heading in zip(("spec", "implementer", "reviewer"), SECTIONS):
-            for body in ("", " \n\t\n"):
-                with self.subTest(heading=heading, body=body):
-                    self.write_description(**{key: body})
-                    self.assertUsageError(self.run_cli(*self.compare_args(), installed=False), "## " + heading)
-
-    def test_a_section_with_only_the_next_heading_after_it_is_empty(self):
-        self.description.write_text("## spec\n## 實作者的做法\nx\n## reviewer 的替代做法\ny\n")
-        self.assertUsageError(self.run_cli(*self.compare_args()), "## spec")
-
-    def test_the_last_section_counts_too_when_the_file_ends_at_its_heading(self):
-        self.description.write_text("## spec\na\n## 實作者的做法\nb\n## reviewer 的替代做法")
-        self.assertUsageError(self.run_cli(*self.compare_args()), "## reviewer 的替代做法")
-
-    def test_only_a_second_level_heading_of_that_exact_name_counts(self):
-        for wrong in ("### spec", "# spec", "## specs", "## Spec", "#### spec", "##spec"):
-            with self.subTest(wrong):
-                self.description.write_text(
-                    "%s\na\n## 實作者的做法\nb\n## reviewer 的替代做法\nc\n" % wrong)
-                self.assertUsageError(self.run_cli(*self.compare_args()), "## spec")
-
-    def test_text_before_the_first_heading_is_no_section(self):
-        self.description.write_text("intro\n## spec\n## 實作者的做法\nb\n## reviewer 的替代做法\nc\n")
-        self.assertUsageError(self.run_cli(*self.compare_args()), "## spec")
-
-    def test_a_valid_file_may_have_longer_sections_in_any_order_with_a_trailing_newline_missing(self):
-        self.description.write_text(
-            "## reviewer 的替代做法\n\nc1\n\nc2\n\n## spec\n- a\n- b\n\n## 實作者的做法\nb")
-        self.assertStatus(self.run_compare(), "ok")
-
-    def test_no_file_a_missing_file_a_directory_or_an_empty_value_is_a_usage_error(self):
-        for name, argv in (("none", ["compare"]), ("missing", ["compare", str(Path(self.tmp.name) / "nope.md")]),
-                           ("directory", ["compare", self.tmp.name]), ("empty", ["compare", ""]),
-                           ("blank", ["compare", "  "])):
-            with self.subTest(name):
-                self.assertUsageError(self.run_cli(*argv, installed=False))
-                self.assertNotEqual(self.run_cli(*argv).err, "")
-
-    def test_nothing_but_the_one_file_is_accepted(self):
-        other = Path(self.tmp.name) / "other.md"
-        other.write_text("x\n")
-        for extra in (["--spec", "x"], [str(other)], ["--base", "main"]):
-            with self.subTest(extra):
-                self.assertUsageError(self.run_cli(*self.compare_args(), *extra))
-
-
-class CompareSchemaTests(unittest.TestCase):
-    def setUp(self):
-        self.schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
-
-    def closed_objects(self, node, where="schema"):
-        """Every object schema under `node`, which must be closed and fully required."""
-        if not isinstance(node, dict):
-            return
-        if node.get("type") == "object":
-            self.assertIs(node.get("additionalProperties"), False, where)
-            self.assertEqual(sorted(node.get("required", [])), sorted(node["properties"]), where)
-        for key, child in node.get("properties", {}).items():
-            self.closed_objects(child, where + "." + key)
-        self.closed_objects(node.get("items"), where + "[]")
-
-    def test_every_object_is_closed_and_every_property_required(self):
-        self.assertEqual(self.schema["type"], "object")
-        self.closed_objects(self.schema)
-
-    def test_it_asks_for_the_four_keys_in_the_agreed_shapes(self):
-        top = self.schema["properties"]
-        self.assertEqual(set(top), {"implementer", "reviewer", "recommendation", "reason"})
-        for side in ("implementer", "reviewer"):
-            self.assertEqual(set(top[side]["properties"]), {"pros", "cons"})
-            for part in ("pros", "cons"):
-                self.assertEqual(top[side]["properties"][part], {"type": "array", "items": {"type": "string"}})
-        self.assertEqual(top["recommendation"], {"type": "string", "enum": ["implementer", "reviewer", "undecided"]})
-        self.assertEqual(top["reason"], {"type": "string"})
-
-    def test_the_answer_the_tests_use_is_in_the_schemas_shape(self):
-        answer = json.loads(ANSWER)
-        self.assertEqual(set(answer), set(self.schema["properties"]))
-        self.assertIn(answer["recommendation"], self.schema["properties"]["recommendation"]["enum"])
-
-
 BWRAP = ("bwrap: No permissions to create a new namespace, likely because the kernel "
          "does not allow non-privileged user namespaces. On e.g. debian this can be "
          "enabled with 'sysctl kernel.unprivileged_userns_clone=1'.\n")  # as Codex 0.169.0 printed it
@@ -1289,18 +973,14 @@ CANNOT_START = {"FAKE_CODEX_SANDBOX_EXIT": "1", "FAKE_CODEX_SANDBOX_STDERR": BWR
 PROBE = ["sandbox", "-c", 'sandbox_mode="read-only"', "--", "true"]
 
 
-class SandboxProbeTests(CompareCase):
-    """Outside a container, `review` and `compare` first ask Codex whether its sandbox starts, and
-    run without it when it doesn't. Most tests run through both commands, except the one for `check`
-    and the one for the constant."""
+class SandboxProbeTests(LimitCase):
+    """Outside a container, `review` first asks Codex whether its sandbox starts, and runs without it
+    when it doesn't."""
 
-    COMMANDS = ("review", "compare")
-
-    def run_command(self, name, sequence=None, probe=None, env=None, **options):
-        args, text = (BASE_REVIEW, "the review") if name == "review" else (self.compare_args(), ANSWER)
+    def run_probed(self, sequence=None, probe=None, env=None, **options):
         environ = dict(probe or {})
         environ.update(env or {})
-        return self.run_limited(sequence=sequence or [{"text": text}], args=args, env=environ, **options)
+        return self.run_limited(sequence=sequence or [{"text": "the review"}], env=environ, **options)
 
     def probes(self, result):
         return [call for call in result.calls if call[:1] == ["sandbox"]]
@@ -1317,32 +997,25 @@ class SandboxProbeTests(CompareCase):
         self.assertEqual(self.config(call, "sandbox_mode"), "read-only")
 
     def test_a_sandbox_that_cannot_start_runs_without_it_and_the_result_is_ok(self):
-        for name in self.COMMANDS:
-            with self.subTest(name):
-                result = self.run_command(name, probe=CANNOT_START)
-                self.assertStatus(result, "ok")
-                self.assertEqual(self.probes(result), [PROBE])
-                self.assertWithoutSandbox(self.runs(result)[0])
-                self.assertEqual(len(self.runs(result)), 1)
+        result = self.run_probed(probe=CANNOT_START)
+        self.assertStatus(result, "ok")
+        self.assertEqual(self.probes(result), [PROBE])
+        self.assertWithoutSandbox(self.runs(result)[0])
+        self.assertEqual(len(self.runs(result)), 1)
 
     def test_a_diagnostic_starts_its_own_line_when_codex_text_has_no_trailing_newline(self):
         """With stderr merged into stdout (`> file 2>&1`) the diagnostic must not join Codex's last line."""
-        for name, text in (("review", "the review"), ("compare", ANSWER.rstrip("\n"))):
-            with self.subTest(name):
-                self.assertFalse(text.endswith("\n"))
-                result = self.run_command(name, probe=CANNOT_START, sequence=[{"text": text}])
-                merged = "".join(chunk for _, chunk in result.order).splitlines()
-                self.assertEqual(merged[0], "ok")
-                self.assertEqual("\n".join(merged[1:-1]), text)
-                self.assertTrue(merged[-1].startswith("codex-review.py: codex ran without its sandbox"),
-                                merged)
-                self.assertEqual(result.out, "ok\n" + text + "\n")
+        text = "the review"
+        result = self.run_probed(probe=CANNOT_START, sequence=[{"text": text}])
+        merged = "".join(chunk for _, chunk in result.order).splitlines()
+        self.assertEqual(merged[0], "ok")
+        self.assertEqual("\n".join(merged[1:-1]), text)
+        self.assertTrue(merged[-1].startswith("codex-review.py: codex ran without its sandbox"), merged)
+        self.assertEqual(result.out, "ok\n" + text + "\n")
 
     def test_the_probe_runs_before_the_run_and_after_the_login_check(self):
-        for name in self.COMMANDS:
-            with self.subTest(name):
-                result = self.run_command(name)
-                self.assertEqual([call[0] for call in result.calls], ["login", "sandbox", "exec"])
+        result = self.run_probed()
+        self.assertEqual([call[0] for call in result.calls], ["login", "sandbox", "exec"])
 
     def test_a_sandbox_that_starts_or_cannot_be_judged_keeps_read_only(self):
         cases = (("exit 0", {}),
@@ -1352,22 +1025,20 @@ class SandboxProbeTests(CompareCase):
                                           "FAKE_CODEX_SANDBOX_STDERR": "the bwrap: wrapper dropped a flag\n"}),
                  ("bwrap line but exit 0", {"FAKE_CODEX_SANDBOX_EXIT": "0", "FAKE_CODEX_SANDBOX_STDERR": BWRAP}),
                  ("exit 127", {"FAKE_CODEX_SANDBOX_EXIT": "127"}))
-        for name in self.COMMANDS:
-            for case, probe in cases:
-                with self.subTest(name, case=case):
-                    result = self.run_command(name, probe=probe)
-                    self.assertEqual(result.out.splitlines()[:1], ["ok"])
-                    self.assertReadOnly(self.runs(result)[0])
-                    self.assertEqual(result.err, "")
-
-    def test_a_probe_that_runs_over_its_limit_is_killed_and_keeps_read_only(self):
-        for name in self.COMMANDS:
-            with self.subTest(name), mock.patch.object(codex_review, "SANDBOX_PROBE_TIMEOUT", 0.5):
-                result = self.run_command(name, probe=dict(CANNOT_START, FAKE_CODEX_SANDBOX_SLEEP="30"))
+        for case, probe in cases:
+            with self.subTest(case):
+                result = self.run_probed(probe=probe)
                 self.assertEqual(result.out.splitlines()[:1], ["ok"])
                 self.assertReadOnly(self.runs(result)[0])
                 self.assertEqual(result.err, "")
-                self.assertGone([int(pid) for pid in self.pidfile.read_text().split()])
+
+    def test_a_probe_that_runs_over_its_limit_is_killed_and_keeps_read_only(self):
+        with mock.patch.object(codex_review, "SANDBOX_PROBE_TIMEOUT", 0.5):
+            result = self.run_probed(probe=dict(CANNOT_START, FAKE_CODEX_SANDBOX_SLEEP="30"))
+        self.assertEqual(result.out.splitlines()[:1], ["ok"])
+        self.assertReadOnly(self.runs(result)[0])
+        self.assertEqual(result.err, "")
+        self.assertGone([int(pid) for pid in self.pidfile.read_text().split()])
 
     def test_a_probe_that_cannot_be_run_keeps_read_only(self):
         # run_bounded is patched because a `codex` that can't be executed at all would already
@@ -1379,21 +1050,18 @@ class SandboxProbeTests(CompareCase):
                 raise PermissionError("not executable")
             return real(argv, *args, **kwargs)
 
-        for name in self.COMMANDS:
-            with self.subTest(name), mock.patch.object(external_cli, "run_bounded", refuse_the_probe):
-                result = self.run_command(name)
-                self.assertEqual(result.out.splitlines()[:1], ["ok"])
-                self.assertReadOnly(self.runs(result)[0])
-                self.assertEqual(result.err, "")
+        with mock.patch.object(external_cli, "run_bounded", refuse_the_probe):
+            result = self.run_probed()
+        self.assertEqual(result.out.splitlines()[:1], ["ok"])
+        self.assertReadOnly(self.runs(result)[0])
+        self.assertEqual(result.err, "")
 
     def test_a_container_runs_without_the_sandbox_and_never_probes(self):
-        for name in self.COMMANDS:
-            with self.subTest(name):
-                result = self.run_command(name, probe=CANNOT_START, container=True)
-                self.assertStatus(result, "ok")
-                self.assertEqual(self.probes(result), [])
-                self.assertWithoutSandbox(self.runs(result)[0])
-                self.assertEqual(result.err, "")
+        result = self.run_probed(probe=CANNOT_START, container=True)
+        self.assertStatus(result, "ok")
+        self.assertEqual(self.probes(result), [])
+        self.assertWithoutSandbox(self.runs(result)[0])
+        self.assertEqual(result.err, "")
 
     def test_check_never_probes(self):
         for container in (False, True):
@@ -1403,53 +1071,43 @@ class SandboxProbeTests(CompareCase):
                 self.assertEqual(result.calls, [["login", "status"]])
 
     def test_no_probe_when_the_check_already_stops_the_run(self):
-        for name in self.COMMANDS:
-            with self.subTest(name):
-                result = self.run_command(name, env={"FAKE_CODEX_LOGIN_EXIT": "1"})
-                self.assertEqual(self.probes(result), [])
+        result = self.run_probed(env={"FAKE_CODEX_LOGIN_EXIT": "1"})
+        self.assertEqual(self.probes(result), [])
 
     def test_running_without_the_sandbox_is_explained_on_stderr_after_the_status_line(self):
-        for name in self.COMMANDS:
-            with self.subTest(name):
-                result = self.run_command(name, probe=CANNOT_START)
-                self.assertStatus(result, "ok")
-                for words in ("without its sandbox", "can't start", "AppArmor", "Ubuntu 24.04", "user namespaces"):
-                    self.assertIn(words, result.err)
-                # The whole status line is written before the first thing goes to stderr.
-                streams = [stream for stream, _ in result.order]
-                before = "".join(text for stream, text in result.order[:streams.index("err")])
-                self.assertTrue(before.startswith("ok\n"), before)
+        result = self.run_probed(probe=CANNOT_START)
+        self.assertStatus(result, "ok")
+        for words in ("without its sandbox", "can't start", "AppArmor", "Ubuntu 24.04", "user namespaces"):
+            self.assertIn(words, result.err)
+        # The whole status line is written before the first thing goes to stderr.
+        streams = [stream for stream, _ in result.order]
+        before = "".join(text for stream, text in result.order[:streams.index("err")])
+        self.assertTrue(before.startswith("ok\n"), before)
 
     def test_the_explanation_stays_when_the_run_fails_anyway(self):
-        for name in self.COMMANDS:
-            with self.subTest(name):
-                result = self.run_command(name, probe=CANNOT_START, sequence=[{"exit": 1, "stderr": "network error\n"}])
-                self.assertStatus(result, "skipped error")
-                self.assertIn("without its sandbox", result.err)
-                self.assertIn("network error", result.err)
+        result = self.run_probed(probe=CANNOT_START, sequence=[{"exit": 1, "stderr": "network error\n"}])
+        self.assertStatus(result, "skipped error")
+        self.assertIn("without its sandbox", result.err)
+        self.assertIn("network error", result.err)
 
     def test_a_bwrap_line_after_the_run_is_still_skipped_error(self):
         # Only possible when the probe passed and the run's sandbox failed anyway.
-        for name in self.COMMANDS:
-            with self.subTest(name):
-                result = self.run_command(name, sequence=[{"exit": 0, "stderr": BWRAP, "text": "blocked"}])
-                self.assertStatus(result, "skipped error")
-                self.assertNotIn("without its sandbox", result.err)
+        result = self.run_probed(sequence=[{"exit": 0, "stderr": BWRAP, "text": "blocked"}])
+        self.assertStatus(result, "skipped error")
+        self.assertNotIn("without its sandbox", result.err)
 
     def test_a_retry_after_the_usage_limit_keeps_the_choice_and_does_not_probe_again(self):
-        for name in self.COMMANDS:
-            text = "the review" if name == "review" else ANSWER
-            sequence = [{"exit": 1, "stderr": LIMIT_MESSAGE}, {"exit": 0, "text": text}]
-            for case, probe, check in (("without the sandbox", CANNOT_START, self.assertWithoutSandbox),
-                                       ("read-only", {}, self.assertReadOnly)):
-                with self.subTest(name, case=case):
-                    result = self.run_command(name, sequence=sequence, probe=probe)
-                    self.assertStatus(result, "ok")
-                    self.assertEqual(len(self.probes(result)), 1)
-                    self.assertEqual(len(self.runs(result)), 2)
-                    for call in self.runs(result):
-                        check(call)
-                    self.assertEqual(("without its sandbox" in result.err), probe is CANNOT_START)
+        sequence = [{"exit": 1, "stderr": LIMIT_MESSAGE}, {"exit": 0, "text": "the review"}]
+        for case, probe, check in (("without the sandbox", CANNOT_START, self.assertWithoutSandbox),
+                                   ("read-only", {}, self.assertReadOnly)):
+            with self.subTest(case):
+                result = self.run_probed(sequence=sequence, probe=probe)
+                self.assertStatus(result, "ok")
+                self.assertEqual(len(self.probes(result)), 1)
+                self.assertEqual(len(self.runs(result)), 2)
+                for call in self.runs(result):
+                    check(call)
+                self.assertEqual(("without its sandbox" in result.err), probe is CANNOT_START)
 
     def test_the_probe_has_the_same_60_second_limit_as_the_login_check(self):
         self.assertEqual(codex_review.SANDBOX_PROBE_TIMEOUT, 60)

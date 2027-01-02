@@ -6,6 +6,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 
@@ -129,6 +130,42 @@ class ThirdPartySourceTests(RepoTestCase):
     def test_short_sha(self):
         self.ext(sha="abc1234")
         self.assertError("plugin 'ext': sha must be a full 40-character commit")
+
+
+class SubdirSourceTests(RepoTestCase):
+    def ext(self, **source):
+        def edit(d):
+            fields = {"source": "git-subdir", "url": "https://github.com/o/mono.git", "path": "tools/ext", **source}
+            d["plugins"][1]["source"] = {k: v for k, v in fields.items() if v is not None}
+        self.edit_json(self.claude_mkt, edit)
+
+    def test_pinned_folder_passes(self):
+        for pin in ({"sha": "a" * 40}, {"ref": "v1.1.0"}):
+            with self.subTest(pin=pin):
+                self.ext(**pin)
+                self.assertNoErrors()
+
+    def test_exactly_one_of_ref_and_sha(self):
+        self.ext(ref="v1.1.0", sha="a" * 40)
+        self.assertError("plugin 'ext': set either ref (follow releases) or sha (follow the branch), not both")
+        self.ext()
+        self.assertError("plugin 'ext': set either ref (follow releases) or sha (follow the branch)")
+
+    def test_path_must_name_a_folder_inside_the_repo(self):
+        for path in (None, "", ".", "/tools/ext", "../ext", "tools/../ext", "./tools/ext", "tools/ext/"):
+            with self.subTest(path=path):
+                self.ext(sha="a" * 40, path=path)
+                self.assertError("plugin 'ext': path must be a folder inside the repo")
+
+    def test_url_the_weekly_check_cannot_follow(self):
+        for url in (None, "o/mono", "git@github.com:o/mono.git", "https://gitlab.com/o/mono.git"):
+            with self.subTest(url=url):
+                self.ext(sha="a" * 40, url=url)
+                self.assertError("plugin 'ext': url must be https://github.com/<owner>/<repo>.git")
+
+    def test_path_on_a_whole_repo_source(self):
+        self.ext(source="url", sha="a" * 40)
+        self.assertError("plugin 'ext': path needs source git-subdir")
 
 
 class ManifestTests(RepoTestCase):
@@ -277,6 +314,41 @@ class VersionBumpTests(RepoTestCase):
         self.assertEqual(quiet_main(["--root", str(self.root), "--base", "HEAD"]), 1)
 
 
+class NamedSkillTests(RepoTestCase):
+    def name(self, where: str, text: str) -> list[str]:
+        write(self.root / where, text)
+        return validate.check_named_skills(self.root)
+
+    def test_a_skill_that_is_named_but_gone_fails_with_its_line(self):
+        errors = self.name("plugins/p/skills/a/SKILL.md", skill_md("a", "Read `p:b`.\n\nRun `/p:gone` first.\n"))
+        self.assertEqual(errors, ["plugins/p/skills/a/SKILL.md:8: names p:gone, which plugins/p does not have"])
+
+    def test_skills_agents_and_nested_skills_of_the_manifest_list_are_there(self):
+        write(self.root / "plugins/p/agents/helper.md", skill_md("helper"))
+        write(self.root / "plugins/p/skills/group/deep/SKILL.md", skill_md("deep"))
+        manifest = self.plugin / ".claude-plugin/plugin.json"
+        write_json(manifest, read_json(manifest) | {"skills": ["./skills/group/deep"]})
+        self.assertEqual(self.name("plugins/p/skills/b/readability.md", "p:a p:helper p:deep\n"), [])
+
+    def test_the_other_plugins_of_this_repo_are_checked_too(self):
+        write_json(self.root / "plugins/q/.claude-plugin/plugin.json", {"name": "q", "version": "0.1.0", "description": "D"})
+        self.assertEqual(self.name("plugins/p/skills/b/readability.md", "q:gone\n"),
+                         ["plugins/p/skills/b/readability.md:1: names q:gone, which plugins/q does not have"])
+
+    def test_names_of_other_plugins_and_words_that_only_end_like_ours_are_left_alone(self):
+        self.assertEqual(self.name("plugins/p/skills/b/readability.md", "ext:gone, help:gone, p: a, `p:<skill>`\n"), [])
+
+    def test_only_the_upgrade_notes_may_use_a_former_name(self):
+        with mock.patch.dict(validate.FORMER_NAMES, {"p:old": "plugins/p/skills/b/"}):
+            self.assertEqual(self.name("plugins/p/skills/b/readability.md", "p:old is now p:a\n"), [])
+            errors = self.name("plugins/p/skills/a/SKILL.md", skill_md("a", "p:old\n"))
+        self.assertEqual(errors, ["plugins/p/skills/a/SKILL.md:6: names p:old, which plugins/p does not have"])
+
+    def test_the_command_reports_it(self):
+        write(self.root / "plugins/p/skills/b/readability.md", "p:gone\n")
+        self.assertEqual(quiet_main(["--root", str(self.root)]), 1)
+
+
 class DependencyMatrixTests(RepoTestCase):
     """docs/manual/dependencies.md carries, between two markers, a table per
     dependency of which of our skills name which of its skills, the same
@@ -343,6 +415,22 @@ class DependencyMatrixTests(RepoTestCase):
         self.set_dependencies(["dep@market", "idle@market"])
         self.write_page(self.TABLES + "\n### idle\n\n我們的 skill 都沒有直接引用它。\n")
         self.assertNoErrors()
+
+    def test_a_dependency_from_this_marketplace_gets_a_table_too(self):
+        self.set_dependencies(["ext"])
+        write(self.plugin / "skills/a/SKILL.md", skill_md("a", "Read ext:how, then follow ext:why.\n"))
+        write(self.plugin / "skills/b/SKILL.md", skill_md("b", "Follow ext:why.\n"))
+        tables = (
+            "### ext\n"
+            "\n"
+            "| `ext` 的 skill | 我們用到它的 skill |\n"
+            "|---|---|\n"
+            "| `ext:how` | [`p:a`](p/a.md#維護注意) |\n"
+            "| `ext:why` | [`p:a`](p/a.md#維護注意)、`p:b` |\n")
+        self.write_page(tables)
+        self.assertNoErrors()
+        self.write_page(tables.replace("、`p:b`", ""))
+        self.assertEqual(len(self.page_errors()), 1)
 
     def test_a_plugin_level_file_links_the_plugin_page(self):
         write(self.plugin / "README.md", "Needs dep:build.\n")

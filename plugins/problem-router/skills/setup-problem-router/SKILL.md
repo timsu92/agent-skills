@@ -8,7 +8,7 @@ description: 在一個新 repo 上把 problem-router 需要的檔案、標籤與
 
 `problem-router:problem-router` 假設 repo 裡已經有一批檔案，並假設 tracker 上已經有一批標籤。缺了哪一項，pipeline 就會在對應的階段卡住或走錯。這支把它們一次補齊。
 
-跑一次就好。之後要換 issue tracker、換測試指令、換 manual 結構，直接編輯對應的檔案。repo 已經設定過、只是要跟上新版的 problem-router 時，改跑 `/problem-router:upgrade-problem-router`。
+跑一次就好。之後要換 issue tracker、換測試指令、換 manual 結構，直接編輯對應的檔案。repo 已經設定過，而 problem-router 更新了，或重跑過 `/mattpocock-skills:setup-matt-pocock-skills` 而 tracker 沒有換時，改跑 `/problem-router:upgrade-problem-router`。
 
 ## Step 1：盤點
 
@@ -21,10 +21,11 @@ description: 在一個新 repo 上把 problem-router 需要的檔案、標籤與
 | `docs/agents/issue-tracker.md` | `/mattpocock-skills:setup-matt-pocock-skills` | `mattpocock-skills:to-spec`、`mattpocock-skills:to-tickets`、`mattpocock-skills:wayfinder` 不知道 issue 開在哪、怎麼開 |
 | `docs/agents/triage-labels.md` | `/mattpocock-skills:setup-matt-pocock-skills` | 標籤字串未知，貼標籤會貼錯 |
 | `docs/agents/domain.md` | `/mattpocock-skills:setup-matt-pocock-skills` | `GLOSSARY.md` 與 ADR 的位置未知 |
-| `docs/agents/issue-tracker.md` 換成 problem-router 的本地版 (只有 tracker 是本地 markdown 時) | **這支** | 檔案位置、編號、欄位與開關的寫法照 mattpocock 的本地版，一個 feature 一個資料夾，沒有「關閉」，種類標籤也沒有地方貼，pipeline 的〈關 issue〉與 frontier 做不下去。其他 tracker 標「不適用」 |
-| `docs/agents/issue-tracker.md` 的〈待決問題的操作〉一節 | **這支** | `problem-router:problem-router` 暫停 ticket 時不知道在這個 tracker 上怎麼開問題 comment、取連結、寫答案、打勾 |
-| `docs/agents/workflow.md` | **這支** | `problem-router:problem-router` 拿不到 repo 的事實：測試指令、長期主線、遮蔽清單、檔名慣例 |
-| `docs/agents/manual.md` | **這支**（可選） | manual 的骨架未定。沒有 manual 的 repo 標「不適用」 |
+| `docs/agents/issue-tracker.md` 換成 problem-router 的本地版 (只有 tracker 是本地 markdown 時) | **`/problem-router:setup-problem-router`** | 檔案位置、編號、欄位與開關的寫法照 mattpocock 的本地版，一個 feature 一個資料夾，沒有「關閉」，種類標籤也沒有地方貼，pipeline 的〈關 issue〉與 frontier 做不下去。其他 tracker 標「不適用」 |
+| `docs/agents/issue-tracker.md` 的〈待決問題的操作〉一節 | **`/problem-router:setup-problem-router`** | `problem-router:problem-router` 暫停 ticket 時不知道在這個 tracker 上怎麼開問題 comment、取連結、寫答案、打勾 |
+| `docs/agents/issue-tracker.md` 的〈PR 的操作〉一節 | **`/problem-router:setup-problem-router`** | 一組 ticket 做完時，`problem-router:problem-router` 不知道在這個平台上用什麼指令開 PR、讀回本文與留言。tracker 是本地 markdown 時標「不適用」，因為本地版的〈操作〉已經有了 |
+| `docs/agents/workflow.md` | **`/problem-router:setup-problem-router`** | `problem-router:problem-router` 拿不到 repo 的事實：測試指令、長期主線、branch 與 worktree 的命名、遮蔽清單、檔名慣例 |
+| `docs/agents/manual.md` | **`/problem-router:setup-problem-router`**（可選） | manual 的骨架未定。沒有 manual 的 repo 標「不適用」 |
 
 ### 指向
 
@@ -40,15 +41,26 @@ tracker 是本地 markdown 時，同一個檔案裡 `## Agent skills` 區塊對 
 
 ### skill
 
-`problem-router:problem-router` 會點名這些。確認它們裝得到：
+`problem-router:problem-router` 與它接著叫的 skill 點名了哪些別人的 skill，用這個指令列出來，不靠記憶：
 
-- **mattpocock-skills**：`mattpocock-skills:wayfinder`、`mattpocock-skills:grill-with-docs`、`mattpocock-skills:grilling`、`mattpocock-skills:domain-modeling`、`mattpocock-skills:to-spec`、`mattpocock-skills:to-tickets`、`mattpocock-skills:implement`、`mattpocock-skills:tdd`、`mattpocock-skills:code-review`、`mattpocock-skills:pr`、`mattpocock-skills:prototype`、`mattpocock-skills:research`、`mattpocock-skills:diagnosing-bugs`
-- **superpowers**：`superpowers:writing-plans`、`superpowers:subagent-driven-development`、`superpowers:test-driven-development`、`superpowers:finishing-a-development-branch`、`superpowers:systematic-debugging`，以及 `superpowers:brainstorming` 目錄裡的 `visual-companion.md`（只借這一份檔案，brainstorming 本身不進 pipeline）
-- `problem-router:closing-a-plan`
-- `problem-router:linting-a-manual`
-- `problem-router:upgrade-problem-router`
+```bash
+grep -rhoE --include='*.md' '(mattpocock-skills|superpowers|pstack|doc-formats|zyx|tools):[a-z-]+' <skill-dir>/../problem-router <skill-dir>/../closing-a-ticket <skill-dir>/../linting-a-manual | sort -u
+```
 
-裝不到的那幾支，`problem-router:problem-router` 走到對應階段時要改用什麼，寫進 `docs/agents/workflow.md`。
+- **`zyx:` 與 `tools:` 開頭的**：有裝才跑，沒裝標「不適用」
+- **其他的**：缺了流程會斷。在那個 plugin 的安裝路徑裡找得到 `<名稱>/SKILL.md` 才算有，路徑的查法照 `problem-router:problem-router` 的 [progress-file.md](../problem-router/progress-file.md)〈用 pstack 的 `log.sh` 寫，先找出它裝在哪裡〉，把 `pstack` 換成那個 plugin 的名稱。Skill 工具的清單裡看不到不算缺，因為有些 skill 只有人能叫用
+
+缺的請使用者更新或安裝那個 plugin，把指令換成實際的名稱寫給他，不用等他做完就接著下一步。`doc-formats` 與 `pstack` 在 `timsu92` 這個 marketplace，`superpowers` 與 `mattpocock-skills` 在 `claude-plugins-official`，Codex 上是 `openai-curated-remote`：
+
+- **Claude Code**：先 `claude plugin marketplace update <marketplace>`，不然會說已經是最新版，再 `claude plugin update <plugin>@<marketplace>`，沒裝過的把 `update` 換成 `install`
+- **Codex**：`timsu92` 的先 `codex plugin marketplace upgrade timsu92`，`openai-curated-remote` 不用也不能這樣更新，再 `codex plugin add <plugin>@<marketplace>`。它不會自動帶上依賴，所以四個 plugin 都要各自裝
+
+真的裝不到的，走到對應階段時要改用什麼，寫進 `docs/agents/workflow.md`。
+
+### 指令
+
+- **必要**：`git` 2.36 以上 (審整個 PR 時用到 `--remerge-diff`，Ubuntu 22.04 內建的 2.34 不夠)、`python3`，tracker 是 GitHub 時加上 `gh`，是 GitLab 時加上 `glab` 與 `jq`
+- **選用**，沒有就標「不適用」：`tmux` 加上 zsh 或 bash (好幾組 ticket 才能各開 window，不然一組做完再做下一組)、`codex` (review 時的第二個 reviewer)
 
 **Step 1 完成的判準**：上面每一項都有「有 / 缺 / 不適用」的結論。
 
@@ -62,7 +74,9 @@ tracker 是本地 markdown 時，接著檢查 `setup-matt-pocock-skills` 寫進 
 
 接著，`issue-tracker.md` 沒有〈待決問題的操作〉一節 (標題 `## 待決問題的操作`) 時，把這個 repo 的 tracker 對應的那一版從 [pending-questions.md](pending-questions.md) 原樣附在檔案最後。tracker 的種類看 `issue-tracker.md` 第一行的 `# Issue tracker: <種類>`。`setup-matt-pocock-skills` 不是這個 plugin 的，所以這一節由這支補上，重跑這支或跑 `problem-router:upgrade-problem-router` 時，缺了才補。已經有這一節的不重寫，不論是手寫的還是先前補的，因為重寫會蓋掉使用者改過的內容。
 
-**Step 2 完成的判準**：stock 三份都存在，`issue-tracker.md` 有〈待決問題的操作〉一節。tracker 是本地 markdown 時，`issue-tracker.md` 也已經是 problem-router 的本地版，只留一種欄位寫法，而且 `## Agent skills` 區塊與 `docs/agents/` 的其他檔案都沒有照 mattpocock 本地版描述 tracker 的句子。
+〈PR 的操作〉一節 (標題 `## PR 的操作`) 用同樣的規則從 [pull-requests.md](pull-requests.md) 補，本地 markdown 的不用補。檔案別處已經寫了這個 repo 自己開 PR 的規則 (例如一律先開 draft) 時，那些句子留著，範本裡跟它衝突的那一行照它改。
+
+**Step 2 完成的判準**：stock 三份都存在，`issue-tracker.md` 有〈待決問題的操作〉一節，不是本地 markdown 的還有〈PR 的操作〉一節。tracker 是本地 markdown 時，`issue-tracker.md` 也已經是 problem-router 的本地版，只留一種欄位寫法，而且 `## Agent skills` 區塊與 `docs/agents/` 的其他檔案都沒有照 mattpocock 本地版描述 tracker 的句子。
 
 ## Step 3：建標籤
 
@@ -93,21 +107,29 @@ tracker 分在好幾個 repo 時 (`issue-tracker.md` 寫明每個 repo 各自開
 
 ## Step 4：寫 `docs/agents/workflow.md`
 
-這份檔案只放 repo 專屬的事實，流程留在 `problem-router:problem-router`。用訪談問出下面九件事，一次一題，每題都要問到能寫成具體的值為止：
+這份檔案只放 repo 專屬的事實，流程留在 `problem-router:problem-router`，因為這裡寫的會覆寫那支 skill，抄一份流程進來，skill 改版之後 agent 還是照舊的做。用訪談問出下面九件事，一次一題，每題都要問到能寫成具體的值為止：
 
 1. **「跑完整測試套件」是哪幾個指令？** 哪些是條件式的（要 root、很慢、只在動到某個套件時跑）？哪些子專案的測試不算數？
-2. **長期主線怎麼判定，spec 的 integration branch 與 ticket 分支怎麼命名？** 長期主線是 repo 自己的長期分支，`mattpocock-skills:implement-spec` 說的 integration branch 是一份 spec 的整合分支，從長期主線分出來，兩者要分開寫。分支名別寫死，因為階段結束後會忘了改，寫判定方式。
+2. **長期主線怎麼判定？integration branch、ticket branch 與 worktree 怎麼命名、放在哪裡？** 長期主線是 repo 自己的長期分支，別寫死分支名，因為階段結束後會忘了改，寫判定方式。integration branch 是一組 ticket 一條，從長期主線分出來，而一份 spec 可以有好幾組，所以名稱要看得出是哪一組，例如 `spec/<spec issue 編號>-<組的 slug>`。最後一個 `/` 之後的部分在整個 repo 不能重複，因為進度檔用它當檔名。
 3. **展示指令輸出前要遮蔽什麼？** 專門找那些「預設不會被想成機敏資料、但足以偽造身分或存取」的欄位。
-4. **spec、plan、spike、ADR、manual 的檔名慣例？** 哪些帶日期、哪些帶序號、哪些都不帶。
+4. **ADR、manual 與其他文件的檔名慣例？** 哪些帶日期、哪些帶序號、哪些都不帶。spec 與 ticket 的全文在 tracker 上，實測的紀錄寫在 ticket、spec 或 ADR，所以不列 spec、計畫、spike 的檔案路徑，列了 agent 會照著多寫一份檔案。
 5. **commit 與 PR 要帶什麼？** commit 訊息慣例、issue 編號帶在哪一邊。`mattpocock-skills:code-review` 的 Spec 軸靠這個回溯。
-6. **既有文件的政策？** 哪些舊 spec、舊 plan 沿用舊規則不改寫。
+6. **既有文件的政策？** 哪些寫完就凍結，哪些舊文件沿用舊規則不改寫。ADR 只凍結內文，被取代時寫新的、刪掉舊的，不寫成只增不刪。
 7. **哪些目錄唯讀？** prior art、規範原文這類只被引用、不被修改的東西。
-8. **哪些測試整份 spec 只跑一次？** 慢的端到端或 smoke 測試，放在 spec 層的 `superpowers:finishing-a-development-branch`，ticket 層不跑。
-9. **哪些測試會搶固定名稱的外部資源？** network namespace、介面、socket、port、資料庫這類。兩份 spec 同時進行時，這些測試要排隊跑。
+8. **哪些測試整份 spec 只跑一次？** 慢的端到端或 smoke 測試。寫指令、需要的權限與環境，並標上「整份 spec 只跑一次」這幾個字，因為 `problem-router:problem-router` 靠它認出來。跑的時機由那支 skill 決定，這裡只另外寫 ticket 也要先跑一次的例外 (例如改到安裝步驟時)。
+9. **哪些測試會搶固定名稱的外部資源？** network namespace、介面、socket、port、資料庫這類。兩組 ticket 或兩份 spec 同時進行時，這些測試要排隊跑。
 
-九題問完，照 [版本記錄](../upgrade-problem-router/version-record.md) 的格式，在檔案的標題下方寫入現在的 problem-router 版本。
+九題問完，在檔案最後原樣加上這一節：
 
-**Step 4 完成的判準**：九題都有具體的值，沒有一題停在「看情況」，版本記錄也寫了。
+```markdown
+## `.problem-router/` 是工作紀錄，還有沒做完的工作時不要刪
+
+`problem-router:problem-router` 把每一組 ticket 做到哪裡、review 與驗收的報告、談需求時的筆記與 prototype 放在主 checkout 的 `.problem-router/`，不進版控。session 壓縮或換人接手時靠它接著做，刪掉就接不回來，而 `git clean -x` 也會刪到它。裡面有哪些東西見那支 skill 的 `progress-file.md`。
+```
+
+再照 [版本記錄](../upgrade-problem-router/version-record.md) 的格式，在檔案的標題下方寫入現在的 problem-router 版本。
+
+**Step 4 完成的判準**：九題都有具體的值，沒有一題停在「看情況」，`.problem-router/` 那一節與版本記錄也寫了。
 
 ## Step 5：寫 `docs/agents/manual.md`
 
@@ -116,17 +138,17 @@ repo 有 manual 才做，沒有就跳過並在盤點表標「不適用」。
 `problem-router:problem-router` 已經定了通用原則：top-down、Introduction / Problem / Related work / Method 四段、Method 用小標題切細、取捨的理由外包給 ADR。這份檔案補 repo 專屬的部分：
 
 1. **manual 放哪、資料夾怎麼切？** 通常對齊程式碼的模組邊界。
-2. **Method 段落切多細？** 細到 spec 與 plan 能連到精確的錨點。
+2. **Method 段落切多細？** 細到 spec 與 ticket 能連到精確的錨點。
 3. **連結怎麼寫？** 相對路徑加錨點的格式。
 4. **哪些章節是這個 repo 特有的？**
 5. **「還沒寫完」怎麼標？** 一個內文標記（`<!-- TODO -->` 之類），理由見 `problem-router:linting-a-manual` 的 `page-rules.md`〈未完成的地方標在內文〉。定出確切的字串，`problem-router:linting-a-manual` 會把殘留的標記撈出來。
-6. **manual 不該指向什麼？哪幾頁允許沒有 inbound link？** 前者通常是凍結的文件（spec、plan、spike），後者通常是入口頁與暫存區。`problem-router:linting-a-manual` 的連結檢查要這兩個值，才跑得動孤兒頁與反向連結那兩項。
+6. **manual 不該指向什麼？哪幾頁允許沒有 inbound link？** 前者通常是凍結的文件（例如以前寫成檔案的 spec），後者通常是入口頁與暫存區。`problem-router:linting-a-manual` 的連結檢查要這兩個值，才跑得動孤兒頁與反向連結那兩項。
 
 寫進專案文件的是這些旗標的值，列成清單，旗標名稱與值各寫一次，不寫成整條指令。值要每次跑的時候才算得出來時 (例如每個 submodule 的路徑)，清單裡寫產生它的那條指令。指令由 `problem-router:linting-a-manual` 照它自己的〈連結〉一節組，因為只有它知道 `check-links.py` 裝在哪裡，plugin 的安裝路徑又帶版本號，升版之後就失效，換成 Codex 也不在同一個位置。提到腳本時用「`problem-router:linting-a-manual` 的 `check-links.py`」稱呼。
 
 `docs/agents/manual.md` 只寫這個 repo 專屬的值與規則。通用的寫法在 `problem-router:linting-a-manual` 的 `page-rules.md` 與 `readability.md`，在檔案裡寫這一句引用它們：「通用的寫法見 `problem-router:linting-a-manual` 的單頁規則與可讀性規則」。
 
-**Step 5 完成的判準**：六題都有具體的值，第 5、6 題的答案能直接當成 `problem-router:linting-a-manual` 的旗標值貼上去。檔案裡有那一句引用，沒有抄進通用規則。
+**Step 5 完成的判準**：六題都有具體的值，第 5 題的字串能直接拿去搜尋，`problem-router:linting-a-manual`〈連結〉的四個旗標都寫了值。檔案裡有那一句引用，沒有抄進通用規則。
 
 ## Step 6：接上指向
 

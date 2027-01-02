@@ -4,9 +4,74 @@
 
 ## 2026-12-27
 
-- **problem-router 0.4.8**：新的 agent `problem-router:external-model`，把一個問題檔原樣交給 Claude 以外的模型，等到結束，把回答一字不差存成檔案，只回報狀態與路徑。任何 agent 都能派，超過 10 分鐘的問題也等得到。可以派給 Codex 或 Gemini，有兩種模式：`answer` 只回答，`write` 改派的人先建好的那個 worktree 裡的檔案，由派的人看過 diff 再 commit。兩個工具的隔離不同 (理由見 [ADR 0005](docs/adr/0005-sandbox-required-to-write.md))：Codex 在 sandbox 裡跑，`answer` 改不到任何檔案，`write` 只改得到那個 worktree (例外見下面的 container)。Gemini 沒有 sandbox，用使用者自己的環境與 `~/.gemini` 跑，能跑指令與上網，`answer` 只是不給它編輯檔案的工具並叫它不要改，不是保證。它背後是新的腳本 `external-model.py`，第一行是 `ok`、`skipped <原因>` 或 `blocked <原因>`，回答檔要給一個還不存在的路徑，腳本不蓋掉也不刪掉任何既有的檔案，而回答檔只有在 `ok` 時才存在。沒裝、沒登入、用量用完、逾時或跑失敗都只是略過，Codex 的 sandbox 起不來則是 `blocked no-sandbox`，不會改成不用 sandbox 跑，例外是在 container 裡派 Codex 寫檔，這時 Codex 改得到 container 裡的任何檔案，也連得到網路，回報裡會寫明這次沒有用 sandbox。寫檔時多兩種狀態：做到一半停下而已經改了檔案是 `partial <原因>`，worktree 裡多了或改了 git 會拿來執行程式的東西，或 `PATH` 上會蓋掉系統指令的程式，是 `unsafe git`，這時先不要跑 git。改到被 git 忽略的檔案 (例如 `node_modules` 裡的套件) 時會逐項列出，因為 `git status` 看不到，commit 裡也不會有。這份清單與 `unsafe git` 的清單各最多 20 行，超過時寫還有幾個沒列。寫檔時外部模型沒有改到任何檔案 (改到被 git 忽略的檔案算有改，跑測試留下的快取不算) 又沒說不用改，通常是只回問要不要開始，腳本會叫它直接開始一次，兩次的回答都寫進回答檔。兩個工具寫檔時都能跑指令與測試，Codex 的指令沒有網路，派的人看 diff 之後自己再跑一次。Gemini 用 `agy` 問，使用者與專案自己的 hook 與 MCP server 會載入，`CLAUDE.md` 由腳本請它讀。問 Codex 時，`/etc/codex/` 裡給整台機器的設定，能從指令列關掉的 (`config.toml` 的 MCP server、`notify`、信任的資料夾、模型核准與打開的功能) 會先關掉再跑，確定無害的 (例如型號、sandbox 與核准的方式、遙測) 照樣載入，出現其他項目或讀不懂時回報 `blocked machine-settings` 並指出是哪個檔案的哪一項。型號與思考程度預設是 GPT Astra 與 `high`、Gemini Hydrogen 與 `high`，可以在 `~/.config/problem-router/external-models.json` 改，也可以在派的時候指定。怎麼派寫在 `problem-router` 的 `external-models.md`。已經設定過的 repo 不用改什麼 (#85、#86、#87、#98)
-- **problem-router 0.4.8**：`codex-review.py` 啟動與停掉 Codex、檢查登入與 sandbox、時間上限、等用量重置的部分移到同一個資料夾的 `external_cli.py`，跟 `external-model.py` 共用。指令、參數、狀態與結束碼不變，輸出只有一處不同：sandbox 起不來時，stderr 建議怎麼修的那段文字換了，現在寫出 Ubuntu 24.04 以後要裝哪兩個套件、載入哪一份 AppArmor profile，以及指令在 manual 的哪裡。已經設定過的 repo 不用改什麼 (#85)
+**problem-router 0.5.0** 把流程換成以 [pstack](https://github.com/cursor/plugins/tree/main/pstack) 與 mattpocock-skills 為主，不再寫 superpowers 的 plan。這一版改動很大，有不少以前的行為消失，見〈不再這樣做的〉。大多數人要做的是這三步：
+
+1. **更新 plugin**：沒開自動更新的機器依序執行下面幾行。第二行會補裝新的依賴 `pstack`，而已經裝過的 `doc-formats` 不會跟著更新，所以第三行要自己跑。`tools` 不是依賴，也不會跟著更新，裝過它的才要跑第四行
+
+   ```bash
+   claude plugin marketplace update timsu92
+   claude plugin update problem-router@timsu92
+   claude plugin update doc-formats@timsu92
+   claude plugin update tools@timsu92
+   ```
+
+   Codex 不會自動帶上依賴，先執行 `codex plugin marketplace upgrade timsu92`，再對 `problem-router`、`pstack`、`doc-formats` 各執行一次 `codex plugin add <名稱>@timsu92`，裝過 `tools` 的也對它執行一次
+2. **確認工具**：`git` 要 2.36 以上，Ubuntu 22.04 內建的 2.34 不夠。想讓好幾組 ticket 各由一個獨立的 session 做，主 session 要跑在 tmux 裡，shell 是 zsh 或 bash，其他情況照樣能用，一組做完再做下一組
+3. **升級每個用到的 repo**：跑一次 `/problem-router:upgrade-problem-router`。`docs/agents/workflow.md` 會覆寫 skill，不升級的 repo 會照舊的流程做。有做到一半的工作時，也先升級再叫 agent 接著做
+
+### 新增的
+
+- **problem-router 0.5.0**：能查到或跑得出答案的事由 agent 自己找，只有決策問你。談定的做法依賴別人的工具或平台怎麼反應時，在寫程式之前就先實測，結果寫進 spec。你一直在問名詞或前後矛盾時，它會停下來建議先把概念弄懂 (#78)
+- **problem-router 0.5.0**：spec 多三節，依賴的外部行為與實測結果、怎麼證明做完、架構。切 ticket 前先定好模組、介面與每個狀態由誰負責，每一組的第一張先做出接上真的呼叫者的骨架，每張 ticket 列出會改的檔案，兩組會不會撞在一起開工前就看得出來。架構比完還有爭議、而且選錯要重做好幾張 ticket 時，agent 會自己把設計問題交給 Codex 與 Gemini 各做一版，花的是你在那兩家的用量，問題檔與模型讀過的檔案會送到 OpenAI 與 Google (#79)
+- **problem-router 0.5.0**：session 被壓縮或換一個接手時，從進度檔接著做，不重做做完的部分。實作者做到一半停下 (例如用量用完或被叫停) 時先叫原本那一個接著做，叫不回來才派新的。刪 worktree 之前先檢查有沒有只存在那裡的東西 (沒 commit 的改動、submodule 裡沒 push 的 commit、`.env`)，有就留著並告訴你 (#77)
+- **problem-router 0.5.0**：每張 ticket 由一位獨立 reviewer 加 Codex 看一次、一次修完，再只看修正的範圍。再審只剩小問題、修正也只有幾行時，由負責那一組的 session 看過就結束，不多跑一輪。修了三輪還有不算小的問題時先檢查是不是前提、測試或指示錯了 (#81)
+- **problem-router 0.5.0**：review 找到以前就有的問題，而它會讓你遺失資料或讓專案主打的功能失效時，在當下那張 ticket 修，不再只是另開 issue (#81、#82)
+- **problem-router 0.5.0**：ticket 收尾時檢查同一份 spec 底下每一張還開著的 ticket，前提被改掉的就在那一張留言，不再只看被它擋住的 (#82)
+- **problem-router 0.5.0**：一組做完之後，由沒寫過它的 agent 照使用者的方式實際操作，過了才開 PR 並通知你，說完接著做別的，不停下來等 merge。因為缺帳號或硬體而操作不了時，PR 照樣開並寫明哪裡沒測到。一份 spec 有好幾組時，每一組都驗收過之後，再把它們合在一起驗收一次，找到的問題退回那一組修。repo 還沒有教 agent 怎麼操作那個介面的 verify skill 時會建一支，跟著 PR 進來。裝了 `zyx` 的機器另外跑它的 `alint` 與 `human-voice`。過夜的工作結束時，agent 會自己把進度檔、`git log`、交接留言與 findings 交給 Codex 或 Gemini 檢查一次，花的是你在那一家的用量，這些內容會送到 OpenAI 或 Google (#83)
+- **problem-router 0.5.0**：一份 spec 有好幾組 ticket、主 session 又跑在 tmux 裡時，每一組由獨立的 session 在自己的 window 做，你看得到也能直接打字進去。原本的 session 一個接一個開：平常一組在做，它剩 1 張 ticket 才開下一組，同時在做事的最多 2 組。剩下的 ticket 都在等你回答的組不佔名額，空出來的給別組。它們決定不了的事先問原本的 session，那裡也決定不了才問你 (#80、#92)
+- **problem-router 0.5.0**：一個 tmux session 只有一個總機。同一個 session 裡已經有總機時，後來的不開 owner，告訴你那一個的名字與一行指令，你執行後它的 window 搬到自己的 tmux session 接著做。請它開一個由你自己顧的 Claude Code (例如另外查一個 bug) 時，它開在獨立的 tmux session，給你 `tmux a -t` 的指令 (#75)
+- **problem-router 0.5.0**：好幾組時，除了在等你回答的組，還有別組在做或等著開的話，原本的 session 用一般文字列出編號的選項問你，不跳選單，因為選單開著時它收不到 owner 的訊息。帶一組的 session 等 subagent 時結束這一回合等通知，不用 `sleep` 乾等，所以你打的字馬上進得去 (#75)
+- **problem-router 0.5.0**：做的途中發現以前就有的問題而另開 issue 時，issue 裡寫明是實際遇到的還是用假資料看到的。PR 開好時逐張告訴你建議現在修、先留著還是關掉，你說要修才另開 PR 修，說先留著的不再問 (#75)
+- **problem-router 0.5.0**：偶爾才紅的測試與 bug 當成先後順序的問題來修，重跑轉綠、調高等待上限或加 `sleep` 不算修好。review 看到沒有依據就調高上限或加 `sleep` 的改動會提出來 (#75)
+- **problem-router 0.5.0**：一組 merge 之後，已經驗收過的其他組併進最新的內容而沒有任何變化時，沿用驗收結論，不重跑檢查，也不請你先別 merge (#75)
+- **problem-router 0.5.0**：你開工前就知道某一項測不了而接受時，那一組可以記驗收過，驗收留言寫出是哪一題與你的原話，通知時仍會說那一項沒有實測過 (#75)
+- **problem-router 0.5.0**：做到一半想推翻已經決定的事時，先告訴你影響、風險與要重做什麼，你確認了才改 spec、ticket 與程式。只有會被改到的 ticket 停下，其他照做。沒有 spec 的小變更說完影響就改 (#93)
+- **problem-router 0.5.0**：說「先暫停」時不再派新的工作，在跑的做完手上那一小步就停，停好告訴你每一組做到哪裡，你說繼續才接著做。在某一組的 window 說只停那一組。好幾組時，只停某一組的話原本在做的照做，但是全部恢復之前不自己開新的組，也不叫醒原本就停著的，你回答了它的問題才例外，這段期間主 session 回覆你時會問要不要恢復。在主 session 說「繼續」是全部恢復，包括先前單獨叫停的，只想恢復一組就說「A 繼續」(#93)
+- **problem-router 0.5.0**：什麼時候停下、用量怎麼花、資料會不會不見，以及會改掉你說過的事，agent 先問你並說明代價，spec 沒寫到也一樣。其他你用起來感覺得到的小事，它照建議做，不列在 PR 本文。其中你照原本的習慣會找不到或會誤會的，它決定時就告訴你，不停下來等，你不同意時直接照你說的改。切 ticket 之前，它把寫 spec 時替你補上而要先問的行為列給你看，你同意了才往下。做出來的跟 spec 對不起來而是 spec 寫偏了時，它自己改回來並留言，不問你 (#75)
+- **problem-router 0.5.0**：回答、影響說明與待決問題從你用起來有什麼不同講起，你提看法時直接說同不同意 (#93)
+- **problem-router 0.5.0**：第三方的 `pstack` (來自 cursor/plugins，MIT，作者 Lauren Tan) 與 `doc-formats` 成為依賴。`pstack` 釘在測過的 commit，上游更新要等每週檢查開的 PR 合併才會送到機器上 (#76、#83)
+- **problem-router 0.5.0**：`setup-problem-router` 直接設定成新的樣子，多問 worktree 放在哪裡，並替 GitHub 與 GitLab 的 `issue-tracker.md` 補上開 PR 的指令。要檢查的 skill 從 skill 的文字讀出來，不另外抄一份清單。這個 repo 的版本記錄更新到 0.5.0 (#84)
+- **開發**：每週檢查與 `validate.py` 認得只裝上游 repo 某個資料夾的第三方項目，只有那個資料夾有變動時才開 PR，並列出我們用到的 skill 哪些改了 (#76)
+- **tools 0.2.0**：要你看得到、要你自己打字的事 (例如登入)，agent 在你現在的 tmux session 開一個新的 window。它不換掉你正在看的畫面，告訴你 window 叫什麼、在哪裡，預設留著，你叫它關時只關它自己開的。agent 不在 tmux 裡時照實說，不會自己開一個你看不到的。`problem-router` 開 owner 失敗而需要你動手時，裝了 `tools` 就替你開好那個 window。請它開一個你自己顧的 Claude Code 時，開在獨立的 tmux session，不開在你現在的 window 旁邊 (#94)
+- **problem-router 0.5.0**：新的 agent `problem-router:external-model`，把一個問題檔原樣交給 Codex 或 Gemini，回答一字不差存成檔案，只回報狀態與路徑。任何 agent 都能派，超過 10 分鐘的問題也等得到。`answer` 模式只回答，`write` 模式改派的人先建好的那個 worktree，由派的人看過 diff 再 commit。沒裝、沒登入、用量用完、逾時或跑失敗都只是略過。問題檔、模型讀過的檔案與它跑的指令的輸出會送到 OpenAI 或 Google (#85、#86、#87、#98)
+- **problem-router 0.5.0**：兩家的隔離不同，理由見 [ADR 0005](docs/adr/0005-sandbox-required-to-write.md)。Codex 在 sandbox 裡跑，`answer` 改不到任何檔案，`write` 只改得到那個 worktree，sandbox 起不來就回報 `blocked no-sandbox`。例外是在 container 裡派 Codex 改檔案，這時不用 sandbox 照樣跑，它改得到 container 裡的任何檔案，也連得到網路，回報裡會寫明。Gemini 沒有 sandbox，用你的環境與 `~/.gemini` 跑，你與 repo 的 hook 和 MCP server 也會載入，所以它改得到你改得到的任何檔案，也連得到網路，而 `answer` 只是不給它編輯檔案的工具並叫它不要改，不是保證 (#98)。worktree 裡多了或改了 git 會拿來執行程式的東西時回報 `unsafe git`，看過之前不要在那裡跑 git。改到被 git 忽略的檔案 (例如 `node_modules` 裡的套件) 會逐項列出，因為 `git status` 看不到，commit 裡也不會有 (#87)
+- **problem-router 0.5.0**：問 Gemini 需要 `agy`。型號與思考程度預設是 GPT Astra 與 `high`、Gemini Hydrogen 與 `high`，可以在 `~/.config/problem-router/external-models.json` 改。`/etc/codex/` 給整台機器的設定裡有不能確定無害的項目時回報 `blocked machine-settings`。怎麼派、每種狀態的意思見 [external-models.md](plugins/problem-router/skills/problem-router/external-models.md) (#85、#86)
 - **doc-formats 0.2.0**：新增 `reading-obsidian-markdown`，讓 agent 讀 markdown 時先看有哪些章節，再只讀需要的那幾節，以及它們上層各節自己開頭的那幾行。讀、照著做或修改任何 markdown 之前都會自動觸發，不分長短，50 行以內的檔案印完目錄就整份讀，而請求沒有提到檔名時不一定觸發。`writing-obsidian-markdown` 的 description 也改了，寫明只改一個字也要用、以及 `.obsidian/` 用一般的 `ls` 看不到，因為原本在 vault 裡只改一句話時常常沒有觸發。`reading-obsidian-markdown` 附的 `md-outline.py` 每行印一節，格式是「開始-結束: 標題」，結束是下一個同級或更高級標題的前一行，行號跟 Claude Code 的 Read 工具一致，所以可以直接拿去讀那一段。哪些行算標題照真的 Obsidian 1.16.2 量到的結果，程式碼區塊 (包含寫在清單項目與引用裡的)、frontmatter、HTML 區塊、`%%` 註解、`$$` 數學區塊、引用與清單項目裡的 `#` 都不算，底線式標題 (一行文字下面接 `===` 或 `---`) 算。刻意不同的有兩個：清單後面接著 `1.4.0 / 2026-01-31` 這種底線式標題，Obsidian 把它算進清單，腳本仍然列出來，因為很多 CHANGELOG 這樣寫版本標題，而單獨的 `\r` 在 Obsidian 算換行，腳本跟 Read 工具一樣不算。量到的 344 頁存成 `tests/doc-formats/reading-obsidian-markdown/obsidian_headings.json`，重測用同一個資料夾的 `measure_headings.mjs`。同一套標題規則在 `problem-router` 的 `check-links.py` 也有一份，測試用同一批頁面比對兩份。兩個 plugin 的測試共用的 `obsidian_harness.mjs`、`obsidian_anchors.json` 與 `obsidian_inline_code.json` 移到 `tests/`，三支量測腳本也不再清空傳入的資料夾，原本資料夾裡有別的檔案時會被刪掉。已經設定過的 repo 不用改什麼 (#89)
+
+### 不再這樣做的
+
+- **problem-router 0.5.0**：可以並行的 ticket 不再全部同時開工，也就是一個 session 最多同時做 3 張，同時在做事的組最多 2 個，因為一次全開時額度用得太快。要別的數字就寫在 repo 的 `docs/agents/workflow.md` (#92)
+- **problem-router 0.5.0**：不再寫 plan 檔，也不再用 `superpowers:writing-plans` 與 `superpowers:subagent-driven-development`。ticket 直接照驗收條件拆成單位做，進度記在主 checkout 的 `.problem-router/`。做到一半的舊 plan 不會消失，先升級 repo，再叫 agent 接著做，它會先把 spec 的全文搬進 issue、把 plan 與 ledger 轉成進度檔，做完的 task 不重做。還沒升級就叫它接著做的話，它會先請你升級 (#77、#84)
+- **problem-router 0.5.0**：`problem-router:closing-a-plan` 改名成 `problem-router:closing-a-ticket`，舊名稱叫不到了。`docs/agents/` 裡的由升級改掉，你自己寫在別處的 (例如 `~/.claude/CLAUDE.md`) 要自己改 (#82)
+- **problem-router 0.5.0**：spec 不再另外寫成檔案，全文就是 tracker 上那張 issue 的本文，之後改設計也改在那裡，每次留一則留言。以前的 spec 檔留著不動。需要檔案的 repo 把理由寫進 `workflow.md`，agent 就會照做 (#79)
+- **problem-router 0.5.0**：實測不再寫成 `docs/spikes/` 的文件，紀錄寫在受影響的 ticket、spec 或 ADR，以前的檔案留著不動。談需求時也不再借 `superpowers:brainstorming` 的瀏覽器畫面，要挑樣子的題目改成做幾個 demo 給你選 (#78)
+- **problem-router 0.5.0**：ADR 被取代時不再留著舊的標 `superseded`，改成寫新的、刪掉舊的，舊的做法與放棄的理由寫在新的那一則，全文從 git 找。談需求時也不再當場改 `GLOSSARY.md` 與 ADR，由實作的 ticket 在自己的 branch 改，所以在 PR 裡看得到。`mattpocock-skills:wayfinder` 談定的寫在那張 map 自己的 branch，票都解完之後會多開一個 PR 要你 merge (#78)
+- **problem-router 0.5.0**：一份 spec 不再固定是一條 integration branch、一個 PR，改成一組 ticket 一條、一個，會改到同一批函式的 ticket 分在同一組。branch 的命名要看得出是哪一組，升級時會問 (#77、#79)
+- **problem-router 0.5.0**：PR 本文不再有〈偏離〉與 `## 沒有修的 findings`，改成 40 行以內的四節：行為的前後對照、要決定的事、證據、影響範圍。裁決與完整的 review 報告在 PR 的留言 (#83)
+- **problem-router 0.5.0**：Codex 沒裝、沒登入或用量用完時直接略過，不再停下來問，也不再在 issue 留言記錄。登入過期時沒有人會提醒，想確認就看 `.problem-router/reviews/` 裡檔名有 `codex` 的檔案，第一行是不是 `ok`。原本請 Codex 比較兩種做法的步驟也拿掉，由 agent 對照 spec 自己決定 (#81)
+- **problem-router 0.5.0**：自己直接呼叫 `codex-review.py` 的地方要跟著改，因為 `compare` 指令與 `--plan`、`--brief` 兩個參數拿掉了，沒裝與沒登入的狀態從 `unavailable <原因>` 改成 `skipped <原因>`，而 `--spec` 指的檔案不存在時改成呼叫錯誤 (#90)
+- **problem-router 0.5.0**：實作者不再一律用 sonnet、修到第 4 輪才換更強的模型。現在先看你指定的，再看 `/pstack:setup-pstack` 寫的 `~/.claude/rules/pstack-models.md`，都沒有才先用 sonnet，而第一次修完還有大問題時就換成跟 owner (帶那一組的 session) 同一個模型。跑過 `setup-pstack` 的人會照那份設定，它的預設是 opus，用量會比 sonnet 多。想固定用某個模型時，在 repo 的 `docs/agents/workflow.md` 寫一句，例如「實作者用 sonnet」，它比那份設定優先 (#84)
+- **problem-router 0.5.0**：不再請你確認測試要從哪裡切入，也不再問 ticket 怎麼切，兩件都照 spec 的架構一節。不同意時改 spec issue 的那一節，或直接告訴 agent (#79)
+- **problem-router 0.5.0**：沒有 spec 的小改動不再請你貼 `/mattpocock-skills:implement`，你說要做之後 agent 就派 subagent 寫、一路做到開 PR，跟有 spec 的 ticket 一樣。很小的改動也要多一個 subagent 從頭讀起 (#75)
+
+### 修正的
+
+- **problem-router 0.5.0**：重跑 `setup-matt-pocock-skills` 蓋掉設定好的內容之後，跑一次 `upgrade-problem-router` 就補得回來，不論 repo 記的版本是舊的還是已經最新。它會看 `issue-tracker.md` 的〈待決問題的操作〉與〈PR 的操作〉、`triage-labels.md` 的 `spec` 與 `ticket`、`CLAUDE.md` 或 `AGENTS.md` 的 `### Workflow` 一節，tracker 是本地 markdown 時再看整份檔案與 `## Agent skills` 區塊是不是還照 problem-router 的寫法。以前只看版本，所以〈待決問題的操作〉不見的 repo 補不回來，暫停 ticket 就卡住 (#90)
+- **problem-router 0.5.0**：Codex 的 sandbox 起不來時，印出的修法寫明 Ubuntu 24.04 以後要裝哪兩個套件、載入哪一份 AppArmor profile (#85)
+- **tools 0.2.0**：`tools:tmux` 送 `-` 開頭的文字不再失敗。工作目錄名稱裡有 `#` 時，照新的寫法程式才會從那個資料夾開始，以前會默默從別的地方開始。等畫面上出現某段字時照字面比對，像 `[y/N]` 這種提示以前永遠等不到 (#94)
+- **problem-router 0.5.0**：開工前一定讀 ticket 本文與每一則留言，並檢查前提還成不成立。以前寫 plan 前不讀，別張 ticket 留下的提醒就漏掉了。只是做法不對就照實際情況做，會改變要解決的問題才停下來問 (#72、#77)
+- **problem-router 0.5.0**：沒有 manual 的 repo 不再每個 session 都被提醒缺 `docs/agents/manual.md` 而要跑 setup (#84)
+- **開發**：`check_third_party.py --track` 也能用在還沒寫 `ref` 或 `sha` 的新項目 (#76)
 
 ## 2026-12-12
 

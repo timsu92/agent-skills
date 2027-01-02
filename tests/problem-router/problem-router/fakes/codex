@@ -8,7 +8,7 @@ Records every call's argv as one line in $FAKE_CODEX_LOG, written with ascii(). 
                             $FAKE_CODEX_NO_OUTPUT is set), print
                             $FAKE_CODEX_STDOUT / $FAKE_CODEX_STDERR, exit
                             $FAKE_CODEX_EXEC_EXIT (default 0)
-  codex exec PROMPT ... -o F  the same, except that the text is $FAKE_CODEX_EXEC_TEXT (what `compare` calls)
+  codex exec PROMPT ... -o F  the same, except that the text is $FAKE_CODEX_EXEC_TEXT
   codex exec ... -o F -     the same, after reading stdin to its end and adding it to $FAKE_CODEX_STDIN, one ascii()
                             string per line (what external-model.py calls)
   codex exec (either kind), again   $FAKE_CODEX_EXEC_SEQUENCE, a JSON list of {"exit", "stdout", "stderr", "text"} objects,

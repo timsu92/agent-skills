@@ -13,7 +13,7 @@
     {
       "name": "problem-router",
       "source": "./plugins/problem-router",
-      "description": "Routes a task through spec, ticket and plan layers on top of superpowers and mattpocock-skills, with skills to set a repo up for it, bring that setup up to date after the plugin is updated, close a plan and lint the manual."
+      "description": "Routes a task from idea to PR on top of pstack, superpowers and mattpocock-skills, with skills to set a repo up for it, bring that setup up to date after the plugin is updated, close a ticket and lint the manual, and an agent that hands a question or a file change to Codex or Gemini."
     },
     {
       "name": "doc-formats",
@@ -23,7 +23,7 @@
     {
       "name": "tools",
       "source": "./plugins/tools",
-      "description": "Techniques for driving other programs: operating an interactive terminal program through a private tmux server."
+      "description": "Techniques for driving other programs: operating an interactive terminal program through tmux, on a private server or in a window the user can see and type in."
     },
     {
       "name": "anatomy",
@@ -32,6 +32,16 @@
         "source": "url",
         "url": "https://github.com/wheresryan22/anatomy.git",
         "ref": "v1.1.0"
+      }
+    },
+    {
+      "name": "pstack",
+      "description": "Rigorous agent workflows for research, design, implementation and verification (third-party, cursor/plugins)",
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/cursor/plugins.git",
+        "path": "harness/pstack/claude-code",
+        "sha": "3f7f415a493a0d5d42c8a178469f0146e8e7f6a1"
       }
     }
   ]

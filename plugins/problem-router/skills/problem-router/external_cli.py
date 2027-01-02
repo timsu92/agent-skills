@@ -198,7 +198,7 @@ def time_left(deadline):
 
 def codex_unavailable_reason(env, timeout):
     """Why Codex can't be used, or None when it can. Both scripts print the reason as it is in their
-    status line, after `skipped` or `unavailable`."""
+    status line, after `skipped`."""
     if any(env.get(name) for name in INSIDE_CODEX_VARIABLES):
         return "inside-codex"
     codex = shutil.which("codex", path=env.get("PATH", ""))
@@ -277,7 +277,7 @@ def choose_reset_time(result):
     rateLimits.primary and rateLimits.secondary, when present. Those used up (usedPercent 100
     or more) are what blocks Codex, and all of them must reset, so the latest of them is
     chosen, and None when one of them has no readable resetsAt. When none is used up, the
-    earliest resetsAt is."""
+    earliest resetsAt is, because usedPercent isn't known to reach 100 when Codex refuses a run for its limit."""
     limits = result.get("rateLimits") if isinstance(result, dict) else None
     if not isinstance(limits, dict):
         return None

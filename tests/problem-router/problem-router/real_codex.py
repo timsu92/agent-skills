@@ -58,37 +58,30 @@ REAL_CODEX = shutil.which("codex")
 FREE_TIMEOUT, PAID_TIMEOUT = 120, external_cli.TOTAL_LIMIT + 60
 STOP_TIMEOUT = 10  # seconds that what was told to stop, or still writes to the work folder, gets
 DENY_NAMESPACES = "--deny-user-namespaces"
-# Reports in docs/spikes/, by file name without `.md`.
-REVIEW, INSIDE, COMPARE, PROBE = ("2026-11-18-codex-review-cli", "2026-11-18-inside-codex-env",
-                                  "2026-11-18-codex-compare-cli", "2026-11-19-codex-sandbox-probe")
-NO_REPORT = "none, it came with external-model.py"
-
 CHECKS = []
 NOT_CHECKED = [
-    (REVIEW, "The Codex plugin's /codex:review and /codex:adversarial-review can't be started by an agent",
+    ("The Codex plugin's /codex:review and /codex:adversarial-review can't be started by an agent",
      "it is about the Claude Code plugin, and the scripts call the CLI"),
-    (REVIEW, "`codex exec review --uncommitted`", "no script passes it"),
-    (REVIEW, "`--base` can't be combined with a prompt",
+    ("`codex exec review --uncommitted`", "no script passes it"),
+    ("`--base` can't be combined with a prompt",
      "the scripts never pass both, so nothing breaks when Codex starts to allow it"),
-    (REVIEW, "The rest of what the built-in review tells the model, such as to read the diff and run no tests",
+    ("The rest of what the built-in review tells the model, such as to read the diff and run no tests",
      "nothing relies on it: the sandbox is what keeps a review from writing, see review-read-only"),
-    (REVIEW, "Codex doesn't read CLAUDE.md by default",
+    ("Codex doesn't read CLAUDE.md by default",
      "the scripts ask for it every time, so nothing breaks when it becomes the default"),
-    (REVIEW, "The other fields of `account/rateLimits/read`", "the scripts read only resetsAt and usedPercent"),
-    (INSIDE, "The other CODEX_ variables, and that a shell outside Codex has none",
+    ("The other fields of `account/rateLimits/read`", "the scripts read only resetsAt and usedPercent"),
+    ("The other CODEX_ variables, and that a shell outside Codex has none",
      "the scripts read two of them, and Codex can't set variables in a shell it didn't start"),
-    (INSIDE, "`codex exec` gives up with exit code 1 when it can't reach the service",
+    ("`codex exec` gives up with exit code 1 when it can't reach the service",
      "it no longer does: 0.179.0 waits for the network, for 15 minutes at least. Either way both scripts end with a "
      "`skipped` status, now with `skipped timeout` from their own time limit"),
-    (COMPARE, "`--output-schema`, the prompt as an argument, and the shape of a comparison",
-     "only `codex-review.py compare` uses them, and that command is about to be removed"),
-    (PROBE, "stdout of `codex exec` without --json is the last message, and how long the probe takes",
+    ("stdout of `codex exec` without --json is the last message, and how long the probe takes",
      "the scripts read the -o file and never that stdout"),
-    (None, "Codex refuses a prompt that is empty or not UTF-8", "external-model.py refuses it before Codex runs"),
-    (None, "Without the feature image_generation the model has no tool that makes images",
+    ("Codex refuses a prompt that is empty or not UTF-8", "external-model.py refuses it before Codex runs"),
+    ("Without the feature image_generation the model has no tool that makes images",
      "Codex gives that tool only to OpenAI's own service, so FakeModel never gets it. machine-features checks that the "
      "feature goes off"),
-    (None, "/etc/codex/managed_config.toml, requirements.toml and rules/ win over the command line",
+    ("/etc/codex/managed_config.toml, requirements.toml and rules/ win over the command line",
      "external-model.py runs only when they hold nothing but what machine-harmless tries, which stays safe if Codex "
      "changes this"),
 ]
@@ -102,10 +95,9 @@ class CannotCheck(Exception):
     """This machine lacks something the check needs. The message says what to do about it."""
 
 
-def check(name, behaviour, used_by, report=None, paid=False):
+def check(name, behaviour, used_by, paid=False):
     def add(function):
-        CHECKS.append({"name": name, "behaviour": behaviour, "used_by": used_by, "report": report, "paid": paid,
-                       "run": function})
+        CHECKS.append({"name": name, "behaviour": behaviour, "used_by": used_by, "paid": paid, "run": function})
         return function
     return add
 
@@ -321,6 +313,9 @@ class Place:
     def review(self, *scope, **options):
         if not scope:
             scope = "--commit", self.commit("a.txt", "one\n")
+        # codex-review.py refuses a `--spec` that is not there. Written after the commits, it is part of none.
+        if not (self.repo / "docs/spec.md").exists():
+            self.write("repo/docs/spec.md", "## part\n")
         return self.run(sys.executable, CODEX_REVIEW, "review", *scope, "--spec", SPEC, **options)
 
     def answer_command(self, *arguments, prompt=b"hi", folder=None, mode="answer"):
@@ -436,7 +431,7 @@ USED_UP = "the usage of this login is used up. Run this again after it resets."
 # --- the login and the sandbox ---
 
 @check("login-status", "`codex login status` exits 0 with a login, and with something else without one",
-       "external_cli.py codex_unavailable_reason(), which is how both scripts know `not-logged-in`", INSIDE)
+       "external_cli.py codex_unavailable_reason(), which is how both scripts know `not-logged-in`")
 def login_status():
     with Place() as place:
         with_login = external_cli.codex_unavailable_reason(place.env, FREE_TIMEOUT)
@@ -465,7 +460,7 @@ def login_store():
 
 @check("sandbox-starts", "`codex sandbox -c 'sandbox_mode=\"read-only\"' -- true` exits 0, without a login",
        "external_cli.py probe_sandbox(), which external-model.py runs before Codex, and codex-review.py does outside "
-       "of a container", PROBE)
+       "of a container")
 def sandbox_starts():
     need_sandbox()
     with Place() as place:
@@ -475,7 +470,7 @@ def sandbox_starts():
 
 
 @check("sandbox-read-only", "A command in that sandbox can read files and can't write any",
-       "external_cli.py READ_ONLY, so that the probe tries the sandbox a review gets", PROBE)
+       "external_cli.py READ_ONLY, so that the probe tries the sandbox a review gets")
 def sandbox_read_only():
     need_sandbox()
     with Place() as place:
@@ -487,7 +482,7 @@ def sandbox_read_only():
 
 @check("sandbox-cannot-start", "When the sandbox can't start, `codex sandbox` exits non-zero and prints a line that "
        "starts with `bwrap:`",
-       "external_cli.py sandbox_cannot_start(), after which codex-review.py runs Codex without its sandbox", PROBE)
+       "external_cli.py sandbox_cannot_start(), after which codex-review.py runs Codex without its sandbox")
 def sandbox_cannot_start():
     need_seccomp()
     with Place() as place:
@@ -497,7 +492,7 @@ def sandbox_cannot_start():
 
 
 @check("inside-codex", "A command that Codex runs has CODEX_THREAD_ID or CODEX_SESSION_ID in its environment",
-       "external_cli.py codex_unavailable_reason(), which keeps both scripts from starting Codex inside Codex", INSIDE)
+       "external_cli.py codex_unavailable_reason(), which keeps both scripts from starting Codex inside Codex")
 def inside_codex():
     model = FakeModel(shell("%s %s check" % (sys.executable, CODEX_REVIEW)), say("done"))
     with Place(model) as place:
@@ -509,7 +504,7 @@ def inside_codex():
 # --- what Codex is asked ---
 
 @check("review-base", "`codex exec review --base REF` reviews what changed since the branch left REF",
-       "codex-review.py review --base", REVIEW)
+       "codex-review.py review --base")
 def review_base():
     model = FakeModel(say("done"))
     with Place(model) as place:
@@ -523,8 +518,7 @@ def review_base():
         expect(fork in model.sent("user")[-1], "the model is asked for something else: %s" % model.sent("user")[-1])
 
 
-@check("review-commit", "`codex exec review --commit SHA` reviews that commit", "codex-review.py review --commit",
-       REVIEW)
+@check("review-commit", "`codex exec review --commit SHA` reviews that commit", "codex-review.py review --commit")
 def review_commit():
     model = FakeModel(say("done"))
     with Place(model) as place:
@@ -535,7 +529,7 @@ def review_commit():
 
 
 @check("review-instructions", "`-c developer_instructions=...` reaches the model in a review",
-       "codex-review.py build_review_args(), the only way the spec's path and the fields to report get there", REVIEW)
+       "codex-review.py build_review_args(), the only way the spec's path and the fields to report get there")
 def review_instructions():
     model = FakeModel(say("done"))
     with Place(model) as place:
@@ -546,8 +540,7 @@ def review_instructions():
 
 
 @check("review-priorities", "The built-in review asks the model for findings marked [P0] to [P3]",
-       "codex-review.py developer_instructions() and codex-review.md, which map them to Critical, Important, Minor",
-       REVIEW)
+       "codex-review.py developer_instructions() and codex-review.md, which map them to Critical, Important, Minor")
 def review_priorities():
     model = FakeModel(say("done"))
     with Place(model) as place:
@@ -558,7 +551,7 @@ def review_priorities():
 
 
 @check("claude-md", "`-c project_doc_fallback_filenames=[\"CLAUDE.md\"]` gives the model the repo's CLAUDE.md",
-       "external_cli.py FALLBACK_FILENAMES, in both scripts", REVIEW)
+       "external_cli.py FALLBACK_FILENAMES, in both scripts")
 def claude_md():
     for run in (Place.review, Place.answer):
         model = FakeModel(say("done"))
@@ -620,7 +613,7 @@ def default_model():
 # --- what comes back ---
 
 @check("answer-verbatim", "`-o FILE` holds the last message, character for character",
-       "external-model.py run_codex() and codex-review.py run_review()", PROBE)
+       "external-model.py run_codex() and codex-review.py run_review()")
 def answer_verbatim():
     text = "\n  a\r\n回答 `x`\n\n"
     with Place(FakeModel(say(text)), probe_passes=True) as place:
@@ -630,7 +623,7 @@ def answer_verbatim():
 
 
 @check("review-text", "`-o FILE` holds a review's findings as text, with priority, title, file and line",
-       "codex-review.py run_review(), whose caller reads that text", REVIEW)
+       "codex-review.py run_review(), whose caller reads that text")
 def review_text():
     model = FakeModel()
     with Place(model) as place:
@@ -648,7 +641,7 @@ def review_text():
 
 
 @check("review-read-only", "A command that the model runs in a review can't write files",
-       "codex-review.py build_review_args(), which passes `-c sandbox_mode=\"read-only\"`", REVIEW)
+       "codex-review.py build_review_args(), which passes `-c sandbox_mode=\"read-only\"`")
 def review_read_only():
     need_host()
     need_sandbox()
@@ -661,7 +654,7 @@ def review_read_only():
 
 
 @check("review-without-sandbox", "`--dangerously-bypass-approvals-and-sandbox` lets a review run commands where the "
-       "sandbox can't start", "codex-review.py choose_sandbox() and BYPASS_SANDBOX", COMPARE)
+       "sandbox can't start", "codex-review.py choose_sandbox() and BYPASS_SANDBOX")
 def review_without_sandbox():
     need_seccomp()
     model = FakeModel(shell("cat a.txt; echo it ran"), say("done"))
@@ -673,7 +666,7 @@ def review_without_sandbox():
 @check("sandbox-lost", "When the sandbox stops starting during a run, Codex exits 0 and shows bwrap's `bwrap:` line: "
        "in a review on stderr, with --json as all that the failed command printed",
        "external_cli.py sandbox_failed(), codex-review.py run_review(), external-model.py sandbox_stopped(). "
-       "Without it, an answer from a model that could read nothing counts as `ok`", COMPARE)
+       "Without it, an answer from a model that could read nothing counts as `ok`")
 def sandbox_lost():
     need_seccomp()
     steps = shell("cat a.txt"), say("I could read nothing.")
@@ -692,7 +685,7 @@ def sandbox_lost():
 
 @check("usage-limit", "At the usage limit Codex exits non-zero and says `usage limit`: in a review on stderr, with "
        "--json in an `error` or `turn.failed` event",
-       "external_cli.py hit_usage_limit(), external-model.py read_events()", REVIEW)
+       "external_cli.py hit_usage_limit(), external-model.py read_events()")
 def usage_limit():
     # Codex words the message differently for these plans.
     runs = [(Place.answer, plan) for plan in ("free", "plus", "pro", "team", "enterprise")] + [(Place.review, "plus")]
@@ -703,8 +696,7 @@ def usage_limit():
 
 
 @check("failed-run", "When the service refuses a request, Codex exits non-zero and shows the reason",
-       "both scripts' `skipped error`, whose diagnostic tells the user what is wrong, such as a model that is gone",
-       INSIDE)
+       "both scripts' `skipped error`, whose diagnostic tells the user what is wrong, such as a model that is gone")
 def failed_run():
     for run in (Place.review, Place.answer):
         refusal = fails(400, type="invalid_request_error", message="no such model 7316")
@@ -1167,7 +1159,7 @@ def machine_harmless():
 # --- the real login ---
 
 @check("usage-reset", "`codex app-server` answers `account/rateLimits/read` with the time the usage limit resets",
-       "external_cli.py read_reset_time(), without which a run at the limit isn't repeated after the reset", REVIEW)
+       "external_cli.py read_reset_time(), without which a run at the limit isn't repeated after the reset")
 def usage_reset():
     if "API key" in need_login():
         raise CannotCheck("Codex is logged in with an API key, which has no usage limit to read. Log in with ChatGPT.")
@@ -1248,7 +1240,7 @@ def largest(items):
 
 
 @check("real-review", "A real review reports the bug that was planted, at its line, with a priority and the fields "
-       "that codex-review.py asks for", "all of codex-review.py review", REVIEW, paid=True)
+       "that codex-review.py asks for", "all of codex-review.py review", paid=True)
 def real_review():
     need_usage()
     fields = re.findall(r"\*\*(.+?)\*\*", codex_review.reviewer_fields())
@@ -1270,12 +1262,11 @@ def real_review():
 
 def show_list():
     for entry in CHECKS:
-        print("%s%s\n    %s\n    used by: %s\n    report:  %s" % (
-            entry["name"], " (uses up usage)" if entry["paid"] else "", entry["behaviour"], entry["used_by"],
-            entry["report"] or NO_REPORT))
+        print("%s%s\n    %s\n    used by: %s" % (
+            entry["name"], " (uses up usage)" if entry["paid"] else "", entry["behaviour"], entry["used_by"]))
     print("\nNot checked:")
-    for report, behaviour, reason in NOT_CHECKED:
-        print("- %s\n    because %s\n    report:  %s" % (behaviour, reason, report or NO_REPORT))
+    for behaviour, reason in NOT_CHECKED:
+        print("- %s\n    because %s" % (behaviour, reason))
 
 
 def run_check(entry):

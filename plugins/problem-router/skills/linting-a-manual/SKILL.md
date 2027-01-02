@@ -1,13 +1,13 @@
 ---
 name: linting-a-manual
-description: Health-checks a manual - placement, frontmatter, unsupported claims, drift against ADRs, spikes and the code, and readability for a first-time reader. Use when asked to lint, audit or health-check the manual or docs, when the manual has grown a lot since the last pass, and when a page looks stale or contradicts another.
+description: Health-checks a manual - placement, frontmatter, unsupported claims, drift against ADRs, measured results and the code, and readability for a first-time reader. Use when asked to lint, audit or health-check the manual or docs, when the manual has grown a lot since the last pass, and when a page looks stale or contradicts another.
 ---
 
 # Linting a Manual
 
-manual 會腐爛，不是因為有人寫錯，是因為它周圍的東西一直在變：規範改版、spike 推翻結論、程式碼改名、ADR 被 superseded。每一次都只讓一兩頁失真，累積起來就沒人敢信。
+manual 會腐爛，不是因為有人寫錯，是因為它周圍的東西一直在變：規範改版、實測推翻結論、程式碼改名、ADR 被 superseded。每一次都只讓一兩頁失真，累積起來就沒人敢信。
 
-這支是**定期健檢**，掃整份 manual。`problem-router:closing-a-plan` 只看這次 plan 動到的範圍，兩支不重疊。
+這支是**定期健檢**，掃整份 manual。`problem-router:closing-a-ticket` 只看一張 ticket 動到的範圍，兩支不重疊。
 
 ## 先讀 repo 的規則
 
@@ -60,7 +60,7 @@ manual 的擺放規則、頁型與骨架、frontmatter 欄位定義，住在這�
 
 ```bash
 python3 <skill-dir>/check-links.py <vault 根目錄> \
-  --ignore '<唯讀區>/*' \
+  --ignore '.problem-router/*' --ignore '<唯讀區>/*' \
   --scope <manual 的資料夾> \
   --orphan-exempt '<入口頁>' \
   --no-link-to '<manual 不該指向的目標>'
@@ -68,7 +68,9 @@ python3 <skill-dir>/check-links.py <vault 根目錄> \
 
 `--scope` 沒給時只查斷連結，不查孤兒頁與反向連結——後兩者需要知道「哪些頁算 manual」。`--no-link-to` 收正規表示式，比對連結目標的原文，可重複。
 
-**這四個旗標的值一律來自 repo 自己的規則**（通常在 `docs/agents/manual.md`，舊的 repo 可能在 `docs/README.md`）。值寫成一條產生它的指令時（例如從 `.gitmodules` 取出每個 submodule 的 path），先跑那條指令再把結果當成旗標的值，不要用這裡的示範當預設——哪些區域唯讀、manual 不該指向什麼，每個 repo 不一樣，腳本本身不認得任何 repo。
+`.problem-router/*` 每個 repo 都加，因為主 checkout 的那個資料夾放的是別的 skill 的工作紀錄，沒略過的話會報出裡面的斷連結，裡面指到 manual 的連結也會讓孤兒頁不被報出來。
+
+**其他的值一律來自 repo 自己的規則**（通常在 `docs/agents/manual.md`，舊的 repo 可能在 `docs/README.md`）。值寫成一條產生它的指令時（例如從 `.gitmodules` 取出每個 submodule 的 path），先跑那條指令再把結果當成旗標的值，不要用這裡的示範當預設——哪些區域唯讀、manual 不該指向什麼，每個 repo 不一樣，腳本本身不認得任何 repo。
 
 腳本會跳過 fenced code block 與行內 code，所以示範用的連結、bash 的 `[ -z "$x" ]`、C++ 的 `[[nodiscard]]` 都不會被誤判。
 

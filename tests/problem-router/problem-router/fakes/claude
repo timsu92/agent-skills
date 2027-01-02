@@ -1,0 +1,145 @@
+#!/usr/bin/env -S python3 -E
+"""A stand-in for the `claude` CLI, for test_open_owner*.py. Like Claude Code, a session is idle before it is busy, takes
+another name when a live session already has the one asked for, writes its transcript below the config folder, and lists
+only the sessions of its own config folder. -E, because settings for Python mean nothing to Claude Code."""
+import fcntl
+import json
+import os
+import pathlib
+import sys
+import time
+
+folder = pathlib.Path(os.environ["FAKE_CLAUDE_DIR"])
+behaviour = (folder / "behaviour").read_text() if (folder / "behaviour").exists() else ""
+config = os.environ.get("CLAUDE_CONFIG_DIR") or None
+
+
+def sessions():
+    found = [json.loads(path.read_text()) for path in (folder / "sessions").glob("*.json")]
+    found = [s for s in found if s.pop("configDir", None) == config]
+    alive = [s for s in found if "pid" not in s or pathlib.Path(f"/proc/{s['pid']}").exists()]
+    return sorted(alive, key=lambda s: "pid" in s)
+
+
+if sys.argv[1:] == ["agents", "--json"]:
+    if (folder / "prompted").exists():
+        with (folder / "looked").open("a") as looked:
+            looked.write("\n")
+    if (folder / "broken").exists():
+        sys.exit("the list is broken")
+    if "list hangs" in behaviour:
+        time.sleep(60)
+    if "list fails" in behaviour and not ("only once" in behaviour and (folder / "failed").exists()):
+        (folder / "failed").touch()
+        sys.exit("the list is broken")
+    listed = sessions()
+    print(json.dumps(listed))
+    if "prompt while looking" in behaviour and (folder / "prompted").exists():
+        (folder / "prompt").touch()
+        while not (folder / "asked").exists():
+            time.sleep(0.05)
+    # Each of these moves on before this look ends, so no later look gets the same list.
+    statuses = [s.get("status") for s in listed]
+    if "breaks once busy" in behaviour and "busy" in statuses:
+        (folder / "broken").touch()
+    if "busy too early" in behaviour and "busy" in statuses:
+        (folder / "named").touch()
+        while any(s["name"] == "repo-ce" for s in sessions()):
+            time.sleep(0.05)
+    sys.exit()
+
+call = {"argv": sys.argv[1:], "cwd": os.getcwd(), "env": dict(os.environ)}
+(folder / "calls" / f"{os.getpid()}.json").write_text(json.dumps(call))
+if "trust" in behaviour:
+    print("Trust this folder?\n  > No, exit\n    Yes, I trust this folder", flush=True)
+    time.sleep(60)
+    sys.exit()
+
+options = dict(a.split("=", 1) for a in sys.argv[1:sys.argv.index("--")] if "=" in a)
+name = options["--name"]
+entry = {"pid": os.getpid(), "sessionId": options["--session-id"], "name": name, "kind": "interactive",
+         "configDir": config}
+mine = folder / "sessions" / f"{os.getpid()}.json"
+transcript = pathlib.Path(os.environ.get("CLAUDE_CONFIG_DIR") or pathlib.Path.home() / ".claude") / "projects/-repo"
+rows = []
+before = "busy" if "busy too early" in behaviour else "idle"  # Claude Code is rarely busy before it has its name
+
+
+def status(value):
+    if "late listing" in behaviour and not (folder / "listed").exists():
+        return
+    new = mine.with_suffix(".tmp")
+    new.write_text(json.dumps({**entry, "status": value}))
+    new.replace(mine)
+
+
+def write(*more):
+    rows.extend(more)
+    if "no transcript" not in behaviour and not ("hook" in behaviour and not (folder / "hook").exists()):
+        transcript.mkdir(parents=True, exist_ok=True)
+        (transcript / f"{entry['sessionId']}.jsonl").write_text(
+            "".join(json.dumps(row) + "\n" for row in rows) + '{"type": "assis')  # still being written
+
+
+def wait_for(name):
+    (folder / "prompted").touch()
+    while not (folder / name).exists():
+        time.sleep(0.05)
+
+
+with open(folder / "naming", "w") as naming:  # two that start at once get two names
+    fcntl.flock(naming, fcntl.LOCK_EX)
+    taken = [s["name"] for s in sessions()]
+    if name in taken and "late rename" not in behaviour and "no rename" not in behaviour or "renamed" in behaviour:
+        name, number = name + "-quiet-river", 1
+        while name in taken:  # no two live sessions of Claude Code share a name
+            name, number = f"{options['--name']}-quiet-river-{number + 1}", number + 1
+    if "first another name" in behaviour:  # of Claude Code's own, for a moment without a status and then with one
+        entry["name"] = "repo-ce"
+        mine.write_text(json.dumps(entry))
+        wait_for("idle")
+        status(before)
+        wait_for("named")
+    entry["name"] = name
+    status(before)
+write({"type": "agent-name", "agentName": name}, {"type": "user", "isMeta": True, "message": {}})
+time.sleep(1)
+(folder / "started").write_text(str(time.time()))
+if "never busy" not in behaviour:
+    status("busy")
+# The list changes before the transcript does. Each `wait_for` holds back what comes after it until the test lets it go.
+if "hook" in behaviour:  # one that runs before the prompt is taken, and until then there is no transcript
+    wait_for("hook")
+    if "blocks" in behaviour:
+        status("idle")
+        write()
+        wait_for("again")  # the user sends another prompt
+        status("busy")
+    write()
+if "late prompt" in behaviour:
+    wait_for("prompt")
+    status("idle")  # without a login, the turn is over before the transcript has the prompt
+write({"type": "user", "message": {}})
+(folder / "asked").touch()
+# Claude Code can take the first prompt before it takes another name, and the turn can be over by then.
+if "late rename" in behaviour or "goes idle" in behaviour:
+    wait_for("rename")
+    if "late rename" in behaviour:
+        entry["name"] += "-quiet-river"  # the list has the new name first
+    if "told" in behaviour:
+        write({"type": "agent-name", "agentName": entry["name"]})
+    status("idle" if "goes idle" in behaviour else "busy")
+if "late answer" in behaviour:
+    wait_for("answer")
+if "some work" in behaviour:
+    write({"type": "assistant", "message": {}}, {"type": "user", "toolUseResult": {}, "message": {}})
+if "api error" in behaviour:
+    write({"type": "assistant", "isApiErrorMessage": True, "message": {}})
+    print("Not logged in", flush=True)
+elif "never busy" in behaviour or "goes idle" in behaviour:
+    write({"type": "assistant", "message": {}})
+if "late listing" in behaviour:
+    wait_for("listed")
+    entry["name"] += "-quiet-river"
+    status("busy")
+time.sleep(60)
