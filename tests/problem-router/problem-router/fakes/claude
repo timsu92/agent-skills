@@ -46,11 +46,6 @@ if sys.argv[1:] == ["agents", "--json"]:
         (folder / "named").touch()
         while any(s["name"] == "repo-ce" for s in sessions()):
             time.sleep(0.05)
-    if "busy at the limit" in behaviour and "idle" in statuses:
-        time.sleep(3.2)  # the test sets a limit of 3, and a look may take 5
-        (folder / "limit").touch()
-        while not any(s.get("status") == "busy" for s in sessions()):
-            time.sleep(0.05)
     sys.exit()
 
 call = {"argv": sys.argv[1:], "cwd": os.getcwd(), "env": dict(os.environ)}
@@ -110,8 +105,6 @@ with open(folder / "naming", "w") as naming:  # two that start at once get two n
 write({"type": "agent-name", "agentName": name}, {"type": "user", "isMeta": True, "message": {}})
 time.sleep(1)
 (folder / "started").write_text(str(time.time()))
-if "busy at the limit" in behaviour:
-    wait_for("limit")
 if "never busy" not in behaviour:
     status("busy")
 # The list changes before the transcript does. Each `wait_for` holds back what comes after it until the test lets it go.

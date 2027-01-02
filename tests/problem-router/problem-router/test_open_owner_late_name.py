@@ -2,7 +2,9 @@
 """Claude Code can take the first prompt before it takes another name, and open-owner.sh prints the name the owner ends
 up with."""
 import json
+import os
 import shutil
+import signal
 import unittest
 
 from .test_open_owner import CI, Tmux
@@ -69,9 +71,19 @@ class LateName(Tmux):
         self.assertIn("name: 75-main-flow\n", self.out)
 
     def test_another_name_is_printed_also_when_only_the_last_look_sees_the_owner_begin(self):
-        self.behave("no transcript", "renamed", "busy at the limit")
-        self.opened(OPEN_OWNER_TIMEOUT="3")
-        self.assertIn("name: 75-main-flow-quiet-river\n", self.out)
+        fake = self.tmp / "fake"
+        self.behave("no transcript", "renamed", "first another name", "prompt while looking")
+        (fake / "prompted").touch()
+        # Worked out twice by the script: 50 seconds for the shell, and 0 for the owner, so its loop looks only once.
+        process = self.popen(WAITS="0", OPEN_OWNER_TIMEOUT="(WAITS++ ? 0 : 50)")
+        self.wait((fake / "prompt").exists)  # that look has its list, and does not end before `asked` is there
+        os.kill(process.pid, signal.SIGSTOP)
+        for name in "asked", "idle", "named":
+            (fake / name).touch()
+        self.wait(lambda: any('"busy"' in path.read_text() for path in (fake / "sessions").glob("*.json")))
+        process.send_signal(signal.SIGCONT)
+        out, err = process.communicate(timeout=50)
+        self.assertIn("name: 75-main-flow-quiet-river\n", out, err)
 
 
 if CI or shutil.which("bash"):
