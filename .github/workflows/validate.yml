@@ -33,10 +33,10 @@ jobs:
           zsh --version
 
       - name: Unit tests
-        # The test files run side by side to keep this job under two minutes, more of them than there are cores
-        # because many tests spend their time waiting
+        # All test files run at once (-P 0) to keep this job under two minutes: many tests spend their time waiting,
+        # and a file that has to wait for its turn ends that much later
         run: |
-          find tests -name 'test_*.py' | sort | xargs -P 16 -I{} bash -c '
+          find tests -name 'test_*.py' | sort | xargs -P 0 -I{} bash -c '
             log=$(python3 -m unittest discover -s "$(dirname "$1")" -t . -p "$(basename "$1")" 2>&1) &&
               printf "ok      %s: %s\n" "$1" "$(grep "^Ran " <<<"$log")" ||
               { printf "FAILED  %s\n%s\n" "$1" "$log"; exit 1; }' _ {}
