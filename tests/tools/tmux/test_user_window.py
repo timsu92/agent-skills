@@ -1,13 +1,13 @@
 """The other use of tools:tmux: a window in the user's own tmux. These tests run the shell blocks of that section of
 SKILL.md, and the commands and numbers its sentences give, as written there, in bash and in zsh, against a `-L`
 server that plays the user's. TMUX points at that server, and TMUX_TMPDIR at a folder of the test's own, so a block
-that lost its TMUX still cannot reach the developer's tmux."""
+that lost its TMUX still cannot reach the developer's tmux. How the wait for a command ends is tested in
+test_user_window_command_end.py."""
 import os
 import re
 import shlex
 import shutil
 import subprocess
-import sys
 import tempfile
 import time
 import unittest
@@ -300,7 +300,7 @@ class ShellReady(UserTmux):
                     self.wait("the line", lambda: out.exists() and out.read_text() == "whole\n")
 
 
-class RunningInTheShell(UserTmux):
+class CommandLine(UserTmux):
     def last_line(self, pane):
         return [line for line in self.screen(pane).splitlines() if line.strip()][-1].strip()
 
@@ -321,48 +321,8 @@ class RunningInTheShell(UserTmux):
         time.sleep(int(prose(r"送出後先 `sleep (\d+)`")))
         return Path(name)
 
-    def test_the_end_shows_in_the_file_and_not_in_pane_dead(self):
-        for user_shell, agent_shell in product(SHELLS, SHELLS):
-            with self.subTest(user=user_shell, agent=agent_shell):
-                mine, pane, out = self.start_line(user_shell, "sh -c 'exit 3'")
-                self.wait("the end", lambda: self.over(mine, out, agent_shell))
-                self.assertEqual(out.read_text(), "3\n")
-                self.assertEqual(self.display(pane, "#{pane_dead}"), "0")
 
-    def test_the_code_is_written_although_the_users_shell_has_noclobber(self):
-        for user_shell, agent_shell in product(SHELLS, SHELLS):
-            with self.subTest(user=user_shell, agent=agent_shell):
-                mine, _, out = self.start_line(user_shell, "sh -c 'exit 3'", "set -o noclobber")
-                self.wait("the end", lambda: self.over(mine, out, agent_shell))
-                self.assertEqual(out.read_text(), "3\n")
-
-    def test_ctrl_c_ends_the_wait_with_the_file_still_empty(self):
-        for user_shell, agent_shell in product(SHELLS, SHELLS):
-            with self.subTest(user=user_shell, agent=agent_shell):
-                mine, pane, out = self.start_line(user_shell, "sleep 30")
-                self.assertFalse(self.over(mine, out, agent_shell))
-                self.tmux("send-keys", "-t", pane, "C-c")
-                self.wait("the end", lambda: self.over(mine, out, agent_shell))
-                self.assertEqual(out.read_text(), "")
-
-    def test_a_code_that_cannot_be_written_ends_the_wait_and_shows_on_the_screen(self):
-        full, gone = prose(r"寫不進那個檔案的錯誤 \(例如 `([^`]+)`、`([^`]+)`\)")
-        for user_shell, agent_shell in product(SHELLS, SHELLS):
-            with self.subTest(user=user_shell, agent=agent_shell):
-                mine, pane, out = self.start_line(user_shell, "sleep 30")
-                self.tmux("send-keys", "-t", pane, "C-c")
-                self.wait("the end", lambda: self.over(mine, out, agent_shell))
-                self.assertNotRegex(self.screen(pane).lower(), f"{full}|{gone}")
-                folder = self.tmp / f"gone-{user_shell}-{agent_shell}"
-                folder.mkdir()
-                out = self.run_line(mine, f"rm -r {folder}", folder / "code")
-                self.wait("the end", lambda: self.over(mine, out, agent_shell))
-                self.assertIn(gone, self.screen(pane).lower())
-                if os.path.exists("/dev/full"):
-                    out = self.run_line(mine, "true", "/dev/full")
-                    self.wait("the end", lambda: self.over(mine, out, agent_shell))
-                    self.assertIn(full, self.screen(pane).lower())
-
+class RunningInTheShell(CommandLine):
     def test_an_open_quote_never_starts_the_command_and_ctrl_c_makes_room_for_the_right_one(self):
         waiting = dict(zip(("bash", "zsh"), prose(r"停在 `([^`]+)` 或 `([^`]+)`\*\*")))
         for user_shell, agent_shell in product(SHELLS, SHELLS):
@@ -430,34 +390,6 @@ class RunningInTheShell(UserTmux):
                 self.wait("the end", lambda: self.over(mine, out, agent_shell, "Name?"))
                 self.assertEqual(out.read_text(), "")
                 self.assertEqual(self.last_line(pane), "ready>")
-
-    def test_ctrl_z_and_a_program_ending_with_that_code_differ_on_the_screen(self):
-        linux, mac = prose(r"寫的是 (\d+) \(macOS 是 (\d+)\)")
-        code = mac if sys.platform == "darwin" else linux
-        paused = dict(zip(("bash", "zsh"), prose(r"bash 的 `(\w+)`、zsh 的 `(\w+)`")))
-        for user_shell, agent_shell in product(SHELLS, SHELLS):
-            with self.subTest(user=user_shell, agent=agent_shell):
-                mine, pane, out = self.start_line(user_shell, "sleep 30")
-                self.tmux("send-keys", "-t", pane, "C-z")
-                self.wait("the end", lambda: self.over(mine, out, agent_shell))
-                self.assertEqual(out.read_text(), f"{code}\n")
-                self.wait("the shell's message", lambda: paused[user_shell] in self.screen(pane))
-                ends = f"sh -c 'exit {code}'"
-                out = self.run_line(mine, ends)
-                self.wait("the end", lambda: self.over(mine, out, agent_shell))
-                self.assertEqual(out.read_text(), f"{code}\n")
-                before, after = self.screen(pane).split(ends)
-                self.assertIn(paused[user_shell], before)
-                self.assertNotIn(paused[user_shell], after)
-
-    def test_the_wait_ends_when_the_user_closes_the_window(self):
-        for user_shell, agent_shell in product(SHELLS, SHELLS):
-            with self.subTest(user=user_shell, agent=agent_shell):
-                mine, pane, out = self.start_line(user_shell, "sleep 30")
-                self.assertFalse(self.over(mine, out, agent_shell))
-                self.tmux("kill-pane", "-t", pane)
-                self.assertTrue(self.over(mine, out, agent_shell))
-                self.assertEqual(out.read_text(), "")
 
 
 class WaitingForWordsOnTheScreen(UserTmux):

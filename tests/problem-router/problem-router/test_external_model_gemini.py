@@ -1,6 +1,6 @@
 """external-model.py --tool gemini, with the fake `agy`: what it is started with and told, the answer, the status, the
 time, the settings, and what only Gemini does with --mode write. The rest of --mode write is in
-test_external_model_write.py."""
+test_external_model_write*.py."""
 import dataclasses
 import importlib.util
 import json
@@ -501,7 +501,7 @@ class OutFileTests(GeminiCase):
 
 
 class WriteTests(GeminiCase):
-    """What only Gemini does with --mode write. The rest is in test_external_model_write.py."""
+    """What only Gemini does with --mode write. The rest is in test_external_model_write*.py."""
 
     def setUp(self):
         super().setUp()
