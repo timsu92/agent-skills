@@ -197,7 +197,7 @@ git merge --no-edit <PR base>
 
 看一次 `git diff --stat <PR base>...HEAD`，有不是這一組改的檔案就先查原因。主線刪掉又加回來的東西，會不報衝突地被這一組再刪一次，這種從 `<PR base>` 還原。
 
-跑完整測試，紅了照 [ticket-layer.md](ticket-layer.md) 第 3 步分，那裡的 `<base>` 換成長期主線而不是 `<PR base>`，因為解衝突弄壞的在 `<PR base>` 上也會紅。既有問題照 [findings.md](findings.md) 分類，分到不修的才不修，其他紅的都派一個 subagent 修，再照 [acceptance.md](acceptance.md)〈每個操作介面一支 verify skill，審 PR 之前先補好〉補齊。
+跑完整測試，紅了照 [ticket-layer.md](ticket-layer.md) 第 3 步跟長期主線比，不拿 `<PR base>` 比，因為解衝突弄壞的在 `<PR base>` 上也會紅。既有問題照 [findings.md](findings.md) 分類，分到不修的才不修，其他紅的都派一個 subagent 修，再照 [acceptance.md](acceptance.md)〈每個操作介面一支 verify skill，審 PR 之前先補好〉補齊。
 
 ### 2. 審整個 PR
 
