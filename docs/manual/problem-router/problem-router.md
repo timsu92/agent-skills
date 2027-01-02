@@ -291,10 +291,10 @@ python3 tests/problem-router/problem-router/real_codex.py          # 全部，�
 
 - `--session-id` 可以跟 `--name` 一起用，腳本自己指定 id，再用它認出 owner
 - 送出第一則訊息時，transcript 就有一列 `type` 是 `user`，更前面有一列 `agent-name` 寫著定案的名字。回答是 `assistant` 列，而沒登入這類失敗的回答也是，只是多帶著 `isApiErrorMessage`。這幾樣官方文件都沒寫，所以改版時最先看它們，以及下面兩項
-- 清單比 transcript 早變。使用者的 `UserPromptSubmit` 或 `SessionStart` hook 還在跑時清單就是 `busy`，transcript 檔要等 hook 跑完才建立，第一則訊息再晚約 0.1 秒寫進去，而回答比清單變回 `idle` 晚約 0.1 秒。hook 擋下第一則訊息時，清單變回 `idle`，檔在而裡面一直沒有那則訊息。所以開始了沒有以 transcript 為準，還沒寫到的就再看一次
+- 清單比 transcript 早變。使用者的 `UserPromptSubmit` 或 `SessionStart` hook 還在跑時清單就是 `busy`，transcript 檔要等 hook 跑完才建立，第一則訊息再晚約 0.1 秒寫進去，而回答比清單變回 `idle` 晚約 0.1 秒。hook 擋下第一則訊息時，清單變回 `idle`，檔在而裡面一直沒有那則訊息。所以開始了沒有以 transcript 為準，還沒寫到的就再看一次，而清單讀不出來時當成不知道，不當成正在做事
 - 使用者可以關掉 transcript (`CLAUDE_CODE_SKIP_PROMPT_HISTORY`)，這時才只看清單。分辨的方法是看總機自己有沒有 transcript，因為它跟 owner 用同一個設定目錄，而它呼叫腳本時自己的檔一定已經在了，`/clear`、`--resume` 與 `--fork-session` 之後也是。只有 owner 那一邊關掉時 (例如它的資料夾另外設定)，每開一個都要等到上限才回報成功
 - `claude agents --json` 列出別的 window 裡的互動 session，開始做事時 `status` 是 `busy`，欄位見[官方文件](https://code.claude.com/docs/en/agent-view#list-sessions-as-json)。程序已經不在的背景 session 也會列出來，而且沒有 `pid` 與 `status`。同一頁開頭說互動 session 不會出現，講的是 agent view 的畫面，不是這個指令
-- 同名的 session 已經存在時，後開的自己換一個名字。通常在送出第一則訊息之前就換好，而機器忙時會晚到之後，所以另一個活著的 session 還持有那個名字時，腳本等它換好才印名字，等到上限仍沒換就印原名
+- 同名的 session 已經存在時，後開的自己換一個名字。通常在送出第一則訊息之前就換好，而機器忙時會晚到之後，所以另一個活著的 session 還持有那個名字時，腳本等它換好才印名字，等到上限仍沒換就印原名。它只換一次，所以清單或 transcript 出現過別的名字，就是換好的。例外是清單剛列出它的那一瞬間，名字是 Claude Code 暫時取的，這時還沒有 `status`，所以不算
 - `claude -- "<文字>"` 原樣送出第一則訊息，`/` 開頭的當成指令執行
 - session 裡跑的指令讀得到 `CLAUDE_CODE_SESSION_ID`，而它就是 `claude agents --json` 裡那一筆的 `sessionId`，`--resume` 之後也不變。這個指令只列同一個 `CLAUDE_CONFIG_DIR` 的 session。腳本靠這幾項認出 tmux session 記著的總機是不是自己、還在不在
 - 兩個 session 的權限模式一個跳過詢問、另一個沒有時，訊息被扣住，其他組合直接送達，規則見[官方文件](https://code.claude.com/docs/en/cross-session-messaging)。目前的權限模式只有 transcript 裡最後一則 `permissionMode` 看得到，讀不到時腳本會在 stderr 說明，並照你預設的模式開
