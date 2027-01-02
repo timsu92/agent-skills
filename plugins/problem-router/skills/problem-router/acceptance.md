@@ -183,7 +183,7 @@ PR 的留言放這兩項：
 | 他說要修 | `open: 要修，另開 PR`，開工了寫 `closed: 要修，進度檔 <檔名>` |
 | 他說先留著或關掉 | `closed: 先留著` 或 `closed: 關掉了` |
 
-他回答之後把決定留言在那張 issue 上。說先留著的不再問第二次，說關掉就關掉並寫原因，這兩種寫回 tracker 不算叫停著的 owner 接著做，owner 的 window 已經關掉時由總機自己寫回，不為這個重開。要修的照沒有 spec 的單張 ticket 做，那張 issue 就是 ticket，從最新的長期主線分 branch，由發現它的 session 做，因為它還記得細節。接手時，`open: 問了…` 的先看那張 issue 有沒有他的決定，有就不當成在等他。`closed: 要修` 寫的那份進度檔還沒收拾完的，也照它接著做。有總機時照 [main-session.md](main-session.md) 第 3 節看空位，會跟還沒併的組改到同一個地方時由總機排順序。
+他回答之後把決定留言在那張 issue 上。說先留著的不再問第二次，說關掉就關掉並寫原因，這兩種寫回 tracker 不算通知停著的 owner 接著做，owner 的 window 已經關掉時由總機自己寫回，不為這個重開。要修的照沒有 spec 的單張 ticket 做，那張 issue 就是 ticket，從最新的長期主線分 branch，由發現它的 session 做，因為它還記得細節。接手時，`open: 問了…` 的先看那張 issue 有沒有他的決定，有就不當成在等他。`closed: 要修` 寫的那份進度檔還沒收拾完的，也照它接著做。有總機時照 [main-session.md](main-session.md) 第 3 節看空位，會跟還沒併的組改到同一個地方時由總機排順序。
 
 ## 使用者問起時，從他原本遇到的問題講起
 
