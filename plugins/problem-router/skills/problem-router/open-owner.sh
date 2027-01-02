@@ -106,7 +106,7 @@ shell_ready() {
 owner_working() {
   local seen status
   settled=''
-  seen=$(python3 -W ignore -c '
+  seen=$(python3 -c '
 import glob, json, os, subprocess, sys
 owner, caller, wanted, begun, known = sys.argv[1:]
 config = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
