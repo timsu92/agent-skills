@@ -106,7 +106,7 @@ shell_ready() {
 owner_working() {
   local seen status
   settled=''
-  seen=$(python3 -c '
+  seen=$(python3 -W ignore -c '
 import glob, json, os, subprocess, sys
 owner, caller, wanted, begun, known = sys.argv[1:]
 config = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
@@ -117,8 +117,9 @@ def transcript(session):
 def read():
     name, asked, answered, failed = "", False, False, False
     for path in transcript(owner):
-        for line in open(path, encoding="utf-8", errors="replace"):
-            row = json.loads(line) if line.endswith("\n") else {}
+        with open(path, encoding="utf-8", errors="replace") as lines:
+            rows = [json.loads(line) for line in lines if line.endswith("\n")]
+        for row in rows:
             if row.get("type") == "agent-name":
                 name = row["agentName"]
             elif row.get("type") in ("user", "assistant") and not row.get("isMeta"):
@@ -139,14 +140,16 @@ except Exception as error:
     trouble = trouble or str(error)
 exists, status = transcript(owner), mine.get("status")
 own_name, asked, answered, failed = read()
-# Until the list has a status for it, the name there can be one that Claude Code made up for a moment.
-renamed = next((n for n in (status and mine["name"], own_name) if n and n != wanted), renamed)
+# Before the owner begins, the list can have a name that Claude Code made up for a moment.
+working = status not in (None, "idle")
+listed_name = mine.get("name") if begun or asked_before or working else ""
+renamed = next((n for n in (listed_name, own_name) if n and n != wanted), renamed)
 name = renamed or wanted
 if failed or exists and not asked and status == "idle":
     begun = ""
 elif asked or status == "busy":
     begun = "1"
-settled = answered or asked_before and status not in (None, "idle") or not exists and not transcript(caller)
+settled = answered or asked_before and working or not exists and not transcript(caller)
 print(name if begun else trouble.split("\n")[-1])
 print(json.dumps([renamed, taken]))
 sys.exit(4 if not begun else 0 if settled and name not in taken else 3)' \
@@ -320,7 +323,8 @@ case $file in /*) ;; *) file=$PWD/$file ;; esac
 # Claude Code leaves out every kind of space at the start, more kinds than the shell knows.
 case $(python3 -c '
 import sys
-text = open(sys.argv[1], encoding="utf-8", errors="replace").read().strip()
+with open(sys.argv[1], encoding="utf-8", errors="replace") as file:
+    text = file.read().strip()
 print("command" if text.startswith("/") else "text" if text else "empty")' "$file") in
   command) fail "the instruction starts with /, so Claude Code would run it as a command. Put a sentence first" ;;
   empty) fail "the instruction file is empty: $file" ;;

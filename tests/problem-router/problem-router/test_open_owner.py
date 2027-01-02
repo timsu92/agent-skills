@@ -273,6 +273,13 @@ class OpenOwner(Tmux):
                 self.opened()
                 self.assertIn(f"name: {name}\n", self.out)
 
+    def test_warnings_of_python_do_not_end_up_in_the_name(self):
+        for number, setting in enumerate(({"PYTHONWARNINGS": "default"}, {"PYTHONDEVMODE": "1"})):
+            with self.subTest(setting):
+                self.opened(f"owner-{number}", **setting)
+                self.assertIn(f"name: owner-{number}\n", self.out)
+                self.assertNotIn("Warning", self.err)
+
     def test_the_owner_gets_the_callers_permission_mode(self):
         folder = self.tmp / "config/projects/-repo"
         folder.mkdir(parents=True)

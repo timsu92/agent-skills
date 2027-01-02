@@ -145,13 +145,20 @@ class Begun(Tmux):
     def test_remembers_from_before_the_owner_began_that_the_name_is_in_use(self):
         self.opened()
         process = self.begin("first another name", "no rename", "some work")
+        (self.tmp / "fake/idle").touch()
         (self.tmp / "fake/broken").touch()
         self.let_go(process, "named", "toolUseResult")
         self.assert_waits(process)
         self.assertIn("has begun, so its window", self.stopped(process)[1])
 
+    def test_another_name_counts_from_the_first_look_that_sees_the_owner_busy(self):
+        # The session that had the name has ended since, so nothing else tells that it was in use.
+        process = self.begin("no transcript", "renamed", CLAUDE_CODE_SESSION_ID=None)
+        self.assert_opened(process, "75-main-flow-quiet-river")
+
     def test_the_first_name_in_the_list_is_not_the_one_the_owner_takes(self):
         process = self.begin("first another name")
+        self.let_go(process, "idle", '"repo-ce", "kind": "interactive", "configDir": null, "status": "idle"')
         (self.tmp / "fake/named").touch()
         self.assert_opened(process, "75-main-flow")
 
