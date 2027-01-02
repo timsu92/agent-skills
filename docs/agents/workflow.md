@@ -7,7 +7,7 @@
 ## 測試指令
 
 - **完整測試套件**：`python3 -m unittest discover -s tests && python3 scripts/validate.py --base origin/HEAD`。少了 `--base` 就不會檢查改了 plugin 有沒有調版本，CI 會擋下來
-- **條件式**：無
+- **條件式**：以 root 跑時有幾條靠檔案權限擋讀寫的測試會略過，所以也要用一般使用者跑一次。`tests/tools/tmux/` 在沒有 `tmux` 的機器上整個略過。`tests/problem-router/problem-router/real_codex.py` 對真的 Codex 檢查，不在 `unittest discover` 裡，要手動跑
 - **不算數的子專案**：無
 
 ## 測試檔的位置
@@ -74,7 +74,7 @@ spec、plan、spike 合併進主線後就凍結，不再改寫，有變動就開
 
 ## Codex CLI 改版時的重測
 
-`problem-router:problem-router` 的 `codex-review.py` 的測試用假的 `codex` 跑，所以 Codex CLI 改了參數或行為時測試不會紅，要照下面四份 spike 的做法在 Docker 裡重測。腳本靠的是哪幾項行為，見 manual 的 `docs/manual/problem-router/problem-router.md`〈維護注意〉。
+`problem-router` 的 `codex-review.py` 與 `external-model.py` 的測試用假的 `codex` 跑，所以 Codex CLI 改了參數或行為時測試不會紅，要另外跑 `python3 tests/problem-router/problem-router/real_codex.py`，它對真的 Codex 逐項檢查。什麼時候跑、怎麼看結果，以及腳本靠的是哪幾項行為，見 manual 的 `docs/manual/problem-router/problem-router.md`〈維護注意〉。那些行為最早是在下面四份 spike 裡量到的，不用再照著重做：
 
 - **`docs/spikes/2026-11-18-codex-review-cli.md`**：`codex exec review` 的 `--base`、`--commit`，用 `-c developer_instructions=...` 傳指示，`project_doc_fallback_filenames` 讓 Codex 讀 `CLAUDE.md`，以及撞到用量上限時的訊息與 `codex app-server` 的 `account/rateLimits/read`
 - **`docs/spikes/2026-11-18-inside-codex-env.md`**：判斷跑在 Codex 裡的環境變數 (`CODEX_THREAD_ID`、`CODEX_SESSION_ID`)，以及 `codex login status` 的結束碼

@@ -1,7 +1,7 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S python3 -S
 """A stand-in for the `codex` CLI, driven by environment variables.
 
-Records every call's argv as one JSON line in $FAKE_CODEX_LOG. Answers:
+Records every call's argv as one line in $FAKE_CODEX_LOG, written with ascii(). Answers:
   codex login status        exit $FAKE_CODEX_LOGIN_EXIT (default 0) after $FAKE_CODEX_LOGIN_SLEEP seconds.
                             Its pid goes to $FAKE_CODEX_PIDFILE when that is set.
   codex exec review ... -o F  (pid to $FAKE_CODEX_PIDFILE when set) write $FAKE_CODEX_REVIEW_TEXT to F (unless
@@ -9,10 +9,13 @@ Records every call's argv as one JSON line in $FAKE_CODEX_LOG. Answers:
                             $FAKE_CODEX_STDOUT / $FAKE_CODEX_STDERR, exit
                             $FAKE_CODEX_EXEC_EXIT (default 0)
   codex exec PROMPT ... -o F  the same, except that the text is $FAKE_CODEX_EXEC_TEXT (what `compare` calls)
-  codex exec (either kind), again   $FAKE_CODEX_EXEC_SEQUENCE, a JSON list of {"exit", "stderr", "text"} objects,
+  codex exec ... -o F -     the same, after reading stdin to its end and adding it to $FAKE_CODEX_STDIN, one ascii()
+                            string per line (what external-model.py calls)
+  codex exec (either kind), again   $FAKE_CODEX_EXEC_SEQUENCE, a JSON list of {"exit", "stdout", "stderr", "text"} objects,
                             sets what the Nth `exec` call of the same kind (counted from the log) does, and the last
-                            entry repeats; an entry may also have "sleep" seconds. Without an
-                            entry, $FAKE_CODEX_EXEC_SLEEP seconds pass before a call answers.
+                            entry repeats; an entry may also have "sleep" seconds, and "sh", a shell script that runs
+                            before that in the folder of --cd. Without an entry, $FAKE_CODEX_EXEC_SLEEP seconds pass
+                            before a call answers.
   codex app-server          reads JSON lines from stdin. Answers id 1 (initialize) with an empty
                             result and id 2 (account/rateLimits/read) with $FAKE_CODEX_RATE_LIMITS
                             as its "result" (an error object when it is "error"), ignores the rest.
@@ -23,17 +26,25 @@ Records every call's argv as one JSON line in $FAKE_CODEX_LOG. Answers:
   codex sandbox ...         (pid to $FAKE_CODEX_PIDFILE when set) wait $FAKE_CODEX_SANDBOX_SLEEP seconds, print
                             $FAKE_CODEX_SANDBOX_STDERR to stderr, exit $FAKE_CODEX_SANDBOX_EXIT (default 0).
                             This is the probe: unset, a sandbox that starts.
+When $FAKE_CODEX_CHILD is set, `exec` first starts a child that opens that FIFO, writes "started" to it and
+lives for 30 seconds, as the commands a model runs do.
 When $FAKE_CODEX_STREAMS is set, also appends a line "<command> stdin_null=<bool>
 stdout_null=<bool>" saying whether fds 0 and 1 are /dev/null.
 """
-import json
+# The tests start this well over a thousand times, so what only some calls need is imported there.
 import os
 import sys
 import time
 
+
+def record(path, value):
+    """Add `value` as a line that ast.literal_eval reads back. Not JSON, so that most calls don't load `json`."""
+    with open(path, "a") as file:
+        file.write(ascii(value) + "\n")
+
+
 argv = sys.argv[1:]
-with open(os.environ["FAKE_CODEX_LOG"], "a") as log:
-    log.write(json.dumps(argv) + "\n")
+record(os.environ["FAKE_CODEX_LOG"], argv)
 
 if "FAKE_CODEX_STREAMS" in os.environ:
     null = os.stat(os.devnull)
@@ -63,19 +74,31 @@ if argv[:1] == ["exec"]:
     if "FAKE_CODEX_PIDFILE" in os.environ:
         with open(os.environ["FAKE_CODEX_PIDFILE"], "a") as pids:
             pids.write("%d\n" % os.getpid())
+    if "FAKE_CODEX_CHILD" in os.environ:
+        import subprocess
+        subprocess.Popen([sys.executable, "-c", "import sys, time; fifo = open(sys.argv[1], 'w'); "
+                          "print('started', file=fifo, flush=True); time.sleep(30)", os.environ["FAKE_CODEX_CHILD"]])
     stdout = os.environ.get("FAKE_CODEX_STDOUT", "")
     stderr = os.environ.get("FAKE_CODEX_STDERR", "")
     text = os.environ.get("FAKE_CODEX_REVIEW_TEXT" if reviewing else "FAKE_CODEX_EXEC_TEXT", "")
     code = int(os.environ.get("FAKE_CODEX_EXEC_EXIT", "0"))
     sleep = float(os.environ.get("FAKE_CODEX_EXEC_SLEEP", "0"))
+    if argv[-1] == "-":
+        record(os.environ["FAKE_CODEX_STDIN"], sys.stdin.buffer.read().decode())
     if "FAKE_CODEX_EXEC_SEQUENCE" in os.environ:
+        import json
         sequence = json.loads(os.environ["FAKE_CODEX_EXEC_SEQUENCE"])
         with open(os.environ["FAKE_CODEX_LOG"]) as log:
             nth = sum(1 for line in log
-                      if json.loads(line)[:1] == ["exec"] and (json.loads(line)[:2] == ["exec", "review"]) == reviewing)
+                      if line.startswith("['exec'") and line.startswith("['exec', 'review'") == reviewing)
         step = sequence[min(nth, len(sequence)) - 1]
         stderr, text, code = step.get("stderr", ""), step.get("text", ""), step.get("exit", 0)
+        stdout = step.get("stdout", stdout)
         sleep = float(step.get("sleep", sleep))
+        if "sh" in step:
+            folder = next(arg.partition("=")[2] for arg in argv if arg.startswith("--cd="))
+            import subprocess
+            subprocess.run(["sh", "-ec", step["sh"]], cwd=folder, check=True, stdout=subprocess.DEVNULL)
     time.sleep(sleep)
     print(stdout, end="")
     print(stderr, end="", file=sys.stderr)
@@ -85,6 +108,7 @@ if argv[:1] == ["exec"]:
     sys.exit(code)
 
 if argv[:1] == ["app-server"]:
+    import json
     if "FAKE_CODEX_PIDFILE" in os.environ:
         with open(os.environ["FAKE_CODEX_PIDFILE"], "a") as pids:
             pids.write("%d\n" % os.getpid())

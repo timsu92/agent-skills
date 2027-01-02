@@ -50,7 +50,7 @@ Codex 直接讀這個 repo 給 Claude Code 用的 marketplace 和 plugin manifes
 
 | Plugin | Skill | 依賴 |
 |---|---|---|
-| `problem-router` | `problem-router`、`setup-problem-router`、`upgrade-problem-router`、`closing-a-plan`、`linting-a-manual` | `superpowers`、`mattpocock-skills` |
+| `problem-router` | `problem-router`、`setup-problem-router`、`upgrade-problem-router`、`closing-a-plan`、`linting-a-manual`，另有只在 Claude Code 能用的 agent `external-model` | `superpowers`、`mattpocock-skills` |
 | `doc-formats` | `writing-obsidian-markdown`、`reading-obsidian-markdown`、`checking-drawio-diagrams`、`generating-pdf-documents` | 無 |
 | `tools` | `tmux` | 無 (需要系統裝有 tmux) |
 | `anatomy` | `anatomy` (第三方，來自 [wheresryan22/anatomy](https://github.com/wheresryan22/anatomy)，MIT，Codex 需要另外建 symlink) | 無 |
