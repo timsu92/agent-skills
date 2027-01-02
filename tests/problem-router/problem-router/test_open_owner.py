@@ -122,6 +122,13 @@ class Tmux:
                               for path in (self.tmp / folder).glob("*.json*")))
         self.looks(process, 3)
 
+    def pause(self, process):
+        """Stops the script between two looks, until SIGCONT. Nothing that it started still runs then."""
+        os.kill(process.pid, signal.SIGSTOP)
+        state = lambda pid: pathlib.Path(f"/proc/{pid}/stat").read_text().rsplit(") ", 1)[1][0]
+        children = pathlib.Path(f"/proc/{process.pid}/task/{process.pid}/children")
+        self.wait(lambda: state(process.pid) == "T" and all(state(pid) == "Z" for pid in children.read_text().split()))
+
     def stopped(self, process):
         process.terminate()
         return process.communicate(timeout=50)
@@ -235,12 +242,13 @@ class OpenOwner(Tmux):
         process = self.popen()
         self.wait((self.tmp / "fake/started").exists)
         session, = (self.tmp / "fake/sessions").glob("*.json")
-        os.kill(process.pid, signal.SIGSTOP)
-        session.write_text(json.dumps({**json.loads(session.read_text()), "status": "busy"}))
+        self.pause(process)
+        taken = {"name": "75-main-flow-quiet-river", "status": "busy"}
+        session.write_text(json.dumps({**json.loads(session.read_text()), **taken}))
         process.send_signal(signal.SIGTERM)
         process.send_signal(signal.SIGCONT)
         out, err = process.communicate(timeout=20)
-        self.assertIn("75-main-flow", err)
+        self.assertIn('the owner "75-main-flow-quiet-river" has begun', err)
         self.assertEqual(self.windows(), ["user:main", "user:75-main-flow"])
 
     def test_leaves_the_window_when_nobody_reads_the_result(self):
@@ -273,12 +281,20 @@ class OpenOwner(Tmux):
                 self.opened()
                 self.assertIn(f"name: {name}\n", self.out)
 
-    def test_warnings_of_python_do_not_end_up_in_the_name(self):
-        for number, setting in enumerate(({"PYTHONWARNINGS": "default"}, {"PYTHONDEVMODE": "1"})):
+    def test_what_python_writes_to_stderr_does_not_end_up_in_the_name(self):
+        # Python says at its start that it does not know the category, and with PYTHONVERBOSE it also writes at its end.
+        settings = ({"PYTHONWARNINGS": "default"}, {"PYTHONDEVMODE": "1"},
+                    {"PYTHONWARNINGS": "ignore::no.such.Warning"}, {"PYTHONVERBOSE": "1"})
+        for number, setting in enumerate(settings):
             with self.subTest(setting):
                 self.opened(f"owner-{number}", **setting)
                 self.assertIn(f"name: owner-{number}\n", self.out)
                 self.assertNotIn("Warning", self.err)
+
+    def test_what_python_writes_to_stderr_is_not_the_reason_of_a_failure(self):
+        self.behave("trust")
+        err = self.refused("did not start working", OPEN_OWNER_TIMEOUT="3", PYTHONWARNINGS="ignore::no.such.Warning")
+        self.assertNotIn("went wrong", err)
 
     def test_the_owner_gets_the_callers_permission_mode(self):
         folder = self.tmp / "config/projects/-repo"

@@ -68,6 +68,11 @@ class LateName(Tmux):
         self.opened()
         self.assertIn("name: 75-main-flow\n", self.out)
 
+    def test_another_name_is_printed_also_when_only_the_last_look_sees_the_owner_begin(self):
+        self.behave("no transcript", "renamed", "busy at the limit")
+        self.opened(OPEN_OWNER_TIMEOUT="3")
+        self.assertIn("name: 75-main-flow-quiet-river\n", self.out)
+
 
 if CI or shutil.which("bash"):
     class LateNameFromBash(LateName, unittest.TestCase):

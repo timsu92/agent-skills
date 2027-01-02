@@ -34,7 +34,7 @@ fail() {
 close_window() {
   local screen
   [ -n "$pane" ] || return
-  if owner_working; then
+  if owner_begun; then
     local stays="window $pane stays open. Do not open it again"
     [ -z "$own" ] || stays="tmux session stays open. Do not open it again. attach: $(attach_command "$pane")"
     echo "open-owner.sh: $who \"$actual\" has begun, so its $stays" >&2
@@ -140,24 +140,26 @@ except Exception as error:
     trouble = trouble or str(error)
 exists, status = transcript(owner), mine.get("status")
 own_name, asked, answered, failed = read()
-# Before the owner begins, the list can have a name that Claude Code made up for a moment.
 working = status not in (None, "idle")
-listed_name = mine.get("name") if begun or asked_before or working else ""
+# The list can have a name that Claude Code made up for a moment, also when it first says `busy`. So the name there
+# counts only if the owner had begun before this look read the list. Up to `settled`, `begun` is what earlier looks saw.
+listed_name = mine.get("name") if begun or asked_before else ""
 renamed = next((n for n in (listed_name, own_name) if n and n != wanted), renamed)
 name = renamed or wanted
+settled = answered or asked_before and working or begun and mine and not exists and not transcript(caller)
 if failed or exists and not asked and status == "idle":
     begun = ""
 elif asked or status == "busy":
     begun = "1"
-settled = answered or asked_before and working or not exists and not transcript(caller)
+# The shell reads the last two lines, because Python can write to stderr before them. After _exit it writes nothing.
 print(name if begun else trouble.split("\n")[-1])
-print(json.dumps([renamed, taken]))
-sys.exit(4 if not begun else 0 if settled and name not in taken else 3)' \
+print(json.dumps([renamed, taken]), flush=True)
+os._exit(4 if not begun else 0 if settled and name not in taken else 3)' \
     "$id" "${CLAUDE_CODE_SESSION_ID:-}" "$name" "$begun" "$known" 2>&1)
   status=$?
   case $status in
-    0 | 3) begun=1 actual=${seen%%$'\n'*} known=${seen##*$'\n'} ;;
-    4) begun='' known=${seen##*$'\n'} seen=${seen%%$'\n'*} trouble=${seen:-$trouble} ;;
+    0 | 3) begun=1 known=${seen##*$'\n'} seen=${seen%$'\n'*} actual=${seen##*$'\n'} ;;
+    4) begun='' known=${seen##*$'\n'} seen=${seen%$'\n'*} seen=${seen##*$'\n'} trouble=${seen:-$trouble} ;;
     *) seen=${seen##*$'\n'} trouble=${seen:-$trouble} ;;
   esac
   [ "$status" != 0 ] || settled=1
@@ -166,6 +168,11 @@ sys.exit(4 if not begun else 0 if settled and name not in taken else 3)' \
 
 owner_settled() {
   owner_working && [ -n "$settled" ]
+}
+
+# For when there is no later look. The one that first sees the owner working does not take its name from the list yet.
+owner_begun() {
+  { [ -n "$begun" ] || owner_working; } && owner_working
 }
 
 # The transcript's last line may still be half written.
@@ -352,7 +359,7 @@ config="-u CLAUDE_CONFIG_DIR"
 [ -z "${CLAUDE_CONFIG_DIR:-}" ] || config=CLAUDE_CONFIG_DIR=$(printf %q "$CLAUDE_CONFIG_DIR")
 tmux send-keys -t "$pane" -l "env $config CLAUDE_CODE_NO_FLICKER=1 claude --session-id=$id --name=$(printf %q "$name")${mode:+ --permission-mode $mode} -- \"\$(<$(printf %q "$file"))\""
 tmux send-keys -t "$pane" Enter
-wait_until owner_settled || owner_working || fail "$who did not start working${trouble:+. Looking at it went wrong at least once, the last time with: $trouble}"
+wait_until owner_settled || owner_begun || fail "$who did not start working${trouble:+. Looking at it went wrong at least once, the last time with: $trouble}"
 
 opened=$pane pane=''
 tmux rename-window -t "$opened" -- "$(literal "$actual")"

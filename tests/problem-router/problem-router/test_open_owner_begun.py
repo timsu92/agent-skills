@@ -4,6 +4,7 @@ the first prompt run, and writes the transcript only after them. Here the fake g
 timeout is longer than the tests wait, so a run ends only when the script is sure, or when the test stops it."""
 import json
 import shutil
+import signal
 import unittest
 
 from .test_open_owner import CI, Tmux
@@ -151,15 +152,38 @@ class Begun(Tmux):
         self.assert_waits(process)
         self.assertIn("has begun, so its window", self.stopped(process)[1])
 
-    def test_another_name_counts_from_the_first_look_that_sees_the_owner_busy(self):
+    def test_another_name_counts_from_the_look_after_the_first_that_sees_the_owner_busy(self):
         # The session that had the name has ended since, so nothing else tells that it was in use.
-        process = self.begin("no transcript", "renamed", CLAUDE_CODE_SESSION_ID=None)
+        process = self.begin("no transcript", "renamed", "goes idle", "breaks once busy", CLAUDE_CODE_SESSION_ID=None)
+        self.looks(process, 2)
+        self.assert_waits(process)
+        (self.tmp / "fake/broken").unlink()
+        self.assert_opened(process, "75-main-flow-quiet-river")
+
+    def test_another_name_counts_when_the_turn_is_over_at_the_first_look_that_sees_the_owner_begin(self):
+        process = self.begin("hook", "never busy", "late rename", "goes idle")
+        self.pause(process)
+        for name in "rename", "hook":
+            (self.tmp / "fake" / name).touch()
+        self.wait(lambda: any('"assistant"' in path.read_text()
+                              for path in self.tmp.glob("home/.claude/projects/*/*.jsonl")))
+        process.send_signal(signal.SIGCONT)
         self.assert_opened(process, "75-main-flow-quiet-river")
 
     def test_the_first_name_in_the_list_is_not_the_one_the_owner_takes(self):
         process = self.begin("first another name")
         self.let_go(process, "idle", '"repo-ce", "kind": "interactive", "configDir": null, "status": "idle"')
         (self.tmp / "fake/named").touch()
+        self.assert_opened(process, "75-main-flow")
+
+    def test_the_name_next_to_the_first_busy_is_not_the_one_either(self):
+        process = self.begin("first another name", "busy too early")
+        (self.tmp / "fake/idle").touch()
+        self.assert_opened(process, "75-main-flow")
+
+    def test_the_name_next_to_the_first_busy_is_not_the_one_without_transcripts_either(self):
+        process = self.begin("first another name", "busy too early", "no transcript", CLAUDE_CODE_SESSION_ID=None)
+        (self.tmp / "fake/idle").touch()
         self.assert_opened(process, "75-main-flow")
 
 
